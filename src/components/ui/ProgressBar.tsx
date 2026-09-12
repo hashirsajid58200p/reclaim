@@ -15,7 +15,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   return (
     <View className="w-full h-1.5 bg-paper dark:bg-espresso rounded-none overflow-hidden border border-hairline dark:border-hairline-dark">
       <View
-        className={`h-full ${isLocked ? "bg-stamp-red" : "bg-brass dark:bg-brass"}`}
+        className={`h-full ${isLocked ? "bg-stamp-red dark:bg-stamp-red-dark" : "bg-brass dark:bg-brass-dark"}`}
         style={{ width: `${clamped}%` }}
       />
     </View>

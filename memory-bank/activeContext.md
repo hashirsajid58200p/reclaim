@@ -1,19 +1,42 @@
 # Active Context
 
-## Current Status: Blackout 5-Phase Feature Roadmap & Gap Analysis (100% Complete & Verified)
-- **Mode**: Complete implementation of all 5 Roadmap Phases identified in the technical audit:
-  1. Notification Engine & Background Reliability (`POST_NOTIFICATIONS`, 3 dedicated channels, warning alerts, reset summaries, battery optimization exemption).
-  2. AddAppScreen & Timer Polish (Category filter chips: `ALL`, `SOCIAL`, `GAMES`, `MEDIA`, `BROWSERS`, 1-tap quick presets, direct edit allowance for unlocked apps).
-  3. Scheduled Downtime ("Night Watch") with native enforcement & custom overlay placard.
-  4. Mechanical Audio & Haptic Feedback Engine (`Vibrator` / `VibrationEffect` tick, stamp, strike) & Diagnostics re-arm self-test.
-  5. Stats Screen Export (`Share.share` discipline ledger) & Monolith Focus Streak tracker.
-- **Verification Status**:
-  - `npx tsc --noEmit`: Clean (0 errors).
-  - Android Gradle Build (`./gradlew assembleRelease`): Clean (`BUILD SUCCESSFUL in 57s`).
-  - Standalone release APK (`app-release.apk`, 64MB) installed and verified on connected physical device (`10275333B5001336`).
-  - Strict preservation of Google Stitch "Ledger Instrument" rectilinear aesthetic (0px/2px radius, hairline borders, no pill shapes).
+## Current Status: Visual Token Migration & DESIGN.md Ledger Instrument System (100% Complete & Verified)
+- **Mode**: Visual token migration across the entire Blackout codebase per `/DESIGN.md` (Ledger Instrument design system).
+- **Core Architecture & Hard Scope Adherence**:
+  - Business logic, tracking, alarms, blocking rules, permissions flow, and native accessibility logic strictly untouched.
+  - Zero new dependencies, fonts, or screens. Sole fonts used: `Libre Caslon Text`, `Public Sans`, `IBM Plex Mono`.
+  - Spacing scale, 4px grid, and border-radius rules (max 2px, 0px default) strictly preserved.
+  - Mandatory old hex grep returned **0 results** across `src/`, `android/app/src/main/java/com/blackout/app/`, and `app.json`.
+  - System chrome wired via `expo-system-ui` and `expo-status-bar` to track active theme canvas (`#17140F` dark, `#F3EFE7` light).
+  - Clean TypeScript (`npx tsc --noEmit`) and clean Gradle builds (`assembleDebug`, `assembleRelease`).
+  - Production release APK installed and verified on physical hardware (`10275333B5001336`).
 
 ## Latest Additions Completed:
+- **Design Tokens & Palette (`tailwind.config.js`)**:
+  - Replaced entire colors block with `DESIGN.md` Ledger Instrument palette:
+    - Light: `paper` (`#F3EFE7`), `paper-surface` (`#FAF7F0`), `ink` (`#262220`), `ink-muted` (`#6B6459`), `hairline` (`#DCD5C8`), `brass` (`#A67C3D`), `stamp-red` (`#A8462F`).
+    - Dark: `espresso` (`#17140F`), `espresso-surface` (`#221E18`), `bone` (`#EDE6D8`), `bone-muted` (`#9C9284`), `hairline-dark` (`#362F26`), `brass-dark` (`#C99A4E`), `stamp-red-dark` (`#C1503A`).
+    - 7-Step Ink Ramp Tokens: `chart-ink-1` through `chart-ink-7` (both light and dark modes).
+- **HomeScreen (`src/screens/HomeScreen.tsx`)**:
+  - Updated `getDynamicVintageShade` to return active theme's 7-step ink ramp with Locked Red override for locked apps.
+  - Updated all inline hexes (`iconColor`, `fabIconColor`, SVG strokes, `ShieldAlert`, `Lock`).
+- **StatsScreen (`src/screens/StatsScreen.tsx`)**:
+  - 7-day bar chart updated to ink ramp spec: ordinary days use `chart-ink-3`, today/selected day uses `brass`, hard-locked day uses `locked-red`.
+  - Updated inline hexes (`iconColor`, `Share2`).
+- **SettingsScreen (`src/screens/SettingsScreen.tsx`)**:
+  - Restyled Theme Mode and Night Watch schedule pickers into Segmented Selectors (single hairline frame with internal dividers).
+  - Recolored mechanical bracket toggle `[ OFF | ON ]`.
+  - Updated inline hexes (`iconColor`, `ActivityIndicator`, `RefreshCw`).
+- **AddAppScreen, PermissionsScreen, OnboardingScreen**:
+  - Updated inline hexes (`iconColor`, `placeholderTextColor`, `ActivityIndicator`, `Check`, `brassColor`).
+- **Shared Components (`BottomNavBar.tsx`, `NavigationHeader.tsx`, `StatusPill.tsx`, `Modal.tsx`, `Card.tsx`, `Button.tsx`, `ProgressBar.tsx`)**:
+  - Updated inline hexes and border colors.
+  - Rebuilt `StatusPill.tsx` to 3-state spec (`Locked`, `Active`, `Permitted`) with transparent grounds and hairline borders.
+- **Native Accessibility Overlay (`BlackoutAccessibilityService.kt`)**:
+  - Replaced all 20 legacy obsidian/navy hexes with dark canvas (`#17140F`), surface (`#221E18`), locked red (`#C1503A`), bone (`#EDE6D8`), bone-muted (`#9C9284`), brass (`#C99A4E`), and hairline (`#362F26`).
+- **App Configuration (`app.json`) & System Chrome (`App.tsx`)**:
+  - Set `splash.backgroundColor` and `android.adaptiveIcon.backgroundColor` to `#17140F`.
+  - Wired `SystemUI.setBackgroundColorAsync(isDark ? "#17140F" : "#F3EFE7")`.
 - **Phase 1: Notification Engine & Background Reliability**:
   - Added `POST_NOTIFICATIONS` runtime permission and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` in `AndroidManifest.xml` and `withBlackoutNativeModule.js`.
   - Built `BlackoutNotificationManager.kt` handling 3 channels: `blackout_alerts` (HIGH), `blackout_daily` (DEFAULT), `blackout_status` (LOW).

@@ -27,7 +27,7 @@ const CATEGORIES = ["ALL", "SOCIAL", "GAMES", "MEDIA", "BROWSERS"];
 export const AddAppScreen: React.FC = () => {
   const { trackedApps, addTrackedApp, setCurrentScreen, effectiveTheme } = useApp();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#E6E8EC" : "#1A2030";
+  const iconColor = isDark ? "#EDE6D8" : "#262220";
 
   const [appsList, setAppsList] = useState<InstalledAppInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -188,7 +188,7 @@ export const AddAppScreen: React.FC = () => {
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder="SEARCH INSTALLED APPS..."
-              placeholderTextColor={isDark ? "#8C93A6" : "#5C6478"}
+              placeholderTextColor={isDark ? "#9C9284" : "#6B6459"}
               className="flex-1 font-mono text-xs text-ink dark:text-bone py-2 px-2"
             />
           </View>
@@ -229,7 +229,7 @@ export const AddAppScreen: React.FC = () => {
         {/* Loading Indicator */}
         {loading ? (
           <View className="py-12 items-center justify-center flex-col gap-3">
-            <ActivityIndicator size="large" color={isDark ? "#E6E8EC" : "#1A2030"} />
+            <ActivityIndicator size="large" color={isDark ? "#EDE6D8" : "#262220"} />
             <Text className="font-body-bold text-xs text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
               SCANNING INSTALLED APPS...
             </Text>
@@ -309,14 +309,14 @@ export const AddAppScreen: React.FC = () => {
                       {isAlreadyTracked && trackedApp ? (
                         <Text
                           className={`text-[10px] font-mono-bold uppercase tracking-[0.1em] ${
-                            trackedApp.isLocked ? "text-stamp-red" : "text-brass dark:text-brass"
+                            trackedApp.isLocked ? "text-stamp-red dark:text-stamp-red-dark" : "text-brass dark:text-brass-dark"
                           }`}
                         >
                           {trackedApp.isLocked ? "LOCKED TODAY" : "TRACKED TODAY"}
                         </Text>
                       ) : isSelected ? (
                         <View className="w-5 h-5 rounded-none bg-ink dark:bg-bone items-center justify-center">
-                          <Check size={11} color={isDark ? "#12161F" : "#E6E8EC"} strokeWidth={1.5} />
+                          <Check size={11} color={isDark ? "#17140F" : "#F3EFE7"} strokeWidth={1.5} />
                         </View>
                       ) : null}
                     </View>

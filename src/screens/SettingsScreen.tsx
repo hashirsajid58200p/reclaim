@@ -57,7 +57,7 @@ export const SettingsScreen: React.FC = () => {
   } = useApp();
 
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#E6E8EC" : "#1A2030";
+  const iconColor = isDark ? "#EDE6D8" : "#262220";
   const isAutoCleanEnabled = settings.autoCleanUninstalled !== false;
   const isWarningNotifEnabled = settings.warningNotifications !== false;
   const isLockoutNotifEnabled = settings.lockoutNotifications !== false;
@@ -257,17 +257,17 @@ export const SettingsScreen: React.FC = () => {
             THEME MODE
           </Text>
 
-          <View className="flex-row gap-2">
-            {themeOptions.map((item) => {
+          <View className="flex-row border border-hairline dark:border-hairline-dark rounded-none overflow-hidden">
+            {themeOptions.map((item, idx) => {
               const IconComp = item.icon;
               const isSelected = settings.themeMode === item.mode;
               const buttonIconColor = isSelected
                 ? isDark
-                  ? "#12161F"
-                  : "#E6E8EC"
+                  ? "#17140F"
+                  : "#F3EFE7"
                 : isDark
-                ? "#E6E8EC"
-                : "#1A2030";
+                ? "#EDE6D8"
+                : "#262220";
 
               return (
                 <TouchableOpacity
@@ -277,18 +277,21 @@ export const SettingsScreen: React.FC = () => {
                     HapticsService.tick();
                     updateThemeMode(item.mode);
                   }}
-                  className={`flex-1 py-3.5 px-2 border rounded-none flex-col items-center gap-2 ${
+                  className={`flex-1 py-3 px-2 flex-col items-center justify-center gap-1.5 ${
+                    idx < themeOptions.length - 1 ? "border-r border-hairline dark:border-hairline-dark" : ""
+                  } ${
                     isSelected
-                      ? "border-ink bg-ink dark:border-bone dark:bg-bone"
-                      : "border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface active:bg-ink/5 dark:active:bg-bone/5"
+                      ? "bg-ink dark:bg-bone"
+                      : "bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                   }`}
                 >
-                  <IconComp size={18} strokeWidth={1.25} color={buttonIconColor} />
+                  <IconComp size={16} strokeWidth={1.25} color={buttonIconColor} />
                   <Text
-                    className={`font-body-bold text-xs uppercase tracking-[0.12em] ${
+                    numberOfLines={1}
+                    className={`font-body-bold text-[11px] sm:text-xs uppercase tracking-[0.08em] sm:tracking-[0.12em] ${
                       isSelected
                         ? "text-paper dark:text-espresso"
-                        : "text-ink dark:text-bone"
+                        : "text-ink-muted dark:text-bone-muted"
                     }`}
                   >
                     {item.label}
@@ -565,8 +568,8 @@ export const SettingsScreen: React.FC = () => {
                   <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
                     ACTIVE SCHEDULE
                   </Text>
-                  <View className="flex-row gap-1 sm:gap-1.5">
-                    {(["everyday", "weekdays", "weekends"] as const).map((days) => {
+                  <View className="flex-row border border-hairline dark:border-hairline-dark rounded-none overflow-hidden">
+                    {(["everyday", "weekdays", "weekends"] as const).map((days, idx) => {
                       const isSelected = downtime.activeDays === days;
                       return (
                         <TouchableOpacity
@@ -576,10 +579,12 @@ export const SettingsScreen: React.FC = () => {
                             HapticsService.tick();
                             updateDowntimeSetting({ ...downtime, activeDays: days });
                           }}
-                          className={`flex-1 py-1.5 px-1 border rounded-none items-center justify-center ${
+                          className={`flex-1 py-2 px-1 items-center justify-center ${
+                            idx < 2 ? "border-r border-hairline dark:border-hairline-dark" : ""
+                          } ${
                             isSelected
-                              ? "border-ink dark:border-bone bg-ink dark:bg-bone"
-                              : "border-hairline dark:border-hairline-dark bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                              ? "bg-ink dark:bg-bone"
+                              : "bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                           }`}
                         >
                           <Text
@@ -587,7 +592,7 @@ export const SettingsScreen: React.FC = () => {
                             className={`font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.04em] sm:tracking-[0.08em] ${
                               isSelected
                                 ? "text-paper dark:text-espresso font-mono-bold"
-                                : "text-ink dark:text-bone"
+                                : "text-ink-muted dark:text-bone-muted"
                             }`}
                           >
                             {days}
@@ -816,9 +821,9 @@ export const SettingsScreen: React.FC = () => {
                 className="border border-ink dark:border-bone bg-ink dark:bg-bone py-2.5 px-2 sm:px-3 rounded-none flex-row items-center justify-center gap-2"
               >
                 {isRefreshingDiag ? (
-                  <ActivityIndicator size="small" color={isDark ? "#12161F" : "#E6E8EC"} />
+                  <ActivityIndicator size="small" color={isDark ? "#17140F" : "#F3EFE7"} />
                 ) : (
-                  <RefreshCw size={13} color={isDark ? "#12161F" : "#E6E8EC"} strokeWidth={1.5} />
+                  <RefreshCw size={13} color={isDark ? "#17140F" : "#F3EFE7"} strokeWidth={1.5} />
                 )}
                 <Text numberOfLines={1} className="font-body-bold text-[11px] sm:text-xs uppercase tracking-[0.06em] sm:tracking-[0.1em] text-paper dark:text-espresso">
                   RE-ARM & SELF-TEST ALL SERVICES

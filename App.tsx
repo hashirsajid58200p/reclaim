@@ -20,6 +20,7 @@ import {
   IBMPlexMono_600SemiBold,
   IBMPlexMono_700Bold,
 } from "@expo-google-fonts/ibm-plex-mono";
+import * as SystemUI from "expo-system-ui";
 import { AppProvider, useApp } from "./src/context/AppContext";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { PermissionsScreen } from "./src/screens/PermissionsScreen";
@@ -46,6 +47,13 @@ const MainContent: React.FC = () => {
     return () => subscription.remove();
   }, [currentScreen, setCurrentScreen]);
 
+  const isDark = effectiveTheme === "dark";
+
+  useEffect(() => {
+    const canvasColor = isDark ? "#17140F" : "#F3EFE7";
+    SystemUI.setBackgroundColorAsync(canvasColor).catch(() => {});
+  }, [isDark]);
+
   const renderScreen = () => {
     switch (currentScreen) {
       case "onboarding":
@@ -64,8 +72,6 @@ const MainContent: React.FC = () => {
         return <HomeScreen />;
     }
   };
-
-  const isDark = effectiveTheme === "dark";
 
   return (
     <View className="flex-1 bg-paper dark:bg-espresso">

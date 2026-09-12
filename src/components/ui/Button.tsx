@@ -28,8 +28,8 @@ export const Button: React.FC<ButtonProps> = ({
     containerStyles += "bg-transparent border-hairline dark:border-hairline-dark";
     textStyles += "text-ink dark:text-bone font-body-semibold";
   } else if (variant === "danger") {
-    containerStyles += "bg-transparent dark:bg-espresso-surface border-stamp-red";
-    textStyles += "text-stamp-red";
+    containerStyles += "bg-transparent dark:bg-espresso-surface border-stamp-red dark:border-stamp-red-dark";
+    textStyles += "text-stamp-red dark:text-stamp-red-dark";
   }
 
   if (disabled) {

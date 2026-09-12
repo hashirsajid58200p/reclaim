@@ -17,7 +17,7 @@ export const Card: React.FC<CardProps> = ({
     "border border-hairline dark:border-hairline-dark p-4 rounded-none bg-paper-surface dark:bg-espresso-surface ";
   const lockedStyle =
     variant === "locked"
-      ? "border-stamp-red/60 dark:border-stamp-red/60 "
+      ? "border-stamp-red/60 dark:border-stamp-red-dark/60 "
       : "";
 
   return (

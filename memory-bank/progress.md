@@ -1,5 +1,16 @@
 # Progress Tracker
 
+- [x] **DESIGN.md Visual Token Migration & Ledger Instrument System (100% Implemented & Verified)**:
+  - [x] **Zero Old Hex Legacy Audit**: Ran full-repo grep for `#0F131C`, `#12161F`, `#181C25`, `#DFE2EF`, `#909097`, `#8C93A6`, `#45464C`, `#2A3145`, `#F0BE78`, `#E6E8EC`, `#EFF1F4`, `#1A2030`, `#5C6478`, `#C9CDD6`, `#8A642B`, `#C0C6DB`, `#3A4359`, `#DDAD69`, `#614003` across `src/`, `android/app/src/main/java/com/blackout/app/`, and `app.json`. Result: 0 matches.
+  - [x] **Design Tokens (`tailwind.config.js`)**: Migrated to `DESIGN.md` Ledger Instrument palette with unified Light and Dark frontmatter tokens (`paper` `#F3EFE7`, `espresso` `#17140F`, `ink` `#262220`, `bone` `#EDE6D8`, `brass` `#A67C3D`/`#C99A4E`, `stamp-red` `#A8462F`/`#C1503A`, `hairline` `#DCD5C8`/`#362F26`), plus full 7-step ink ramp tokens (`chart-ink-1` through `chart-ink-7`).
+  - [x] **HomeScreen (`src/screens/HomeScreen.tsx`)**: Refactored `getDynamicVintageShade` to active theme's 7-step ink ramp with locked-red override; updated inline hexes (`iconColor`, `fabIconColor`, SVG strokes, `ShieldAlert`, `Lock`).
+  - [x] **StatsScreen (`src/screens/StatsScreen.tsx`)**: Replaced bar chart coloring with ink-ramp rules (today/selected = brass, hard-locked = locked-red, ordinary = chart-ink-3); updated inline hexes.
+  - [x] **SettingsScreen (`src/screens/SettingsScreen.tsx`)**: Styled Theme Mode and Night Watch schedule pickers into Segmented Selectors with hairline dividers; recolored mechanical bracket toggle `[ OFF | ON ]`; updated all inline hexes.
+  - [x] **AddAppScreen, PermissionsScreen, OnboardingScreen**: Updated inline hexes (`iconColor`, `placeholderTextColor`, `ActivityIndicator`, `Check`, `brassColor`).
+  - [x] **Shared Components (`BottomNavBar.tsx`, `NavigationHeader.tsx`, `StatusPill.tsx`, `Modal.tsx`, `Card.tsx`, `Button.tsx`, `ProgressBar.tsx`)**: Updated inline hexes and borders; rebuilt `StatusPill.tsx` to 3-state spec (`Locked`, `Active`, `Permitted`).
+  - [x] **Native Overlay Reconciliation (`BlackoutAccessibilityService.kt`)**: Replaced all 20 legacy hex occurrences with new dark canvas, surface, locked red, bone, and brass tokens.
+  - [x] **App Configuration & System Chrome (`app.json`, `App.tsx`)**: Updated `splash.backgroundColor` and `adaptiveIcon.backgroundColor` to `#17140F`. Wired `SystemUI.setBackgroundColorAsync` to track active canvas color.
+  - [x] **Compilation & Hardware Verification**: Zero TypeScript errors (`npx tsc --noEmit`), clean Gradle builds (`assembleDebug`, `assembleRelease`), and installed/verified on physical phone (`10275333B5001336`).
 - [x] **Release Build & Hardware Deployment**:
   - Built standalone production release APK (`android/app/build/outputs/apk/release/app-release.apk`) via Hermes bytecode bundling and release optimizations.
   - Successfully installed release version directly onto connected physical phone (`10275333B5001336`) via ADB with standalone offline execution verified.

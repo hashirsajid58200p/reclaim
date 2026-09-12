@@ -29,7 +29,7 @@ export const StatsScreen: React.FC = () => {
     refreshUsageStats,
   } = useApp();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#E6E8EC" : "#1A2030";
+  const iconColor = isDark ? "#EDE6D8" : "#262220";
 
   // dayOffset: 0 = Today, -1 = Yesterday, -2 = 2 days ago, ... up to -6
   const [selectedDayOffset, setSelectedDayOffset] = useState<number>(0);
@@ -255,18 +255,21 @@ export const StatsScreen: React.FC = () => {
               const isSelected = idx === selectedIndex;
               const dayOffsetForBar = idx - 6;
               const isOverAverage = item.totalUsageMs > weeklyAverageMs;
+              const isToday = dayOffsetForBar === 0;
+              const isHardLockedDay = isToday
+                ? trackedApps.some((app) => app.isLocked)
+                : (isOverAverage && trackedApps.some((app) => app.isLocked));
 
-              let barBg = "bg-hairline/60 dark:bg-hairline-dark/80";
-              let barBorder = "border-hairline dark:border-hairline-dark";
+              // DESIGN.md: ordinary day = chart-ink-3, hard-locked = locked-red, today/selected = brass
+              let barBg = "bg-chart-ink-3 dark:bg-chart-ink-3-dark";
+              let barBorder = "border-chart-ink-3 dark:border-chart-ink-3-dark";
 
-              if (isSelected) {
-                if (isOverAverage) {
-                  barBg = "bg-stamp-red";
-                  barBorder = "border-stamp-red";
-                } else {
-                  barBg = "bg-brass";
-                  barBorder = "border-brass";
-                }
+              if (isHardLockedDay) {
+                barBg = "bg-stamp-red dark:bg-stamp-red-dark";
+                barBorder = "border-stamp-red dark:border-stamp-red-dark";
+              } else if (isSelected || isToday) {
+                barBg = "bg-brass dark:bg-brass-dark";
+                barBorder = "border-brass dark:border-brass-dark";
               }
 
               return (
@@ -376,7 +379,7 @@ export const StatsScreen: React.FC = () => {
           onPress={handleExport}
           className="mt-6 border border-ink dark:border-bone bg-ink dark:bg-bone py-3 sm:py-3.5 px-3 sm:px-4 rounded-none flex-row items-center justify-center gap-2"
         >
-          <Share2 size={14} color={isDark ? "#12161F" : "#E6E8EC"} strokeWidth={1.5} />
+          <Share2 size={14} color={isDark ? "#17140F" : "#F3EFE7"} strokeWidth={1.5} />
           <Text numberOfLines={1} className="font-body-bold text-[11px] sm:text-xs uppercase tracking-[0.06em] sm:tracking-[0.1em] text-paper dark:text-espresso">
             EXPORT 7-DAY DISCIPLINE LEDGER
           </Text>

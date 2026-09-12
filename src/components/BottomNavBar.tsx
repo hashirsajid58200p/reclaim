@@ -25,11 +25,11 @@ export const BottomNavBar: React.FC = () => {
         const isActive = currentScreen === item.id;
         const iconColor = isActive
           ? isDark
-            ? "#E6E8EC"
-            : "#1A2030"
+            ? "#EDE6D8"
+            : "#262220"
           : isDark
-          ? "#8C93A6"
-          : "#5C6478";
+          ? "#9C9284"
+          : "#6B6459";
 
         return (
           <TouchableOpacity

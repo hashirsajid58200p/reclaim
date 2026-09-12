@@ -279,8 +279,8 @@ export const HomeScreen: React.FC = () => {
   };
 
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#E6E8EC" : "#1A2030";
-  const fabIconColor = isDark ? "#12161F" : "#E6E8EC";
+  const iconColor = isDark ? "#EDE6D8" : "#262220";
+  const fabIconColor = isDark ? "#17140F" : "#F3EFE7";
 
   useEffect(() => {
     refreshUsageStats();
@@ -330,15 +330,31 @@ export const HomeScreen: React.FC = () => {
 
   const circleCircumference = 408.4;
 
-  const getDynamicVintageShade = (index: number, total: number, isDarkTheme: boolean): string => {
-    if (total <= 1) {
-      return isDarkTheme ? "#DFE2EF" : "#1A2030";
+  const getDynamicVintageShade = (index: number, isLockedApp: boolean, isDarkTheme: boolean): string => {
+    if (isLockedApp) {
+      return isDarkTheme ? "#C1503A" : "#A8462F";
     }
-    // Stitch Ledger Instrument calibrated tones: Primary bone/ink, burnished brass accents, and archival carbon grays
-    const palette = isDarkTheme
-      ? ["#F0BE78", "#DFE2EF", "#DDAD69", "#C0C6DB", "#909097", "#A67C3D", "#614003"]
-      : ["#1A2030", "#A67C3D", "#5C6478", "#8A642B", "#2A3145", "#C9CDD6", "#3A4359"];
-    return palette[index % palette.length];
+    // DESIGN.md 7-step tonal ink ramp ordered by rank
+    const rampLight = [
+      "#262220", // Rank 1 (darkest / highest contrast)
+      "#4A4038", // Rank 2
+      "#6B6459", // Rank 3
+      "#8C8171", // Rank 4
+      "#A89A85", // Rank 5
+      "#C4B9A6", // Rank 6
+      "#DCD5C8", // Rank 7 / overflow
+    ];
+    const rampDark = [
+      "#EDE6D8", // Rank 1 (brightest / highest contrast)
+      "#D6CBB8", // Rank 2
+      "#BFB29C", // Rank 3
+      "#9C9284", // Rank 4
+      "#7D7364", // Rank 5
+      "#5E564A", // Rank 6
+      "#362F26", // Rank 7 / overflow
+    ];
+    const ramp = isDarkTheme ? rampDark : rampLight;
+    return ramp[index] ?? ramp[6];
   };
 
   const sortedApps = [...chartApps].sort((a, b) => b.usedTodayMs - a.usedTodayMs);
@@ -349,7 +365,7 @@ export const HomeScreen: React.FC = () => {
     const strokeDash = usageFraction * circleCircumference;
     const startAngle = currentAngle;
     currentAngle += usageFraction * 360;
-    const shadeColor = getDynamicVintageShade(index, sortedApps.length, isDark);
+    const shadeColor = getDynamicVintageShade(index, app.isLocked, isDark);
 
     return {
       packageName: app.packageName,
@@ -411,7 +427,7 @@ export const HomeScreen: React.FC = () => {
             className="border border-stamp-red/40 bg-stamp-red/10 p-3.5 mb-6 flex-col rounded-none"
           >
             <View className="flex-row items-center gap-2 mb-1">
-              <ShieldAlert size={16} color="#B23A2E" strokeWidth={1.25} />
+              <ShieldAlert size={16} color={isDark ? "#C1503A" : "#A8462F"} strokeWidth={1.25} />
               <Text className="font-body-bold text-xs uppercase tracking-[0.12em] text-stamp-red flex-1">
                 Permissions Required
               </Text>
@@ -440,7 +456,7 @@ export const HomeScreen: React.FC = () => {
                 cx="80"
                 cy="80"
                 r="65"
-                stroke={isDark ? "#2A3145" : "#C9CDD6"}
+                stroke={isDark ? "#362F26" : "#DCD5C8"}
                 strokeWidth="12"
                 fill="none"
               />
@@ -469,7 +485,7 @@ export const HomeScreen: React.FC = () => {
                   cx="80"
                   cy="80"
                   r="65"
-                  stroke={isDark ? "#E6E8EC" : "#1A2030"}
+                  stroke={isDark ? "#EDE6D8" : "#262220"}
                   strokeWidth="12"
                   fill="none"
                   strokeDasharray="408.4"
@@ -646,7 +662,7 @@ export const HomeScreen: React.FC = () => {
                         onPress={() => handleUnlockPress(app)}
                         className="mt-1.5 py-1.5 px-3 border border-stamp-red/50 bg-stamp-red/10 rounded-none flex-row items-center justify-center gap-1.5"
                       >
-                        <Lock size={12} color="#B23A2E" strokeWidth={1.25} />
+                        <Lock size={12} color={isDark ? "#C1503A" : "#A8462F"} strokeWidth={1.25} />
                         <Text className="font-mono-bold text-[10px] text-stamp-red uppercase tracking-[0.1em]">
                           {Date.now() < (app.lockExpirationTimestamp || StorageService.getNextMidnightTimestamp())
                             ? "LOCKED UNTIL MIDNIGHT"

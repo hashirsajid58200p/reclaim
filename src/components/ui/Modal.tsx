@@ -39,16 +39,16 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const { effectiveTheme } = useApp();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#E6E8EC" : "#1A2030";
+  const iconColor = isDark ? "#EDE6D8" : "#262220";
 
   const renderIcon = () => {
     if (icon) return icon;
     switch (variant) {
       case "danger":
       case "warning":
-        return <AlertTriangle size={22} color="#B23A2E" strokeWidth={1.5} />;
+        return <AlertTriangle size={22} color={isDark ? "#C1503A" : "#A8462F"} strokeWidth={1.5} />;
       case "success":
-        return <CheckCircle2 size={22} color="#A67C3D" strokeWidth={1.5} />;
+        return <CheckCircle2 size={22} color={isDark ? "#C99A4E" : "#A67C3D"} strokeWidth={1.5} />;
       case "info":
       default:
         return <Info size={22} color={iconColor} strokeWidth={1.5} />;

@@ -11,7 +11,7 @@ export const PermissionsScreen: React.FC = () => {
   const { permissions, refreshPermissions, setCurrentScreen, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#E6E8EC" : "#1A2030";
+  const iconColor = isDark ? "#EDE6D8" : "#262220";
 
   const topPadding =
     Platform.OS === "android"
@@ -144,7 +144,7 @@ export const PermissionsScreen: React.FC = () => {
           <View className="w-full flex-col gap-2.5 mb-5">
             {permissionItems.map((item) => {
               const IconComponent = item.icon;
-              const brassColor = isDark ? "#A67C3D" : "#8A642B";
+              const brassColor = isDark ? "#C99A4E" : "#A67C3D";
               return (
                 <View
                   key={item.id}
@@ -177,7 +177,7 @@ export const PermissionsScreen: React.FC = () => {
                     {item.isGranted ? (
                       <View className="bg-brass/10 border border-brass/50 dark:border-brass/50 px-2.5 py-1 rounded-none flex-row items-center justify-center gap-1.5 min-w-[76px]">
                         <CheckCircle2 size={11} color={brassColor} strokeWidth={1.25} />
-                        <Text className="text-[10px] font-mono-bold text-brass dark:text-brass uppercase tracking-[0.1em]">
+                        <Text className="text-[10px] font-mono-bold text-brass dark:text-brass-dark uppercase tracking-[0.1em]">
                           GRANTED
                         </Text>
                       </View>
