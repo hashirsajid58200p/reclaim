@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useColorScheme as useRNColorScheme, Appearance, AppState, NativeEventEmitter, Platform } from "react-native";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
 import { TrackedApp, Settings, WeeklyStats, DowntimeConfig } from "../types";
@@ -66,6 +66,8 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { setColorScheme } = useNativeWindColorScheme();
+  const setColorSchemeRef = useRef(setColorScheme);
+  setColorSchemeRef.current = setColorScheme;
   const rnColorScheme = useRNColorScheme();
 
   // ── State declarations ───────────────────────────────────────────────────────
@@ -136,8 +138,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     const targetScheme = settings.themeMode === "system" ? sysScheme : settings.themeMode;
-    setColorScheme(targetScheme);
-  }, [settings.themeMode, sysScheme, setColorScheme]);
+    setColorSchemeRef.current(targetScheme);
+  }, [settings.themeMode, sysScheme]);
 
   // ── Synchronized permissions check ──────────────────────────────────────────
   const refreshPermissions = useCallback(async (): Promise<boolean> => {
@@ -241,28 +243,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [refreshPermissions, refreshUsageStats]);
 
   useEffect(() => {
+    let isMounted = true;
+
     const init = async () => {
-      // 1. Immediately hydrate persisted settings to lock in themeMode before rendering
-      const loadedSettings = await StorageService.getSettings();
-      setSettings(loadedSettings);
-      const initialScheme = loadedSettings.themeMode === "system" ? sysScheme : loadedSettings.themeMode;
-      setColorScheme(initialScheme);
+      try {
+        // 1. Immediately hydrate persisted settings to lock in themeMode before rendering
+        const loadedSettings = await StorageService.getSettings();
+        if (!isMounted) return;
+        setSettings(loadedSettings);
+        const initialScheme = loadedSettings.themeMode === "system" ? sysScheme : loadedSettings.themeMode;
+        setColorSchemeRef.current(initialScheme);
 
-      // 2. Check onboarding and system permissions to resolve initial route
-      const onboardingCompleted = await StorageService.isOnboardingCompleted();
-      const allPerms = await refreshPermissions();
+        // 2. Check onboarding and system permissions to resolve initial route
+        const onboardingCompleted = await StorageService.isOnboardingCompleted();
+        const allPerms = await refreshPermissions();
+        if (!isMounted) return;
 
-      if (!onboardingCompleted) {
-        setCurrentScreen("onboarding");
-      } else if (!allPerms) {
-        setCurrentScreen("permissions");
-      } else {
-        setCurrentScreen("home");
+        if (!onboardingCompleted) {
+          setCurrentScreen("onboarding");
+        } else if (!allPerms) {
+          setCurrentScreen("permissions");
+        } else {
+          setCurrentScreen("home");
+        }
+
+        // 3. Load remaining application state and usage stats
+        await refreshData();
+      } catch (err) {
+        console.error("Error during AppContext initialization:", err);
+      } finally {
+        if (isMounted) {
+          setIsInitialized(true);
+        }
       }
-
-      // 3. Load remaining application state and usage stats
-      await refreshData();
-      setIsInitialized(true);
     };
 
     init();
@@ -282,14 +295,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, 10000);
 
     return () => {
+      isMounted = false;
       appStateSub.remove();
       clearInterval(pollInterval);
     };
-  }, [refreshPermissions, refreshData, sysScheme, setColorScheme]);
+  }, []); // Run strictly once on mount
 
   // Periodically fetch real device usage stats from Native Android
   useEffect(() => {
     const fetchUsage = async () => {
+      if (AppState.currentState !== "active") return;
       await refreshUsageStats();
 
       if (trackedApps.length === 0) return;
@@ -344,7 +359,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newSettings = { ...settings, themeMode: mode };
     setSettings(newSettings);
     await StorageService.saveSettings(newSettings);
-    setColorScheme(mode);
+    setColorSchemeRef.current(mode);
   };
 
   const updateAutoCleanSetting = async (enabled: boolean) => {

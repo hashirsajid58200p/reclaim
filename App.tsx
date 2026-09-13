@@ -56,6 +56,14 @@ const MainContent: React.FC = () => {
     }
   }, [isInitialized]);
 
+  // Fallback safety timeout to guarantee splash dismissal
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      SplashScreen.hideAsync().catch(() => {});
+    }, 2500);
+    return () => clearTimeout(timer);
+  }, []);
+
   const renderScreen = () => {
     switch (currentScreen) {
       case "onboarding":

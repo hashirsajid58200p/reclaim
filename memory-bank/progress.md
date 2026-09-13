@@ -17,6 +17,7 @@
   - [x] **ISSUE-14 (Redundant IPC Permissions Polling Overhead)**: Throttled background polling in `AppContext.tsx` (10s) and `PermissionsScreen.tsx` (3s), gated to `AppState === "active"`.
   - [x] **ISSUE-15 (App Branding Strings Unification)**: Preserved and standardized Time Cell branding across all interfaces.
   - [x] **Android 14 Accessibility Detection**: Added `AccessibilityManager.getEnabledAccessibilityServiceList` check in `BlackoutModule.kt` for 100% reliable detection on Android 14.
+  - [x] **UI Responsiveness & Infinite Re-render Loop Fix**: Fixed NativeWind `setColorScheme` instability triggering continuous re-renders and freezing the JavaScript thread; moved `setColorScheme` into `useRef`, isolated `init()` to mount-only with `try/finally`, and added splash timeout fallback. Verified touch responsiveness across all screens on live device.
   - [x] **Hardware Verification**: Clean TypeScript check (0 errors), clean Gradle assembleDebug, deployed to Infinix X6833B (`10275333B5001336`), and verified across all screens with live screenshots.
 
 - [x] **UI Polish & Screen Refinements (100% Implemented & Verified on Hardware)**:

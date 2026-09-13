@@ -15,7 +15,8 @@
 - **ISSUE-12 (Date Offset Carousel Label Truncation)**: Enhanced label container padding (`px-1`), `numberOfLines={1}`, and responsive typography classes `text-[11px] sm:text-xs`.
 - **ISSUE-14 (Redundant IPC Permissions Polling Overhead)**: Throttled background polling in `AppContext.tsx` (10s) and `PermissionsScreen.tsx` (3s), gated strictly to `AppState.currentState === "active"`.
 - **Native Accessibility Service Verification on Android 14**: Enhanced `hasAccessibilityPermission` in `BlackoutModule.kt` to query `AccessibilityManager.getEnabledAccessibilityServiceList` for 100% reliable detection on Android 14.
-- **Hardware Verification**: Clean TypeScript check (0 errors), clean Gradle build (`assembleDebug`), APK installed and verified via live screen capture on physical `Infinix X6833B` (Android 14). All 4 tabs and permission flows tested.
+- **UI Responsiveness & Infinite Re-render Loop Fix**: Resolved an issue where NativeWind's non-memoized `setColorScheme` function in the `init` dependency array caused an infinite re-render loop (20-30 renders/sec), freezing the JavaScript thread and touch dispatch. Stored `setColorScheme` in `useRef`, isolated `init()` to run strictly once on mount (`[]`) with `try ... finally { setIsInitialized(true); }`, and added a fallback splash dismissal timer. Verified live on physical Infinix NOTE 30: HOME, STATS, SETTINGS, and ADD APP are completely responsive to touch and fast.
+- **Hardware Verification**: Clean TypeScript check (0 errors), clean Gradle build (`assembleDebug`), APK installed and verified via live screen capture on physical `Infinix X6833B` (Android 14). All 4 tabs, FAB, and permission flows tested and interactive.
 
 ## Previous Milestone: UI Polish & Layout Refinements (100% Complete & Hardware-Verified)
 - **HomeScreen**:
