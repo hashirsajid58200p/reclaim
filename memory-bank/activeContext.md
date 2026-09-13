@@ -1,14 +1,26 @@
 # Active Context
 
-## Current Status: New Official Branding Integration (`new_logos/` → `assets/` & `android/res/`) (100% Complete & Hardware-Verified)
-- **Mode**: Complete migration from legacy logo files to new official branding assets provided in `new_logos/`. Removed previous `logos/` assets and regenerated all density variants for Android resources and React Native assets.
-- **Source Assets (`new_logos/`)**:
-  - `master_logo (1024 x 1024 px).png`: Master identity deployed to `assets/master-logo.png` and `android/.../drawable/time_cell_master_logo.png`.
-  - `google_playstore (512 x 512 px).png`: Google Play Store listing asset deployed to `assets/playstore-icon.png`.
-  - `Favicon 512×512.png`: In-app brand mark deployed to `assets/favicon.png` and `assets/icon.png` (displayed in Settings Frame [11] // ABOUT and Onboarding).
-  - `Adaptive Icon Foreground (432 x 432 px).png` & `Adaptive Icon Background (432 x 432 px).png`: Deployed to `assets/adaptive-icon.png`, plus multi-density `ic_launcher_foreground.webp`, `ic_launcher_background.webp`, legacy square `ic_launcher.webp`, and circular `ic_launcher_round.webp` across `mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, `xxxhdpi`.
-  - `Notification.svg`: Extracted clean monochrome white `#FFFFFF` silhouette into density-specific `ic_notification.png` drawables.
-  - Splash screen mark: Centered on transparent canvas across all densities (`splashscreen_logo.png` and `assets/splash-icon.png`).
+## Current Status: UI Polish & Layout Refinements (100% Complete & Hardware-Verified)
+- **HomeScreen**:
+  - Removed "Days Unbroken // Discipline Ledger" card.
+  - Usage Card: removed redundant `FRAME [01] // TODAY_USAGE` header badge and divider line; kept `TODAY'S USAGE OVERVIEW` without duplicate daily screen time label.
+  - Allowance Adjustment: Centered modal via `<RNModal transparent>` with translucent dark backdrop; streamlined to 4 presets (`15M`, `30M`, `1H`, `2H`); matched equalized `w-10 h-10` square steppers.
+- **AddAppScreen**:
+  - Default daily allowance set to 30 minutes (`0h 30m`).
+  - Selecting an app resets picker state to `0h 30m`.
+  - Streamlined presets to 4 (`15M`, `30M`, `1H`, `2H`).
+  - Stepper boxes for hours/minutes numerals equalized to `w-10 h-10` matching `-` and `+` action buttons.
+- **StatsScreen**:
+  - Removed bottom "EXPORT 7-DAY DISCIPLINE LEDGER" button.
+  - Top `EXPORT` button restyled to solid inverted button (`bg-ink dark:bg-bone text-paper dark:text-espresso`).
+  - Removed `FRAME [01] // 7_DAY_ACTIVITY` badge.
+  - Vertically centered `7-Day Activity` header row and increased bar hour font size to `text-[11px] sm:text-xs font-mono-bold` (removed `adjustsFontSizeToFit` for clear readability).
+- **SettingsScreen**:
+  - Removed `FRAME [XX] //` prefix across all 11 section headers.
+  - Equalized visual area of all 7 `OFF` / `ON` toggle buttons using identical fixed-width containers (`w-9 py-1 items-center justify-center`).
+- **Hardware Verification**:
+  - Built via Gradle (`assembleDebug`), deployed to physical `Infinix X6833B` (Android 14).
+  - Verified visual perfection via screenshots across all screens.
 - **Core Architecture & Identity Preservation**:
   - Application ID / package name (`com.blackout.app`) intentionally preserved to retain Android OS identity, permissions, and app update continuity without wiping user data or streaks.
   - Native SharedPreferences databases (`BlackoutPrefs`, `BlackoutSecurePrefs`, `BlackoutPrivatePrefs`) intentionally preserved to prevent data loss.

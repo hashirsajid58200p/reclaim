@@ -34,8 +34,8 @@ export const AddAppScreen: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [selectedApp, setSelectedApp] = useState<InstalledAppInfo | null>(null);
-  const [hours, setHours] = useState(1);
-  const [minutes, setMinutes] = useState(0);
+  const [hours, setHours] = useState(0);
+  const [minutes, setMinutes] = useState(30);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [dialogConfig, setDialogConfig] = useState<DialogConfig>({
     visible: false,
@@ -251,6 +251,8 @@ export const AddAppScreen: React.FC = () => {
                     onPress={() => {
                       HapticsService.tick();
                       setSelectedApp(app);
+                      setHours(0);
+                      setMinutes(30);
                     }}
                     className={`p-3.5 border rounded-none flex-col gap-1 ${
                       isAlreadyTracked
@@ -334,14 +336,12 @@ export const AddAppScreen: React.FC = () => {
                         <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
                           QUICK PRESETS
                         </Text>
-                        <View className="flex-row flex-wrap gap-1.5 justify-between">
+                        <View className="flex-row gap-2 justify-between">
                           {[
                             { label: "15M", h: 0, m: 15 },
                             { label: "30M", h: 0, m: 30 },
-                            { label: "45M", h: 0, m: 45 },
                             { label: "1H", h: 1, m: 0 },
                             { label: "2H", h: 2, m: 0 },
-                            { label: "3H", h: 3, m: 0 },
                           ].map((preset) => {
                             const isCurrent = hours === preset.h && minutes === preset.m;
                             return (
@@ -353,7 +353,7 @@ export const AddAppScreen: React.FC = () => {
                                   setHours(preset.h);
                                   setMinutes(preset.m);
                                 }}
-                                className={`w-[31%] py-2 border rounded-none items-center justify-center ${
+                                className={`flex-1 py-2 border rounded-none items-center justify-center ${
                                   isCurrent
                                     ? "border-ink dark:border-bone bg-ink dark:bg-bone"
                                     : "border-hairline dark:border-hairline-dark bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
@@ -381,7 +381,7 @@ export const AddAppScreen: React.FC = () => {
                           <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-2 tracking-[0.12em]">
                             HOURS
                           </Text>
-                          <View className="flex-row items-center justify-center gap-2 sm:gap-3 w-full">
+                          <View className="flex-row items-center justify-center gap-1.5 w-full">
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
@@ -392,9 +392,11 @@ export const AddAppScreen: React.FC = () => {
                             >
                               <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
                             </TouchableOpacity>
-                            <Text className="font-mono text-[28px] text-ink dark:text-bone min-w-[48px] text-center border-b border-hairline dark:border-hairline-dark">
-                              {hours}
-                            </Text>
+                            <View className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface">
+                              <Text className="font-mono-bold text-lg text-ink dark:text-bone text-center">
+                                {hours}
+                              </Text>
+                            </View>
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
@@ -408,14 +410,14 @@ export const AddAppScreen: React.FC = () => {
                           </View>
                         </View>
 
-                        <Text className="font-mono text-[28px] text-ink dark:text-bone self-center shrink-0">:</Text>
+                        <Text className="font-mono text-lg text-ink dark:text-bone self-center shrink-0">:</Text>
 
                         {/* Minutes Picker Column */}
                         <View className="flex-col items-center flex-1 min-w-0">
                           <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-2 tracking-[0.12em]">
                             MINUTES
                           </Text>
-                          <View className="flex-row items-center justify-center gap-2 sm:gap-3 w-full">
+                          <View className="flex-row items-center justify-center gap-1.5 w-full">
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
@@ -426,9 +428,11 @@ export const AddAppScreen: React.FC = () => {
                             >
                               <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
                             </TouchableOpacity>
-                            <Text className="font-mono text-[28px] text-ink dark:text-bone min-w-[48px] text-center border-b border-hairline dark:border-hairline-dark">
-                              {String(minutes).padStart(2, "0")}
-                            </Text>
+                            <View className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface">
+                              <Text className="font-mono-bold text-lg text-ink dark:text-bone text-center">
+                                {String(minutes).padStart(2, "0")}
+                              </Text>
+                            </View>
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {

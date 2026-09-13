@@ -153,12 +153,12 @@ export const StatsScreen: React.FC = () => {
             Screen Time
           </Text>
           <TouchableOpacity
-            activeOpacity={0.7}
+            activeOpacity={0.8}
             onPress={handleExport}
-            className="flex-row items-center gap-1.5 border border-hairline dark:border-hairline-dark px-2 sm:px-2.5 py-1.5 bg-paper-surface dark:bg-espresso-surface active:bg-ink/5 dark:active:bg-bone/5 rounded-none shrink-0"
+            className="flex-row items-center gap-1.5 border border-ink dark:border-bone px-2.5 sm:px-3 py-1.5 bg-ink dark:bg-bone active:opacity-90 rounded-none shrink-0"
           >
-            <Share2 size={13} color={iconColor} strokeWidth={1.25} />
-            <Text className="font-mono-bold text-[9px] sm:text-[10px] uppercase text-ink dark:text-bone tracking-[0.08em] sm:tracking-[0.1em]">
+            <Share2 size={13} color={isDark ? "#121110" : "#F6F4EF"} strokeWidth={1.5} />
+            <Text className="font-mono-bold text-[9px] sm:text-[10px] uppercase text-paper dark:text-espresso tracking-[0.08em] sm:tracking-[0.1em]">
               EXPORT
             </Text>
           </TouchableOpacity>
@@ -236,8 +236,8 @@ export const StatsScreen: React.FC = () => {
         </Card>
 
         {/* 7-Day Flat Hairline Bar Chart */}
-        <Card frameHeader="FRAME [01] // 7_DAY_ACTIVITY" className="pt-4 pb-3 px-4 mb-5 rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface flex-col">
-          <View className="flex-row items-center justify-between pb-3 mb-3 px-0.5 border-b border-hairline dark:border-hairline-dark">
+        <Card className="pt-3 pb-3 px-4 mb-5 rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface flex-col">
+          <View className="flex-row items-center justify-between py-2 mb-3 px-0.5 border-b border-hairline dark:border-hairline-dark">
             <View className="flex-row items-center gap-2 flex-1 pr-2">
               <BarChart2 size={16} strokeWidth={1.25} color={iconColor} />
               <Text numberOfLines={1} className="font-body-bold text-xs text-ink dark:text-bone uppercase tracking-[0.12em]">
@@ -285,8 +285,7 @@ export const StatsScreen: React.FC = () => {
                   {/* Usage duration above each bar */}
                   <Text
                     numberOfLines={1}
-                    adjustsFontSizeToFit
-                    className={`font-mono text-[10px] h-4 leading-4 ${isSelected ? "font-mono-bold text-ink dark:text-bone" : "text-ink-muted dark:text-bone-muted"}`}
+                    className={`font-mono-bold text-[11px] sm:text-xs text-center ${isSelected ? "text-ink dark:text-bone" : "text-ink/80 dark:text-bone/80"}`}
                   >
                     {formatHours(item.totalUsageMs)}
                   </Text>
@@ -372,18 +371,6 @@ export const StatsScreen: React.FC = () => {
             })
           )}
         </View>
-
-        {/* Export 7-Day Discipline Ledger Banner */}
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={handleExport}
-          className="mt-6 border border-ink dark:border-bone bg-ink dark:bg-bone py-3 sm:py-3.5 px-3 sm:px-4 rounded-none flex-row items-center justify-center gap-2"
-        >
-          <Share2 size={14} color={isDark ? "#121110" : "#F6F4EF"} strokeWidth={1.5} />
-          <Text numberOfLines={1} className="font-body-bold text-[11px] sm:text-xs uppercase tracking-[0.06em] sm:tracking-[0.1em] text-paper dark:text-espresso">
-            EXPORT 7-DAY DISCIPLINE LEDGER
-          </Text>
-        </TouchableOpacity>
       </ScrollView>
 
       <BottomNavBar />

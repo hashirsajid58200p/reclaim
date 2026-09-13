@@ -254,7 +254,7 @@ export const SettingsScreen: React.FC = () => {
         {/* Section 1: Appearance / Theme */}
         <View className="flex-col gap-2.5 mb-6">
           <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
-            FRAME [01] // THEME_MODE
+            THEME MODE
           </Text>
 
           <View className="flex-row border border-hairline dark:border-hairline-dark rounded-none overflow-hidden">
@@ -297,7 +297,7 @@ export const SettingsScreen: React.FC = () => {
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
             <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
-              FRAME [02] // NOTIFICATIONS
+              NOTIFICATIONS
             </Text>
             <Bell size={14} strokeWidth={1.25} color={iconColor} />
           </View>
@@ -343,13 +343,13 @@ export const SettingsScreen: React.FC = () => {
                 }}
                 className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
               >
-                <View className={`px-2.5 py-1 ${!isWarningNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${!isWarningNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${!isWarningNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     OFF
                   </Text>
                 </View>
                 <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`px-2.5 py-1 ${isWarningNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${isWarningNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${isWarningNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     ON
                   </Text>
@@ -378,13 +378,13 @@ export const SettingsScreen: React.FC = () => {
                 }}
                 className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
               >
-                <View className={`px-2.5 py-1 ${!isLockoutNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${!isLockoutNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${!isLockoutNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     OFF
                   </Text>
                 </View>
                 <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`px-2.5 py-1 ${isLockoutNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${isLockoutNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${isLockoutNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     ON
                   </Text>
@@ -413,13 +413,13 @@ export const SettingsScreen: React.FC = () => {
                 }}
                 className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
               >
-                <View className={`px-2.5 py-1 ${!isMidnightNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${!isMidnightNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${!isMidnightNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     OFF
                   </Text>
                 </View>
                 <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`px-2.5 py-1 ${isMidnightNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${isMidnightNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${isMidnightNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     ON
                   </Text>
@@ -448,13 +448,13 @@ export const SettingsScreen: React.FC = () => {
                 }}
                 className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
               >
-                <View className={`px-2.5 py-1 ${!isStatusBarNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${!isStatusBarNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${!isStatusBarNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     OFF
                   </Text>
                 </View>
                 <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`px-2.5 py-1 ${isStatusBarNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${isStatusBarNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${isStatusBarNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     ON
                   </Text>
@@ -467,7 +467,7 @@ export const SettingsScreen: React.FC = () => {
         {/* Section: Background Reliability */}
         <View className="flex-col gap-2.5 mb-6">
           <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
-            FRAME [03] // BACKGROUND_RELIABILITY
+            BACKGROUND RELIABILITY
           </Text>
           <View className="border border-hairline dark:border-hairline-dark p-3.5 sm:p-4 bg-paper-surface dark:bg-espresso-surface flex-col rounded-none">
             <View className="flex-row items-center justify-between gap-2.5">
@@ -517,7 +517,7 @@ export const SettingsScreen: React.FC = () => {
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
             <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
-              FRAME [04] // NIGHT_WATCH
+              NIGHT WATCH
             </Text>
             <MoonStar size={14} strokeWidth={1.25} color={iconColor} />
           </View>
@@ -542,13 +542,13 @@ export const SettingsScreen: React.FC = () => {
                 }}
                 className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
               >
-                <View className={`px-2.5 py-1 ${!downtime.enabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${!downtime.enabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${!downtime.enabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     OFF
                   </Text>
                 </View>
                 <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`px-2.5 py-1 ${downtime.enabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${downtime.enabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${downtime.enabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     ON
                   </Text>
@@ -678,7 +678,7 @@ export const SettingsScreen: React.FC = () => {
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
             <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
-              FRAME [05] // HAPTICS
+              HAPTICS
             </Text>
             <Vibrate size={14} strokeWidth={1.25} color={iconColor} />
           </View>
@@ -703,13 +703,13 @@ export const SettingsScreen: React.FC = () => {
                 }}
                 className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
               >
-                <View className={`px-2.5 py-1 ${!isHapticEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${!isHapticEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${!isHapticEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     OFF
                   </Text>
                 </View>
                 <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`px-2.5 py-1 ${isHapticEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${isHapticEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${isHapticEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     ON
                   </Text>
@@ -723,7 +723,7 @@ export const SettingsScreen: React.FC = () => {
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
             <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
-              FRAME [06] // SYSTEM_DIAGNOSTICS
+              SYSTEM DIAGNOSTICS
             </Text>
             <TouchableOpacity
               activeOpacity={0.7}
@@ -840,7 +840,7 @@ export const SettingsScreen: React.FC = () => {
         {/* Section: Device Admin Uninstall Protection */}
         <View className="flex-col gap-2.5 mb-6">
           <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
-            FRAME [07] // SECURITY
+            SECURITY
           </Text>
 
           <View className="border border-hairline dark:border-hairline-dark p-4 bg-paper-surface dark:bg-espresso-surface flex-col rounded-none">
@@ -885,7 +885,7 @@ export const SettingsScreen: React.FC = () => {
         {/* Section: Auto-Clean Maintenance */}
         <View className="flex-col gap-2.5 mb-6">
           <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
-            FRAME [08] // MAINTENANCE
+            MAINTENANCE
           </Text>
 
           <View className="border border-hairline dark:border-hairline-dark p-3.5 sm:p-4 bg-paper-surface dark:bg-espresso-surface flex-col rounded-none">
@@ -910,13 +910,13 @@ export const SettingsScreen: React.FC = () => {
                 }}
                 className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
               >
-                <View className={`px-2.5 py-1 ${!isAutoCleanEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${!isAutoCleanEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${!isAutoCleanEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     OFF
                   </Text>
                 </View>
                 <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`px-2.5 py-1 ${isAutoCleanEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
+                <View className={`w-9 py-1 items-center justify-center ${isAutoCleanEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
                   <Text className={`font-mono-bold text-[10px] uppercase ${isAutoCleanEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
                     ON
                   </Text>
@@ -930,7 +930,7 @@ export const SettingsScreen: React.FC = () => {
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
             <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
-              FRAME [09] // ACTIVE_LOCKS
+              ACTIVE LOCKS
             </Text>
             <Text className="font-mono text-xs text-ink-muted dark:text-bone-muted">
               {trackedApps.length} APPS
@@ -983,7 +983,7 @@ export const SettingsScreen: React.FC = () => {
         {/* Section 4: Permissions Status */}
         <View className="flex-col gap-2.5 mb-6">
           <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
-            FRAME [10] // PERMISSIONS
+            PERMISSIONS
           </Text>
 
           <TouchableOpacity
@@ -1016,7 +1016,7 @@ export const SettingsScreen: React.FC = () => {
         {/* Section 5: About Time Cell */}
         <View className="flex-col gap-2.5 mb-6">
           <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
-            FRAME [11] // ABOUT
+            ABOUT
           </Text>
 
           <Card className="flex-col p-4 rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface">

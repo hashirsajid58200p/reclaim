@@ -1,5 +1,12 @@
 # Progress Tracker
 
+- [x] **UI Polish & Screen Refinements (100% Implemented & Verified on Hardware)**:
+  - [x] **HomeScreen**: Removed Days Unbroken card; removed `FRAME [01] // TODAY_USAGE` header badge and divider line; kept `TODAY'S USAGE OVERVIEW` without duplicate daily screen time text; centered allowance adjustment modal in screen with translucent backdrop, streamlined presets to `15M`, `30M`, `1H`, `2H`, and matched stepper box styling.
+  - [x] **AddAppScreen**: Default daily allowance set to 30 minutes (`0h 30m`); app selection resets timer to 30m; standardized presets to `15M`, `30M`, `1H`, `2H`; equalized hours/minutes number boxes with `-` and `+` buttons to `w-10 h-10` squares.
+  - [x] **StatsScreen**: Removed bottom export button; restyled top export button to solid inverted style; removed `FRAME [01] // 7_DAY_ACTIVITY` badge; centered 7-Day Activity header row; boosted bar usage hours readability (`text-[11px] sm:text-xs font-mono-bold`).
+  - [x] **SettingsScreen**: Removed `FRAME [XX] //` prefix across all 11 section headers (`THEME MODE`, `NOTIFICATIONS`, `BACKGROUND RELIABILITY`, `NIGHT WATCH`, `HAPTICS`, `SYSTEM DIAGNOSTICS`, `SECURITY`, `MAINTENANCE`, `ACTIVE LOCKS`, `PERMISSIONS`, `ABOUT`); equalized `OFF` and `ON` segment widths across all 7 toggle switches to identical `w-9 py-1` containers.
+  - [x] **Hardware Verification**: Clean TypeScript check (`0 errors`), clean Gradle assembleDebug, APK installed on physical Infinix X6833B device (`10275333B5001336`), and verified with full screenshots on all 4 screens.
+
 - [x] **Official Branding Update (`new_logos/` → `android/res/` & `assets/`) (100% Implemented & Verified on Hardware)**:
   - [x] **Source Assets Migration**: Replaced legacy `logos/` assets with official `new_logos/` files.
   - [x] **Master Identity & Store Assets**: Synced `master_logo (1024 x 1024 px).png` to `assets/master-logo.png` and `drawable/time_cell_master_logo.png`; synced `google_playstore (512 x 512 px).png` to `assets/playstore-icon.png`; synced `Favicon 512×512.png` to `assets/favicon.png` and `assets/icon.png`.

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Image } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Image, Modal as RNModal } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
@@ -12,7 +12,6 @@ import { Plus, ShieldAlert, Lock, Trash2, Sliders } from "lucide-react-native";
 import { TrackedApp } from "../types";
 import { StorageService } from "../services/storage";
 import { HapticsService } from "../services/haptics";
-import { calculateFocusStreak } from "../utils/streak";
 
 const formatMs = (ms: number): string => {
   const minutes = Math.floor(ms / (1000 * 60));
@@ -104,10 +103,8 @@ export const HomeScreen: React.FC = () => {
   } = useApp();
   const [selectedAppPackage, setSelectedAppPackage] = useState<string | null>(null);
   const [editingApp, setEditingApp] = useState<TrackedApp | null>(null);
-  const [editHours, setEditHours] = useState(1);
-  const [editMinutes, setEditMinutes] = useState(0);
-
-  const focusStreak = calculateFocusStreak(weeklyUsageStats, trackedApps);
+  const [editHours, setEditHours] = useState(0);
+  const [editMinutes, setEditMinutes] = useState(30);
 
   const [dialogConfig, setDialogConfig] = useState<DialogConfig>({
     visible: false,
@@ -397,28 +394,6 @@ export const HomeScreen: React.FC = () => {
           </Text>
         </View>
 
-        {/* Monolith Focus Streak Indicator */}
-        <View className="mb-6 border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface p-3 sm:p-3.5 flex-row items-center justify-between gap-2.5 rounded-none">
-          <View className="flex-row items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
-            <View className="w-7 h-7 sm:w-8 sm:h-8 bg-brass/10 border border-brass/50 items-center justify-center rounded-none shrink-0">
-              <Text className="text-brass dark:text-brass text-xs sm:text-sm font-mono-bold">★</Text>
-            </View>
-            <View className="flex-1 min-w-0">
-              <Text numberOfLines={1} className="font-mono-bold text-[11px] sm:text-xs text-ink dark:text-bone uppercase tracking-[0.08em] sm:tracking-[0.12em]">
-                {focusStreak} DAY{focusStreak === 1 ? "" : "S"} UNBROKEN
-              </Text>
-              <Text numberOfLines={1} className="font-mono text-[9px] sm:text-[10px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.06em] sm:tracking-[0.08em] mt-0.5">
-                DISCIPLINE LEDGER // FOCUS STREAK
-              </Text>
-            </View>
-          </View>
-          <View className="border border-brass/50 bg-brass/10 px-2 py-0.5 rounded-none shrink-0">
-            <Text className="text-[9px] sm:text-[10px] font-mono-bold text-brass uppercase tracking-[0.08em] sm:tracking-[0.1em]">
-              {focusStreak > 0 ? "DISCIPLINED" : "INITIATING"}
-            </Text>
-          </View>
-        </View>
-
         {/* Permission Notice if missing (guarded by isInitialized to avoid cold-launch false error flash) */}
         {isInitialized && (!permissions.usageStats || !permissions.overlay || !permissions.accessibility || !permissions.deviceAdmin) && (
           <TouchableOpacity
@@ -439,13 +414,10 @@ export const HomeScreen: React.FC = () => {
         )}
 
         {/* Multi-Segment Donut Chart */}
-        <Card frameHeader="FRAME [01] // TODAY_USAGE" className="p-5 mb-6 items-center justify-center flex-col">
-          <View className="w-full flex-row justify-between items-center mb-4 px-1">
-            <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] flex-1 pr-2">
+        <Card className="p-5 mb-6 items-center justify-center flex-col">
+          <View className="w-full flex-row items-center mb-4 px-1">
+            <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
               Today's Usage Overview
-            </Text>
-            <Text className="font-mono-bold text-xs text-ink dark:text-bone shrink-0">
-              {isInitialized ? formatMs(totalUsedTodayMs) : "—"}
             </Text>
           </View>
 
@@ -691,172 +663,181 @@ export const HomeScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      {/* Edit Allowance Modal */}
-      {editingApp && (
-        <View className="absolute inset-0 bg-black/60 items-center justify-center p-4 sm:p-5 z-50">
-          <View className="w-full max-w-sm border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso p-4 sm:p-5 flex-col gap-4 rounded-none">
-            <View className="flex-row justify-between items-start">
-              <View className="flex-1 pr-2">
-                <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-                  ADJUST DAILY ALLOWANCE
-                </Text>
-                <Text numberOfLines={1} className="font-display text-lg sm:text-xl text-ink dark:text-bone mt-0.5">
-                  {editingApp.appName}
-                </Text>
+      {/* Edit Allowance Modal - Centered React Native Modal */}
+      <RNModal
+        visible={Boolean(editingApp)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEditingApp(null)}
+      >
+        <View className="flex-1 bg-black/75 justify-center items-center px-margin-page">
+          {editingApp && (
+            <View className="w-full max-w-[360px] border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface p-5 flex-col gap-4 rounded-none">
+              <View className="flex-row justify-between items-start">
+                <View className="flex-1 pr-2">
+                  <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
+                    ADJUST DAILY ALLOWANCE
+                  </Text>
+                  <Text numberOfLines={1} className="font-display text-lg sm:text-xl text-ink dark:text-bone mt-0.5">
+                    {editingApp.appName}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    HapticsService.tick();
+                    setEditingApp(null);
+                  }}
+                  className="w-7 h-7 border border-hairline dark:border-hairline-dark items-center justify-center shrink-0"
+                >
+                  <Text className="font-mono text-xs text-ink dark:text-bone">✕</Text>
+                </TouchableOpacity>
               </View>
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => {
-                  HapticsService.tick();
-                  setEditingApp(null);
-                }}
-                className="w-7 h-7 border border-hairline dark:border-hairline-dark items-center justify-center shrink-0"
-              >
-                <Text className="font-mono text-xs text-ink dark:text-bone">✕</Text>
-              </TouchableOpacity>
-            </View>
 
-            {/* Quick Presets: Responsive 3-column grid */}
-            <View className="flex-col gap-1.5">
-              <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-                QUICK PRESETS
-              </Text>
-              <View className="flex-row flex-wrap gap-1.5 justify-between">
-                {[
-                  { label: "15M", h: 0, m: 15 },
-                  { label: "30M", h: 0, m: 30 },
-                  { label: "45M", h: 0, m: 45 },
-                  { label: "1H", h: 1, m: 0 },
-                  { label: "2H", h: 2, m: 0 },
-                  { label: "3H", h: 3, m: 0 },
-                ].map((preset) => {
-                  const isCurrent = editHours === preset.h && editMinutes === preset.m;
-                  return (
+              {/* Quick Presets: 4 Options in a single equal row */}
+              <View className="flex-col gap-1.5">
+                <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
+                  QUICK PRESETS
+                </Text>
+                <View className="flex-row gap-2 justify-between">
+                  {[
+                    { label: "15M", h: 0, m: 15 },
+                    { label: "30M", h: 0, m: 30 },
+                    { label: "1H", h: 1, m: 0 },
+                    { label: "2H", h: 2, m: 0 },
+                  ].map((preset) => {
+                    const isCurrent = editHours === preset.h && editMinutes === preset.m;
+                    return (
+                      <TouchableOpacity
+                        key={preset.label}
+                        activeOpacity={0.7}
+                        onPress={() => {
+                          HapticsService.tick();
+                          setEditHours(preset.h);
+                          setEditMinutes(preset.m);
+                        }}
+                        className={`flex-1 py-2 border rounded-none items-center justify-center ${
+                          isCurrent
+                            ? "border-ink dark:border-bone bg-ink dark:bg-bone"
+                            : "border-hairline dark:border-hairline-dark bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                        }`}
+                      >
+                        <Text
+                          className={`font-mono text-xs uppercase ${
+                            isCurrent
+                              ? "text-paper dark:text-espresso font-mono-bold"
+                              : "text-ink dark:text-bone"
+                          }`}
+                        >
+                          {preset.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* Steppers: Equalized - / Number / + boxes */}
+              <View className="flex-row items-center justify-center gap-3 sm:gap-4 py-3 px-2 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso">
+                {/* Hours */}
+                <View className="flex-col items-center flex-1 min-w-0">
+                  <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-2 tracking-[0.12em]">
+                    HOURS
+                  </Text>
+                  <View className="flex-row items-center justify-center gap-1.5 w-full">
                     <TouchableOpacity
-                      key={preset.label}
                       activeOpacity={0.7}
                       onPress={() => {
                         HapticsService.tick();
-                        setEditHours(preset.h);
-                        setEditMinutes(preset.m);
+                        setEditHours(Math.max(0, editHours - 1));
                       }}
-                      className={`w-[31%] py-2 border rounded-none items-center justify-center ${
-                        isCurrent
-                          ? "border-ink dark:border-bone bg-ink dark:bg-bone"
-                          : "border-hairline dark:border-hairline-dark bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
-                      }`}
+                      className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                     >
-                      <Text
-                        className={`font-mono text-xs uppercase ${
-                          isCurrent
-                            ? "text-paper dark:text-espresso font-mono-bold"
-                            : "text-ink dark:text-bone"
-                        }`}
-                      >
-                        {preset.label}
-                      </Text>
+                      <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
                     </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
+                    <View className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface">
+                      <Text className="font-mono-bold text-lg text-ink dark:text-bone text-center">
+                        {editHours}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        HapticsService.tick();
+                        setEditHours(Math.min(12, editHours + 1));
+                      }}
+                      className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                    >
+                      <Text className="font-mono text-lg text-ink dark:text-bone">+</Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
 
-            {/* Steppers */}
-            <View className="flex-row items-center justify-center gap-2 sm:gap-3 py-2 px-2 border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface">
-              {/* Hours */}
-              <View className="flex-col items-center flex-1 min-w-0">
-                <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-1.5 tracking-[0.12em]">
-                  HOURS
-                </Text>
-                <View className="flex-row items-center justify-center gap-1 sm:gap-1.5 w-full">
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      HapticsService.tick();
-                      setEditHours(Math.max(0, editHours - 1));
-                    }}
-                    className="w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0"
-                  >
-                    <Text className="font-mono-bold text-base text-ink dark:text-bone">-</Text>
-                  </TouchableOpacity>
-                  <Text className="font-mono-bold text-xl sm:text-2xl text-ink dark:text-bone min-w-[32px] text-center">
-                    {editHours}
+                <Text className="font-mono text-lg text-ink dark:text-bone self-center shrink-0">:</Text>
+
+                {/* Minutes */}
+                <View className="flex-col items-center flex-1 min-w-0">
+                  <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-2 tracking-[0.12em]">
+                    MINUTES
                   </Text>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      HapticsService.tick();
-                      setEditHours(Math.min(12, editHours + 1));
-                    }}
-                    className="w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0"
-                  >
-                    <Text className="font-mono-bold text-base text-ink dark:text-bone">+</Text>
-                  </TouchableOpacity>
+                  <View className="flex-row items-center justify-center gap-1.5 w-full">
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        HapticsService.tick();
+                        setEditMinutes(Math.max(0, editMinutes - 1));
+                      }}
+                      className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                    >
+                      <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
+                    </TouchableOpacity>
+                    <View className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface">
+                      <Text className="font-mono-bold text-lg text-ink dark:text-bone text-center">
+                        {String(editMinutes).padStart(2, "0")}
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        HapticsService.tick();
+                        setEditMinutes(Math.min(59, editMinutes + 1));
+                      }}
+                      className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                    >
+                      <Text className="font-mono text-lg text-ink dark:text-bone">+</Text>
+                    </TouchableOpacity>
+                  </View>
                 </View>
               </View>
 
-              <Text className="font-mono-bold text-xl sm:text-2xl text-ink dark:text-bone self-center shrink-0">:</Text>
-
-              {/* Minutes */}
-              <View className="flex-col items-center flex-1 min-w-0">
-                <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-1.5 tracking-[0.12em]">
-                  MINUTES
-                </Text>
-                <View className="flex-row items-center justify-center gap-1 sm:gap-1.5 w-full">
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      HapticsService.tick();
-                      setEditMinutes(Math.max(0, editMinutes - 1));
-                    }}
-                    className="w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0"
-                  >
-                    <Text className="font-mono-bold text-base text-ink dark:text-bone">-</Text>
-                  </TouchableOpacity>
-                  <Text className="font-mono-bold text-xl sm:text-2xl text-ink dark:text-bone min-w-[32px] text-center">
-                    {String(editMinutes).padStart(2, "0")}
+              {/* Actions */}
+              <View className="flex-row gap-2 pt-1">
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    HapticsService.tick();
+                    setEditingApp(null);
+                  }}
+                  className="flex-1 py-2.5 sm:py-3 border border-hairline dark:border-hairline-dark items-center justify-center"
+                >
+                  <Text className="font-body-bold text-xs text-ink dark:text-bone uppercase tracking-[0.1em]">
+                    CANCEL
                   </Text>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      HapticsService.tick();
-                      setEditMinutes(Math.min(59, editMinutes + 1));
-                    }}
-                    className="w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0"
-                  >
-                    <Text className="font-mono-bold text-base text-ink dark:text-bone">+</Text>
-                  </TouchableOpacity>
-                </View>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={handleSaveAllowance}
+                  className="flex-1 py-2.5 sm:py-3 bg-ink dark:bg-bone border border-ink dark:border-bone items-center justify-center"
+                >
+                  <Text className="font-body-bold text-xs text-paper dark:text-espresso uppercase tracking-[0.1em]">
+                    SAVE LIMIT
+                  </Text>
+                </TouchableOpacity>
               </View>
             </View>
-
-            {/* Actions */}
-            <View className="flex-row gap-2 pt-1">
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => {
-                  HapticsService.tick();
-                  setEditingApp(null);
-                }}
-                className="flex-1 py-2.5 sm:py-3 border border-hairline dark:border-hairline-dark items-center justify-center"
-              >
-                <Text className="font-body-bold text-xs text-ink dark:text-bone uppercase tracking-[0.1em]">
-                  CANCEL
-                </Text>
-              </TouchableOpacity>
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={handleSaveAllowance}
-                className="flex-1 py-2.5 sm:py-3 bg-ink dark:bg-bone border border-ink dark:border-bone items-center justify-center"
-              >
-                <Text className="font-body-bold text-xs text-paper dark:text-espresso uppercase tracking-[0.1em]">
-                  SAVE LIMIT
-                </Text>
-              </TouchableOpacity>
-            </View>
-          </View>
+          )}
         </View>
-      )}
+      </RNModal>
 
       {/* Floating Action Button (FAB) */}
       <TouchableOpacity
