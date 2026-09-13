@@ -37,54 +37,6 @@ interface DialogConfig {
   onCancel: () => void;
 }
 
-const CountdownBadge: React.FC<{
-  remainingMs: number;
-  isLocked: boolean;
-}> = ({ remainingMs, isLocked }) => {
-  const [localRemaining, setLocalRemaining] = useState(remainingMs);
-
-  useEffect(() => {
-    setLocalRemaining(remainingMs);
-  }, [remainingMs]);
-
-  useEffect(() => {
-    if (isLocked || localRemaining <= 0 || localRemaining > 10000) {
-      return;
-    }
-    const timer = setInterval(() => {
-      setLocalRemaining((prev) => Math.max(0, prev - 1000));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [isLocked, localRemaining]);
-
-  // Only render during the critical low-allowance warning zone (<= 5 minutes)
-  if (isLocked || localRemaining <= 0 || localRemaining > 5 * 60 * 1000) {
-    return null;
-  }
-
-  const isLast10Sec = localRemaining <= 10000;
-  const label = isLast10Sec
-    ? `${Math.max(1, Math.ceil(localRemaining / 1000))}s`
-    : `${Math.ceil(localRemaining / 60000)}m`;
-
-  return (
-    <View
-      className={`absolute -top-1.5 -left-1.5 min-w-[20px] h-[18px] px-1 rounded-none items-center justify-center border z-20 ${
-        isLast10Sec
-          ? "bg-stamp-red border-white/60"
-          : "bg-amber dark:bg-amber-dark border-amber dark:border-amber-dark"
-      }`}
-    >
-      <Text
-        numberOfLines={1}
-        className="text-[8px] font-mono-bold leading-none text-white dark:text-espresso"
-      >
-        {label}
-      </Text>
-    </View>
-  );
-};
-
 export const HomeScreen: React.FC = () => {
   const {
     trackedApps,
@@ -585,12 +537,6 @@ export const HomeScreen: React.FC = () => {
                               {app.appName.charAt(0).toUpperCase()}
                             </Text>
                           </View>
-                        )}
-                        {!app.isLocked && app.dailyLimitMs > 0 && Math.max(0, app.dailyLimitMs - app.usedTodayMs) <= 5 * 60 * 1000 && (
-                          <CountdownBadge
-                            remainingMs={Math.max(0, app.dailyLimitMs - app.usedTodayMs)}
-                            isLocked={app.isLocked}
-                          />
                         )}
                       </View>
                       <Text

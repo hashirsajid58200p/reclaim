@@ -1,6 +1,26 @@
 # Active Context
 
-## Current Status: Splash Screen App Open Logo Reverted (100% Complete & Hardware-Verified)
+## Current Status: Export & Share Options, Bar Chart Polish, and UI Refinements (100% Complete & Hardware-Verified)
+- **Export & Share**:
+  - Installed and integrated `expo-print`, `expo-sharing`, and `expo-clipboard`.
+  - Renamed Export button to `EXPORT & SHARE` in `StatsScreen.tsx`.
+  - Clicking `EXPORT & SHARE` presents a themed modal with two dedicated options:
+    1. `COPY TO CLIPBOARD (TEXT)`: Copies clean monospace physical-ledger text report via `expo-clipboard` with visual feedback banner.
+    2. `SHARE AS PDF (DOCUMENT)`: Generates high-resolution themed PDF report (Darkroom or Light Table styling with metrics cards, 7-day activity table with progress bars, and monitored app limits) via `expo-print` and shares using native Android share sheet via `expo-sharing`.
+- **HomeScreen App Icon Badge Cleanup**:
+  - Removed top-left corner minute countdown badge from app icons on HomeScreen (`CountdownBadge` removed completely).
+- **Stats Bar Chart Polish**:
+  - Dynamically positioned hours text directly on top of each bar according to its individual height, instead of a static horizontal line across the top.
+  - Aligned `BarChart2` icon with `7-Day Activity` text optically and increased left spacing (`px-2.5`) and right spacing (`TOTAL` hours).
+  - Fixed bar tap selection color: ONLY the selected bar turns amber (`isSelected`). Today no longer stays amber when another bar is selected.
+- **Settings Screen About Icon**:
+  - Replaced solid background app logo with transparent foreground mark (`foregroundLogo` using `adaptive_icon_dark.png` / `adaptive_icon_light.png`).
+- **Hardware Verification**:
+  - Clean TypeScript check (`npx tsc --noEmit`): 0 errors.
+  - Clean Gradle build (`assembleDebug`) in 1m 20s.
+  - Installed and verified on physical Infinix X6833B device (`10275333B5001336`).
+
+## Previous Milestone: Splash Screen App Open Logo Reverted (100% Complete & Hardware-Verified)
 - **Problem**: When the app launched, the splash screen uses a dark espresso canvas (`#121110`). Previously, `sync_logos.py` had generated `splashscreen_logo.png` and `splash-icon.png` using the dark mark variant (`img_fg_light` with RGB ~24), causing the icon mark to blend invisibly into the dark background.
 - **Resolution**:
   - Replaced the splash icon source in `scripts/sync_logos.py` with `img_fg_dark` (bone/light mark `#EDEAE2` with RGB ~237).

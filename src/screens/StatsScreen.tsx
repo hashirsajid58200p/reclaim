@@ -1,12 +1,12 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Image, ActivityIndicator } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Image, ActivityIndicator, Modal as RNModal } from "react-native";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { Card } from "../components/ui/Card";
 import { NativeBridge } from "../services/nativeBridge";
 import { WeeklyStats } from "../types";
-import { BarChart2, ChevronLeft, ChevronRight, Share2 } from "lucide-react-native";
+import { BarChart2, ChevronLeft, ChevronRight, Share2, Copy, FileText, CheckCircle2, X } from "lucide-react-native";
 import { ExportService } from "../services/exportService";
 import { calculateFocusStreak } from "../utils/streak";
 import { HapticsService } from "../services/haptics";
@@ -35,6 +35,8 @@ export const StatsScreen: React.FC = () => {
   const [selectedDayOffset, setSelectedDayOffset] = useState<number>(0);
   const [historicalDayApps, setHistoricalDayApps] = useState<DayAppUsage[]>([]);
   const [isLoadingHistorical, setIsLoadingHistorical] = useState<boolean>(false);
+  const [showExportModal, setShowExportModal] = useState<boolean>(false);
+  const [exportFeedback, setExportFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     refreshUsageStats();
@@ -143,14 +145,38 @@ export const StatsScreen: React.FC = () => {
     return `${minsRem}m`;
   };
 
-  const handleExport = async () => {
+  const handleExport = () => {
     HapticsService.stamp();
+    setShowExportModal(true);
+  };
+
+  const handleCopyClipboard = async () => {
+    HapticsService.stamp();
+    setShowExportModal(false);
     const streakDays = calculateFocusStreak(activeWeeklyStats, trackedApps);
-    await ExportService.shareLedger({
+    const success = await ExportService.copyLedgerToClipboard({
       trackedApps,
       weeklyUsage: activeWeeklyStats,
       streakDays,
     });
+    if (success) {
+      setExportFeedback("LEDGER COPIED // Monospace text copied to clipboard");
+      setTimeout(() => setExportFeedback(null), 3500);
+    }
+  };
+
+  const handleSharePdf = async () => {
+    HapticsService.stamp();
+    setShowExportModal(false);
+    const streakDays = calculateFocusStreak(activeWeeklyStats, trackedApps);
+    await ExportService.shareLedgerAsPdf(
+      {
+        trackedApps,
+        weeklyUsage: activeWeeklyStats,
+        streakDays,
+      },
+      effectiveTheme
+    );
   };
 
   return (
@@ -170,10 +196,20 @@ export const StatsScreen: React.FC = () => {
           >
             <Share2 size={13} color={isDark ? "#121110" : "#F6F4EF"} strokeWidth={1.5} />
             <Text className="font-mono-bold text-[9px] sm:text-[10px] uppercase text-paper dark:text-espresso tracking-[0.08em] sm:tracking-[0.1em]">
-              EXPORT
+              EXPORT & SHARE
             </Text>
           </TouchableOpacity>
         </View>
+
+        {/* Feedback Banner (e.g. after clipboard copy) */}
+        {exportFeedback && (
+          <View className="flex-row items-center gap-2 border border-amber dark:border-amber-dark bg-amber/10 p-2.5 mb-3">
+            <CheckCircle2 size={14} color={isDark ? "#E0973F" : "#C1752F"} />
+            <Text className="font-mono text-[10px] text-ink dark:text-bone uppercase tracking-wider flex-1">
+              {exportFeedback}
+            </Text>
+          </View>
+        )}
 
         {/* Date Selector Carousel */}
         <View className="flex-row items-center justify-between border border-hairline dark:border-hairline-dark p-2 bg-paper-surface dark:bg-espresso-surface rounded-none mb-5 gap-2">
@@ -247,21 +283,22 @@ export const StatsScreen: React.FC = () => {
 
         {/* 7-Day Flat Hairline Bar Chart */}
         <Card className="pt-3 pb-3 px-4 mb-5 rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface flex-col">
-          <View className="flex-row items-center justify-between py-2 mb-3 px-0.5 border-b border-hairline dark:border-hairline-dark">
-            <View className="flex-row items-center gap-2 flex-1 pr-2">
-              <BarChart2 size={16} strokeWidth={1.25} color={iconColor} />
-              <Text numberOfLines={1} className="font-body-bold text-xs text-ink dark:text-bone uppercase tracking-[0.12em]">
+          <View className="flex-row items-center justify-between py-2.5 mb-3 px-2 sm:px-2.5 border-b border-hairline dark:border-hairline-dark">
+            <View className="flex-row items-center gap-2 flex-1 pr-2 min-w-0">
+              <BarChart2 size={15} strokeWidth={1.5} color={iconColor} style={{ marginTop: -1 }} />
+              <Text numberOfLines={1} className="font-body-bold text-xs text-ink dark:text-bone uppercase tracking-[0.12em] leading-tight">
                 7-Day Activity
               </Text>
             </View>
-            <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase shrink-0">
+            <Text className="font-mono text-[10px] sm:text-[11px] text-ink-muted dark:text-bone-muted uppercase shrink-0 pl-2">
               {formatHours(totalWeeklyMs)} TOTAL
             </Text>
           </View>
 
-          <View className="flex-row justify-between items-end h-44 pt-1 px-0.5">
+          <View className="flex-row justify-between items-end h-48 pt-2 px-1">
             {activeWeeklyStats.map((item, idx) => {
-              const heightPercent = Math.min(100, Math.max(8, Math.round((item.totalUsageMs / maxUsage) * 100)));
+              // Bar height calculation: up to 80% to leave headroom for hours text
+              const heightPercent = Math.min(80, Math.max(6, Math.round((item.totalUsageMs / maxUsage) * 80)));
               const isSelected = idx === selectedIndex;
               const dayOffsetForBar = idx - 6;
               const isOverAverage = item.totalUsageMs > weeklyAverageMs;
@@ -270,16 +307,16 @@ export const StatsScreen: React.FC = () => {
                 ? trackedApps.some((app) => app.isLocked)
                 : (isOverAverage && trackedApps.some((app) => app.isLocked));
 
-              // DESIGN.md: ordinary day = chart-ink-4, hard-locked = locked-red, today/selected = amber
+              // ONLY the tapped/selected bar gets highlighted amber!
               let barBg = "bg-chart-ink-4 dark:bg-chart-ink-4-dark";
               let barBorder = "border-chart-ink-4 dark:border-chart-ink-4-dark";
 
-              if (isHardLockedDay) {
-                barBg = "bg-locked-red dark:bg-locked-red-dark";
-                barBorder = "border-locked-red dark:border-locked-red-dark";
-              } else if (isSelected || isToday) {
+              if (isSelected) {
                 barBg = "bg-amber dark:bg-amber-dark";
                 barBorder = "border-amber dark:border-amber-dark";
+              } else if (isHardLockedDay) {
+                barBg = "bg-locked-red dark:bg-locked-red-dark";
+                barBorder = "border-locked-red dark:border-locked-red-dark";
               }
 
               return (
@@ -290,18 +327,20 @@ export const StatsScreen: React.FC = () => {
                     HapticsService.tick();
                     setSelectedDayOffset(dayOffsetForBar);
                   }}
-                  className="flex-col items-center gap-1.5 flex-1"
+                  className="flex-col items-center flex-1"
                 >
-                  {/* Usage duration above each bar */}
-                  <Text
-                    numberOfLines={1}
-                    className={`font-mono-bold text-[11px] sm:text-xs text-center ${isSelected ? "text-ink dark:text-bone" : "text-ink/80 dark:text-bone/80"}`}
-                  >
-                    {formatHours(item.totalUsageMs)}
-                  </Text>
+                  {/* Container with justify-end so the hours text sits directly on top of the bar */}
+                  <View className="w-full h-36 justify-end items-center px-1">
+                    <Text
+                      numberOfLines={1}
+                      className={`font-mono-bold text-[10px] sm:text-[11px] text-center mb-1 ${
+                        isSelected ? "text-ink dark:text-bone" : "text-ink/80 dark:text-bone/80"
+                      }`}
+                    >
+                      {formatHours(item.totalUsageMs)}
+                    </Text>
 
-                  {/* Flat hairline-bordered bar */}
-                  <View className="w-full h-28 justify-end items-center px-1">
+                    {/* Flat hairline-bordered bar */}
                     <View
                       style={{ height: `${heightPercent}%` }}
                       className={`w-full rounded-none border ${barBg} ${barBorder}`}
@@ -309,7 +348,7 @@ export const StatsScreen: React.FC = () => {
                   </View>
 
                   {/* Day label */}
-                  <View className="items-center">
+                  <View className="items-center mt-1.5">
                     <Text
                       className={`text-xs ${
                         isSelected ? "font-body-bold text-ink dark:text-bone" : "font-body text-ink-muted dark:text-bone-muted"
@@ -388,6 +427,89 @@ export const StatsScreen: React.FC = () => {
       </ScrollView>
 
       <BottomNavBar />
+
+      {/* Export & Share Options Modal */}
+      <RNModal
+        transparent
+        visible={showExportModal}
+        animationType="fade"
+        onRequestClose={() => setShowExportModal(false)}
+      >
+        <View className="flex-1 bg-black/60 justify-center items-center px-6">
+          <View className="w-full max-w-sm bg-paper-surface dark:bg-espresso-surface border border-hairline dark:border-hairline-dark p-5 rounded-none">
+            {/* Modal Header */}
+            <View className="flex-row items-center justify-between pb-3 mb-4 border-b border-hairline dark:border-hairline-dark">
+              <View className="flex-1">
+                <Text className="font-mono text-[10px] text-amber dark:text-amber-dark uppercase tracking-widest mb-0.5">
+                  FRAME [EXPORT] // LEDGER
+                </Text>
+                <Text className="font-display text-xl text-ink dark:text-bone">
+                  Export & Share
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setShowExportModal(false)}
+                className="w-7 h-7 items-center justify-center border border-hairline dark:border-hairline-dark active:bg-ink/5 dark:active:bg-bone/5"
+              >
+                <X size={14} color={iconColor} />
+              </TouchableOpacity>
+            </View>
+
+            <Text className="font-body text-xs text-ink-muted dark:text-bone-muted mb-4 leading-relaxed">
+              Export your focus discipline records and screen time history. Select your preferred export format below:
+            </Text>
+
+            {/* Option 1: Copy to Clipboard */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={handleCopyClipboard}
+              className="flex-row items-start gap-3 border border-hairline dark:border-hairline-dark p-3.5 mb-2.5 bg-paper dark:bg-espresso active:bg-ink/5 dark:active:bg-bone/5 rounded-none"
+            >
+              <View className="w-8 h-8 items-center justify-center border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface shrink-0 mt-0.5">
+                <Copy size={16} color={iconColor} strokeWidth={1.5} />
+              </View>
+              <View className="flex-1">
+                <Text className="font-mono-bold text-xs uppercase text-ink dark:text-bone tracking-wide">
+                  Copy to Clipboard
+                </Text>
+                <Text className="font-body text-[11px] text-ink-muted dark:text-bone-muted mt-0.5 leading-snug">
+                  Monospace text ledger ready to paste into notes, documents, or journals.
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            {/* Option 2: Share as PDF */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={handleSharePdf}
+              className="flex-row items-start gap-3 border border-hairline dark:border-hairline-dark p-3.5 mb-4 bg-paper dark:bg-espresso active:bg-ink/5 dark:active:bg-bone/5 rounded-none"
+            >
+              <View className="w-8 h-8 items-center justify-center border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface shrink-0 mt-0.5">
+                <FileText size={16} color={isDark ? "#E0973F" : "#C1752F"} strokeWidth={1.5} />
+              </View>
+              <View className="flex-1">
+                <Text className="font-mono-bold text-xs uppercase text-ink dark:text-bone tracking-wide">
+                  Share as PDF
+                </Text>
+                <Text className="font-body text-[11px] text-ink-muted dark:text-bone-muted mt-0.5 leading-snug">
+                  High-resolution document formatted to match your active {isDark ? "Darkroom" : "Light Table"} theme.
+                </Text>
+              </View>
+            </TouchableOpacity>
+
+            {/* Cancel */}
+            <TouchableOpacity
+              activeOpacity={0.8}
+              onPress={() => setShowExportModal(false)}
+              className="w-full py-2.5 border border-hairline dark:border-hairline-dark items-center justify-center active:bg-ink/5 dark:active:bg-bone/5"
+            >
+              <Text className="font-mono-bold text-xs uppercase text-ink-muted dark:text-bone-muted tracking-wider">
+                CANCEL
+              </Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </RNModal>
     </View>
   );
 };

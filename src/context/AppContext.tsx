@@ -33,6 +33,7 @@ interface AppContextType {
   logoVersion: "light" | "dark";
   appLogo: any;
   masterLogo: any;
+  foregroundLogo: any;
   updateAutoCleanSetting: (enabled: boolean) => Promise<void>;
   updateNotificationSetting: (
     key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
@@ -109,6 +110,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const masterLogo = logoVersion === "dark"
     ? require("../../assets/master_logo_dark.png")
     : require("../../assets/master_logo_light.png");
+
+  const foregroundLogo = effectiveTheme === "dark"
+    ? require("../../assets/adaptive_icon_dark.png")
+    : require("../../assets/adaptive_icon_light.png");
 
   // Sync Android launcher icon with active theme
   useEffect(() => {
@@ -471,6 +476,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logoVersion,
         appLogo,
         masterLogo,
+        foregroundLogo,
         updateAutoCleanSetting,
         updateNotificationSetting,
         updateHapticSetting,

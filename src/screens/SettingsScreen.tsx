@@ -40,7 +40,7 @@ export const SettingsScreen: React.FC = () => {
   const {
     settings,
     updateThemeMode,
-    appLogo,
+    foregroundLogo,
     updateAutoCleanSetting,
     updateNotificationSetting,
     updateHapticSetting,
@@ -1020,8 +1020,8 @@ export const SettingsScreen: React.FC = () => {
             <View className="flex-row items-center justify-between mb-1.5">
               <View className="flex-row items-center gap-2.5">
                 <Image
-                  source={appLogo}
-                  style={{ width: 20, height: 20 }}
+                  source={foregroundLogo}
+                  style={{ width: 22, height: 22 }}
                   resizeMode="contain"
                 />
                 <Text className="font-body-bold text-sm text-ink dark:text-bone tracking-[0.05em]">

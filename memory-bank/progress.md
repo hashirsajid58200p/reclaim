@@ -1,5 +1,23 @@
 # Progress Tracker
 
+- [x] **Export & Share Options, Bar Chart Polish, and UI Refinements (100% Implemented & Verified on Hardware)**:
+  - [x] **Export Options (Clipboard & Themed PDF)**:
+    - Installed `expo-clipboard`, `expo-print`, and `expo-sharing`.
+    - Renamed export button to `EXPORT & SHARE` on `StatsScreen.tsx`.
+    - Built Export Modal allowing users to copy raw monospace text ledger to clipboard or generate and share high-resolution themed PDF report formatted according to active theme (Darkroom / Light Table).
+  - [x] **HomeScreen App Icon Badge Cleanup**:
+    - Removed top-left corner minute countdown badge from app icons on `HomeScreen.tsx` (`CountdownBadge` removed).
+  - [x] **Stats Bar Chart Polish**:
+    - Re-architected bar columns so usage hours dynamically follow each bar's individual height directly above it rather than being locked in a static horizontal row across the top.
+    - Optical alignment of `BarChart2` icon with `7-Day Activity` text with generous left (`px-2.5`) and right spacing (`TOTAL` hours).
+    - Bar tap color behavior: ONLY the selected bar turns amber (`isSelected`). Today does not remain amber when another day is selected.
+  - [x] **Settings Screen About Icon**:
+    - Replaced solid background app logo with transparent foreground mark (`foregroundLogo` using `adaptive_icon_dark.png` / `adaptive_icon_light.png`).
+  - [x] **Compilation & Hardware Verification**:
+    - Clean TypeScript check (`npx tsc --noEmit`): 0 errors.
+    - Clean Gradle assembleDebug (`BUILD SUCCESSFUL in 1m 20s`).
+    - Installed and verified on physical Infinix X6833B device (`10275333B5001336`).
+
 - [x] **Splash Screen App Open Logo Reverted (100% Implemented & Verified on Hardware)**:
   - [x] **High-Contrast Light Mark Integration**: Replaced splash icon generator source in `scripts/sync_logos.py` with `img_fg_dark` (light bone mark `#EDEAE2` with RGB ~237) instead of dark mark (`img_fg_light` with RGB ~24) on the `#121110` espresso splash canvas.
   - [x] **Drawable & Assets Density Regeneration**: Regenerated `assets/splash-icon.png` and `splashscreen_logo.png` across `mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, and `xxxhdpi` density buckets.
