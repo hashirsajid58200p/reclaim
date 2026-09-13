@@ -22,7 +22,7 @@ interface DialogConfig {
   onCancel: () => void;
 }
 
-const CATEGORIES = ["ALL", "SOCIAL", "GAMES", "MEDIA", "BROWSERS"];
+const CATEGORIES = ["ALL", "SOCIAL", "GAMES", "MEDIA", "BROWSERS", "TOOLS"];
 
 export const AddAppScreen: React.FC = () => {
   const { trackedApps, addTrackedApp, setCurrentScreen, effectiveTheme } = useApp();
@@ -103,6 +103,20 @@ export const AddAppScreen: React.FC = () => {
         app.packageName.includes("chrome") ||
         app.packageName.includes("firefox") ||
         app.packageName.includes("browser")
+      );
+    }
+    if (selectedCategory === "TOOLS") {
+      return (
+        cat === "TOOLS" ||
+        cat === "GENERAL" ||
+        app.packageName.includes("calculator") ||
+        app.packageName.includes("clock") ||
+        app.packageName.includes("calendar") ||
+        app.packageName.includes("camera") ||
+        app.packageName.includes("maps") ||
+        app.packageName.includes("notes") ||
+        app.packageName.includes("mail") ||
+        app.packageName.includes("gmail")
       );
     }
     return cat === selectedCategory;

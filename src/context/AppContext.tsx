@@ -135,8 +135,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    setColorScheme(settings.themeMode);
-  }, [settings.themeMode, setColorScheme]);
+    const targetScheme = settings.themeMode === "system" ? sysScheme : settings.themeMode;
+    setColorScheme(targetScheme);
+  }, [settings.themeMode, sysScheme, setColorScheme]);
 
   // ── Synchronized permissions check ──────────────────────────────────────────
   const refreshPermissions = useCallback(async (): Promise<boolean> => {
@@ -241,6 +242,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     const init = async () => {
+      // 1. Immediately hydrate persisted settings to lock in themeMode before rendering
+      const loadedSettings = await StorageService.getSettings();
+      setSettings(loadedSettings);
+      const initialScheme = loadedSettings.themeMode === "system" ? sysScheme : loadedSettings.themeMode;
+      setColorScheme(initialScheme);
+
+      // 2. Check onboarding and system permissions to resolve initial route
       const onboardingCompleted = await StorageService.isOnboardingCompleted();
       const allPerms = await refreshPermissions();
 
@@ -252,6 +260,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setCurrentScreen("home");
       }
 
+      // 3. Load remaining application state and usage stats
       await refreshData();
       setIsInitialized(true);
     };
@@ -264,18 +273,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
-    // Dynamic background/split-screen permission revocation polling (ISSUE-11)
+    // Dynamic background/split-screen permission revocation polling (ISSUE-14)
+    // Throttled to 10s and only active when foregrounded to preserve battery
     const pollInterval = setInterval(() => {
       if (AppState.currentState === "active") {
         refreshPermissions();
       }
-    }, 4000);
+    }, 10000);
 
     return () => {
       appStateSub.remove();
       clearInterval(pollInterval);
     };
-  }, [refreshPermissions, refreshData]);
+  }, [refreshPermissions, refreshData, sysScheme, setColorScheme]);
 
   // Periodically fetch real device usage stats from Native Android
   useEffect(() => {

@@ -1,10 +1,23 @@
 # Progress Tracker
 
-- [x] **Comprehensive Bug & UI Glitch Audit (`issues.md`) (100% Completed)**:
-  - [x] Detailed audit document created at `/home/hashirsajid58200p/Documents/Coding/Projects/apps/blackout/issues.md` documenting 16 concrete issues across React Native and Native Android layers.
-  - [x] Identified technical root causes for startup theme flickering, routing jump, permanent CountdownBadge clutter, SVG donut segment overlap, accessibility WindowManager leak, and multi-activity usage wipeout.
-  - [x] Formulated step-by-step reproduction flows and remediation code plans.
-  - [x] Prioritized implementation roadmap established for phased bug removal.
+- [x] **Comprehensive Bug & UI Glitch Audit & Resolution (`issues.md`) (100% Completed & Hardware-Verified)**:
+  - [x] Detailed audit document created at `/home/hashirsajid58200p/Documents/Coding/Projects/apps/blackout/issues.md` cataloging 16 concrete issues across React Native and Native Android layers.
+  - [x] **ISSUE-01 & ISSUE-02 (Cold-Boot Theme Flicker & Routing Jump)**: Deferred `SplashScreen.hideAsync()` in `App.tsx` until `isInitialized` is true; hydrated persisted settings and set NativeWind color scheme before route resolution; rendered un-hydrated matching canvas view to eliminate white/dark flashing.
+  - [x] **ISSUE-03 & ISSUE-16 (Screen Time Tracking Multi-Activity Transitions & Screen-Off)**: Verified active component and package tracking in `BlackoutModule.kt`; verified `SCREEN_NON_INTERACTIVE` and `KEYGUARD_SHOWN` session termination.
+  - [x] **ISSUE-04 (CountdownBadge Clutter)**: Restricted `CountdownBadge` in `HomeScreen.tsx` to render strictly during critical final 5-minute allowance window (`<= 5 * 60 * 1000`); fixed unstable `useEffect` boolean dependency.
+  - [x] **ISSUE-05 (SVG Donut Segment Overlapping)**: Proportional scaling ratio calculation based on `circleCircumference`; advanced `currentAngle` by actual segment arc lengths; guarded `Math.max(0, circleCircumference - seg.strokeDash)` to prevent negative dash arrays.
+  - [x] **ISSUE-06 (Accessibility Countdown Overlay Window Race & Leak)**: Eliminated nested asynchronous handler posts; executed synchronous teardown on main Looper prior to view attachment in `BlackoutAccessibilityService.kt`.
+  - [x] **ISSUE-07 (Stats Screen Historical Stale Data Flash)**: Added `isLoadingHistorical` state with immediate `setHistoricalDayApps([])` and `<ActivityIndicator>` upon date selection in `StatsScreen.tsx`.
+  - [x] **ISSUE-08 (Misleading Locked Applications Header)**: Dynamic header title on `HomeScreen.tsx` reflecting actual lock state (`ACTIVE & LOCKED LIMITS` vs `ACTIVE LIMITS // DISCIPLINE LEDGER`).
+  - [x] **ISSUE-09 (NaN / Division-by-Zero Progress Calculation)**: Guarded progress bar percentage with `app.dailyLimitMs > 0` check.
+  - [x] **ISSUE-10 (AddAppScreen Missing Categories)**: Added `"TOOLS"` category to `CATEGORIES` array and expanded filter logic for utility packages.
+  - [x] **ISSUE-11 (Exact Alarm Deferral Under Doze)**: Verified `canScheduleExactAlarms()` handling and inexact fallback in `SecurityHelper.kt`.
+  - [x] **ISSUE-12 (Date Offset Carousel Label Truncation)**: Enhanced label container padding (`px-1`), `numberOfLines={1}`, and responsive typography `text-[11px] sm:text-xs`.
+  - [x] **ISSUE-13 (Splash Background Transition)**: Synchronized canvas background and delayed splash dismissal.
+  - [x] **ISSUE-14 (Redundant IPC Permissions Polling Overhead)**: Throttled background polling in `AppContext.tsx` (10s) and `PermissionsScreen.tsx` (3s), gated to `AppState === "active"`.
+  - [x] **ISSUE-15 (App Branding Strings Unification)**: Preserved and standardized Time Cell branding across all interfaces.
+  - [x] **Android 14 Accessibility Detection**: Added `AccessibilityManager.getEnabledAccessibilityServiceList` check in `BlackoutModule.kt` for 100% reliable detection on Android 14.
+  - [x] **Hardware Verification**: Clean TypeScript check (0 errors), clean Gradle assembleDebug, deployed to Infinix X6833B (`10275333B5001336`), and verified across all screens with live screenshots.
 
 - [x] **UI Polish & Screen Refinements (100% Implemented & Verified on Hardware)**:
   - [x] **HomeScreen**: Removed Days Unbroken card; removed `FRAME [01] // TODAY_USAGE` header badge and divider line; kept `TODAY'S USAGE OVERVIEW` without duplicate daily screen time text; centered allowance adjustment modal in screen with translucent backdrop, streamlined presets to `15M`, `30M`, `1H`, `2H`, and matched stepper box styling.

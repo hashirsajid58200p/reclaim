@@ -762,18 +762,36 @@ class BlackoutAccessibilityService : AccessibilityService() {
             return
         }
 
+        val updateText = Runnable {
+            if (isCountdownShowing && countdownPackage == packageName) {
+                countdownSeconds = remainingSecs
+                countdownTv?.text = countdownSeconds.toString()
+                countdownSubTv?.text = "Daily limit ends in ${countdownSeconds}s"
+            }
+        }
+
         if (isCountdownShowing && countdownPackage == packageName) {
-            countdownSeconds = remainingSecs
-            countdownTv?.text = countdownSeconds.toString()
-            countdownSubTv?.text = "Daily limit ends in ${countdownSeconds}s"
+            if (Looper.myLooper() == Looper.getMainLooper()) {
+                updateText.run()
+            } else {
+                mainHandler.post(updateText)
+            }
             return
         }
 
-        mainHandler.post {
+        val action = Runnable {
             try {
-                if (isCountdownShowing || countdownOverlayView != null) {
-                    removeCountdownOverlay()
+                // Synchronously tear down any lingering view before attaching new layout (ISSUE-06)
+                mainHandler.removeCallbacks(countdownRunnable)
+                if (countdownOverlayView != null) {
+                    try {
+                        windowManager?.removeView(countdownOverlayView)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "countdownOverlayView was not attached", e)
+                    }
+                    countdownOverlayView = null
                 }
+                isCountdownShowing = false
 
                 countdownPackage = packageName
                 countdownSeconds = remainingSecs
@@ -862,30 +880,36 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 Log.e(TAG, "Failed to display countdown overlay", e)
             }
         }
+
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run()
+        } else {
+            mainHandler.post(action)
+        }
     }
 
     private fun removeCountdownOverlay() {
         mainHandler.removeCallbacks(countdownRunnable)
-        if (isCountdownShowing && countdownOverlayView != null) {
-            mainHandler.post {
-                try {
-                    countdownOverlayView?.let { windowManager?.removeView(it) }
-                } catch (e: Exception) {
-                    Log.e(TAG, "Failed to remove countdown overlay", e)
-                } finally {
-                    countdownOverlayView = null
-                    isCountdownShowing = false
-                    countdownPackage = null
-                    countdownTv = null
-                    countdownSubTv = null
+        val action = Runnable {
+            try {
+                if (countdownOverlayView != null) {
+                    windowManager?.removeView(countdownOverlayView)
                 }
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to remove countdown overlay", e)
+            } finally {
+                countdownOverlayView = null
+                isCountdownShowing = false
+                countdownPackage = null
+                countdownTv = null
+                countdownSubTv = null
             }
+        }
+
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run()
         } else {
-            countdownOverlayView = null
-            countdownPackage = null
-            isCountdownShowing = false
-            countdownTv = null
-            countdownSubTv = null
+            mainHandler.post(action)
         }
     }
 

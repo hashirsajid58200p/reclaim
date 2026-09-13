@@ -28,8 +28,10 @@ export const PermissionsScreen: React.FC = () => {
     });
 
     const interval = setInterval(() => {
-      refreshPermissions();
-    }, 1500);
+      if (AppState.currentState === "active") {
+        refreshPermissions();
+      }
+    }, 3000);
 
     return () => {
       subscription.remove();

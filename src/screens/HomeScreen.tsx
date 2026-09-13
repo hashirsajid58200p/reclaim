@@ -55,30 +55,29 @@ const CountdownBadge: React.FC<{
       setLocalRemaining((prev) => Math.max(0, prev - 1000));
     }, 1000);
     return () => clearInterval(timer);
-  }, [isLocked, localRemaining <= 10000 && localRemaining > 0]);
+  }, [isLocked, localRemaining]);
 
-  if (isLocked || localRemaining <= 0) {
+  // Only render during the critical low-allowance warning zone (<= 5 minutes)
+  if (isLocked || localRemaining <= 0 || localRemaining > 5 * 60 * 1000) {
     return null;
   }
 
   const isLast10Sec = localRemaining <= 10000;
   const label = isLast10Sec
-    ? `${Math.max(1, Math.ceil(localRemaining / 1000))}`
-    : `${Math.ceil(localRemaining / 60000)}`;
+    ? `${Math.max(1, Math.ceil(localRemaining / 1000))}s`
+    : `${Math.ceil(localRemaining / 60000)}m`;
 
   return (
     <View
-      className={`absolute -top-1.5 -left-1.5 min-w-[18px] h-[18px] px-1 rounded-none items-center justify-center border z-20 ${
+      className={`absolute -top-1.5 -left-1.5 min-w-[20px] h-[18px] px-1 rounded-none items-center justify-center border z-20 ${
         isLast10Sec
           ? "bg-stamp-red border-white/60"
-          : "bg-paper-surface dark:bg-espresso-surface border-hairline dark:border-hairline-dark"
+          : "bg-amber dark:bg-amber-dark border-amber dark:border-amber-dark"
       }`}
     >
       <Text
         numberOfLines={1}
-        className={`text-[8px] font-mono-bold leading-none ${
-          isLast10Sec ? "text-white" : "text-ink dark:text-bone"
-        }`}
+        className="text-[8px] font-mono-bold leading-none text-white dark:text-espresso"
       >
         {label}
       </Text>
@@ -354,24 +353,37 @@ export const HomeScreen: React.FC = () => {
     return ramp[index] ?? ramp[6];
   };
 
-  const sortedApps = [...chartApps].sort((a, b) => b.usedTodayMs - a.usedTodayMs);
+  const sortedApps = [...chartApps].filter((a) => a.usedTodayMs > 0).sort((a, b) => b.usedTodayMs - a.usedTodayMs);
+
+  // Normalize segment strokeDash to prevent geometric overlaps or negative dash arrays (ISSUE-05)
+  const rawSegments = sortedApps.map((app) => {
+    const fraction = totalUsedTodayMs > 0 ? app.usedTodayMs / totalUsedTodayMs : 0;
+    return {
+      app,
+      fraction,
+      targetDash: Math.max(3, fraction * circleCircumference),
+    };
+  });
+
+  const totalTargetDash = rawSegments.reduce((sum, seg) => sum + seg.targetDash, 0);
+  const scaleRatio = totalTargetDash > circleCircumference ? circleCircumference / totalTargetDash : 1;
 
   let currentAngle = -90;
-  const appSegments = sortedApps.map((app, index) => {
-    const usageFraction = totalUsedTodayMs > 0 ? app.usedTodayMs / totalUsedTodayMs : 0;
-    const strokeDash = usageFraction * circleCircumference;
+  const appSegments = rawSegments.map((item, index) => {
+    const normalizedDash = item.targetDash * scaleRatio;
+    const segmentAngle = (normalizedDash / circleCircumference) * 360;
     const startAngle = currentAngle;
-    currentAngle += usageFraction * 360;
-    const shadeColor = getDynamicVintageShade(index, app.isLocked, isDark);
+    currentAngle += segmentAngle;
+    const shadeColor = getDynamicVintageShade(index, item.app.isLocked, isDark);
 
     return {
-      packageName: app.packageName,
-      appName: app.appName,
-      usedTodayMs: app.usedTodayMs,
-      dailyLimitMs: app.dailyLimitMs,
-      openCount: app.openCount,
-      usageFraction,
-      strokeDash: Math.max(4, strokeDash),
+      packageName: item.app.packageName,
+      appName: item.app.appName,
+      usedTodayMs: item.app.usedTodayMs,
+      dailyLimitMs: item.app.dailyLimitMs,
+      openCount: item.app.openCount,
+      usageFraction: item.fraction,
+      strokeDash: normalizedDash,
       startAngle,
       shadeColor,
     };
@@ -446,7 +458,7 @@ export const HomeScreen: React.FC = () => {
                       stroke={seg.shadeColor}
                       strokeWidth={isSelected ? "16" : "12"}
                       fill="none"
-                      strokeDasharray={`${seg.strokeDash} ${circleCircumference - seg.strokeDash}`}
+                      strokeDasharray={`${seg.strokeDash} ${Math.max(0, circleCircumference - seg.strokeDash)}`}
                       strokeLinecap="butt"
                       transform={`rotate(${seg.startAngle} 80 80)`}
                     />
@@ -539,14 +551,13 @@ export const HomeScreen: React.FC = () => {
         ) : (
           <View className="flex-col gap-3">
             <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-              LOCKED APPLICATIONS
+              {trackedApps.some((a) => a.isLocked) ? "ACTIVE & LOCKED LIMITS" : "ACTIVE LIMITS // DISCIPLINE LEDGER"}
             </Text>
 
             {trackedApps.map((app) => {
-              const percent = Math.min(
-                100,
-                Math.round((app.usedTodayMs / app.dailyLimitMs) * 100)
-              );
+              const percent = app.dailyLimitMs > 0
+                ? Math.min(100, Math.max(0, Math.round((app.usedTodayMs / app.dailyLimitMs) * 100)))
+                : 0;
 
               return (
                 <Card
@@ -576,7 +587,7 @@ export const HomeScreen: React.FC = () => {
                             </Text>
                           </View>
                         )}
-                        {!app.isLocked && app.dailyLimitMs > 0 && (
+                        {!app.isLocked && app.dailyLimitMs > 0 && Math.max(0, app.dailyLimitMs - app.usedTodayMs) <= 5 * 60 * 1000 && (
                           <CountdownBadge
                             remainingMs={Math.max(0, app.dailyLimitMs - app.usedTodayMs)}
                             isLocked={app.isLocked}

@@ -27,7 +27,7 @@ import { SettingsScreen } from "./src/screens/SettingsScreen";
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const MainContent: React.FC = () => {
-  const { currentScreen, setCurrentScreen, effectiveTheme } = useApp();
+  const { currentScreen, setCurrentScreen, effectiveTheme, isInitialized } = useApp();
 
   useEffect(() => {
     const onBackPress = () => {
@@ -49,6 +49,13 @@ const MainContent: React.FC = () => {
     SystemUI.setBackgroundColorAsync(canvasColor).catch(() => {});
   }, [isDark]);
 
+  useEffect(() => {
+    if (isInitialized) {
+      // Dismiss splash only once state, theme, and initial screen are fully hydrated
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [isInitialized]);
+
   const renderScreen = () => {
     switch (currentScreen) {
       case "onboarding":
@@ -67,6 +74,15 @@ const MainContent: React.FC = () => {
         return <HomeScreen />;
     }
   };
+
+  if (!isInitialized) {
+    return (
+      <View
+        className="flex-1 bg-paper dark:bg-espresso"
+        style={{ backgroundColor: isDark ? "#121110" : "#F6F4EF" }}
+      />
+    );
+  }
 
   return (
     <View className="flex-1 bg-paper dark:bg-espresso">
@@ -88,12 +104,6 @@ export default function App() {
     WorkSans_600SemiBold,
     SpaceMono_400Regular,
   });
-
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync().catch(() => {});
-    }
-  }, [fontsLoaded, fontError]);
 
   if (!fontsLoaded && !fontError) {
     return null;

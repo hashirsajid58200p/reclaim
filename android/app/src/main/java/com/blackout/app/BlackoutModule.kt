@@ -139,11 +139,22 @@ class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextBaseJa
                 promise.resolve(true)
                 return
             }
+
+            val am = reactApplicationContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+            val enabledServices = am?.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
+            val isEnabledInAm = enabledServices?.any { 
+                it.resolveInfo?.serviceInfo?.packageName == reactApplicationContext.packageName 
+            } == true
+            if (isEnabledInAm) {
+                promise.resolve(true)
+                return
+            }
+
             val contentResolver = reactApplicationContext.contentResolver
-            val enabledServices = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            val isEnabled = enabledServices != null && (
-                enabledServices.contains("BlackoutAccessibilityService") ||
-                enabledServices.contains(reactApplicationContext.packageName)
+            val enabledSetting = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
+            val isEnabled = enabledSetting != null && (
+                enabledSetting.contains("BlackoutAccessibilityService") ||
+                enabledSetting.contains(reactApplicationContext.packageName)
             )
             Log.d(TAG, "hasAccessibilityPermission: $isEnabled")
             promise.resolve(isEnabled)

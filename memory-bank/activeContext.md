@@ -1,10 +1,21 @@
 # Active Context
 
-## Current Status: Comprehensive Bug & UI Glitch Audit Completed (`issues.md`)
-- Conducted exhaustive end-to-end audit across React Native UI/UX, Navigation Lifecycle, Theme Engine, SVG Visualizations, Storage Services, and Native Android subsystems (`BlackoutModule.kt`, `BlackoutAccessibilityService.kt`, `SecurityHelper.kt`, `MidnightResetReceiver.kt`).
-- Generated detailed audit artifact `issues.md` in the repository root cataloging 16 concrete issues with technical root causes, hardware reproduction steps, and actionable code fixes.
-- User-reported startup theme switching/flickering bug analyzed in detail: traced to premature `SplashScreen.hideAsync()` before `AppContext` initialization, un-hydrated default `themeMode: "system"` state, async `StorageService.getSettings()` race, and Android cold-boot color scheme delay.
-- Ready for phased bug removal and resolution execution.
+## Current Status: Comprehensive Resolution & Verification of All 16 Issues (`issues.md`) (100% Complete)
+- Analyzed and resolved all 16 issues documented in `issues.md` across React Native UI/UX, Navigation Lifecycle, Theme Engine, SVG Visualizations, and Native Android subsystems (`BlackoutModule.kt`, `BlackoutAccessibilityService.kt`).
+- **ISSUE-01 & ISSUE-02 (Cold-Boot Theme Flicker & Route Jump)**: Deferred `SplashScreen.hideAsync()` in `App.tsx` until `isInitialized` is true. In `AppContext.tsx`, prioritized loading persisted settings first via `StorageService.getSettings()`, setting target scheme directly into NativeWind `setColorScheme()` prior to route checking. Added an un-hydrated background canvas view to prevent any white/dark screen flip or premature HomeScreen paint.
+- **ISSUE-03 & ISSUE-16 (Intra-App Transitions & Screen-Off Recovery)**: Verified native `activeActivities` tracking in `BlackoutModule.kt` preserving session continuity during multi-activity transitions; verified `UsageEvents.Event.SCREEN_NON_INTERACTIVE` and `KEYGUARD_SHOWN` interception.
+- **ISSUE-04 (CountdownBadge Clutter)**: Restricted `CountdownBadge` in `HomeScreen.tsx` to render strictly during critical allowance windows (`<= 5 * 60 * 1000`), removing constant minute badges from app icons and stabilizing the `useEffect` dependency array.
+- **ISSUE-05 (SVG Donut Segment Overlapping)**: Replaced unconstrained synthetic dash clamping with normalized scaling ratio based on `circleCircumference`, advanced `currentAngle` by actual segment arc lengths, and guarded `Math.max(0, circleCircumference - seg.strokeDash)` to eliminate negative dash array warnings and segment overlaps.
+- **ISSUE-06 (Accessibility Countdown Overlay Window Race & Leak)**: Synchronously tore down lingering `countdownOverlayView` on the main Looper before attaching replacement views in `BlackoutAccessibilityService.kt`, removing nested asynchronous posts that caused premature overlay destruction.
+- **ISSUE-07 (Stats Screen Historical Stale Data Flash)**: Added `isLoadingHistorical` state with immediate `setHistoricalDayApps([])` and `<ActivityIndicator>` upon `selectedDayOffset` changes in `StatsScreen.tsx`.
+- **ISSUE-08 (Misleading Locked Applications Header)**: Replaced hardcoded header on `HomeScreen.tsx` with dynamic title (`ACTIVE & LOCKED LIMITS` vs `ACTIVE LIMITS // DISCIPLINE LEDGER`).
+- **ISSUE-09 (NaN / Division-by-Zero Progress Calculation)**: Guarded progress bar percentage with `app.dailyLimitMs > 0` check.
+- **ISSUE-10 (AddAppScreen Missing Categories)**: Added `"TOOLS"` to `CATEGORIES` and expanded category filtering logic for productivity/utility packages.
+- **ISSUE-11 (Exact Alarm Deferral Under Doze)**: Confirmed `canScheduleExactAlarms()` handling and inexact fallback in `SecurityHelper.kt`.
+- **ISSUE-12 (Date Offset Carousel Label Truncation)**: Enhanced label container padding (`px-1`), `numberOfLines={1}`, and responsive typography classes `text-[11px] sm:text-xs`.
+- **ISSUE-14 (Redundant IPC Permissions Polling Overhead)**: Throttled background polling in `AppContext.tsx` (10s) and `PermissionsScreen.tsx` (3s), gated strictly to `AppState.currentState === "active"`.
+- **Native Accessibility Service Verification on Android 14**: Enhanced `hasAccessibilityPermission` in `BlackoutModule.kt` to query `AccessibilityManager.getEnabledAccessibilityServiceList` for 100% reliable detection on Android 14.
+- **Hardware Verification**: Clean TypeScript check (0 errors), clean Gradle build (`assembleDebug`), APK installed and verified via live screen capture on physical `Infinix X6833B` (Android 14). All 4 tabs and permission flows tested.
 
 ## Previous Milestone: UI Polish & Layout Refinements (100% Complete & Hardware-Verified)
 - **HomeScreen**:

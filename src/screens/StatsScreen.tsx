@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Image } from "react-native";
+import { View, Text, ScrollView, TouchableOpacity, Image, ActivityIndicator } from "react-native";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
 import { BottomNavBar } from "../components/BottomNavBar";
@@ -34,6 +34,7 @@ export const StatsScreen: React.FC = () => {
   // dayOffset: 0 = Today, -1 = Yesterday, -2 = 2 days ago, ... up to -6
   const [selectedDayOffset, setSelectedDayOffset] = useState<number>(0);
   const [historicalDayApps, setHistoricalDayApps] = useState<DayAppUsage[]>([]);
+  const [isLoadingHistorical, setIsLoadingHistorical] = useState<boolean>(false);
 
   useEffect(() => {
     refreshUsageStats();
@@ -41,13 +42,17 @@ export const StatsScreen: React.FC = () => {
     return () => clearInterval(interval);
   }, [refreshUsageStats]);
 
-  // Fetch specific historical day app breakdown if selectedDayOffset < 0
+  // Fetch specific historical day app breakdown if selectedDayOffset < 0 (ISSUE-07)
   useEffect(() => {
     if (selectedDayOffset === 0) {
+      setIsLoadingHistorical(false);
       return;
     }
 
     let isMounted = true;
+    setIsLoadingHistorical(true);
+    setHistoricalDayApps([]); // Immediately clear previous day's apps so no stale flash!
+
     NativeBridge.getDayUsageStats(selectedDayOffset).then((data) => {
       if (isMounted) {
         if (data && data.length > 0) {
@@ -56,6 +61,12 @@ export const StatsScreen: React.FC = () => {
         } else {
           setHistoricalDayApps([]);
         }
+        setIsLoadingHistorical(false);
+      }
+    }).catch(() => {
+      if (isMounted) {
+        setHistoricalDayApps([]);
+        setIsLoadingHistorical(false);
       }
     });
 
@@ -180,11 +191,11 @@ export const StatsScreen: React.FC = () => {
             <ChevronLeft size={16} color={iconColor} strokeWidth={1.25} />
           </TouchableOpacity>
 
-          <View className="flex-col items-center flex-1 min-w-0">
-            <Text numberOfLines={1} className="font-mono-bold text-xs sm:text-sm text-ink dark:text-bone uppercase tracking-[0.08em] sm:tracking-[0.12em]">
+          <View className="flex-col items-center flex-1 min-w-0 px-1">
+            <Text numberOfLines={1} className="font-mono-bold text-[11px] sm:text-xs text-ink dark:text-bone uppercase tracking-[0.08em] sm:tracking-[0.12em] text-center">
               {getSelectedDayLabel()}
             </Text>
-            <Text numberOfLines={1} className="font-mono text-[9px] sm:text-[10px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.06em] sm:tracking-[0.08em] mt-0.5">
+            <Text numberOfLines={1} className="font-mono text-[9px] sm:text-[10px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.06em] sm:tracking-[0.08em] mt-0.5 text-center">
               {selectedDayOffset === 0 ? "CURRENT RECORD" : "HISTORICAL LEDGER"}
             </Text>
           </View>
@@ -209,8 +220,7 @@ export const StatsScreen: React.FC = () => {
           <View className="flex-1 items-center justify-center px-1">
             <Text
               numberOfLines={1}
-              adjustsFontSizeToFit
-              className="font-body-bold text-[10px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] text-center"
+              className="font-body-bold text-[9px] sm:text-[10px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.08em] sm:tracking-[0.12em] text-center"
             >
               {getSelectedDayLabel()} TOTAL
             </Text>
@@ -325,7 +335,11 @@ export const StatsScreen: React.FC = () => {
             {getSelectedDayLabel()} APPLICATION BREAKDOWN
           </Text>
 
-          {dayApps.length === 0 ? (
+          {isLoadingHistorical ? (
+            <Card className="py-8 items-center justify-center border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none">
+              <ActivityIndicator size="small" color={isDark ? "#EDEAE2" : "#1B1A17"} />
+            </Card>
+          ) : dayApps.length === 0 ? (
             <Card className="py-6 items-center border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none">
               <Text className="font-body text-xs text-ink-muted dark:text-bone-muted uppercase">
                 No app usage recorded for this date
