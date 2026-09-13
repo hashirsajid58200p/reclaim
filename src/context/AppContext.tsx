@@ -30,6 +30,9 @@ interface AppContextType {
   permissions: NativePermissionsStatus;
   refreshPermissions: () => Promise<boolean>;
   updateThemeMode: (mode: "system" | "light" | "dark") => Promise<void>;
+  logoVersion: "light" | "dark";
+  appLogo: any;
+  masterLogo: any;
   updateAutoCleanSetting: (enabled: boolean) => Promise<void>;
   updateNotificationSetting: (
     key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
@@ -76,7 +79,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const [currentScreen, setCurrentScreen] = useState<ScreenType>("home");
   const [trackedApps, setTrackedApps] = useState<TrackedApp[]>([]);
-  const [settings, setSettings] = useState<Settings>({ themeMode: "system", autoCleanUninstalled: true });
+  const [settings, setSettings] = useState<Settings>({ themeMode: "system", logoVersion: "light", autoCleanUninstalled: true });
   const [permissions, setPermissions] = useState<NativePermissionsStatus>({
     usageStats: false,
     overlay: false,
@@ -92,9 +95,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [todayTotalUsageMs, setTodayTotalUsageMs] = useState<number>(0);
   const [weeklyUsageStats, setWeeklyUsageStats] = useState<WeeklyStats[]>([]);
 
-  // ── Compute effective theme ──────────────────────────────────────────────────
+  // ── Compute effective theme and auto-inverted logo ──────────────────────────
+  // Rule: Dark theme uses Light logo, Light theme uses Dark logo for maximum contrast
   const effectiveTheme: "light" | "dark" =
     settings.themeMode === "system" ? sysScheme : settings.themeMode;
+
+  const logoVersion: "light" | "dark" = effectiveTheme === "dark" ? "light" : "dark";
+
+  const appLogo = logoVersion === "dark"
+    ? require("../../assets/favico_logo_dark.png")
+    : require("../../assets/favico_logo_light.png");
+
+  const masterLogo = logoVersion === "dark"
+    ? require("../../assets/master_logo_dark.png")
+    : require("../../assets/master_logo_light.png");
+
+  // Sync Android launcher icon with active theme
+  useEffect(() => {
+    NativeBridge.setAppIcon(effectiveTheme === "dark" ? "light" : "dark").catch(() => {});
+  }, [effectiveTheme]);
 
   // ── Real-time system theme change handling ──────────────────────────────────
   useEffect(() => {
@@ -253,6 +272,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSettings(loadedSettings);
         const initialScheme = loadedSettings.themeMode === "system" ? sysScheme : loadedSettings.themeMode;
         setColorSchemeRef.current(initialScheme);
+        NativeBridge.setAppIcon(initialScheme === "dark" ? "light" : "dark").catch(() => {});
 
         // 2. Check onboarding and system permissions to resolve initial route
         const onboardingCompleted = await StorageService.isOnboardingCompleted();
@@ -448,6 +468,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         permissions,
         refreshPermissions,
         updateThemeMode,
+        logoVersion,
+        appLogo,
+        masterLogo,
         updateAutoCleanSetting,
         updateNotificationSetting,
         updateHapticSetting,

@@ -28,12 +28,12 @@ export const StorageService = {
     try {
       const data = await AsyncStorage.getItem(SETTINGS_KEY);
       if (data) {
-        return JSON.parse(data);
+        return { themeMode: "system", logoVersion: "light", ...JSON.parse(data) };
       }
     } catch (e) {
       console.error("Error reading settings", e);
     }
-    return { themeMode: "system" };
+    return { themeMode: "system", logoVersion: "light" };
   },
 
   async saveSettings(settings: Settings): Promise<void> {

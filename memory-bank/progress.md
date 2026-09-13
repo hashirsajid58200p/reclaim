@@ -1,5 +1,17 @@
 # Progress Tracker
 
+- [x] **Automatic Theme-Contrast Logo System & Settings Simplification (100% Implemented & Verified on Hardware)**:
+  - [x] **Source Assets Migration**: Replaced previous logos with official assets from `Logos/` directory. Removed deprecated `new_logos/` folder.
+  - [x] **Dynamic Theme Contrast Architecture**:
+    - When theme is Dark (`effectiveTheme === "dark"`): in-app logo uses Light logo mark (`favico_logo_light.png`), Android launcher switches to `MainActivityLight` alias for crisp high contrast against dark canvas.
+    - When theme is Light (`effectiveTheme === "light"`): in-app logo uses Dark logo mark (`favico_logo_dark.png`), Android launcher switches to `MainActivityDark` alias for crisp high contrast against light canvas.
+  - [x] **Settings Simplification**: Completely eliminated manual logo selection dial from `SettingsScreen.tsx`. System operates 100% autonomously based on user's active theme.
+  - [x] **Dual Variant Assets Sync**: Created `scripts/sync_logos.py` generating discrete `favico_logo_light.png`, `favico_logo_dark.png`, `master_logo_light.png`, `master_logo_dark.png` in `assets/` and `android/app/src/main/res/drawable/`.
+  - [x] **Adaptive & Legacy Density Variants**: Generated lossless WebP adaptive foreground/background and composite legacy square/round icons for both Light (`ic_launcher.*`) and Dark (`ic_launcher_dark.*`) across all 5 Android density buckets (`mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, `xxxhdpi`), along with XML adaptive icon descriptors in `mipmap-anydpi-v26/`.
+  - [x] **Monochrome Notification Drawables**: Extracted pure white `#FFFFFF` silhouette on transparent canvas for Android status bar and heads-up alerts (`ic_notification.png`).
+  - [x] **Android Launcher Icon Dynamic Switching (`activity-alias`)**: Configured `MainActivityLight` (enabled=true) and `MainActivityDark` (enabled=false) in `AndroidManifest.xml`. Added `@ReactMethod fun setAppIcon(iconVersion: String, promise: Promise)` in `BlackoutModule.kt` and `NativeBridge.setAppIcon`.
+  - [x] **Hardware Verification**: Clean TypeScript check (`npx tsc --noEmit`), clean Gradle debug build (`assembleDebug`), APK installed on physical Infinix X6833B device (`10275333B5001336`), and verified live via screenshots across both theme modes and launcher icon states.
+
 - [x] **Comprehensive Bug & UI Glitch Audit & Resolution (`issues.md`) (100% Completed & Hardware-Verified)**:
   - [x] Detailed audit document created at `/home/hashirsajid58200p/Documents/Coding/Projects/apps/blackout/issues.md` cataloging 16 concrete issues across React Native and Native Android layers.
   - [x] **ISSUE-01 & ISSUE-02 (Cold-Boot Theme Flicker & Routing Jump)**: Deferred `SplashScreen.hideAsync()` in `App.tsx` until `isInitialized` is true; hydrated persisted settings and set NativeWind color scheme before route resolution; rendered un-hydrated matching canvas view to eliminate white/dark flashing.

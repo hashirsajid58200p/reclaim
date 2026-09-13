@@ -359,4 +359,16 @@ export const NativeBridge = {
       nextMidnightTimestamp: Date.now() + 3600000,
     };
   },
+
+  async setAppIcon(iconVersion: "light" | "dark"): Promise<boolean> {
+    if (Platform.OS === "android" && BlackoutModule?.setAppIcon) {
+      try {
+        return await BlackoutModule.setAppIcon(iconVersion);
+      } catch (e) {
+        console.warn("setAppIcon failed", e);
+        return false;
+      }
+    }
+    return true;
+  },
 };

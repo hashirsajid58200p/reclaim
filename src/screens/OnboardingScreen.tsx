@@ -7,7 +7,7 @@ import { Button } from "../components/ui/Button";
 import { Shield, Lock, Zap } from "lucide-react-native";
 
 export const OnboardingScreen: React.FC = () => {
-  const { setCurrentScreen, refreshPermissions, effectiveTheme } = useApp();
+  const { setCurrentScreen, refreshPermissions, effectiveTheme, appLogo } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
   const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
@@ -63,7 +63,7 @@ export const OnboardingScreen: React.FC = () => {
       <View className="flex-row justify-between items-center pt-2">
         <View className="flex-row items-center gap-2.5">
           <Image
-            source={require("../../assets/favicon.png")}
+            source={appLogo}
             style={{ width: 22, height: 22 }}
             resizeMode="contain"
           />

@@ -25,6 +25,7 @@ export interface DowntimeConfig {
 
 export interface Settings {
   themeMode: "system" | "light" | "dark"; // default: "system"
+  logoVersion?: "light" | "dark"; // default: "light"
   autoCleanUninstalled?: boolean; // default: true
   warningNotifications?: boolean; // default: true (5m remaining alert)
   lockoutNotifications?: boolean; // default: true (when app locks)

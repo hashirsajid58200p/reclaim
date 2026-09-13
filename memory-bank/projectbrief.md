@@ -5,7 +5,12 @@
 
 ## Official Branding & Identity
 - **Official Brand Name**: **`Time Cell`** (exact capitalization).
-- **Official Assets**: Sourced directly from `new_logos/` (Master Logo, Google Play Store icon, Favicon mark, Adaptive Foreground & Background, Monochrome Notification SVG).
+- **Official Brand Name**: **`Time Cell`** (exact capitalization).
+- **Official Assets**: Sourced directly from `Logos/` folder (Master Logo, Google Play Store icon, Favicon mark, Adaptive Foreground & Background, Monochrome Notification SVG across Light and Dark variants).
+- **Theme-Based Dynamic Logo & Launcher Contrast**:
+  - Dark Theme (`#121110` canvas) automatically binds to Light logo mark (`favico_logo_light.png` / `MainActivityLight`) for sharp visual contrast.
+  - Light Theme (`#F6F4EF` canvas) automatically binds to Dark logo mark (`favico_logo_dark.png` / `MainActivityDark`) for sharp visual contrast.
+  - Dynamic Android launcher icon switching via `activity-alias` (`MainActivityLight` and `MainActivityDark`). Settings manual picker eliminated for seamless automation.
 - **Preserved Internal Identifiers**: Package ID `com.blackout.app`, SharedPreferences `BlackoutPrefs`, and Kotlin bridge module names are preserved for update identity, permission stability, and persistent data continuity.
 
 ## Core Philosophy & Design Language

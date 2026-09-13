@@ -1,6 +1,16 @@
 # Active Context
 
-## Current Status: Comprehensive Resolution & Verification of All 16 Issues (`issues.md`) (100% Complete)
+## Current Status: Automatic Theme-Contrast Logo System & Settings Simplification (100% Complete & Hardware-Verified)
+- **Source Migration**: Sourced from `Logos/` folder. Replaced and deleted deprecated `new_logos/` directory.
+- **Dynamic Contrast Rule**:
+  - When theme is **Dark** (`#121110` canvas), the **Light** logo mark (`favico_logo_light.png` / `master_logo_light.png`) is automatically displayed in-app, and `MainActivityLight` launcher alias is active for maximum contrast.
+  - When theme is **Light** (`#F6F4EF` canvas), the **Dark** logo mark (`favico_logo_dark.png` / `master_logo_dark.png`) is automatically displayed in-app, and `MainActivityDark` launcher alias is active for maximum contrast.
+- **Settings Screen Cleanup**: Completely removed manual `APP LOGO` picker from `SettingsScreen.tsx`. Logo selection is 100% automated based on the effective theme without user intervention.
+- **Android Launcher Dynamic Switching (`activity-alias`)**: Configured `MainActivityLight` and `MainActivityDark` in `AndroidManifest.xml` targeting `.MainActivity`. Added `@ReactMethod fun setAppIcon(iconVersion: String, promise: Promise)` in `BlackoutModule.kt` utilizing `PackageManager.setComponentEnabledSetting(..., DONT_KILL_APP)`.
+- **Density Variants**: Generated adaptive WebP and composite legacy icons for both Light and Dark across all 5 Android density buckets (`mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, `xxxhdpi`), along with XML adaptive icon descriptors in `mipmap-anydpi-v26/`.
+- **Hardware Verification**: Clean TypeScript check (`npx tsc --noEmit`), clean Gradle build (`assembleDebug`), deployed to physical Infinix X6833B device (`10275333B5001336`), and verified live via screenshots across both theme modes and launcher icon states.
+
+## Previous Milestone: Comprehensive Resolution & Verification of All 16 Issues (`issues.md`) (100% Complete)
 - Analyzed and resolved all 16 issues documented in `issues.md` across React Native UI/UX, Navigation Lifecycle, Theme Engine, SVG Visualizations, and Native Android subsystems (`BlackoutModule.kt`, `BlackoutAccessibilityService.kt`).
 - **ISSUE-01 & ISSUE-02 (Cold-Boot Theme Flicker & Route Jump)**: Deferred `SplashScreen.hideAsync()` in `App.tsx` until `isInitialized` is true. In `AppContext.tsx`, prioritized loading persisted settings first via `StorageService.getSettings()`, setting target scheme directly into NativeWind `setColorScheme()` prior to route checking. Added an un-hydrated background canvas view to prevent any white/dark screen flip or premature HomeScreen paint.
 - **ISSUE-03 & ISSUE-16 (Intra-App Transitions & Screen-Off Recovery)**: Verified native `activeActivities` tracking in `BlackoutModule.kt` preserving session continuity during multi-activity transitions; verified `UsageEvents.Event.SCREEN_NON_INTERACTIVE` and `KEYGUARD_SHOWN` interception.

@@ -927,4 +927,36 @@ class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextBaseJa
             Log.w(TAG, "triggerHaptic error", e)
         }
     }
+
+    @ReactMethod
+    fun setAppIcon(iconVersion: String, promise: Promise) {
+        try {
+            val pm = reactApplicationContext.packageManager
+            val pkgName = reactApplicationContext.packageName
+            val isDark = iconVersion.equals("dark", ignoreCase = true)
+
+            val lightAlias = ComponentName(pkgName, "$pkgName.MainActivityLight")
+            val darkAlias = ComponentName(pkgName, "$pkgName.MainActivityDark")
+
+            val enableAlias = if (isDark) darkAlias else lightAlias
+            val disableAlias = if (isDark) lightAlias else darkAlias
+
+            pm.setComponentEnabledSetting(
+                enableAlias,
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                PackageManager.DONT_KILL_APP
+            )
+            pm.setComponentEnabledSetting(
+                disableAlias,
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP
+            )
+
+            Log.d(TAG, "setAppIcon changed to: $iconVersion")
+            promise.resolve(true)
+        } catch (e: Exception) {
+            Log.e(TAG, "setAppIcon error", e)
+            promise.resolve(false)
+        }
+    }
 }

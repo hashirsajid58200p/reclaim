@@ -44,6 +44,7 @@ export const SettingsScreen: React.FC = () => {
   const {
     settings,
     updateThemeMode,
+    appLogo,
     updateAutoCleanSetting,
     updateNotificationSetting,
     updateHapticSetting,
@@ -1023,7 +1024,7 @@ export const SettingsScreen: React.FC = () => {
             <View className="flex-row items-center justify-between mb-1.5">
               <View className="flex-row items-center gap-2.5">
                 <Image
-                  source={require("../../assets/favicon.png")}
+                  source={appLogo}
                   style={{ width: 20, height: 20 }}
                   resizeMode="contain"
                 />
