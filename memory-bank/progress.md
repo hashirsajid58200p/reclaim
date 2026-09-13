@@ -1,5 +1,11 @@
 # Progress Tracker
 
+- [x] **Comprehensive Bug & UI Glitch Audit (`issues.md`) (100% Completed)**:
+  - [x] Detailed audit document created at `/home/hashirsajid58200p/Documents/Coding/Projects/apps/blackout/issues.md` documenting 16 concrete issues across React Native and Native Android layers.
+  - [x] Identified technical root causes for startup theme flickering, routing jump, permanent CountdownBadge clutter, SVG donut segment overlap, accessibility WindowManager leak, and multi-activity usage wipeout.
+  - [x] Formulated step-by-step reproduction flows and remediation code plans.
+  - [x] Prioritized implementation roadmap established for phased bug removal.
+
 - [x] **UI Polish & Screen Refinements (100% Implemented & Verified on Hardware)**:
   - [x] **HomeScreen**: Removed Days Unbroken card; removed `FRAME [01] // TODAY_USAGE` header badge and divider line; kept `TODAY'S USAGE OVERVIEW` without duplicate daily screen time text; centered allowance adjustment modal in screen with translucent backdrop, streamlined presets to `15M`, `30M`, `1H`, `2H`, and matched stepper box styling.
   - [x] **AddAppScreen**: Default daily allowance set to 30 minutes (`0h 30m`); app selection resets timer to 30m; standardized presets to `15M`, `30M`, `1H`, `2H`; equalized hours/minutes number boxes with `-` and `+` buttons to `w-10 h-10` squares.

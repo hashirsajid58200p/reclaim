@@ -1,6 +1,12 @@
 # Active Context
 
-## Current Status: UI Polish & Layout Refinements (100% Complete & Hardware-Verified)
+## Current Status: Comprehensive Bug & UI Glitch Audit Completed (`issues.md`)
+- Conducted exhaustive end-to-end audit across React Native UI/UX, Navigation Lifecycle, Theme Engine, SVG Visualizations, Storage Services, and Native Android subsystems (`BlackoutModule.kt`, `BlackoutAccessibilityService.kt`, `SecurityHelper.kt`, `MidnightResetReceiver.kt`).
+- Generated detailed audit artifact `issues.md` in the repository root cataloging 16 concrete issues with technical root causes, hardware reproduction steps, and actionable code fixes.
+- User-reported startup theme switching/flickering bug analyzed in detail: traced to premature `SplashScreen.hideAsync()` before `AppContext` initialization, un-hydrated default `themeMode: "system"` state, async `StorageService.getSettings()` race, and Android cold-boot color scheme delay.
+- Ready for phased bug removal and resolution execution.
+
+## Previous Milestone: UI Polish & Layout Refinements (100% Complete & Hardware-Verified)
 - **HomeScreen**:
   - Removed "Days Unbroken // Discipline Ledger" card.
   - Usage Card: removed redundant `FRAME [01] // TODAY_USAGE` header badge and divider line; kept `TODAY'S USAGE OVERVIEW` without duplicate daily screen time label.
