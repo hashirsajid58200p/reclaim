@@ -1,19 +1,15 @@
 # Active Context
 
-## Current Status: Darkroom Instrument Design System Migration (100% Complete & Verified)
-- **Mode**: Visual token migration across the entire Blackout codebase per `/DESIGN.md` (Darkroom Instrument design system).
-- **Core Architecture & Hard Scope Adherence**:
-  - Business logic, tracking, alarms, blocking rules, permissions flow, and native accessibility logic strictly untouched.
-  - Zero new dependencies beyond the three replacement font packages (`@expo-google-fonts/newsreader`, `@expo-google-fonts/work-sans`, `@expo-google-fonts/space-mono`). Old font packages (`libre-caslon-text`, `public-sans`, `ibm-plex-mono`) uninstalled.
-  - Spacing scale (4px grid) and border-radius rules (max 2px, 0px default) strictly preserved.
-  - Mandatory old hex grep returned **0 results** across `src/`, `android/app/src/main/java/com/blackout/app/`, `app.json`, and `tailwind.config.js`.
-  - Mandatory old font grep returned **0 results** across `src/`, `tailwind.config.js`, and `package.json`.
-  - System chrome wired via `expo-system-ui` and `expo-status-bar` to track active theme canvas (`#121110` dark, `#F6F4EF` light) with proper icon contrast.
+## Current Status: Production Rebranding: "Blackout" → "Time Cell" (100% Complete & Hardware-Verified)
+- **Mode**: Complete production rebrand of the application from **Blackout** to **Time Cell** across all user-facing surfaces, native Android resources, and integration of official branding assets from `logos/`.
+- **Core Architecture & Identity Preservation**:
+  - Application ID / package name (`com.blackout.app`) intentionally preserved to retain Android OS identity, permissions, and app update continuity without wiping user data or streaks.
+  - Native SharedPreferences databases (`BlackoutPrefs`, `BlackoutSecurePrefs`, `BlackoutPrivatePrefs`) intentionally preserved to prevent data loss.
+  - Official product name strictly standardized to **`Time Cell`** (exact capitalization).
   - Clean TypeScript (`npx tsc --noEmit`) with 0 errors.
-  - Clean Gradle debug build (`./gradlew assembleDebug --no-daemon`) with 0 errors.
-  - Debug APK installed and verified on physical hardware (`10275333B5001336`) across Home, Stats, Settings, Add App, Stepper, and both Darkroom and Light Table modes.
-
-## Latest Additions Completed:
+  - Clean Gradle build (`./gradlew assembleDebug --no-daemon`) with 0 errors.
+  - Deployed and tested on physical Android phone (`Infinix X6833B`, Android 14, serial: `10275333B5001336`).
+  - Verified across Launcher, Recent Apps / Task Switcher, In-App UI (Home, Settings, Permissions, Onboarding), Android System Settings (App Info), and Notifications.
 - **Design Tokens & Palette (`tailwind.config.js`)**:
   - Replaced entire colors block with `DESIGN.md` Darkroom Instrument palette:
     - Darkroom (dark): `espresso` / canvas (`#121110`), `espresso-surface` / surface (`#1E1B18`), `bone` / ink (`#EDEAE2`), `bone-muted` / ink-muted (`#948D80`), `hairline-dark` / hairline (`#332E27`), `brass-dark` / amber (`#E0973F`), `stamp-red-dark` / locked-red (`#B5453A`).

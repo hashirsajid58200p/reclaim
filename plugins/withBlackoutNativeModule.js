@@ -62,7 +62,7 @@ const withBlackoutNativeModule = (config) => {
           "android:name": serviceName,
           "android:permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
           "android:exported": "true",
-          "android:label": "Blackout Accessibility Service",
+          "android:label": "Time Cell Accessibility Service",
         },
         "intent-filter": [
           {
@@ -101,7 +101,7 @@ const withBlackoutNativeModule = (config) => {
           "android:name": receiverName,
           "android:permission": "android.permission.BIND_DEVICE_ADMIN",
           "android:exported": "true",
-          "android:label": "Blackout Protection",
+          "android:label": "Time Cell Protection",
           "android:description": "@string/device_admin_description",
         },
         "intent-filter": [
@@ -183,7 +183,7 @@ const withBlackoutNativeModule = (config) => {
 
       // Ensure accessibility_service_description string exists in strings.xml
       const stringsXmlPath = path.join(resValuesDir, "strings.xml");
-      const descString = `<string name="accessibility_service_description">Used by Blackout to detect foreground app launches and enforce app lock limits.</string>`;
+      const descString = `<string name="accessibility_service_description">Used by Time Cell to detect foreground app launches and enforce app lock limits.</string>`;
       if (fs.existsSync(stringsXmlPath)) {
         let existingContent = fs.readFileSync(stringsXmlPath, "utf8");
         if (!existingContent.includes("accessibility_service_description")) {
@@ -196,7 +196,7 @@ const withBlackoutNativeModule = (config) => {
       } else {
         fs.writeFileSync(
           stringsXmlPath,
-          `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">Blackout</string>\n    ${descString}\n</resources>`
+          `<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <string name="app_name">Time Cell</string>\n    ${descString}\n</resources>`
         );
       }
 

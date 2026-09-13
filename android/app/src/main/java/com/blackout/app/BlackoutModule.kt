@@ -60,7 +60,7 @@ class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextBaseJa
             if (!dpm.isAdminActive(adminComponent)) {
                 val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
                     putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
-                    putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Blackout requires Device Administrator privileges to prevent unauthorized uninstallation while app limits are active.")
+                    putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Time Cell requires Device Administrator privileges to prevent unauthorized uninstallation while app limits are active.")
                 }
                 val activity = reactApplicationContext.currentActivity
                 if (activity != null) {

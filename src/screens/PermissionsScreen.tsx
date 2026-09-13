@@ -82,7 +82,7 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "overlay",
       title: "DRAW OVER APPS",
-      description: "Displays full-screen blackout overlay",
+      description: "Displays full-screen Time Cell lock overlay",
       icon: AppWindow,
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
@@ -98,7 +98,7 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "deviceAdmin",
       title: "DEVICE ADMINISTRATOR",
-      description: "Prevents unauthorized uninstallation of Blackout",
+      description: "Prevents unauthorized uninstallation of Time Cell",
       icon: Lock,
       isGranted: isDeviceAdminGranted,
       onGrant: handleGrantDeviceAdmin,
@@ -137,7 +137,7 @@ export const PermissionsScreen: React.FC = () => {
 
           {/* Paragraph */}
           <Text className="font-body text-xs text-ink-muted dark:text-bone-muted text-center mb-5 max-w-[290px] leading-5">
-            To detect locked apps in real-time and block them instantly, Blackout requires system privileges.
+            To detect locked apps in real-time and block them instantly, Time Cell requires system privileges.
           </Text>
 
           {/* Permission Cards */}
@@ -200,7 +200,7 @@ export const PermissionsScreen: React.FC = () => {
 
           {/* Main Action Button */}
           <Button
-            label={allGranted ? "ENTER BLACKOUT" : "GRANT PERMISSIONS"}
+            label={allGranted ? "CONTINUE TO APP" : "GRANT PERMISSIONS"}
             onPress={() => {
               if (allGranted) {
                 HapticsService.stamp();
@@ -218,7 +218,7 @@ export const PermissionsScreen: React.FC = () => {
           />
 
           <Text className="font-body text-xs text-ink-muted dark:text-bone-muted max-w-[270px] text-center pt-3 leading-4">
-            Blackout operates completely offline. No usage data ever leaves your device.
+            Time Cell operates completely offline. No usage data ever leaves your device.
           </Text>
         </View>
       </ScrollView>

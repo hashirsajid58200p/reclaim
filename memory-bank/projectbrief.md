@@ -1,12 +1,17 @@
-# Project Brief: Blackout
+# Project Brief: Time Cell (formerly Blackout)
 
 ## Overview
-**Blackout** is an offline, zero-telemetry, strict achromatic digital wellbeing application built with **React Native (Expo SDK 54 / bare workflow)** and custom **Android Native Modules (Kotlin)**. It enforces immutable daily screen-time allowances on chosen applications. Once an app reaches its set limit, it is instantly blocked for the rest of the day until midnight.
+**Time Cell** is an offline, zero-telemetry, analog-inspired Android digital wellbeing application engineered for uncompromised cognitive focus, built with **React Native (Expo SDK 54 / bare workflow)** and custom **Android Native Modules (Kotlin)**. It enforces immutable daily screen-time allowances on chosen applications. Once an app reaches its set limit, it is instantly blocked for the rest of the day until midnight.
+
+## Official Branding & Identity
+- **Official Brand Name**: **`Time Cell`** (exact capitalization).
+- **Official Assets**: Sourced directly from `logos/` (Master Logo, Google Play Store icon, Favicon mark, Adaptive Foreground & Background, Monochrome Notification SVG).
+- **Preserved Internal Identifiers**: Package ID `com.blackout.app`, SharedPreferences `BlackoutPrefs`, and Kotlin bridge module names are preserved for update identity, permission stability, and persistent data continuity.
 
 ## Core Philosophy & Design Language
-- **Design Aesthetic**: "Monolith Minimalist" — uncompromising high-contrast monochrome design.
-- **Palette**: Pure blacks (`#000000`), stark whites (`#ffffff`), and calibrated neutral grays (`#5e5e5e`, `#7e7576`, `#f9f9f9`, `#27272a`).
-- **Typography & Structure**: Bold uppercase tracking, sharp geometric cards, 2px borders, zero soft pill rounding (except small indicators).
+- **Design Aesthetic**: "Darkroom Instrument / Vintage Minimalist" per `DESIGN.md`.
+- **Palette**: Darkroom (`#121110` espresso, `#1E1B18` surface, `#EDEAE2` bone, `#948D80` muted, `#332E27` hairline, `#E0973F` brass amber, `#B5453A` locked red) and Light Table (`#F6F4EF` paper, `#FFFFFF` surface, `#1B1A17` ink, `#726C60` muted, `#DAD6CC` hairline, `#C1752F` brass, `#93332B` stamp red).
+- **Typography & Structure**: Newsreader (headlines/display), Work Sans (body/controls), Space Mono (timers/numerals/gauges). Sharp rectilinear geometries (0-2px radius), 1px hairline dividers, contact frame indexing (`FRAME [01] // ...`).
 - **Discipline by Design**: No bypasses, no pause timers, no midday editing. Limits reset automatically at midnight.
 
 ## Tech Stack

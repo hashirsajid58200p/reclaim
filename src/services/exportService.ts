@@ -29,7 +29,7 @@ export const ExportService = {
       const totalWeeklyMs = data.weeklyUsage.reduce((acc, curr) => acc + curr.totalUsageMs, 0);
       const avgWeeklyMs = Math.round(totalWeeklyMs / Math.max(1, data.weeklyUsage.length));
 
-      let content = `BLACKOUT LEDGER INSTRUMENT // DISCIPLINE RECORD\n`;
+      let content = `TIME CELL LEDGER INSTRUMENT // DISCIPLINE RECORD\n`;
       content += `Generated: ${dateStr}\n`;
       content += `Environment: Monolith Offline Engine (Zero Telemetry)\n`;
       content += `====================================================\n\n`;
@@ -58,15 +58,15 @@ export const ExportService = {
       }
 
       content += `\n====================================================\n`;
-      content += `Blackout: Analog-inspired digital wellbeing.\n`;
+      content += `Time Cell: Analog-inspired digital wellbeing.\n`;
 
       const result = await Share.share(
         {
-          title: "Blackout Discipline Ledger",
+          title: "Time Cell Discipline Ledger",
           message: content,
         },
         {
-          dialogTitle: "EXPORT BLACKOUT LEDGER",
+          dialogTitle: "EXPORT TIME CELL LEDGER",
         }
       );
 

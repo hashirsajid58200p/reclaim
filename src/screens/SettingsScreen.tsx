@@ -161,7 +161,7 @@ export const SettingsScreen: React.FC = () => {
           visible: true,
           title: "LOCK ACTIVE",
           description:
-            "This application is currently locked and cannot be unlocked until midnight in accordance with Blackout rules.",
+            "This application is currently locked and cannot be unlocked until midnight in accordance with Time Cell rules.",
           variant: "danger",
           calloutText: "This lock cannot be edited, paused, or undone today.",
           calloutVariant: "danger",
@@ -476,7 +476,7 @@ export const SettingsScreen: React.FC = () => {
                   IGNORE BATTERY OPTIMIZATION
                 </Text>
                 <Text className="font-body text-xs text-ink-muted dark:text-bone-muted mt-1 leading-relaxed">
-                  Permits Blackout to operate in the background and execute midnight quota resets without Android Doze delay.
+                  Permits Time Cell to operate in the background and execute midnight quota resets without Android Doze delay.
                 </Text>
               </View>
 
@@ -855,7 +855,7 @@ export const SettingsScreen: React.FC = () => {
             </View>
 
             <Text className="font-body text-xs text-ink-muted dark:text-bone-muted ml-7 leading-relaxed mb-3">
-              Activate Android Device Administrator privileges to prevent bypassing locked applications by removing Blackout.
+              Activate Android Device Administrator privileges to prevent bypassing locked applications by removing Time Cell.
             </Text>
 
             <View className="flex-row justify-end">
@@ -898,7 +898,7 @@ export const SettingsScreen: React.FC = () => {
                   </Text>
                 </View>
                 <Text className="font-body text-xs text-ink-muted dark:text-bone-muted leading-relaxed">
-                  Automatically purge uninstalled packages from Blackout's active tracking ledger.
+                  Automatically purge uninstalled packages from Time Cell's active tracking ledger.
                 </Text>
               </View>
 
@@ -976,7 +976,7 @@ export const SettingsScreen: React.FC = () => {
           )}
 
           <Text className="font-body text-xs text-ink-muted dark:text-bone-muted px-1 mt-1 leading-4">
-            Note: In accordance with Blackout rules, active daily limits cannot be paused, edited, or deleted until midnight.
+            Note: In accordance with Time Cell rules, active daily limits cannot be paused, edited, or deleted until midnight.
           </Text>
         </View>
 
@@ -1013,7 +1013,7 @@ export const SettingsScreen: React.FC = () => {
           </TouchableOpacity>
         </View>
 
-        {/* Section 5: About Blackout */}
+        {/* Section 5: About Time Cell */}
         <View className="flex-col gap-2.5 mb-6">
           <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
             FRAME [11] // ABOUT
@@ -1022,9 +1022,13 @@ export const SettingsScreen: React.FC = () => {
           <Card className="flex-col p-4 rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface">
             <View className="flex-row items-center justify-between mb-1.5">
               <View className="flex-row items-center gap-2.5">
-                <Info size={18} strokeWidth={1.25} color={iconColor} />
-                <Text className="font-body-bold text-sm text-ink dark:text-bone uppercase tracking-[0.1em]">
-                  BLACKOUT
+                <Image
+                  source={require("../../assets/favicon.png")}
+                  style={{ width: 20, height: 20 }}
+                  resizeMode="contain"
+                />
+                <Text className="font-body-bold text-sm text-ink dark:text-bone tracking-[0.05em]">
+                  Time Cell
                 </Text>
               </View>
               <Text className="font-mono text-xs text-ink-muted dark:text-bone-muted">

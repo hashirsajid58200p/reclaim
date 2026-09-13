@@ -31,7 +31,7 @@ object BlackoutNotificationManager {
             // Channel 1: High Priority Heads-up Alerts (5m warnings & lockout events)
             val alertsChannel = NotificationChannel(
                 CHANNEL_ALERTS,
-                "Blackout Lock & Warning Alerts",
+                "Time Cell Lock & Warning Alerts",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Critical warnings when allowances near completion and lockout confirmations"
@@ -94,8 +94,8 @@ object BlackoutNotificationManager {
 
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-                .setSmallIcon(android.R.drawable.ic_dialog_alert)
-                .setContentTitle("BLACKOUT WARNING // ${appName.uppercase()}")
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("Time Cell Warning // ${appName.uppercase()}")
                 .setContentText("Allowance expiring in ${remainingMins}m. App will lock until midnight.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -122,8 +122,8 @@ object BlackoutNotificationManager {
 
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-                .setSmallIcon(android.R.drawable.ic_lock_lock)
-                .setContentTitle("LOCKED // ${appName.uppercase()}")
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("Time Cell Locked // ${appName.uppercase()}")
                 .setContentText("Daily allowance reached. ${appName} is locked until 12:00 AM midnight.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -157,8 +157,8 @@ object BlackoutNotificationManager {
             }
 
             val builder = NotificationCompat.Builder(context, CHANNEL_DAILY)
-                .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-                .setContentTitle("NEW DAY RESET // LIMITS RESTORED")
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("Time Cell Reset // Limits Restored")
                 .setContentText(textContent)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setAutoCancel(true)

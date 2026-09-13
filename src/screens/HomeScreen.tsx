@@ -126,7 +126,7 @@ export const HomeScreen: React.FC = () => {
       setDialogConfig({
         visible: true,
         title: "LOCK ACTIVE",
-        description: "Locked applications cannot be modified until midnight in accordance with Blackout rules.",
+        description: "Locked applications cannot be modified until midnight in accordance with Time Cell rules.",
         variant: "danger",
         singleButton: true,
         confirmLabel: "ACKNOWLEDGE",
@@ -178,7 +178,7 @@ export const HomeScreen: React.FC = () => {
         visible: true,
         title: "CANNOT REMOVE",
         description:
-          "Locked applications cannot be removed until midnight in accordance with Blackout rules.",
+          "Locked applications cannot be removed until midnight in accordance with Time Cell rules.",
         variant: "danger",
         singleButton: true,
         confirmLabel: "ACKNOWLEDGE",
@@ -226,7 +226,7 @@ export const HomeScreen: React.FC = () => {
         setDialogConfig({
           visible: true,
           title: "LOCK ACTIVE",
-          description: `${app.appName} is locked and cannot be unlocked until midnight in accordance with Blackout rules.`,
+          description: `${app.appName} is locked and cannot be unlocked until midnight in accordance with Time Cell rules.`,
           variant: "danger",
           calloutText: "This lock cannot be edited, paused, or undone today.",
           calloutVariant: "danger",

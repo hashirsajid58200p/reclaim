@@ -1,5 +1,41 @@
 # Progress Tracker
 
+- [x] **Time Cell Complete Rebrand & Official Branding Integration (100% Implemented & Verified on Hardware)**:
+  - [x] **Official Brand Name**: Standardized application name strictly to **`Time Cell`** (exact capitalization) across all user-facing strings, Android manifest, accessibility service label, device admin title, React Native screens, and notification channels.
+  - [x] **Asset Integration (`logos/` → `android/res/` & `assets/`)**:
+    - `master_logo (1024 x 1024 px).png`: Copied to `assets/master-logo.png` and `android/app/src/main/res/drawable/time_cell_master_logo.png`.
+    - `google_playstore (512 x 512 px).png` & `Favicon 512×512.png`: Copied to `assets/playstore-icon.png` and `assets/favicon.png`.
+    - Adaptive icon layers: Density variants generated for `ic_launcher_foreground.webp`, `ic_launcher_background.webp`, legacy square `ic_launcher.webp`, and circular `ic_launcher_round.webp` across `mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, `xxxhdpi`. Duplicate `.png` mipmaps removed to avoid AAPT2 conflicts.
+    - Notification icon: Extracted clean monochrome white `#FFFFFF` silhouette from `Notification.svg` into density-specific `ic_notification.png` drawables (`mdpi` 24px, `hdpi` 36px, `xhdpi` 48px, `xxhdpi` 72px, `xxxhdpi` 96px).
+    - Splash screen icon: Centered Time Cell mark on transparent canvas across all densities (`splashscreen_logo.png`).
+  - [x] **Android Manifest & Native Strings**:
+    - `strings.xml`: Updated `app_name` to `"Time Cell"` and `accessibility_service_description` to reference Time Cell.
+    - `AndroidManifest.xml`: Updated accessibility service label to `"Time Cell Accessibility Service"` and device admin label to `"Time Cell Protection"`.
+    - `colors.xml`: Set `splashscreen_background` and `iconBackground` to `#121110`.
+    - `settings.gradle`: Set `rootProject.name = 'TimeCell'`.
+    - `plugins/withBlackoutNativeModule.js`: Updated string templates and manifest labels to `"Time Cell"`.
+  - [x] **In-App Copy & UI Branding**:
+    - `OnboardingScreen.tsx`: Updated brand headers and body copy to `Time Cell`, integrated official favicon mark.
+    - `PermissionsScreen.tsx`: Updated permission descriptions, action buttons, and offline guarantee to `Time Cell`.
+    - `SettingsScreen.tsx`: Updated About section with official `favicon.png` mark and `"Time Cell"`, updated battery optimization, device admin, auto-clean, and rules note.
+    - `HomeScreen.tsx`: Updated limit modification and app removal dialog descriptions to `"Time Cell rules"`.
+    - `storage.ts` & `exportService.ts`: Updated error messages, ledger titles, and share sheets to `"Time Cell"`.
+  - [x] **Kotlin Services & Notifications**:
+    - `BlackoutNotificationManager.kt`: Replaced small icon with `R.drawable.ic_notification`, updated alert channel to `"Time Cell Lock & Warning Alerts"`, and updated notification titles to `"Time Cell Warning // ..."` and `"Time Cell Locked // ..."`.
+    - `BlackoutAccessibilityService.kt`: Replaced lock overlay placard title with `"Time Cell"` and small icons with `R.drawable.ic_notification`.
+    - `BlackoutModule.kt`: Updated Device Admin explanation prompt to `"Time Cell requires Device Administrator privileges..."`.
+  - [x] **Hardware & OS Verification (`Infinix X6833B`, Android 14)**:
+    - Zero TypeScript errors (`npx tsc --noEmit`).
+    - Clean Gradle assembleDebug build (`BUILD SUCCESSFUL in 1m 7s`).
+    - APK installed directly via ADB without data loss or resetting focus streaks.
+    - Launcher verified: Shows "Time Cell" with the new official adaptive icon.
+    - Recent Apps / Task Switcher verified: Header shows "Time Cell" with official icon.
+    - In-App Home Screen verified: Preserved all tracked apps and 5-day focus streak under the Darkroom design system.
+    - Settings Screen verified: Frame 11 // ABOUT displays official Time Cell mark and `Time Cell v1.0.0`.
+    - Android OS Settings (App Info) verified: `Settings → Apps → Time Cell` displays "Time Cell", version 1.0.0, and official icon.
+    - Notifications verified: Posts notifications with `ic_notification` monochrome icon.
+  - [x] **Intentionally Retained Internal Identifiers**: Preserved `com.blackout.app` package name, `BlackoutPrefs` SharedPreferences files, and Kotlin class names to preserve app update identity, system permissions, and local user data.
+
 - [x] **DESIGN.md Visual Token Migration & Darkroom Instrument System (100% Implemented & Verified)**:
   - [x] **Typography Migration**: Swapped font packages to `@expo-google-fonts/newsreader` (Newsreader 400, 500), `@expo-google-fonts/work-sans` (Work Sans 400, 600), and `@expo-google-fonts/space-mono` (Space Mono 400). Uninstalled old packages (`libre-caslon-text`, `public-sans`, `ibm-plex-mono`).
   - [x] **Zero Old Hex & Font Audit**: Ran full-repo grep for all legacy hex values across `src/`, `android/app/src/main/java/com/blackout/app/`, `app.json`, and `tailwind.config.js` with **0 matches**. Ran grep for old font families with **0 matches**.

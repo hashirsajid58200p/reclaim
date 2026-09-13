@@ -476,9 +476,9 @@ class BlackoutAccessibilityService : AccessibilityService() {
         iconBox.addView(stampText)
         layout.addView(iconBox)
 
-        // Title: BLACKOUT
+        // Title: Time Cell
         val titleText = TextView(this).apply {
-            text = "BLACKOUT"
+            text = "Time Cell"
             setTextColor(Color.parseColor("#EDEAE2")) // Primary Ink Dark
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
             typeface = android.graphics.Typeface.SERIF
@@ -584,7 +584,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 stampBoxView?.background = drawable
                 stampTv?.text = "LOCKED // 24H"
                 stampTv?.setTextColor(Color.parseColor("#B5453A"))
-                titleTv?.text = "BLACKOUT"
+                titleTv?.text = "Time Cell"
                 appNameTextView?.text = "$targetAppName IS DARK"
                 warningTextView?.text = "Daily screen time allowance reached.\nApplication is locked until 12:00 AM midnight.\nDiscipline by design."
                 BlackoutNotificationManager.sendLockoutNotification(this, packageName, targetAppName)
@@ -659,7 +659,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
             }
 
             val builder = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.ic_lock_lock)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle("$appName Locked")
                 .setContentText(textContent)
                 .setProgress(100, progress, false)
@@ -802,7 +802,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 }
 
                 val tagText = TextView(this).apply {
-                    text = "BLACKOUT WARNING"
+                    text = "Time Cell Warning"
                     setTextColor(Color.parseColor("#B5453A"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                     typeface = android.graphics.Typeface.DEFAULT_BOLD

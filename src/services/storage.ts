@@ -247,7 +247,7 @@ export const StorageService = {
     if (app.isLocked && now < expiration) {
       return {
         success: false,
-        error: "This application is locked and cannot be unlocked until midnight in accordance with Blackout rules.",
+        error: "This application is locked and cannot be unlocked until midnight in accordance with Time Cell rules.",
       };
     }
 
@@ -322,7 +322,7 @@ export const StorageService = {
     if (currentlyLocked) {
       return {
         success: false,
-        error: "This application is locked and cannot be removed until midnight in accordance with Blackout rules.",
+        error: "This application is locked and cannot be removed until midnight in accordance with Time Cell rules.",
       };
     }
 

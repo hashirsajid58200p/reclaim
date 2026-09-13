@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, StatusBar, Platform } from "react-native";
+import { View, Text, TouchableOpacity, StatusBar, Platform, Image } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { StorageService } from "../services/storage";
@@ -24,7 +24,7 @@ export const OnboardingScreen: React.FC = () => {
       title: "Monolithic Focus",
       subtitle: "RECLAIM YOUR TIME",
       description:
-        "Blackout is an analog-calm, strict digital wellbeing tool. Zero distractions, absolute focus control.",
+        "Time Cell is an analog-calm, strict digital wellbeing tool. Zero distractions, absolute focus control.",
     },
     {
       icon: Lock,
@@ -61,9 +61,16 @@ export const OnboardingScreen: React.FC = () => {
   return (
     <View style={{ paddingTop: topPadding }} className="flex-1 bg-paper dark:bg-espresso justify-between p-margin-page">
       <View className="flex-row justify-between items-center pt-2">
-        <Text className="font-display text-lg tracking-wider text-ink dark:text-bone uppercase">
-          BLACKOUT
-        </Text>
+        <View className="flex-row items-center gap-2.5">
+          <Image
+            source={require("../../assets/favicon.png")}
+            style={{ width: 22, height: 22 }}
+            resizeMode="contain"
+          />
+          <Text className="font-display text-lg tracking-wider text-ink dark:text-bone">
+            Time Cell
+          </Text>
+        </View>
         <TouchableOpacity
           activeOpacity={0.7}
           onPress={async () => {
