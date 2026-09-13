@@ -1,5 +1,29 @@
 # Progress Tracker
 
+- [x] **Splash Screen App Open Logo Reverted (100% Implemented & Verified on Hardware)**:
+  - [x] **High-Contrast Light Mark Integration**: Replaced splash icon generator source in `scripts/sync_logos.py` with `img_fg_dark` (light bone mark `#EDEAE2` with RGB ~237) instead of dark mark (`img_fg_light` with RGB ~24) on the `#121110` espresso splash canvas.
+  - [x] **Drawable & Assets Density Regeneration**: Regenerated `assets/splash-icon.png` and `splashscreen_logo.png` across `mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, and `xxxhdpi` density buckets.
+  - [x] **Verification**: Pixel RGB analysis confirms transition from ~25 to ~229 opaque average RGB, clean TypeScript compilation (`npx tsc --noEmit`), clean Gradle assembleDebug build, and verified live on Infinix X6833B device (`10275333B5001336`).
+
+- [x] **Project Cleanup & Optimization (100% Implemented & Verified)**:
+  - [x] **Unused Code & Dead Imports Elimination**:
+    - `src/components/NavigationHeader.tsx`: Removed unused `currentScreen` from `useApp()`.
+    - `src/screens/HomeScreen.tsx`: Removed unused `weeklyUsageStats` from `useApp()`.
+    - `src/screens/SettingsScreen.tsx`: Removed unused Lucide icons (`Info`, `Lock`, `Battery`, `Activity`).
+    - `src/services/exportService.ts`: Removed unused `Platform` import from `react-native`.
+    - Verified with `npx tsc --noUnusedLocals --noUnusedParameters --noEmit`: 0 errors.
+  - [x] **Unused Dependency Removal**:
+    - Uninstalled `@expo-google-fonts/fraunces` and `@expo-google-fonts/inter` from `package.json` and `package-lock.json`.
+  - [x] **Orphaned Assets & Redundant Directories**:
+    - `android/app/src/main/res/raw/`: Removed 50 obsolete `.ttf` files and `keep.xml`, saving ~10MB in the final APK and eliminating AAPT2 warnings.
+    - `design_reference/`: Removed redundant directory with duplicate `DESIGN.md`.
+    - `dist/`: Cleaned empty directory.
+    - `design/`: Removed obsolete folder with legacy HTML and PNG mockups.
+  - [x] **Strict Preservation of Master Assets**:
+    - Retained `Logos/` master branding source.
+    - Retained `scripts/sync_logos.py`.
+    - Retained `src/services/reanimated-mock.js` and `plugins/withBlackoutNativeModule.js`.
+
 - [x] **Automatic Theme-Contrast Logo System & Settings Simplification (100% Implemented & Verified on Hardware)**:
   - [x] **Source Assets Migration**: Replaced previous logos with official assets from `Logos/` directory. Removed deprecated `new_logos/` folder.
   - [x] **Dynamic Theme Contrast Architecture**:

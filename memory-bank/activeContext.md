@@ -1,6 +1,36 @@
 # Active Context
 
-## Current Status: Automatic Theme-Contrast Logo System & Settings Simplification (100% Complete & Hardware-Verified)
+## Current Status: Splash Screen App Open Logo Reverted (100% Complete & Hardware-Verified)
+- **Problem**: When the app launched, the splash screen uses a dark espresso canvas (`#121110`). Previously, `sync_logos.py` had generated `splashscreen_logo.png` and `splash-icon.png` using the dark mark variant (`img_fg_light` with RGB ~24), causing the icon mark to blend invisibly into the dark background.
+- **Resolution**:
+  - Replaced the splash icon source in `scripts/sync_logos.py` with `img_fg_dark` (bone/light mark `#EDEAE2` with RGB ~237).
+  - Regenerated `assets/splash-icon.png` and density-specific `splashscreen_logo.png` across `mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, and `xxxhdpi` drawables.
+  - Verified with Python Pillow analysis: opaque pixel average RGB transitioned from ~25 (dark) to ~229 (bright bone), achieving sharp, crisp contrast against the `#121110` canvas.
+  - Clean TypeScript check (`npx tsc --noEmit`): 0 errors.
+  - Clean Gradle build (`assembleDebug`) and installed to physical Infinix X6833B device (`10275333B5001336`).
+  - Confirmed launch and active execution on device.
+
+## Previous Milestone: Project Cleanup & Optimization (100% Complete & Verified)
+- **Unused Code & Imports Cleaned**:
+  - `src/components/NavigationHeader.tsx`: Removed unused `currentScreen` from `useApp()`.
+  - `src/screens/HomeScreen.tsx`: Removed unused `weeklyUsageStats` from `useApp()`.
+  - `src/screens/SettingsScreen.tsx`: Removed unused Lucide icons (`Info`, `Lock`, `Battery`, `Activity`).
+  - `src/services/exportService.ts`: Removed unused `Platform` import from `react-native`.
+  - Verified with `npx tsc --noUnusedLocals --noUnusedParameters --noEmit`: **0 errors**.
+- **Unused Dependencies Removed**:
+  - Uninstalled obsolete font packages `@expo-google-fonts/fraunces` and `@expo-google-fonts/inter` from `package.json` and `package-lock.json`.
+- **Dead / Orphaned Folders & Assets Removed**:
+  - `android/app/src/main/res/raw/`: Removed 50 obsolete `.ttf` files (Fraunces, IBMPlexMono, Inter) and `keep.xml` eliminating ~10MB of bloated raw assets and AAPT2 warnings.
+  - `design_reference/`: Removed directory containing redundant duplicate of `DESIGN.md`.
+  - `dist/`: Removed empty untracked directory.
+  - `design/`: Removed obsolete folder containing legacy HTML mockups and PNG preview screens.
+- **Master Files & Architecture Preserved**:
+  - Preserved `Logos/` master brand assets directory.
+  - Preserved `scripts/sync_logos.py` asset generator script.
+  - Preserved `src/services/reanimated-mock.js` Metro config shim.
+  - Preserved `plugins/withBlackoutNativeModule.js` Expo config plugin.
+
+## Previous Milestone: Automatic Theme-Contrast Logo System & Settings Simplification (100% Complete & Hardware-Verified)
 - **Source Migration**: Sourced from `Logos/` folder. Replaced and deleted deprecated `new_logos/` directory.
 - **Dynamic Contrast Rule**:
   - When theme is **Dark** (`#121110` canvas), the **Light** logo mark (`favico_logo_light.png` / `master_logo_light.png`) is automatically displayed in-app, and `MainActivityLight` launcher alias is active for maximum contrast.

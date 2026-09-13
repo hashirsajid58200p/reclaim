@@ -1,4 +1,4 @@
-import { Share, Platform } from "react-native";
+import { Share } from "react-native";
 import { TrackedApp, WeeklyStats } from "../types";
 
 export interface LedgerExportData {

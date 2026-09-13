@@ -93,7 +93,6 @@ export const HomeScreen: React.FC = () => {
     effectiveTheme,
     todayDeviceUsage,
     todayTotalUsageMs,
-    weeklyUsageStats,
     refreshUsageStats,
     unlockTrackedApp,
     removeTrackedApp,

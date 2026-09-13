@@ -13,7 +13,7 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
   title = "TODAY",
   showBack = false,
 }) => {
-  const { currentScreen, setCurrentScreen, effectiveTheme } = useApp();
+  const { setCurrentScreen, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
   const iconColor = isDark ? "#EDEAE2" : "#1B1A17";

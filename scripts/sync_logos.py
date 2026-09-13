@@ -200,7 +200,9 @@ def run():
 
     print("✓ Monochrome notification drawables generated across all densities.")
 
-    # 6. Splash Screen Mark (Default Light mark)
+    # 6. Splash Screen Mark (Reverted: Light mark on Dark canvas)
+    # The splash canvas background is dark (#121110). Using the light foreground mark (img_fg_dark)
+    # ensures high contrast against the dark background without blending.
     for density, sizes in densities.items():
         splash_size = sizes["splash"]
         drawable_folder = os.path.join(RES_DIR, f"drawable-{density}")
@@ -208,7 +210,7 @@ def run():
 
         splash_canvas = Image.new("RGBA", (splash_size, splash_size), (0, 0, 0, 0))
         mark_size = int(splash_size * 0.5)
-        scaled_mark = img_fg_light.resize((mark_size, mark_size), Image.Resampling.LANCZOS)
+        scaled_mark = img_fg_dark.resize((mark_size, mark_size), Image.Resampling.LANCZOS)
         offset = (splash_size - mark_size) // 2
         splash_canvas.paste(scaled_mark, (offset, offset), mask=scaled_mark)
 
@@ -217,11 +219,11 @@ def run():
 
     # assets/splash-icon.png (512x512 with 256px centered mark)
     splash_assets = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
-    scaled_mark_512 = img_fg_light.resize((256, 256), Image.Resampling.LANCZOS)
+    scaled_mark_512 = img_fg_dark.resize((256, 256), Image.Resampling.LANCZOS)
     splash_assets.paste(scaled_mark_512, (128, 128), mask=scaled_mark_512)
     splash_assets.save(os.path.join(ASSETS_DIR, "splash-icon.png"), "PNG")
 
-    print("✓ Splash screen icons generated across all densities and assets/.")
+    print("✓ Splash screen icons generated across all densities and assets/ (using Light mark on Dark background).")
     print("All branding assets successfully updated from Logos/ (Light default + Dark supported)!")
 
 if __name__ == "__main__":
