@@ -5,7 +5,7 @@
 
 ## Official Branding & Identity
 - **Official Brand Name**: **`Time Cell`** (exact capitalization).
-- **Official Assets**: Sourced directly from `logos/` (Master Logo, Google Play Store icon, Favicon mark, Adaptive Foreground & Background, Monochrome Notification SVG).
+- **Official Assets**: Sourced directly from `new_logos/` (Master Logo, Google Play Store icon, Favicon mark, Adaptive Foreground & Background, Monochrome Notification SVG).
 - **Preserved Internal Identifiers**: Package ID `com.blackout.app`, SharedPreferences `BlackoutPrefs`, and Kotlin bridge module names are preserved for update identity, permission stability, and persistent data continuity.
 
 ## Core Philosophy & Design Language
