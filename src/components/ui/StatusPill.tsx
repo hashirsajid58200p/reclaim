@@ -1,51 +1,44 @@
 import React from "react";
 import { View, Text } from "react-native";
-import { Lock, Check } from "lucide-react-native";
-import { useApp } from "../../context/AppContext";
 
-export type StatusPillState = "locked" | "active" | "permitted";
+export type StatusPillState = "locked" | "active" | "idle" | "permitted";
 
 interface StatusPillProps {
   isLocked?: boolean;
   status?: StatusPillState;
+  label?: string;
 }
 
-export const StatusPill: React.FC<StatusPillProps> = ({ isLocked, status }) => {
-  const { effectiveTheme } = useApp();
-  const isDark = effectiveTheme === "dark";
-
+export const StatusPill: React.FC<StatusPillProps> = ({ isLocked, status, label }) => {
   const resolvedStatus: StatusPillState = status || (isLocked ? "locked" : "active");
 
   if (resolvedStatus === "locked") {
-    const lockedRed = isDark ? "#C1503A" : "#A8462F";
     return (
-      <View className="bg-transparent border border-stamp-red dark:border-stamp-red-dark px-2 py-0.5 rounded-none flex-row items-center justify-center gap-1 min-h-[22px]">
-        <Lock size={11} color={lockedRed} strokeWidth={1.25} />
-        <Text className="text-stamp-red dark:text-stamp-red-dark font-mono-bold text-[10px] uppercase tracking-[0.1em] leading-none">
-          LOCKED
+      <View className="border border-locked-red dark:border-locked-red-dark bg-locked-red/10 dark:bg-locked-red-dark/10 px-[6px] py-[2px] rounded-none flex-row items-center justify-center">
+        <Text className="text-locked-red dark:text-locked-red-dark font-body-semibold text-[11px] uppercase tracking-[0.12em] leading-none">
+          {label || "LOCKED"}
         </Text>
       </View>
     );
   }
 
   if (resolvedStatus === "active") {
-    const brassColor = isDark ? "#C99A4E" : "#A67C3D";
     return (
-      <View className="bg-transparent border border-brass dark:border-brass-dark px-2 py-0.5 rounded-none flex-row items-center justify-center gap-1 min-h-[22px]">
-        <Check size={11} color={brassColor} strokeWidth={1.25} />
-        <Text className="text-brass dark:text-brass-dark font-mono-bold text-[10px] uppercase tracking-[0.1em] leading-none">
-          ACTIVE
+      <View className="border border-amber dark:border-amber-dark bg-amber/10 dark:bg-amber-dark/10 px-[6px] py-[2px] rounded-none flex-row items-center justify-center">
+        <Text className="text-amber dark:text-amber-dark font-body-semibold text-[11px] uppercase tracking-[0.12em] leading-none">
+          {label || "ACTIVE"}
         </Text>
       </View>
     );
   }
 
-  // Permitted / Idle state
+  // Idle / Permitted state
   return (
-    <View className="bg-transparent border border-hairline dark:border-hairline-dark px-2 py-0.5 rounded-none flex-row items-center justify-center gap-1 min-h-[22px]">
-      <Text className="text-ink-muted dark:text-bone-muted font-mono-bold text-[10px] uppercase tracking-[0.1em] leading-none">
-        PERMITTED
+    <View className="border border-hairline dark:border-hairline-dark bg-transparent px-[6px] py-[2px] rounded-none flex-row items-center justify-center">
+      <Text className="text-ink-muted dark:text-bone-muted font-body-semibold text-[11px] uppercase tracking-[0.12em] leading-none">
+        {label || (resolvedStatus === "permitted" ? "PERMITTED" : "IDLE")}
       </Text>
     </View>
   );
 };
+

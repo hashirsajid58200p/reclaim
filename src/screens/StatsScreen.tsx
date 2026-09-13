@@ -29,7 +29,7 @@ export const StatsScreen: React.FC = () => {
     refreshUsageStats,
   } = useApp();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDE6D8" : "#262220";
+  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
 
   // dayOffset: 0 = Today, -1 = Yesterday, -2 = 2 days ago, ... up to -6
   const [selectedDayOffset, setSelectedDayOffset] = useState<number>(0);
@@ -236,7 +236,7 @@ export const StatsScreen: React.FC = () => {
         </Card>
 
         {/* 7-Day Flat Hairline Bar Chart */}
-        <Card className="pt-4 pb-3 px-4 mb-5 rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface flex-col">
+        <Card frameHeader="FRAME [01] // 7_DAY_ACTIVITY" className="pt-4 pb-3 px-4 mb-5 rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface flex-col">
           <View className="flex-row items-center justify-between pb-3 mb-3 px-0.5 border-b border-hairline dark:border-hairline-dark">
             <View className="flex-row items-center gap-2 flex-1 pr-2">
               <BarChart2 size={16} strokeWidth={1.25} color={iconColor} />
@@ -260,16 +260,16 @@ export const StatsScreen: React.FC = () => {
                 ? trackedApps.some((app) => app.isLocked)
                 : (isOverAverage && trackedApps.some((app) => app.isLocked));
 
-              // DESIGN.md: ordinary day = chart-ink-3, hard-locked = locked-red, today/selected = brass
-              let barBg = "bg-chart-ink-3 dark:bg-chart-ink-3-dark";
-              let barBorder = "border-chart-ink-3 dark:border-chart-ink-3-dark";
+              // DESIGN.md: ordinary day = chart-ink-4, hard-locked = locked-red, today/selected = amber
+              let barBg = "bg-chart-ink-4 dark:bg-chart-ink-4-dark";
+              let barBorder = "border-chart-ink-4 dark:border-chart-ink-4-dark";
 
               if (isHardLockedDay) {
-                barBg = "bg-stamp-red dark:bg-stamp-red-dark";
-                barBorder = "border-stamp-red dark:border-stamp-red-dark";
+                barBg = "bg-locked-red dark:bg-locked-red-dark";
+                barBorder = "border-locked-red dark:border-locked-red-dark";
               } else if (isSelected || isToday) {
-                barBg = "bg-brass dark:bg-brass-dark";
-                barBorder = "border-brass dark:border-brass-dark";
+                barBg = "bg-amber dark:bg-amber-dark";
+                barBorder = "border-amber dark:border-amber-dark";
               }
 
               return (
@@ -379,7 +379,7 @@ export const StatsScreen: React.FC = () => {
           onPress={handleExport}
           className="mt-6 border border-ink dark:border-bone bg-ink dark:bg-bone py-3 sm:py-3.5 px-3 sm:px-4 rounded-none flex-row items-center justify-center gap-2"
         >
-          <Share2 size={14} color={isDark ? "#17140F" : "#F3EFE7"} strokeWidth={1.5} />
+          <Share2 size={14} color={isDark ? "#121110" : "#F6F4EF"} strokeWidth={1.5} />
           <Text numberOfLines={1} className="font-body-bold text-[11px] sm:text-xs uppercase tracking-[0.06em] sm:tracking-[0.1em] text-paper dark:text-espresso">
             EXPORT 7-DAY DISCIPLINE LEDGER
           </Text>

@@ -11,7 +11,7 @@ export const PermissionsScreen: React.FC = () => {
   const { permissions, refreshPermissions, setCurrentScreen, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDE6D8" : "#262220";
+  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
 
   const topPadding =
     Platform.OS === "android"
@@ -144,7 +144,7 @@ export const PermissionsScreen: React.FC = () => {
           <View className="w-full flex-col gap-2.5 mb-5">
             {permissionItems.map((item) => {
               const IconComponent = item.icon;
-              const brassColor = isDark ? "#C99A4E" : "#A67C3D";
+              const amberColor = isDark ? "#E0973F" : "#C1752F";
               return (
                 <View
                   key={item.id}
@@ -155,7 +155,7 @@ export const PermissionsScreen: React.FC = () => {
                     <View className="w-5 h-5 items-center justify-center mt-0.5 shrink-0">
                       <IconComponent
                         size={18}
-                        color={item.isGranted ? brassColor : iconColor}
+                        color={item.isGranted ? amberColor : iconColor}
                         strokeWidth={1.25}
                       />
                     </View>
@@ -175,9 +175,9 @@ export const PermissionsScreen: React.FC = () => {
                   {/* 3. Action Button: Aligned on the Right Side */}
                   <View className="flex-row justify-end">
                     {item.isGranted ? (
-                      <View className="bg-brass/10 border border-brass/50 dark:border-brass/50 px-2.5 py-1 rounded-none flex-row items-center justify-center gap-1.5 min-w-[76px]">
-                        <CheckCircle2 size={11} color={brassColor} strokeWidth={1.25} />
-                        <Text className="text-[10px] font-mono-bold text-brass dark:text-brass-dark uppercase tracking-[0.1em]">
+                      <View className="bg-amber/10 border border-amber/50 dark:border-amber/50 px-2.5 py-1 rounded-none flex-row items-center justify-center gap-1.5 min-w-[76px]">
+                        <CheckCircle2 size={11} color={amberColor} strokeWidth={1.25} />
+                        <Text className="text-[10px] font-mono-bold text-amber dark:text-amber-dark uppercase tracking-[0.1em]">
                           GRANTED
                         </Text>
                       </View>

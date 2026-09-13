@@ -27,7 +27,7 @@ const CATEGORIES = ["ALL", "SOCIAL", "GAMES", "MEDIA", "BROWSERS"];
 export const AddAppScreen: React.FC = () => {
   const { trackedApps, addTrackedApp, setCurrentScreen, effectiveTheme } = useApp();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDE6D8" : "#262220";
+  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
 
   const [appsList, setAppsList] = useState<InstalledAppInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -188,7 +188,7 @@ export const AddAppScreen: React.FC = () => {
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder="SEARCH INSTALLED APPS..."
-              placeholderTextColor={isDark ? "#9C9284" : "#6B6459"}
+              placeholderTextColor={isDark ? "#948D80" : "#726C60"}
               className="flex-1 font-mono text-xs text-ink dark:text-bone py-2 px-2"
             />
           </View>
@@ -229,7 +229,7 @@ export const AddAppScreen: React.FC = () => {
         {/* Loading Indicator */}
         {loading ? (
           <View className="py-12 items-center justify-center flex-col gap-3">
-            <ActivityIndicator size="large" color={isDark ? "#EDE6D8" : "#262220"} />
+            <ActivityIndicator size="large" color={isDark ? "#EDEAE2" : "#1B1A17"} />
             <Text className="font-body-bold text-xs text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
               SCANNING INSTALLED APPS...
             </Text>
@@ -316,7 +316,7 @@ export const AddAppScreen: React.FC = () => {
                         </Text>
                       ) : isSelected ? (
                         <View className="w-5 h-5 rounded-none bg-ink dark:bg-bone items-center justify-center">
-                          <Check size={11} color={isDark ? "#17140F" : "#F3EFE7"} strokeWidth={1.5} />
+                          <Check size={11} color={isDark ? "#121110" : "#F6F4EF"} strokeWidth={1.5} />
                         </View>
                       ) : null}
                     </View>
@@ -374,25 +374,25 @@ export const AddAppScreen: React.FC = () => {
                         </View>
                       </View>
 
-                      {/* Responsive Time Pickers Row */}
-                      <View className="flex-row items-center justify-center gap-2 sm:gap-3 py-2 px-2 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso">
+                      {/* Responsive Time Pickers Row: Data Inputs & Shutter Dials Stepper */}
+                      <View className="flex-row items-center justify-center gap-3 sm:gap-4 py-3 px-2 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso">
                         {/* Hours Picker Column */}
                         <View className="flex-col items-center flex-1 min-w-0">
-                          <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-1.5 tracking-[0.12em]">
+                          <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-2 tracking-[0.12em]">
                             HOURS
                           </Text>
-                          <View className="flex-row items-center justify-center gap-1 sm:gap-1.5 w-full">
+                          <View className="flex-row items-center justify-center gap-2 sm:gap-3 w-full">
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
                                 HapticsService.tick();
                                 setHours(Math.max(0, hours - 1));
                               }}
-                              className="w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                             >
-                              <Text className="font-mono-bold text-base text-ink dark:text-bone">-</Text>
+                              <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
                             </TouchableOpacity>
-                            <Text className="font-mono-bold text-xl sm:text-2xl text-ink dark:text-bone min-w-[32px] text-center">
+                            <Text className="font-mono text-[28px] text-ink dark:text-bone min-w-[48px] text-center border-b border-hairline dark:border-hairline-dark">
                               {hours}
                             </Text>
                             <TouchableOpacity
@@ -401,32 +401,32 @@ export const AddAppScreen: React.FC = () => {
                                 HapticsService.tick();
                                 setHours(Math.min(12, hours + 1));
                               }}
-                              className="w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                             >
-                              <Text className="font-mono-bold text-base text-ink dark:text-bone">+</Text>
+                              <Text className="font-mono text-lg text-ink dark:text-bone">+</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
 
-                        <Text className="font-mono-bold text-xl sm:text-2xl text-ink dark:text-bone self-center shrink-0">:</Text>
+                        <Text className="font-mono text-[28px] text-ink dark:text-bone self-center shrink-0">:</Text>
 
-                        {/* Minutes Picker Column with +/- 1 Stepper */}
+                        {/* Minutes Picker Column */}
                         <View className="flex-col items-center flex-1 min-w-0">
-                          <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-1.5 tracking-[0.12em]">
+                          <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-2 tracking-[0.12em]">
                             MINUTES
                           </Text>
-                          <View className="flex-row items-center justify-center gap-1 sm:gap-1.5 w-full">
+                          <View className="flex-row items-center justify-center gap-2 sm:gap-3 w-full">
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
                                 HapticsService.tick();
                                 setMinutes(Math.max(0, minutes - 1));
                               }}
-                              className="w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                             >
-                              <Text className="font-mono-bold text-base text-ink dark:text-bone">-</Text>
+                              <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
                             </TouchableOpacity>
-                            <Text className="font-mono-bold text-xl sm:text-2xl text-ink dark:text-bone min-w-[32px] text-center">
+                            <Text className="font-mono text-[28px] text-ink dark:text-bone min-w-[48px] text-center border-b border-hairline dark:border-hairline-dark">
                               {String(minutes).padStart(2, "0")}
                             </Text>
                             <TouchableOpacity
@@ -435,9 +435,9 @@ export const AddAppScreen: React.FC = () => {
                                 HapticsService.tick();
                                 setMinutes(Math.min(59, minutes + 1));
                               }}
-                              className="w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                             >
-                              <Text className="font-mono-bold text-base text-ink dark:text-bone">+</Text>
+                              <Text className="font-mono text-lg text-ink dark:text-bone">+</Text>
                             </TouchableOpacity>
                           </View>
                         </View>

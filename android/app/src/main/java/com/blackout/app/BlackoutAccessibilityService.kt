@@ -438,7 +438,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#17140F")) // Stitch Night Ledger Canvas Dark
+            setBackgroundColor(Color.parseColor("#121110")) // Darkroom Instrument Canvas Dark
             setPadding(64, 64, 64, 64)
             isClickable = true
             isFocusable = true
@@ -453,8 +453,8 @@ class BlackoutAccessibilityService : AccessibilityService() {
             val drawable = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 cornerRadius = 0f
-                setColor(Color.parseColor("#221E18")) // Surface Dark
-                setStroke((1f * resources.displayMetrics.density).toInt(), Color.parseColor("#C1503A")) // Locked-red dark
+                setColor(Color.parseColor("#1E1B18")) // Surface Dark
+                setStroke((1f * resources.displayMetrics.density).toInt(), Color.parseColor("#B5453A")) // Locked-red dark
             }
             background = drawable
             val widthPx = (140 * resources.displayMetrics.density).toInt()
@@ -465,7 +465,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
         }
         val stampText = TextView(this).apply {
             text = "LOCKED // 24H"
-            setTextColor(Color.parseColor("#C1503A"))
+            setTextColor(Color.parseColor("#B5453A"))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             typeface = android.graphics.Typeface.MONOSPACE
             gravity = Gravity.CENTER
@@ -479,7 +479,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
         // Title: BLACKOUT
         val titleText = TextView(this).apply {
             text = "BLACKOUT"
-            setTextColor(Color.parseColor("#EDE6D8")) // Ink Dark (Bone)
+            setTextColor(Color.parseColor("#EDEAE2")) // Primary Ink Dark
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 28f)
             typeface = android.graphics.Typeface.SERIF
             gravity = Gravity.CENTER
@@ -491,7 +491,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
         // Subtitle: TARGET APP IS DARK
         appNameTextView = TextView(this).apply {
             text = "APP IS DARK"
-            setTextColor(Color.parseColor("#EDE6D8")) // Ink Dark (Bone)
+            setTextColor(Color.parseColor("#EDEAE2")) // Primary Ink Dark
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             typeface = android.graphics.Typeface.SERIF
             gravity = Gravity.CENTER
@@ -503,7 +503,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
         // Warning / Lock explanation
         warningTextView = TextView(this).apply {
             text = "Daily screen time allowance reached.\nApplication is locked until 12:00 AM midnight.\nDiscipline by design."
-            setTextColor(Color.parseColor("#9C9284")) // Ink-muted Dark
+            setTextColor(Color.parseColor("#948D80")) // Secondary Ink Dark
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             gravity = Gravity.CENTER
             setPadding(0, 8, 0, 40)
@@ -514,12 +514,12 @@ class BlackoutAccessibilityService : AccessibilityService() {
         // Action Button: RETURN TO HOME SCREEN
         val homeButton = Button(this).apply {
             text = "RETURN TO HOME SCREEN"
-            setTextColor(Color.parseColor("#17140F")) // Canvas Dark base
+            setTextColor(Color.parseColor("#121110")) // Canvas Dark base
             val btnDrawable = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                 cornerRadius = 0f
-                setColor(Color.parseColor("#EDE6D8")) // Ink Dark (Bone)
-                setStroke((1f * resources.displayMetrics.density).toInt(), Color.parseColor("#EDE6D8"))
+                setColor(Color.parseColor("#EDEAE2")) // Primary Ink Dark
+                setStroke((1f * resources.displayMetrics.density).toInt(), Color.parseColor("#EDEAE2"))
             }
             background = btnDrawable
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
@@ -564,12 +564,12 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 val drawable = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                     cornerRadius = 0f
-                    setColor(Color.parseColor("#221E18"))
-                    setStroke((1f * density).toInt(), Color.parseColor("#C99A4E")) // Brass accent dark
+                    setColor(Color.parseColor("#1E1B18"))
+                    setStroke((1f * density).toInt(), Color.parseColor("#E0973F")) // Amber accent dark
                 }
                 stampBoxView?.background = drawable
                 stampTv?.text = "NIGHT WATCH // ACTIVE"
-                stampTv?.setTextColor(Color.parseColor("#C99A4E"))
+                stampTv?.setTextColor(Color.parseColor("#E0973F"))
                 titleTv?.text = "NIGHT WATCH"
                 appNameTextView?.text = "$targetAppName IS INACTIVE"
                 val windowStr = SecurityHelper.getDowntimeWindowString(this)
@@ -578,12 +578,12 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 val drawable = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                     cornerRadius = 0f
-                    setColor(Color.parseColor("#221E18"))
-                    setStroke((1f * density).toInt(), Color.parseColor("#C1503A")) // Locked-red dark
+                    setColor(Color.parseColor("#1E1B18"))
+                    setStroke((1f * density).toInt(), Color.parseColor("#B5453A")) // Locked-red dark
                 }
                 stampBoxView?.background = drawable
                 stampTv?.text = "LOCKED // 24H"
-                stampTv?.setTextColor(Color.parseColor("#C1503A"))
+                stampTv?.setTextColor(Color.parseColor("#B5453A"))
                 titleTv?.text = "BLACKOUT"
                 appNameTextView?.text = "$targetAppName IS DARK"
                 warningTextView?.text = "Daily screen time allowance reached.\nApplication is locked until 12:00 AM midnight.\nDiscipline by design."
@@ -792,8 +792,8 @@ class BlackoutAccessibilityService : AccessibilityService() {
                     val bgDrawable = android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.RECTANGLE
                         cornerRadius = 0f
-                        setColor(Color.parseColor("#EE17140F"))
-                        setStroke((1f * resources.displayMetrics.density).toInt(), Color.parseColor("#362F26"))
+                        setColor(Color.parseColor("#EE121110"))
+                        setStroke((1f * resources.displayMetrics.density).toInt(), Color.parseColor("#332E27"))
                     }
                     background = bgDrawable
                     val padH = (24 * resources.displayMetrics.density).toInt()
@@ -803,7 +803,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
                 val tagText = TextView(this).apply {
                     text = "BLACKOUT WARNING"
-                    setTextColor(Color.parseColor("#C1503A"))
+                    setTextColor(Color.parseColor("#B5453A"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                     typeface = android.graphics.Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER
@@ -813,7 +813,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
                 val numText = TextView(this).apply {
                     text = countdownSeconds.toString()
-                    setTextColor(Color.parseColor("#EDE6D8"))
+                    setTextColor(Color.parseColor("#EDEAE2"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 40f)
                     typeface = android.graphics.Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER
@@ -824,7 +824,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
                 val subText = TextView(this).apply {
                     text = "$targetAppName LOCKS IN ${countdownSeconds}s"
-                    setTextColor(Color.parseColor("#9C9284"))
+                    setTextColor(Color.parseColor("#948D80"))
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
                     typeface = android.graphics.Typeface.DEFAULT_BOLD
                     gravity = Gravity.CENTER

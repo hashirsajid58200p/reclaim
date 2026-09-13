@@ -57,7 +57,7 @@ export const SettingsScreen: React.FC = () => {
   } = useApp();
 
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDE6D8" : "#262220";
+  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
   const isAutoCleanEnabled = settings.autoCleanUninstalled !== false;
   const isWarningNotifEnabled = settings.warningNotifications !== false;
   const isLockoutNotifEnabled = settings.lockoutNotifications !== false;
@@ -253,21 +253,13 @@ export const SettingsScreen: React.FC = () => {
 
         {/* Section 1: Appearance / Theme */}
         <View className="flex-col gap-2.5 mb-6">
-          <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] px-1">
-            THEME MODE
+          <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
+            FRAME [01] // THEME_MODE
           </Text>
 
           <View className="flex-row border border-hairline dark:border-hairline-dark rounded-none overflow-hidden">
             {themeOptions.map((item, idx) => {
-              const IconComp = item.icon;
               const isSelected = settings.themeMode === item.mode;
-              const buttonIconColor = isSelected
-                ? isDark
-                  ? "#17140F"
-                  : "#F3EFE7"
-                : isDark
-                ? "#EDE6D8"
-                : "#262220";
 
               return (
                 <TouchableOpacity
@@ -277,7 +269,7 @@ export const SettingsScreen: React.FC = () => {
                     HapticsService.tick();
                     updateThemeMode(item.mode);
                   }}
-                  className={`flex-1 py-3 px-2 flex-col items-center justify-center gap-1.5 ${
+                  className={`flex-1 py-3 px-2 items-center justify-center ${
                     idx < themeOptions.length - 1 ? "border-r border-hairline dark:border-hairline-dark" : ""
                   } ${
                     isSelected
@@ -285,10 +277,9 @@ export const SettingsScreen: React.FC = () => {
                       : "bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                   }`}
                 >
-                  <IconComp size={16} strokeWidth={1.25} color={buttonIconColor} />
                   <Text
                     numberOfLines={1}
-                    className={`font-body-bold text-[11px] sm:text-xs uppercase tracking-[0.08em] sm:tracking-[0.12em] ${
+                    className={`font-body-semibold text-[11px] uppercase tracking-[0.12em] ${
                       isSelected
                         ? "text-paper dark:text-espresso"
                         : "text-ink-muted dark:text-bone-muted"
@@ -305,8 +296,8 @@ export const SettingsScreen: React.FC = () => {
         {/* Section: Notification Preferences */}
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
-            <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-              NOTIFICATION PREFERENCES
+            <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
+              FRAME [02] // NOTIFICATIONS
             </Text>
             <Bell size={14} strokeWidth={1.25} color={iconColor} />
           </View>
@@ -475,53 +466,58 @@ export const SettingsScreen: React.FC = () => {
 
         {/* Section: Background Reliability */}
         <View className="flex-col gap-2.5 mb-6">
-          <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] px-1">
-            BACKGROUND RELIABILITY (DOZE EXEMPTION)
+          <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
+            FRAME [03] // BACKGROUND_RELIABILITY
           </Text>
+          <View className="border border-hairline dark:border-hairline-dark p-3.5 sm:p-4 bg-paper-surface dark:bg-espresso-surface flex-col rounded-none">
+            <View className="flex-row items-center justify-between gap-2.5">
+              <View className="flex-1 min-w-0 pr-1">
+                <Text numberOfLines={1} className="font-body-bold text-xs sm:text-sm uppercase tracking-[0.06em] sm:tracking-[0.1em] text-ink dark:text-bone">
+                  IGNORE BATTERY OPTIMIZATION
+                </Text>
+                <Text className="font-body text-xs text-ink-muted dark:text-bone-muted mt-1 leading-relaxed">
+                  Permits Blackout to operate in the background and execute midnight quota resets without Android Doze delay.
+                </Text>
+              </View>
 
-          <View className="border border-hairline dark:border-hairline-dark p-4 bg-paper-surface dark:bg-espresso-surface flex-col rounded-none">
-            <View className="flex-row items-center gap-2.5 mb-1.5">
-              <Battery size={18} strokeWidth={1.25} color={iconColor} />
-              <Text
-                numberOfLines={1}
-                className="font-body-bold text-sm uppercase tracking-[0.1em] text-ink dark:text-bone flex-1"
-              >
-                BATTERY OPTIMIZATION
-              </Text>
-              <Text
-                className={`font-mono-bold text-[10px] uppercase tracking-[0.1em] ${
-                  isBatteryIgnored ? "text-brass dark:text-brass" : "text-stamp-red"
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={handleRequestBatteryExemption}
+                disabled={isBatteryIgnored}
+                className={`px-3 py-1.5 border rounded-none self-center shrink-0 ${
+                  isBatteryIgnored
+                    ? "bg-brass/15 border-brass/50 dark:border-brass/50"
+                    : "border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso active:bg-ink/5 dark:active:bg-bone/5"
                 }`}
               >
-                {isBatteryIgnored ? "UNRESTRICTED" : "RESTRICTED"}
-              </Text>
+                <Text
+                  className={`font-body-bold text-xs uppercase tracking-[0.1em] ${
+                    isBatteryIgnored
+                      ? "text-brass dark:text-brass"
+                      : "text-ink dark:text-bone"
+                  }`}
+                >
+                  {isBatteryIgnored ? "EXEMPTED" : "REQUEST"}
+                </Text>
+              </TouchableOpacity>
             </View>
 
-            <Text className="font-body text-xs text-ink-muted dark:text-bone-muted ml-7 leading-relaxed mb-3">
-              Aggressive OEM power management can kill accessibility services and delay midnight alarms during deep sleep. Exempt Blackout to ensure uninterrupted background enforcement.
-            </Text>
-
-            {!isBatteryIgnored && (
-              <View className="flex-row justify-end">
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={handleRequestBatteryExemption}
-                  className="px-3 py-1.5 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso active:bg-ink/5 dark:active:bg-bone/5 rounded-none"
-                >
-                  <Text className="font-body-bold text-xs uppercase tracking-[0.1em] text-ink dark:text-bone">
-                    REQUEST EXEMPTION
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            )}
+            <View className="mt-3 pt-3 border-t border-hairline/40 dark:border-hairline-dark/40 flex-row items-center justify-between">
+              <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase tracking-wider">
+                CURRENT OS STATUS:
+              </Text>
+              <Text className={`font-mono-bold text-[10px] uppercase tracking-wider ${isBatteryIgnored ? "text-brass" : "text-stamp-red"}`}>
+                {isBatteryIgnored ? "ACTIVE (DOZE EXEMPT)" : "RESTRICTED (OPT-IN)"}
+              </Text>
+            </View>
           </View>
         </View>
 
         {/* Section: Scheduled Downtime (Night Watch) */}
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
-            <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-              NIGHT WATCH // SCHEDULED DOWNTIME
+            <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
+              FRAME [04] // NIGHT_WATCH
             </Text>
             <MoonStar size={14} strokeWidth={1.25} color={iconColor} />
           </View>
@@ -579,7 +575,7 @@ export const SettingsScreen: React.FC = () => {
                             HapticsService.tick();
                             updateDowntimeSetting({ ...downtime, activeDays: days });
                           }}
-                          className={`flex-1 py-2 px-1 items-center justify-center ${
+                          className={`flex-1 py-2.5 px-1 items-center justify-center ${
                             idx < 2 ? "border-r border-hairline dark:border-hairline-dark" : ""
                           } ${
                             isSelected
@@ -589,9 +585,9 @@ export const SettingsScreen: React.FC = () => {
                         >
                           <Text
                             numberOfLines={1}
-                            className={`font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.04em] sm:tracking-[0.08em] ${
+                            className={`font-body-semibold text-[11px] uppercase tracking-[0.12em] ${
                               isSelected
-                                ? "text-paper dark:text-espresso font-mono-bold"
+                                ? "text-paper dark:text-espresso"
                                 : "text-ink-muted dark:text-bone-muted"
                             }`}
                           >
@@ -681,8 +677,8 @@ export const SettingsScreen: React.FC = () => {
         {/* Section: Haptics & Mechanical Feel */}
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
-            <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-              AUDIO & MECHANICAL HAPTICS
+            <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
+              FRAME [05] // HAPTICS
             </Text>
             <Vibrate size={14} strokeWidth={1.25} color={iconColor} />
           </View>
@@ -726,8 +722,8 @@ export const SettingsScreen: React.FC = () => {
         {/* Section: System Diagnostics */}
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
-            <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-              SYSTEM DIAGNOSTICS & HEALTH
+            <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
+              FRAME [06] // SYSTEM_DIAGNOSTICS
             </Text>
             <TouchableOpacity
               activeOpacity={0.7}
@@ -821,9 +817,9 @@ export const SettingsScreen: React.FC = () => {
                 className="border border-ink dark:border-bone bg-ink dark:bg-bone py-2.5 px-2 sm:px-3 rounded-none flex-row items-center justify-center gap-2"
               >
                 {isRefreshingDiag ? (
-                  <ActivityIndicator size="small" color={isDark ? "#17140F" : "#F3EFE7"} />
+                  <ActivityIndicator size="small" color={isDark ? "#121110" : "#F6F4EF"} />
                 ) : (
-                  <RefreshCw size={13} color={isDark ? "#17140F" : "#F3EFE7"} strokeWidth={1.5} />
+                  <RefreshCw size={13} color={isDark ? "#121110" : "#F6F4EF"} strokeWidth={1.5} />
                 )}
                 <Text numberOfLines={1} className="font-body-bold text-[11px] sm:text-xs uppercase tracking-[0.06em] sm:tracking-[0.1em] text-paper dark:text-espresso">
                   RE-ARM & SELF-TEST ALL SERVICES
@@ -843,8 +839,8 @@ export const SettingsScreen: React.FC = () => {
 
         {/* Section: Device Admin Uninstall Protection */}
         <View className="flex-col gap-2.5 mb-6">
-          <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] px-1">
-            UNINSTALL PROTECTION (DEVICE ADMIN)
+          <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
+            FRAME [07] // SECURITY
           </Text>
 
           <View className="border border-hairline dark:border-hairline-dark p-4 bg-paper-surface dark:bg-espresso-surface flex-col rounded-none">
@@ -888,8 +884,8 @@ export const SettingsScreen: React.FC = () => {
 
         {/* Section: Auto-Clean Maintenance */}
         <View className="flex-col gap-2.5 mb-6">
-          <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] px-1">
-            MAINTENANCE
+          <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
+            FRAME [08] // MAINTENANCE
           </Text>
 
           <View className="border border-hairline dark:border-hairline-dark p-3.5 sm:p-4 bg-paper-surface dark:bg-espresso-surface flex-col rounded-none">
@@ -901,15 +897,17 @@ export const SettingsScreen: React.FC = () => {
                     AUTO-CLEAN UNINSTALLED APPS
                   </Text>
                 </View>
-                <Text className="font-body text-xs text-ink-muted dark:text-bone-muted pl-6 leading-relaxed">
-                  Automatically purge tracked configurations when an application is uninstalled from Android.
+                <Text className="font-body text-xs text-ink-muted dark:text-bone-muted leading-relaxed">
+                  Automatically purge uninstalled packages from Blackout's active tracking ledger.
                 </Text>
               </View>
 
-              {/* Mechanical Bracket Switch [ OFF | ON ] per DESIGN.md */}
               <TouchableOpacity
                 activeOpacity={0.8}
-                onPress={() => updateAutoCleanSetting(!isAutoCleanEnabled)}
+                onPress={() => {
+                  HapticsService.tick();
+                  updateAutoCleanSetting(!isAutoCleanEnabled);
+                }}
                 className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
               >
                 <View className={`px-2.5 py-1 ${!isAutoCleanEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
@@ -928,19 +926,21 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Section 3: Active Today's Locks (View Only) */}
+        {/* Section 3: Today's Active Locks */}
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
-            <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-              ACTIVE TODAY'S LOCKS
+            <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
+              FRAME [09] // ACTIVE_LOCKS
             </Text>
-            <Lock size={14} strokeWidth={1.25} color={iconColor} />
+            <Text className="font-mono text-xs text-ink-muted dark:text-bone-muted">
+              {trackedApps.length} APPS
+            </Text>
           </View>
 
           {trackedApps.length === 0 ? (
-            <Card className="py-4 items-center border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none">
-              <Text className="font-body text-xs text-ink-muted dark:text-bone-muted uppercase">
-                No active locks configured
+            <Card className="p-4 items-center justify-center rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface">
+              <Text className="font-body text-xs text-ink-muted dark:text-bone-muted text-center">
+                NO APPLICATIONS MONITORED TODAY
               </Text>
             </Card>
           ) : (
@@ -949,34 +949,22 @@ export const SettingsScreen: React.FC = () => {
                 key={app.packageName}
                 activeOpacity={0.7}
                 onPress={() => handleUnlockPress(app)}
-                className="flex-row justify-between items-center py-3 px-3.5 border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none active:bg-ink/5 dark:active:bg-bone/5"
+                className="flex-row justify-between items-center p-3.5 border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none"
               >
-                <View className="flex-row items-center gap-2.5 flex-1 pr-2">
-                  {app.iconUri ? (
-                    <Image
-                      source={{ uri: app.iconUri }}
-                      className="w-7 h-7 rounded-none"
-                      resizeMode="contain"
-                    />
-                  ) : app.iconBase64 ? (
-                    <Image
-                      source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
-                      className="w-7 h-7 rounded-none"
-                      resizeMode="contain"
-                    />
-                  ) : (
-                    <View className="w-7 h-7 bg-paper dark:bg-espresso border border-hairline dark:border-hairline-dark rounded-none items-center justify-center">
-                      <Text className="font-display text-xs text-ink dark:text-bone font-bold">
-                        {app.appName.charAt(0).toUpperCase()}
-                      </Text>
-                    </View>
-                  )}
-                  <Text numberOfLines={1} className="font-body-bold text-sm text-ink dark:text-bone uppercase tracking-wider flex-1">
+                <View className="flex-col flex-1 pr-2">
+                  <Text className="font-body-bold text-sm text-ink dark:text-bone uppercase tracking-[0.06em]">
                     {app.appName}
+                  </Text>
+                  <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase">
+                    {app.packageName}
                   </Text>
                 </View>
                 <View className="flex-row items-center gap-2">
-                  <Text className={`font-mono-bold text-[10px] uppercase tracking-[0.1em] ${app.isLocked ? "text-stamp-red" : "text-brass dark:text-brass"}`}>
+                  <Text
+                    className={`font-mono-bold text-xs uppercase ${
+                      app.isLocked ? "text-stamp-red dark:text-stamp-red-dark" : "text-brass dark:text-brass-dark"
+                    }`}
+                  >
                     {app.isLocked ? "LOCKED" : "RUNNING"}
                   </Text>
                   <Text className="font-mono text-xs text-ink-muted dark:text-bone-muted uppercase">
@@ -994,8 +982,8 @@ export const SettingsScreen: React.FC = () => {
 
         {/* Section 4: Permissions Status */}
         <View className="flex-col gap-2.5 mb-6">
-          <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] px-1">
-            PERMISSIONS STATUS
+          <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
+            FRAME [10] // PERMISSIONS
           </Text>
 
           <TouchableOpacity
@@ -1027,8 +1015,8 @@ export const SettingsScreen: React.FC = () => {
 
         {/* Section 5: About Blackout */}
         <View className="flex-col gap-2.5 mb-6">
-          <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] px-1">
-            ABOUT BLACKOUT
+          <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
+            FRAME [11] // ABOUT
           </Text>
 
           <Card className="flex-col p-4 rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface">

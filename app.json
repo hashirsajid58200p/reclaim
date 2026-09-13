@@ -10,7 +10,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#17140F"
+      "backgroundColor": "#121110"
     },
     "ios": {
       "supportsTablet": true,
@@ -21,7 +21,7 @@
       "targetSdkVersion": 35,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#17140F"
+        "backgroundColor": "#121110"
       },
       "package": "com.blackout.app",
       "permissions": [

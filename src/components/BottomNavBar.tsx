@@ -25,11 +25,11 @@ export const BottomNavBar: React.FC = () => {
         const isActive = currentScreen === item.id;
         const iconColor = isActive
           ? isDark
-            ? "#EDE6D8"
-            : "#262220"
+            ? "#EDEAE2"
+            : "#1B1A17"
           : isDark
-          ? "#9C9284"
-          : "#6B6459";
+          ? "#948D80"
+          : "#726C60";
 
         return (
           <TouchableOpacity
@@ -41,9 +41,9 @@ export const BottomNavBar: React.FC = () => {
             <IconComponent size={19} color={iconColor} strokeWidth={1.25} />
             <View className="mt-1">
               <Text
-                className={`text-[10px] uppercase tracking-[0.12em] ${
+                className={`text-[11px] uppercase tracking-[0.12em] ${
                   isActive
-                    ? "font-body-bold text-ink dark:text-bone"
+                    ? "font-body-semibold text-ink dark:text-bone"
                     : "font-body text-ink-muted dark:text-bone-muted"
                 }`}
               >

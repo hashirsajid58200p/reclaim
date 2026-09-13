@@ -279,8 +279,8 @@ export const HomeScreen: React.FC = () => {
   };
 
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDE6D8" : "#262220";
-  const fabIconColor = isDark ? "#17140F" : "#F3EFE7";
+  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
+  const fabIconColor = isDark ? "#121110" : "#F6F4EF";
 
   useEffect(() => {
     refreshUsageStats();
@@ -332,26 +332,26 @@ export const HomeScreen: React.FC = () => {
 
   const getDynamicVintageShade = (index: number, isLockedApp: boolean, isDarkTheme: boolean): string => {
     if (isLockedApp) {
-      return isDarkTheme ? "#C1503A" : "#A8462F";
+      return isDarkTheme ? "#B5453A" : "#93332B";
     }
-    // DESIGN.md 7-step tonal ink ramp ordered by rank
+    // DESIGN.md 7-step tonal Exposure Ramp ordered by rank
     const rampLight = [
-      "#262220", // Rank 1 (darkest / highest contrast)
-      "#4A4038", // Rank 2
-      "#6B6459", // Rank 3
-      "#8C8171", // Rank 4
-      "#A89A85", // Rank 5
-      "#C4B9A6", // Rank 6
-      "#DCD5C8", // Rank 7 / overflow
+      "#1B1A17", // Rank 1 (highest rank / primary ink)
+      "#38352F", // Rank 2
+      "#555148", // Rank 3
+      "#726C60", // Rank 4 (= Secondary Ink)
+      "#958F84", // Rank 5
+      "#B7B3A8", // Rank 6
+      "#DAD6CC", // Rank 7 (= Hairline / remainder bucket)
     ];
     const rampDark = [
-      "#EDE6D8", // Rank 1 (brightest / highest contrast)
-      "#D6CBB8", // Rank 2
-      "#BFB29C", // Rank 3
-      "#9C9284", // Rank 4
-      "#7D7364", // Rank 5
-      "#5E564A", // Rank 6
-      "#362F26", // Rank 7 / overflow
+      "#EDEAE2", // Rank 1 (highest rank / primary ink)
+      "#CFCBC1", // Rank 2
+      "#B2ACA1", // Rank 3
+      "#948D80", // Rank 4 (= Secondary Ink)
+      "#746D62", // Rank 5
+      "#544E45", // Rank 6
+      "#332E27", // Rank 7 (= Hairline / remainder bucket)
     ];
     const ramp = isDarkTheme ? rampDark : rampLight;
     return ramp[index] ?? ramp[6];
@@ -427,7 +427,7 @@ export const HomeScreen: React.FC = () => {
             className="border border-stamp-red/40 bg-stamp-red/10 p-3.5 mb-6 flex-col rounded-none"
           >
             <View className="flex-row items-center gap-2 mb-1">
-              <ShieldAlert size={16} color={isDark ? "#C1503A" : "#A8462F"} strokeWidth={1.25} />
+              <ShieldAlert size={16} color={isDark ? "#B5453A" : "#93332B"} strokeWidth={1.25} />
               <Text className="font-body-bold text-xs uppercase tracking-[0.12em] text-stamp-red flex-1">
                 Permissions Required
               </Text>
@@ -439,7 +439,7 @@ export const HomeScreen: React.FC = () => {
         )}
 
         {/* Multi-Segment Donut Chart */}
-        <Card className="p-5 mb-6 items-center justify-center flex-col">
+        <Card frameHeader="FRAME [01] // TODAY_USAGE" className="p-5 mb-6 items-center justify-center flex-col">
           <View className="w-full flex-row justify-between items-center mb-4 px-1">
             <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] flex-1 pr-2">
               Today's Usage Overview
@@ -456,7 +456,7 @@ export const HomeScreen: React.FC = () => {
                 cx="80"
                 cy="80"
                 r="65"
-                stroke={isDark ? "#362F26" : "#DCD5C8"}
+                stroke={isDark ? "#332E27" : "#DAD6CC"}
                 strokeWidth="12"
                 fill="none"
               />
@@ -485,7 +485,7 @@ export const HomeScreen: React.FC = () => {
                   cx="80"
                   cy="80"
                   r="65"
-                  stroke={isDark ? "#EDE6D8" : "#262220"}
+                  stroke={isDark ? "#EDEAE2" : "#1B1A17"}
                   strokeWidth="12"
                   fill="none"
                   strokeDasharray="408.4"
@@ -662,7 +662,7 @@ export const HomeScreen: React.FC = () => {
                         onPress={() => handleUnlockPress(app)}
                         className="mt-1.5 py-1.5 px-3 border border-stamp-red/50 bg-stamp-red/10 rounded-none flex-row items-center justify-center gap-1.5"
                       >
-                        <Lock size={12} color={isDark ? "#C1503A" : "#A8462F"} strokeWidth={1.25} />
+                        <Lock size={12} color={isDark ? "#B5453A" : "#93332B"} strokeWidth={1.25} />
                         <Text className="font-mono-bold text-[10px] text-stamp-red uppercase tracking-[0.1em]">
                           {Date.now() < (app.lockExpirationTimestamp || StorageService.getNextMidnightTimestamp())
                             ? "LOCKED UNTIL MIDNIGHT"

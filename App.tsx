@@ -5,21 +5,16 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
 import {
-  LibreCaslonText_400Regular,
-  LibreCaslonText_700Bold,
-} from "@expo-google-fonts/libre-caslon-text";
+  Newsreader_400Regular,
+  Newsreader_500Medium,
+} from "@expo-google-fonts/newsreader";
 import {
-  PublicSans_400Regular,
-  PublicSans_500Medium,
-  PublicSans_600SemiBold,
-  PublicSans_700Bold,
-} from "@expo-google-fonts/public-sans";
+  WorkSans_400Regular,
+  WorkSans_600SemiBold,
+} from "@expo-google-fonts/work-sans";
 import {
-  IBMPlexMono_400Regular,
-  IBMPlexMono_500Medium,
-  IBMPlexMono_600SemiBold,
-  IBMPlexMono_700Bold,
-} from "@expo-google-fonts/ibm-plex-mono";
+  SpaceMono_400Regular,
+} from "@expo-google-fonts/space-mono";
 import * as SystemUI from "expo-system-ui";
 import { AppProvider, useApp } from "./src/context/AppContext";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
@@ -50,7 +45,7 @@ const MainContent: React.FC = () => {
   const isDark = effectiveTheme === "dark";
 
   useEffect(() => {
-    const canvasColor = isDark ? "#17140F" : "#F3EFE7";
+    const canvasColor = isDark ? "#121110" : "#F6F4EF";
     SystemUI.setBackgroundColorAsync(canvasColor).catch(() => {});
   }, [isDark]);
 
@@ -87,16 +82,11 @@ const MainContent: React.FC = () => {
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
-    LibreCaslonText_400Regular,
-    LibreCaslonText_700Bold,
-    PublicSans_400Regular,
-    PublicSans_500Medium,
-    PublicSans_600SemiBold,
-    PublicSans_700Bold,
-    IBMPlexMono_400Regular,
-    IBMPlexMono_500Medium,
-    IBMPlexMono_600SemiBold,
-    IBMPlexMono_700Bold,
+    Newsreader_400Regular,
+    Newsreader_500Medium,
+    WorkSans_400Regular,
+    WorkSans_600SemiBold,
+    SpaceMono_400Regular,
   });
 
   useEffect(() => {

@@ -16,7 +16,7 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
   const { currentScreen, setCurrentScreen, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDE6D8" : "#262220";
+  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
 
   // Calculate safe top padding for all Android notches/camera punch-holes and iOS status bars
   const topPadding =
