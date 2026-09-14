@@ -32,6 +32,7 @@ export interface Settings {
   midnightResetNotifications?: boolean; // default: true (12:00 AM reset summary)
   statusBarNotification?: boolean; // default: true (ongoing status bar indicator)
   hapticFeedback?: boolean; // default: true (tactile mechanical clicks & stamp thuds)
+  soundEffects?: boolean; // default: true (subtle analog mechanical audio effects)
   downtime?: DowntimeConfig; // Scheduled Downtime ("Night Watch")
 }
 

@@ -95,8 +95,8 @@ object BlackoutNotificationManager {
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("Time Cell Warning // ${appName.uppercase()}")
-                .setContentText("Allowance expiring in ${remainingMins}m. App will lock until midnight.")
+                .setContentTitle("$appName: 5 minutes remaining")
+                .setContentText("$remainingMins minutes remaining today before this app locks until midnight.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setAutoCancel(true)
@@ -123,8 +123,8 @@ object BlackoutNotificationManager {
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("Time Cell Locked // ${appName.uppercase()}")
-                .setContentText("Daily allowance reached. ${appName} is locked until 12:00 AM midnight.")
+                .setContentTitle("$appName is locked")
+                .setContentText("You've reached your daily limit for $appName. Locked until midnight.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setAutoCancel(true)
@@ -151,14 +151,14 @@ object BlackoutNotificationManager {
 
             val pendingIntent = getLaunchPendingIntent(context)
             val textContent = if (unlockedCount > 0) {
-                "Midnight reset complete. Daily limits for $unlockedCount applications restored."
+                "Midnight reset complete. Daily limits for $unlockedCount apps have been restored."
             } else {
-                "Midnight reset complete. Allowances restored for deliberate focus."
+                "Midnight reset complete. Daily allowances restored."
             }
 
             val builder = NotificationCompat.Builder(context, CHANNEL_DAILY)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("Time Cell Reset // Limits Restored")
+                .setContentTitle("Daily limits reset")
                 .setContentText(textContent)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setAutoCancel(true)

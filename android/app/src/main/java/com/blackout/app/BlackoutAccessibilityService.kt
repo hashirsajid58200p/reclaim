@@ -34,6 +34,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
         var lockedPackages: MutableSet<String> = mutableSetOf()
         var instance: BlackoutAccessibilityService? = null
+        val appNameCache: java.util.concurrent.ConcurrentHashMap<String, String> = java.util.concurrent.ConcurrentHashMap()
 
         // Real-time tracking
         var currentForegroundPackage: String? = null
@@ -78,17 +79,30 @@ class BlackoutAccessibilityService : AccessibilityService() {
         try {
             val prefs = getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
             if (!prefs.getBoolean("haptic_feedback_enabled", true)) return
-            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator ?: return
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager
+                vm?.defaultVibrator ?: (getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)
+            } else {
+                getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            } ?: return
+
             if (!vibrator.hasVibrator()) return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val timings = longArrayOf(0, 35, 45, 60)
-                val amplitudes = intArrayOf(0, 200, 0, 255)
-                vibrator.vibrate(android.os.VibrationEffect.createWaveform(timings, amplitudes, -1))
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator.vibrate(android.os.VibrationEffect.createOneShot(100L, android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val timings = longArrayOf(0, 40, 50, 70)
+                val amplitudes = intArrayOf(0, 220, 0, 255)
+                val effect = android.os.VibrationEffect.createWaveform(timings, amplitudes, -1)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val attrs = android.os.VibrationAttributes.Builder()
+                        .setUsage(android.os.VibrationAttributes.USAGE_HARDWARE_FEEDBACK)
+                        .build()
+                    vibrator.vibrate(effect, attrs)
+                } else {
+                    vibrator.vibrate(effect)
+                }
             } else {
                 @Suppress("DEPRECATION")
-                vibrator.vibrate(100L)
+                vibrator.vibrate(longArrayOf(0, 40, 50, 70), -1)
             }
         } catch (e: Exception) {
             Log.w(TAG, "Overlay haptic error", e)
@@ -247,6 +261,13 @@ class BlackoutAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
+        try {
+            val info = serviceInfo
+            info.notificationTimeout = 0L
+            serviceInfo = info
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to set notificationTimeout programmatically", e)
+        }
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         initOverlayView()
         SecurityHelper.scheduleMidnightReset(this)
@@ -339,6 +360,10 @@ class BlackoutAccessibilityService : AccessibilityService() {
     }
 
     private fun isAppBlocked(packageName: String): Boolean {
+        // Fast-path: Instant in-memory check for confirmed locked packages
+        if (lockedPackages.contains(packageName)) {
+            return true
+        }
         try {
             val now = System.currentTimeMillis()
             val prefs = getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
@@ -428,7 +453,8 @@ class BlackoutAccessibilityService : AccessibilityService() {
             layoutType,
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.CENTER
@@ -457,19 +483,19 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 setStroke((1f * resources.displayMetrics.density).toInt(), Color.parseColor("#B5453A")) // Locked-red dark
             }
             background = drawable
-            val widthPx = (140 * resources.displayMetrics.density).toInt()
+            val widthPx = (160 * resources.displayMetrics.density).toInt()
             val heightPx = (44 * resources.displayMetrics.density).toInt()
             layoutParams = LinearLayout.LayoutParams(widthPx, heightPx).apply {
                 bottomMargin = (32 * resources.displayMetrics.density).toInt()
             }
         }
         val stampText = TextView(this).apply {
-            text = "LOCKED // 24H"
+            text = "DAILY LIMIT REACHED"
             setTextColor(Color.parseColor("#B5453A"))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = android.graphics.Typeface.MONOSPACE
             gravity = Gravity.CENTER
-            letterSpacing = 0.2f
+            letterSpacing = 0.15f
         }
         stampBoxView = iconBox
         stampTv = stampText
@@ -488,21 +514,21 @@ class BlackoutAccessibilityService : AccessibilityService() {
         titleTv = titleText
         layout.addView(titleText)
 
-        // Subtitle: TARGET APP IS DARK
+        // Subtitle: Target app status
         appNameTextView = TextView(this).apply {
-            text = "APP IS DARK"
+            text = "App is locked"
             setTextColor(Color.parseColor("#EDEAE2")) // Primary Ink Dark
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
             typeface = android.graphics.Typeface.SERIF
             gravity = Gravity.CENTER
-            letterSpacing = 0.08f
+            letterSpacing = 0.05f
             setPadding(0, 16, 0, 8)
         }
         layout.addView(appNameTextView)
 
         // Warning / Lock explanation
         warningTextView = TextView(this).apply {
-            text = "Daily screen time allowance reached.\nApplication is locked until 12:00 AM midnight.\nDiscipline by design."
+            text = "You've reached your daily limit for this app.\nIt will unlock automatically at midnight."
             setTextColor(Color.parseColor("#948D80")) // Secondary Ink Dark
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             gravity = Gravity.CENTER
@@ -511,9 +537,9 @@ class BlackoutAccessibilityService : AccessibilityService() {
         }
         layout.addView(warningTextView)
 
-        // Action Button: RETURN TO HOME SCREEN
+        // Action Button: GO TO HOME SCREEN
         val homeButton = Button(this).apply {
-            text = "RETURN TO HOME SCREEN"
+            text = "GO TO HOME SCREEN"
             setTextColor(Color.parseColor("#121110")) // Canvas Dark base
             val btnDrawable = android.graphics.drawable.GradientDrawable().apply {
                 shape = android.graphics.drawable.GradientDrawable.RECTANGLE
@@ -551,12 +577,15 @@ class BlackoutAccessibilityService : AccessibilityService() {
             }
             val view = overlayView ?: return@Runnable
 
-            var targetAppName = packageName
-            try {
-                val appInfo = packageManager.getApplicationInfo(packageName, 0)
-                targetAppName = packageManager.getApplicationLabel(appInfo).toString().uppercase()
-            } catch (e: Exception) {
-                targetAppName = packageName.uppercase()
+            var targetAppName = appNameCache[packageName]
+            if (targetAppName == null) {
+                try {
+                    val appInfo = packageManager.getApplicationInfo(packageName, 0)
+                    targetAppName = packageManager.getApplicationLabel(appInfo).toString()
+                    appNameCache[packageName] = targetAppName
+                } catch (e: Exception) {
+                    targetAppName = packageName
+                }
             }
 
             val density = resources.displayMetrics.density
@@ -568,12 +597,12 @@ class BlackoutAccessibilityService : AccessibilityService() {
                     setStroke((1f * density).toInt(), Color.parseColor("#E0973F")) // Amber accent dark
                 }
                 stampBoxView?.background = drawable
-                stampTv?.text = "NIGHT WATCH // ACTIVE"
+                stampTv?.text = "NIGHT WATCH"
                 stampTv?.setTextColor(Color.parseColor("#E0973F"))
-                titleTv?.text = "NIGHT WATCH"
-                appNameTextView?.text = "$targetAppName IS INACTIVE"
+                titleTv?.text = "Night Watch"
+                appNameTextView?.text = "$targetAppName is paused"
                 val windowStr = SecurityHelper.getDowntimeWindowString(this)
-                warningTextView?.text = "Scheduled downtime active ($windowStr).\nDeliberate bedtime discipline is in effect.\nApplications are sealed until quiet hours conclude."
+                warningTextView?.text = "Night Watch is active ($windowStr).\nThis app is restricted during quiet hours."
             } else {
                 val drawable = android.graphics.drawable.GradientDrawable().apply {
                     shape = android.graphics.drawable.GradientDrawable.RECTANGLE
@@ -582,17 +611,18 @@ class BlackoutAccessibilityService : AccessibilityService() {
                     setStroke((1f * density).toInt(), Color.parseColor("#B5453A")) // Locked-red dark
                 }
                 stampBoxView?.background = drawable
-                stampTv?.text = "LOCKED // 24H"
+                stampTv?.text = "DAILY LIMIT REACHED"
                 stampTv?.setTextColor(Color.parseColor("#B5453A"))
                 titleTv?.text = "Time Cell"
-                appNameTextView?.text = "$targetAppName IS DARK"
-                warningTextView?.text = "Daily screen time allowance reached.\nApplication is locked until 12:00 AM midnight.\nDiscipline by design."
+                appNameTextView?.text = "$targetAppName is locked"
+                warningTextView?.text = "You've reached your daily limit for $targetAppName.\nIt will unlock automatically at midnight."
                 BlackoutNotificationManager.sendLockoutNotification(this, packageName, targetAppName)
             }
 
             if (view.visibility != View.VISIBLE) {
                 overlayParams?.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 try {
                     windowManager?.updateViewLayout(view, overlayParams)
                 } catch (e: Exception) {

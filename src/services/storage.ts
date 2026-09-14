@@ -28,12 +28,12 @@ export const StorageService = {
     try {
       const data = await AsyncStorage.getItem(SETTINGS_KEY);
       if (data) {
-        return { themeMode: "system", logoVersion: "light", ...JSON.parse(data) };
+        return { themeMode: "system", logoVersion: "light", hapticFeedback: true, soundEffects: true, ...JSON.parse(data) };
       }
     } catch (e) {
       console.error("Error reading settings", e);
     }
-    return { themeMode: "system", logoVersion: "light" };
+    return { themeMode: "system", logoVersion: "light", hapticFeedback: true, soundEffects: true };
   },
 
   async saveSettings(settings: Settings): Promise<void> {
@@ -46,6 +46,7 @@ export const StorageService = {
       );
       NativeBridge.syncDowntimeSettings(settings.downtime);
       NativeBridge.syncHapticSetting(settings.hapticFeedback !== false);
+      NativeBridge.syncSoundSetting(settings.soundEffects !== false);
     } catch (e) {
       console.error("Error saving settings", e);
     }

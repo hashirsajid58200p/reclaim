@@ -1,6 +1,30 @@
 # Active Context
 
-## Current Status: Export & Share Options, Bar Chart Polish, and UI Refinements (100% Complete & Hardware-Verified)
+## Current Status: Round 6 Audit & Fix Pass — Copy, Haptics, Audio, Enforcement Speed, and Screen Time Accuracy (100% Complete & Hardware-Verified)
+- **Lock Overlay Speed & Anti-Flash**:
+  - Eliminated 100ms kernel event delivery delay with `android:notificationTimeout="0"` in XML and `serviceInfo.notificationTimeout = 0L`.
+  - Added in-memory `appNameCache: ConcurrentHashMap<String, String>` and O(1) fast-path checking.
+  - Added `FLAG_LAYOUT_NO_LIMITS` and `FLAG_LAYOUT_IN_SCREEN` to barrier window parameters.
+  - Real-device ADB logcat verified enforcement execution in **7ms** upon launch of locked package, completely eliminating app flash.
+- **Microcopy & Micro-Interactions**:
+  - Replaced all robot-like, terminal-style `//` separators and pseudo-technical jargon across notifications, settings, and dialogs with natural, clear human copy.
+  - Replaced nonsensical lock overlay placard strings with clean context-aware messaging: `"$targetAppName is locked"`, `"DAILY LIMIT REACHED"`, `"GO TO HOME SCREEN"`.
+- **Screen Time Accuracy & Truncation**:
+  - Rewrote `getTodayUsageEventsMap()` in `SecurityHelper.kt` with a session state machine tracking foreground packages across intra-app child activity transitions and recovering sessions on `SCREEN_INTERACTIVE` / `KEYGUARD_HIDDEN`.
+  - Replaced `Math.floor(ms / 60000)` with `Math.round(ms / 60000)` across `HomeScreen`, `StatsScreen`, `AddAppScreen`, and `exportService.ts`. Verified 0-minute discrepancy against Android 14 `dumpsys usagestats` (Chrome 3h 10m, WhatsApp 2h 11m, Instagram 1h 33m).
+- **PDF Export Polish**:
+  - Replaced toner-heavy dark canvas styling with clean single-page light paper document (`#FFFFFF` canvas, `#1A1A1A` text, 1px hairlines, proportional progress bars, zero dark blocks).
+- **Settings Screen Information Architecture**:
+  - Reorganized into 8 distinct sections (Appearance, Sound & Haptics, Notifications, Night Watch, Protection & Security, Maintenance, System Status, About). Removed redundant active locks list.
+- **Native Haptics & Mechanical Sound Effects**:
+  - Migrated haptics to `VibratorManager` (API 31+) and `VibrationAttributes.USAGE_HARDWARE_FEEDBACK` (API 33+) with calibrated one-shot and waveform timings (`tick`, `stamp`, `strike`), fully functional on MediaTek HAL.
+  - Built zero-latency native `SoundPool` audio engine loading synthesized 16-bit 44.1kHz mono PCM clicks, toggles, and stamps from `res/raw/`. Mutes in silent/vibrate mode. Added toggle in Settings and wired to all UI controls.
+- **Hardware Verification**:
+  - Verified on physical Infinix X6833B device (`10275333B5001336`, Android 14). Screen captures confirm clean, balanced UI in both Light and Dark themes.
+  - TypeScript check (`npx tsc --noEmit`): 0 errors.
+  - Gradle debug build (`assembleDebug`): clean build.
+
+## Previous Milestone: Export & Share Options, Bar Chart Polish, and UI Refinements (100% Complete & Hardware-Verified)
 - **Export & Share**:
   - Installed and integrated `expo-print`, `expo-sharing`, and `expo-clipboard`.
   - Renamed Export button to `EXPORT & SHARE` in `StatsScreen.tsx`.

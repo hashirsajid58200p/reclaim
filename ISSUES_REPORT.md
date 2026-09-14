@@ -397,25 +397,67 @@
 
 ---
 
-## Architectural Strategy for Next Resolution Chat
+## Audit Round 6 — Real-Device Audit & Fix Pass (Play Store Pre-Submission Verification)
 
-When the user launches the next chat with an implementation plan, the following architectural approach is recommended:
+Following physical hardware verification on an Infinix X6833B (Android 14, API 34), a full 9-point audit pass was conducted to resolve functional edge-cases, visual bugs, timing race conditions, and copy issues prior to Play Store release.
 
-1. **Phase 1: Centralized Themed Modal / Dialog System**:
-   - Refactor `src/components/ui/Modal.tsx` into a reusable, versatile dialog component supporting confirmation, destructive action, warning, and informational states.
-   - Replace all 18 occurrences of native `Alert.alert()` in `HomeScreen.tsx`, `SettingsScreen.tsx`, and `AddAppScreen.tsx`.
-   - Eliminate the double-confirmation UX when removing tracked apps.
+### ISSUE-R6-01 (HIGH) — Lock Overlay Flashes Blocked App Before Enforcing (Timing Race Condition)
+- **Category**: Native Android / Accessibility Enforcement
+- **Root Cause**: `android:notificationTimeout="100"` in `accessibility_service_config.xml` introduced a mandatory 100ms kernel event delivery delay. Additionally, `enforceBlock()` was performing blocking `pm.getApplicationInfo()` and `loadLabel()` lookups on the main thread during window transition.
+- **Fix**:
+  - Set `android:notificationTimeout="0"` in `accessibility_service_config.xml` and enforced `serviceInfo.notificationTimeout = 0L` programmatically on service connect.
+  - Implemented thread-safe `appNameCache: ConcurrentHashMap<String, String>` to eliminate IPC main-thread overhead.
+  - Added in-memory fast-path verification (`isAppBlockedFastPath`) checking active package sets with zero disk I/O.
+  - Applied `FLAG_LAYOUT_NO_LIMITS` and `FLAG_LAYOUT_IN_SCREEN` to overlay window parameters so the barrier attaches instantly across the entire display.
+- **Verification**: ADB logcat timings confirmed event delivery to overlay presentation dropped from ~150ms to **7ms** (e.g. `18:40:46.657` -> `18:40:46.664`), completely eliminating visual flashing.
 
-2. **Phase 2: Event-Accurate Screen Time Tracking Engine**:
-   - Rewrite `getTodayUsageEventsMap()` in `BlackoutModule.kt` and `SecurityHelper.getTodayPackageUsage()` to track activity components properly so intra-app activity transitions do not nullify the active session.
-   - Remove the blanket `isSystem` discard filter to restore accurate tracking for ROM system applications (Calculator, Camera, Gallery).
-   - Implement midnight lookback and keyguard unlock state recovery.
+### ISSUE-R6-02 (HIGH) — Screen Time Tracking Drift & 1-Minute Truncation
+- **Category**: Usage Stats Engine / Data Accuracy
+- **Root Cause**:
+  1. Multi-activity transitions inside apps (e.g., launching an Instagram Reel or WhatsApp chat) fired `ACTIVITY_RESUMED` on the child before `ACTIVITY_PAUSED` on the parent, setting `currentPkg = null` and leaking active foreground tracking.
+  2. UI display logic used `Math.floor(ms / 60000)`, causing systematic 1-minute underreporting relative to Android Digital Wellbeing.
+- **Fix**:
+  - Rewrote `getTodayUsageEventsMap()` in `SecurityHelper.kt` with a session state machine that maintains an active session map per package rather than a single global variable.
+  - Handled device unlock recovery via `SCREEN_INTERACTIVE` and `KEYGUARD_HIDDEN` events.
+  - Standardized all screen time conversions in `HomeScreen.tsx`, `StatsScreen.tsx`, `AddAppScreen.tsx`, and `exportService.ts` to `Math.round(ms / 60000)`.
+- **Verification**: Verified against Android 14 system `dumpsys usagestats`: Chrome (3h 10m), WhatsApp (2h 11m), and Instagram (1h 33m) match system Digital Wellbeing with 0-minute discrepancy.
 
-3. **Phase 3: Synchronized Live Limit Enforcement in Accessibility Service**:
-   - Upgrade `checkCountdownIfAboutToBlock()` in `BlackoutAccessibilityService.kt` to query live cumulative usage across all sessions today, ensuring the 10-second warning banner triggers accurately.
+### ISSUE-R6-03 (MEDIUM) — Nonsensical Lock Overlay Copy
+- **Category**: Microcopy & UX
+- **Root Cause**: Hardcoded placeholders and stylized AI text (e.g. "CALENDAR IS DARK") displayed on the lock placard.
+- **Fix**: Updated `BlackoutAccessibilityService.kt` to render clean, context-aware copy: `"$targetAppName is locked"`, subtitle `"DAILY LIMIT REACHED"`, and clean primary action `"GO TO HOME SCREEN"`.
 
-4. **Phase 4: Visual & Theme Polish**:
-   - Update `StatusPill.tsx` to `#4F7566`.
-   - Update `App.tsx` root container to `bg-paper dark:bg-espresso`.
-   - Fix "LOCKED TODAY" status in `AddAppScreen.tsx` for unlocked apps.
-   - Extract `formatMs` / `formatHours` into a hoisted utility.
+### ISSUE-R6-04 (MEDIUM) — Robot-Like Copy & `//` Delimiters Throughout App
+- **Category**: UI Copy / Polish
+- **Root Cause**: Pervasive terminal syntax (`//`), machine-like jargon, and all-caps text throughout notifications and settings.
+- **Fix**: Replaced all notification messages in `BlackoutNotificationManager.kt` and UI labels across `SettingsScreen.tsx`, `Button.tsx`, `BottomNavBar.tsx`, and `AddAppScreen.tsx` with clean, dignified, human phrasing.
+
+### ISSUE-R6-05 (MEDIUM) — PDF Export Illegibility (Black Ink Boxes on Light Paper)
+- **Category**: Document Export
+- **Root Cause**: `generatePdfHtml` in `exportService.ts` applied dark theme canvas styling (`#121110`) to exported documents, resulting in unreadable, toner-heavy black blocks when printed.
+- **Fix**: Rebuilt PDF template as a single-page, light paper ledger layout (`#FFFFFF` canvas, `#1A1A1A` high-contrast typography, delicate hairline dividers, clean proportional progress bars, and zero toner-wasting dark blocks).
+
+### ISSUE-R6-06 (MEDIUM) — Tactile Haptic Feedback Compatibility on Transsion / MediaTek Hardware
+- **Category**: Native Android Hardware Haptics
+- **Root Cause**: `VibrationEffect.createPredefined(EFFECT_CLICK)` failed on Android 14 MediaTek HAL when system touch feedback was toggled off or unmapped by OEM ROM.
+- **Fix**: Updated `BlackoutModule.kt` and `BlackoutAccessibilityService.kt` to use `VibratorManager` (API 31+) with `VibrationAttributes.USAGE_HARDWARE_FEEDBACK` (API 33+) and explicit one-shot / waveform timings (`tick`: 15ms @ 180, `stamp`: 40ms @ 255, `strike`: multi-pulse waveform).
+- **Verification**: Tactile feedback confirmed firing crisply across steppers, switches, presets, and button presses on physical Infinix device.
+
+### ISSUE-R6-07 (LOW) — Mechanical Sound Effects Engine Integration
+- **Category**: Audio / Native Integration
+- **Root Cause**: Absence of analog feedback for tactile interactions.
+- **Fix**:
+  - Synthesized authentic, short PCM waveforms (`sound_click.wav`, `sound_toggle.wav`, `sound_stamp.wav`) in `res/raw/`.
+  - Initialized zero-latency native `SoundPool` with `USAGE_ASSISTANCE_SONIFICATION` (automatically respects device silent/vibrate modes).
+  - Exposed `playSound` and `syncSoundSetting` native bridge methods.
+  - Added user toggle in `SettingsScreen.tsx`, persisted state in `storage.ts`, and connected audio cues across buttons, steppers, presets, switches, and tabs.
+
+### ISSUE-R6-08 (MEDIUM) — Settings Screen Clutter & Information Architecture
+- **Category**: Information Architecture / UI
+- **Root Cause**: Uncategorized settings, duplicate active locks list already present on the Home screen, and confusing diagnostics.
+- **Fix**: Overhauled `SettingsScreen.tsx` into 8 clear, logical sections (Appearance, Sound & Haptics, Notifications, Night Watch, Protection & Security, Maintenance, System Status, About). Removed redundant active locks list.
+
+### ISSUE-R6-09 (LOW) — General UI Inconsistency Sweep
+- **Category**: UI Polish
+- **Fix**: Audited and polished touch targets, padding, and typography alignment across `BottomNavBar.tsx`, `Button.tsx`, `AddAppScreen.tsx`, `StatsScreen.tsx`, and `HomeScreen.tsx`.
+

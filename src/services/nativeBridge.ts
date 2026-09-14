@@ -320,6 +320,26 @@ export const NativeBridge = {
     }
   },
 
+  syncSoundSetting(enabled: boolean): void {
+    if (Platform.OS === "android" && BlackoutModule?.syncSoundSetting) {
+      try {
+        BlackoutModule.syncSoundSetting(enabled);
+      } catch (e) {
+        console.warn("Failed to syncSoundSetting", e);
+      }
+    }
+  },
+
+  playSound(type: "click" | "toggle" | "stamp"): void {
+    if (Platform.OS === "android" && BlackoutModule?.playSound) {
+      try {
+        BlackoutModule.playSound(type);
+      } catch (e) {
+        console.warn("Failed to playSound", e);
+      }
+    }
+  },
+
   async rearmDiagnostics(): Promise<{
     isAccessibilityActive: boolean;
     isBatteryIgnored: boolean;

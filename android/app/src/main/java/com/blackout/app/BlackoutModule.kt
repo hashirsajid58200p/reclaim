@@ -24,6 +24,10 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import android.os.Vibrator
 import android.os.VibrationEffect
+import android.os.VibratorManager
+import android.os.VibrationAttributes
+import android.media.AudioAttributes
+import android.media.SoundPool
 import com.facebook.react.bridge.*
 import java.io.ByteArrayOutputStream
 import java.util.*
@@ -32,6 +36,46 @@ class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextBaseJa
 
     companion object {
         private const val TAG = "BlackoutModule"
+    }
+
+    private var soundPool: SoundPool? = null
+    private var clickSoundId = 0
+    private var toggleSoundId = 0
+    private var stampSoundId = 0
+
+    init {
+        initSoundPool()
+    }
+
+    private fun initSoundPool() {
+        try {
+            val audioAttributes = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
+            soundPool = SoundPool.Builder()
+                .setMaxStreams(4)
+                .setAudioAttributes(audioAttributes)
+                .build()
+
+            soundPool?.let { sp ->
+                clickSoundId = sp.load(reactApplicationContext, R.raw.sound_click, 1)
+                toggleSoundId = sp.load(reactApplicationContext, R.raw.sound_toggle, 1)
+                stampSoundId = sp.load(reactApplicationContext, R.raw.sound_stamp, 1)
+            }
+            Log.d(TAG, "SoundPool initialized successfully")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to initialize SoundPool", e)
+        }
+    }
+
+    override fun onCatalystInstanceDestroy() {
+        super.onCatalystInstanceDestroy()
+        try {
+            soundPool?.release()
+            soundPool = null
+        } catch (e: Exception) {}
     }
 
     override fun getName(): String {
@@ -235,120 +279,7 @@ class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextBaseJa
      * Accurately pauses during screen-off / lock and caps ongoing sessions at endTime.
      */
     private fun getTodayUsageEventsMap(context: Context): Pair<Map<String, Long>, Map<String, Int>> {
-        val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
-        val usageMap = mutableMapOf<String, Long>()
-        val openCountMap = mutableMapOf<String, Int>()
-
-        val calendar = Calendar.getInstance(TimeZone.getDefault()).apply {
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
-        val todayMidnight = calendar.timeInMillis
-        val queryStart = todayMidnight - (12 * 3600 * 1000L) // 12-hour lookback before midnight to catch sessions running across 00:00
-        val endTime = System.currentTimeMillis()
-
-        fun addDuration(pkg: String, start: Long, end: Long) {
-            val effectiveStart = Math.max(start, todayMidnight)
-            val effectiveEnd = Math.max(end, todayMidnight)
-            val duration = effectiveEnd - effectiveStart
-            if (duration > 0) {
-                usageMap[pkg] = (usageMap[pkg] ?: 0L) + duration
-            }
-        }
-
-        try {
-            val events = usageStatsManager.queryEvents(queryStart, endTime)
-            val event = UsageEvents.Event()
-
-            var currentPkg: String? = null
-            var currentStart = 0L
-            val activeActivities = mutableSetOf<String>()
-            var lastClosedPkg: String? = null
-            var lastClosedTime = 0L
-            val lastOpenTimeMap = mutableMapOf<String, Long>()
-
-            while (events.hasNextEvent()) {
-                events.getNextEvent(event)
-                val pkg = event.packageName ?: continue
-                val time = event.timeStamp
-                val type = event.eventType
-                val activityClass = event.className ?: "MainActivity"
-
-                when (type) {
-                    UsageEvents.Event.ACTIVITY_RESUMED -> {
-                        if (currentPkg != null) {
-                            if (currentPkg == pkg) {
-                                // Intra-app activity transition (e.g. Chat list -> Conversation)
-                                addDuration(currentPkg!!, currentStart, time)
-                                currentStart = time
-                                activeActivities.add(activityClass)
-                            } else {
-                                // Switched to a new package
-                                addDuration(currentPkg!!, currentStart, time)
-                                currentPkg = pkg
-                                currentStart = time
-                                activeActivities.clear()
-                                activeActivities.add(activityClass)
-
-                                val isSamePkgReopen = (lastClosedPkg == pkg && (time - lastClosedTime) < 2000L)
-                                val isRapidDuplicate = (time - (lastOpenTimeMap[pkg] ?: 0L)) < 2000L
-                                if (!isSamePkgReopen && !isRapidDuplicate && time >= todayMidnight) {
-                                    openCountMap[pkg] = (openCountMap[pkg] ?: 0) + 1
-                                    lastOpenTimeMap[pkg] = time
-                                }
-                            }
-                        } else {
-                            currentPkg = pkg
-                            currentStart = time
-                            activeActivities.clear()
-                            activeActivities.add(activityClass)
-
-                            val isSamePkgReopen = (lastClosedPkg == pkg && (time - lastClosedTime) < 2000L)
-                            val isRapidDuplicate = (time - (lastOpenTimeMap[pkg] ?: 0L)) < 2000L
-                            if (!isSamePkgReopen && !isRapidDuplicate && time >= todayMidnight) {
-                                openCountMap[pkg] = (openCountMap[pkg] ?: 0) + 1
-                                lastOpenTimeMap[pkg] = time
-                            }
-                        }
-                    }
-                    UsageEvents.Event.ACTIVITY_PAUSED -> {
-                        if (currentPkg != null && currentPkg == pkg) {
-                            addDuration(pkg, currentStart, time)
-                            currentStart = time
-                            activeActivities.remove(activityClass)
-                            if (activeActivities.isEmpty()) {
-                                lastClosedPkg = pkg
-                                lastClosedTime = time
-                                currentPkg = null
-                                currentStart = 0L
-                            }
-                        }
-                    }
-                    16 /* SCREEN_NON_INTERACTIVE */,
-                    17 /* KEYGUARD_SHOWN */,
-                    26 /* DEVICE_SHUTDOWN */ -> {
-                        if (currentPkg != null) {
-                            addDuration(currentPkg!!, currentStart, time)
-                            lastClosedPkg = currentPkg
-                            lastClosedTime = time
-                            currentPkg = null
-                            currentStart = 0L
-                            activeActivities.clear()
-                        }
-                    }
-                }
-            }
-
-            if (currentPkg != null && currentStart > 0L) {
-                addDuration(currentPkg!!, currentStart, endTime)
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error querying UsageEvents in getTodayUsageEventsMap", e)
-        }
-
-        return Pair(usageMap, openCountMap)
+        return SecurityHelper.getTodayUsageEventsMap(context)
     }
 
     @ReactMethod
@@ -878,6 +809,40 @@ class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextBaseJa
     }
 
     @ReactMethod
+    fun syncSoundSetting(enabled: Boolean) {
+        try {
+            val prefs = reactApplicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            prefs.edit().putBoolean("sound_effects_enabled", enabled).apply()
+            Log.d(TAG, "Synced sound setting: $enabled")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to sync sound setting", e)
+        }
+    }
+
+    @ReactMethod
+    fun playSound(type: String) {
+        try {
+            val prefs = reactApplicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("sound_effects_enabled", true)) {
+                return
+            }
+
+            val sp = soundPool ?: return
+            val soundId = when (type) {
+                "click" -> clickSoundId
+                "toggle" -> toggleSoundId
+                "stamp" -> stampSoundId
+                else -> clickSoundId
+            }
+            if (soundId != 0) {
+                sp.play(soundId, 1.0f, 1.0f, 1, 0, 1.0f)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "playSound error", e)
+        }
+    }
+
+    @ReactMethod
     fun triggerHaptic(type: String) {
         try {
             val prefs = reactApplicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
@@ -885,41 +850,42 @@ class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextBaseJa
                 return
             }
 
-            val vibrator = reactApplicationContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = reactApplicationContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+                vm?.defaultVibrator ?: (reactApplicationContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
+            } else {
+                reactApplicationContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            } ?: return
+
             if (!vibrator.hasVibrator()) return
 
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                when (type) {
-                    "tick" -> {
-                        vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
-                    }
-                    "stamp", "heavy" -> {
-                        vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK))
-                    }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effect = when (type) {
+                    "tick" -> VibrationEffect.createOneShot(15L, 180)
+                    "stamp", "heavy" -> VibrationEffect.createOneShot(40L, 255)
                     "strike" -> {
                         val timings = longArrayOf(0, 35, 45, 60)
                         val amplitudes = intArrayOf(0, 200, 0, 255)
-                        vibrator.vibrate(VibrationEffect.createWaveform(timings, amplitudes, -1))
+                        VibrationEffect.createWaveform(timings, amplitudes, -1)
                     }
-                    else -> {
-                        vibrator.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
-                    }
+                    else -> VibrationEffect.createOneShot(15L, 180)
                 }
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val duration = when (type) {
-                    "tick" -> 15L
-                    "stamp", "heavy" -> 45L
-                    "strike" -> 110L
-                    else -> 18L
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val attrs = VibrationAttributes.Builder()
+                        .setUsage(VibrationAttributes.USAGE_HARDWARE_FEEDBACK)
+                        .build()
+                    vibrator.vibrate(effect, attrs)
+                } else {
+                    vibrator.vibrate(effect)
                 }
-                vibrator.vibrate(VibrationEffect.createOneShot(duration, VibrationEffect.DEFAULT_AMPLITUDE))
             } else {
                 @Suppress("DEPRECATION")
                 val duration = when (type) {
                     "tick" -> 15L
-                    "stamp", "heavy" -> 45L
-                    "strike" -> 110L
-                    else -> 18L
+                    "stamp", "heavy" -> 40L
+                    "strike" -> 100L
+                    else -> 15L
                 }
                 vibrator.vibrate(duration)
             }

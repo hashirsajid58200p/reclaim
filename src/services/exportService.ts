@@ -11,9 +11,9 @@ export interface LedgerExportData {
 }
 
 const formatMs = (ms: number): string => {
-  const minutes = Math.floor(ms / (1000 * 60));
-  const hours = Math.floor(minutes / 60);
-  const minsRem = minutes % 60;
+  const totalMinutes = Math.round(ms / (1000 * 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minsRem = totalMinutes % 60;
   if (hours > 0) {
     return `${hours}h ${minsRem}m`;
   }
@@ -27,7 +27,7 @@ const generateTextReport = (data: LedgerExportData): string => {
   const totalWeeklyMs = data.weeklyUsage.reduce((acc, curr) => acc + curr.totalUsageMs, 0);
   const avgWeeklyMs = Math.round(totalWeeklyMs / Math.max(1, data.weeklyUsage.length));
 
-  let content = `TIME CELL LEDGER INSTRUMENT // DISCIPLINE RECORD\n`;
+  let content = `TIME CELL FOCUS REPORT\n`;
   content += `Generated: ${dateStr}\n`;
   content += `Environment: Monolith Offline Engine (Zero Telemetry)\n`;
   content += `====================================================\n\n`;
@@ -49,9 +49,9 @@ const generateTextReport = (data: LedgerExportData): string => {
     content += `• No applications currently tracked under daily limits.\n`;
   } else {
     data.trackedApps.forEach((app) => {
-      const status = app.isLocked ? "LOCKED // SEALED" : "ACTIVE // RUNNING";
-      content += `• ${app.appName.toUpperCase()}\n`;
-      content += `  Allowance: ${formatMs(app.dailyLimitMs)} | Used Today: ${formatMs(app.usedTodayMs)} [${status}]\n`;
+      const status = app.isLocked ? "Locked" : "Active";
+      content += `• ${app.appName}\n`;
+      content += `  Allowance: ${formatMs(app.dailyLimitMs)} | Used: ${formatMs(app.usedTodayMs)} [${status}]\n`;
     });
   }
 
@@ -61,7 +61,7 @@ const generateTextReport = (data: LedgerExportData): string => {
   return content;
 };
 
-const generatePdfHtml = (data: LedgerExportData, isDark: boolean): string => {
+const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
   const now = new Date();
   const dateStr = now.toLocaleDateString("en-US", {
     weekday: "short",
@@ -76,44 +76,17 @@ const generatePdfHtml = (data: LedgerExportData, isDark: boolean): string => {
   const avgWeeklyMs = Math.round(totalWeeklyMs / Math.max(1, data.weeklyUsage.length));
   const maxWeeklyMs = Math.max(1, ...data.weeklyUsage.map((w) => w.totalUsageMs));
 
-  // Color tokens based on active theme
-  const colors = isDark
-    ? {
-        bg: "#121110",
-        surface: "#1E1B18",
-        cardBg: "#171513",
-        text: "#EDEAE2",
-        textMuted: "#948D80",
-        hairline: "#332E27",
-        amber: "#E0973F",
-        lockedRed: "#B5453A",
-        barBg: "#3A352F",
-        barFill: "#E0973F",
-      }
-    : {
-        bg: "#F6F4EF",
-        surface: "#FFFFFF",
-        cardBg: "#FDFCFB",
-        text: "#1B1A17",
-        textMuted: "#726C60",
-        hairline: "#DAD6CC",
-        amber: "#C1752F",
-        lockedRed: "#93332B",
-        barBg: "#E8E4DA",
-        barFill: "#C1752F",
-      };
-
   return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Time Cell Discipline Ledger</title>
+  <title>Time Cell Focus Report</title>
   <style>
     @page {
       size: A4 portrait;
-      margin: 18mm 16mm;
+      margin: 16mm 16mm;
     }
     * {
       box-sizing: border-box;
@@ -121,67 +94,61 @@ const generatePdfHtml = (data: LedgerExportData, isDark: boolean): string => {
       padding: 0;
     }
     body {
-      background-color: ${colors.bg};
-      color: ${colors.text};
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: #FFFFFF;
+      color: #1A1A1A;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
       line-height: 1.45;
-      padding: 0;
-      font-size: 13px;
+      font-size: 12px;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
     .monospace {
-      font-family: "Courier New", Courier, monospace;
-      letter-spacing: 0.05em;
+      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
     }
     .serif {
       font-family: Georgia, "Times New Roman", Times, serif;
     }
     .container {
       width: 100%;
-      max-width: 800px;
+      max-width: 760px;
       margin: 0 auto;
     }
     .header-box {
-      border: 1.5px solid ${colors.hairline};
-      padding: 18px 20px;
-      background: ${colors.surface};
-      margin-bottom: 22px;
+      border-bottom: 2px solid #1A1A1A;
+      padding-bottom: 14px;
+      margin-bottom: 20px;
+    }
+    .header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
     }
     .brand-title {
-      font-size: 24px;
-      font-weight: 500;
-      letter-spacing: -0.02em;
-      color: ${colors.text};
-      margin-bottom: 4px;
+      font-size: 26px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #1A1A1A;
     }
-    .brand-subtitle {
+    .report-badge {
       font-size: 11px;
       text-transform: uppercase;
       letter-spacing: 0.12em;
-      color: ${colors.amber};
-      margin-bottom: 12px;
+      font-weight: 600;
+      color: #C1752F;
     }
-    .meta-grid {
-      display: flex;
-      justify-content: space-between;
-      border-top: 1px solid ${colors.hairline};
-      padding-top: 10px;
-      font-size: 11px;
-      color: ${colors.textMuted};
+    .meta-row {
+      margin-top: 6px;
+      font-size: 10px;
+      color: #666666;
+      letter-spacing: 0.04em;
     }
     .section-title {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.12em;
-      color: ${colors.textMuted};
+      color: #555555;
       margin-bottom: 8px;
-      padding-left: 2px;
-    }
-    .card {
-      border: 1px solid ${colors.hairline};
-      background: ${colors.surface};
-      padding: 16px;
-      margin-bottom: 22px;
     }
     .metrics-grid {
       display: flex;
@@ -190,81 +157,87 @@ const generatePdfHtml = (data: LedgerExportData, isDark: boolean): string => {
     }
     .metric-box {
       flex: 1;
-      border: 1px solid ${colors.hairline};
-      background: ${colors.surface};
-      padding: 14px 16px;
+      border: 1px solid #D5D3CC;
+      background: #FAFAF8;
+      padding: 12px 14px;
       text-align: center;
     }
     .metric-label {
-      font-size: 10px;
+      font-size: 9px;
       text-transform: uppercase;
       letter-spacing: 0.1em;
-      color: ${colors.textMuted};
-      margin-bottom: 6px;
+      color: #666666;
+      margin-bottom: 4px;
     }
     .metric-value {
-      font-size: 22px;
+      font-size: 20px;
       font-weight: 700;
-      color: ${colors.text};
+      color: #1A1A1A;
     }
     .table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 12px;
+      font-size: 11px;
+      margin-bottom: 22px;
+      border: 1px solid #D5D3CC;
     }
     .table th {
       text-align: left;
-      font-size: 10px;
+      font-size: 9px;
       text-transform: uppercase;
       letter-spacing: 0.1em;
-      color: ${colors.textMuted};
+      color: #555555;
       padding: 8px 10px;
-      border-bottom: 1.5px solid ${colors.hairline};
+      background: #F2F0EA;
+      border-bottom: 1px solid #D5D3CC;
     }
     .table td {
-      padding: 10px;
-      border-bottom: 1px solid ${colors.hairline};
+      padding: 8px 10px;
+      border-bottom: 1px solid #E5E3DC;
       vertical-align: middle;
     }
+    .table tr:last-child td {
+      border-bottom: none;
+    }
     .bar-container {
-      width: 140px;
-      height: 8px;
-      background: ${colors.barBg};
+      width: 120px;
+      height: 7px;
+      background: #E8E6DF;
       display: inline-block;
       vertical-align: middle;
       margin-right: 8px;
     }
     .bar-fill {
       height: 100%;
-      background: ${colors.barFill};
+      background: #C1752F;
     }
     .badge {
       display: inline-block;
-      padding: 3px 8px;
+      padding: 2px 7px;
       font-size: 9px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
+      font-weight: 600;
+      letter-spacing: 0.06em;
       text-transform: uppercase;
       border: 1px solid;
     }
     .badge-locked {
-      background: ${isDark ? "#2A1514" : "#FBF0EE"};
-      color: ${colors.lockedRed};
-      border-color: ${colors.lockedRed};
+      background: #FDF3F2;
+      color: #93332B;
+      border-color: #DDAAA5;
     }
     .badge-active {
-      background: ${isDark ? "#281F13" : "#FCF5EC"};
-      color: ${colors.amber};
-      border-color: ${colors.amber};
+      background: #F2F7F4;
+      color: #2E6B4E;
+      border-color: #A8D1BE;
     }
     .footer {
-      border-top: 1px solid ${colors.hairline};
-      padding-top: 14px;
+      border-top: 1px solid #D5D3CC;
+      padding-top: 12px;
       text-align: center;
-      font-size: 10px;
+      font-size: 9px;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      color: ${colors.textMuted};
+      color: #777777;
       margin-top: 24px;
     }
   </style>
@@ -272,103 +245,100 @@ const generatePdfHtml = (data: LedgerExportData, isDark: boolean): string => {
 <body>
   <div class="container">
     <div class="header-box">
-      <div class="brand-title serif">Time Cell</div>
-      <div class="brand-subtitle monospace">Focus Discipline Ledger // Instrument Record</div>
-      <div class="meta-grid monospace">
-        <div>GENERATED: ${dateStr}</div>
-        <div>ENGINE: Monolith Offline (Zero Telemetry)</div>
+      <div class="header-row">
+        <div class="brand-title serif">Time Cell</div>
+        <div class="report-badge monospace">Weekly Focus Report</div>
+      </div>
+      <div class="meta-row monospace">
+        Generated on ${dateStr} • Zero Telemetry Offline Engine
       </div>
     </div>
 
     <!-- Metrics Summary -->
     <div class="metrics-grid monospace">
       <div class="metric-box">
-        <div class="metric-label">Focus Streak</div>
+        <div class="metric-label">Discipline Streak</div>
         <div class="metric-value">${data.streakDays} DAYS</div>
       </div>
       <div class="metric-box">
-        <div class="metric-label">7-Day Screen Time</div>
+        <div class="metric-label">7-Day Total Screen Time</div>
         <div class="metric-value">${(totalWeeklyMs / (1000 * 3600)).toFixed(1)}h</div>
       </div>
       <div class="metric-box">
-        <div class="metric-label">Daily Average</div>
+        <div class="metric-label">Daily Average Screen Time</div>
         <div class="metric-value">${(avgWeeklyMs / (1000 * 3600)).toFixed(1)}h</div>
       </div>
     </div>
 
     <!-- 7-Day Activity Table -->
-    <div class="section-title monospace">7-Day Activity Breakdown</div>
-    <div class="card" style="padding: 0; overflow: hidden;">
-      <table class="table monospace">
-        <thead>
+    <div class="section-title monospace">7-Day Activity Summary</div>
+    <table class="table monospace">
+      <thead>
+        <tr>
+          <th>Day</th>
+          <th>Date</th>
+          <th>Screen Time</th>
+          <th>Distribution</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${data.weeklyUsage
+          .map((w) => {
+            const hours = (w.totalUsageMs / (1000 * 3600)).toFixed(1);
+            const percent = Math.min(100, Math.round((w.totalUsageMs / maxWeeklyMs) * 100));
+            return `
           <tr>
-            <th>Day</th>
-            <th>Date</th>
-            <th>Duration</th>
-            <th>Visual Ramp</th>
+            <td style="font-weight: 600;">${w.day}</td>
+            <td style="color: #666666;">${w.dateStr}</td>
+            <td style="font-weight: 600;">${hours}h</td>
+            <td>
+              <div class="bar-container">
+                <div class="bar-fill" style="width: ${percent}%;"></div>
+              </div>
+              <span style="font-size: 9px; color: #666666;">${percent}%</span>
+            </td>
           </tr>
-        </thead>
-        <tbody>
-          ${data.weeklyUsage
-            .map((w) => {
-              const hours = (w.totalUsageMs / (1000 * 3600)).toFixed(1);
-              const percent = Math.min(100, Math.round((w.totalUsageMs / maxWeeklyMs) * 100));
-              return `
-            <tr>
-              <td style="font-weight: bold;">${w.day}</td>
-              <td style="color: ${colors.textMuted};">${w.dateStr}</td>
-              <td>${hours}h</td>
-              <td>
-                <div class="bar-container">
-                  <div class="bar-fill" style="width: ${percent}%;"></div>
-                </div>
-                <span style="font-size: 10px; color: ${colors.textMuted};">${percent}%</span>
-              </td>
-            </tr>
-          `;
-            })
-            .join("")}
-        </tbody>
-      </table>
-    </div>
+        `;
+          })
+          .join("")}
+      </tbody>
+    </table>
 
     <!-- Monitored Apps -->
-    <div class="section-title monospace">Monitored Applications & Limits</div>
-    <div class="card" style="padding: 0; overflow: hidden;">
-      <table class="table monospace">
-        <thead>
-          <tr>
-            <th>Application</th>
-            <th>Daily Allowance</th>
-            <th>Used Today</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${
-            data.trackedApps.length === 0
-              ? `<tr><td colspan="4" style="text-align: center; color: ${colors.textMuted}; padding: 20px;">No applications monitored under active daily limits</td></tr>`
-              : data.trackedApps
-                  .map((app) => {
-                    const statusClass = app.isLocked ? "badge-locked" : "badge-active";
-                    const statusLabel = app.isLocked ? "LOCKED // SEALED" : "ACTIVE // RUNNING";
-                    return `
-              <tr>
-                <td style="font-weight: bold; color: ${colors.text};">${app.appName}</td>
-                <td>${formatMs(app.dailyLimitMs)}</td>
-                <td>${formatMs(app.usedTodayMs)}</td>
-                <td><span class="badge ${statusClass}">${statusLabel}</span></td>
-              </tr>
-            `;
-                  })
-                  .join("")
-          }
-        </tbody>
-      </table>
-    </div>
+    <div class="section-title monospace">Tracked Applications & Allowances</div>
+    <table class="table monospace">
+      <thead>
+        <tr>
+          <th>Application</th>
+          <th>Daily Allowance</th>
+          <th>Used Today</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${
+          data.trackedApps.length === 0
+            ? `<tr><td colspan="4" style="text-align: center; color: #777777; padding: 18px;">No applications tracked under daily limits today</td></tr>`
+            : data.trackedApps
+                .map((app) => {
+                  const statusClass = app.isLocked ? "badge-locked" : "badge-active";
+                  const statusLabel = app.isLocked ? "Locked" : "Active";
+                  return `
+            <tr>
+              <td style="font-weight: 600; color: #1A1A1A;">${app.appName}</td>
+              <td>${formatMs(app.dailyLimitMs)}</td>
+              <td>${formatMs(app.usedTodayMs)}</td>
+              <td><span class="badge ${statusClass}">${statusLabel}</span></td>
+            </tr>
+          `;
+                })
+                .join("")
+        }
+      </tbody>
+    </table>
 
     <div class="footer monospace">
-      TIME CELL // ANALOG-INSPIRED DIGITAL WELLBEING • OFFLINE RECORD
+      TIME CELL • ANALOG-INSPIRED DIGITAL WELLBEING • IMMUTABLE LIMIT ENFORCEMENT
     </div>
   </div>
 </body>

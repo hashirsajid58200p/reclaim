@@ -12,11 +12,12 @@ import { Plus, ShieldAlert, Lock, Trash2, Sliders } from "lucide-react-native";
 import { TrackedApp } from "../types";
 import { StorageService } from "../services/storage";
 import { HapticsService } from "../services/haptics";
+import { SoundService } from "../services/audio";
 
 const formatMs = (ms: number): string => {
-  const minutes = Math.floor(ms / (1000 * 60));
-  const hours = Math.floor(minutes / 60);
-  const minsRem = minutes % 60;
+  const totalMinutes = Math.round(ms / (1000 * 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minsRem = totalMinutes % 60;
   if (hours > 0) {
     return `${hours}h ${minsRem}m`;
   }
@@ -502,7 +503,7 @@ export const HomeScreen: React.FC = () => {
         ) : (
           <View className="flex-col gap-3">
             <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-              {trackedApps.some((a) => a.isLocked) ? "ACTIVE & LOCKED LIMITS" : "ACTIVE LIMITS // DISCIPLINE LEDGER"}
+              {trackedApps.some((a) => a.isLocked) ? "ACTIVE & LOCKED LIMITS" : "ACTIVE LIMITS"}
             </Text>
 
             {trackedApps.map((app) => {
@@ -800,6 +801,7 @@ export const HomeScreen: React.FC = () => {
         activeOpacity={0.8}
         onPress={() => {
           HapticsService.tick();
+          SoundService.click();
           setCurrentScreen("add_app");
         }}
         style={{ zIndex: 60 }}

@@ -6,6 +6,7 @@ import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.SharedPreferences
 import android.os.Build
 import android.util.Log
@@ -301,106 +302,161 @@ object SecurityHelper {
 
 
     /**
-     * Reads usedTodayMs and dailyLimitMs from locked_apps_json in SharedPreferences,
-     * cross-checking with UsageStatsManager for the most real-time data.
+     * Extracts precise foreground session durations since local midnight from UsageEvents.
+     * Prevents session wipeouts during intra-app activity transitions and recovers
+     * sessions seamlessly across screen-off and keyguard unlock cycles.
      */
-    /**
-     * Calculates the millisecond foreground usage of a package since local midnight
-     * using fine-grained UsageEvents to ensure exact parity with Digital Wellbeing.
-     * Accurately pauses on screen lock / off and eliminates historical bucket inflation.
-     */
-    fun getTodayPackageUsage(context: Context, packageName: String): Long {
-        try {
-            val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return 0L
-            val calendar = Calendar.getInstance(TimeZone.getDefault()).apply {
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
+    fun getTodayUsageEventsMap(context: Context): Pair<Map<String, Long>, Map<String, Int>> {
+        val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: return Pair(emptyMap(), emptyMap())
+        val usageMap = mutableMapOf<String, Long>()
+        val openCountMap = mutableMapOf<String, Int>()
+
+        val calendar = Calendar.getInstance(TimeZone.getDefault()).apply {
+            set(Calendar.HOUR_OF_DAY, 0)
+            set(Calendar.MINUTE, 0)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+        val todayMidnight = calendar.timeInMillis
+        val queryStart = todayMidnight - (12 * 3600 * 1000L) // 12-hour lookback before midnight
+        val endTime = System.currentTimeMillis()
+
+        val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
+        val pm = context.packageManager
+        val homeApps = pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        val homePackages = homeApps.mapNotNull { it.activityInfo?.packageName }.toMutableSet()
+        homePackages.addAll(listOf("com.transsion.XOSLauncher", "com.android.launcher", "com.android.launcher3", "com.google.android.apps.nexuslauncher", "com.sec.android.app.launcher"))
+
+        fun isIgnoredSystemPackage(pkg: String): Boolean {
+            val lower = pkg.lowercase()
+            return lower == "android" ||
+                    lower.contains("systemui") ||
+                    lower.contains("navigationbar") ||
+                    lower.contains("resolver") ||
+                    lower.contains("permissioncontroller")
+        }
+
+        fun addDuration(pkg: String, start: Long, end: Long) {
+            val effectiveStart = Math.max(start, todayMidnight)
+            val effectiveEnd = Math.max(end, todayMidnight)
+            val duration = effectiveEnd - effectiveStart
+            if (duration > 0) {
+                usageMap[pkg] = (usageMap[pkg] ?: 0L) + duration
             }
-            val todayMidnight = calendar.timeInMillis
-            val queryStart = todayMidnight - (12 * 3600 * 1000L) // 12-hour lookback before midnight
-            val endTime = System.currentTimeMillis()
-            val events = usageStatsManager.queryEvents(queryStart, endTime) ?: return 0L
+        }
+
+        try {
+            val events = usageStatsManager.queryEvents(queryStart, endTime) ?: return Pair(emptyMap(), emptyMap())
             val event = UsageEvents.Event()
 
-            var totalUsage = 0L
             var currentPkg: String? = null
             var currentStart = 0L
-            val activeActivities = mutableSetOf<String>()
-
-            fun addDuration(pkg: String, start: Long, end: Long) {
-                if (pkg == packageName) {
-                    val effectiveStart = Math.max(start, todayMidnight)
-                    val effectiveEnd = Math.max(end, todayMidnight)
-                    val duration = effectiveEnd - effectiveStart
-                    if (duration > 0) {
-                        totalUsage += duration
-                    }
-                }
-            }
+            var isScreenOff = false
+            var suspendedPkg: String? = null
+            var lastClosedPkg: String? = null
+            var lastClosedTime = 0L
+            val lastOpenTimeMap = mutableMapOf<String, Long>()
 
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
                 val pkg = event.packageName ?: continue
                 val time = event.timeStamp
                 val type = event.eventType
-                val activityClass = event.className ?: "MainActivity"
 
                 when (type) {
                     UsageEvents.Event.ACTIVITY_RESUMED -> {
+                        isScreenOff = false
+                        suspendedPkg = null
+
+                        if (isIgnoredSystemPackage(pkg)) {
+                            // Transient dialog (system permission, share sheet) - keep underlying session alive
+                            continue
+                        }
+
                         if (currentPkg != null) {
                             if (currentPkg == pkg) {
+                                // Same package continuation across sub-activities/fragments
                                 addDuration(currentPkg!!, currentStart, time)
                                 currentStart = time
-                                activeActivities.add(activityClass)
                             } else {
+                                // Transition to different package
                                 addDuration(currentPkg!!, currentStart, time)
                                 currentPkg = pkg
                                 currentStart = time
-                                activeActivities.clear()
-                                activeActivities.add(activityClass)
+
+                                val isSamePkgReopen = (lastClosedPkg == pkg && (time - lastClosedTime) < 2000L)
+                                val isRapidDuplicate = (time - (lastOpenTimeMap[pkg] ?: 0L)) < 2000L
+                                if (!isSamePkgReopen && !isRapidDuplicate && time >= todayMidnight && !homePackages.contains(pkg)) {
+                                    openCountMap[pkg] = (openCountMap[pkg] ?: 0) + 1
+                                    lastOpenTimeMap[pkg] = time
+                                }
                             }
                         } else {
                             currentPkg = pkg
                             currentStart = time
-                            activeActivities.clear()
-                            activeActivities.add(activityClass)
+
+                            val isSamePkgReopen = (lastClosedPkg == pkg && (time - lastClosedTime) < 2000L)
+                            val isRapidDuplicate = (time - (lastOpenTimeMap[pkg] ?: 0L)) < 2000L
+                            if (!isSamePkgReopen && !isRapidDuplicate && time >= todayMidnight && !homePackages.contains(pkg)) {
+                                openCountMap[pkg] = (openCountMap[pkg] ?: 0) + 1
+                                lastOpenTimeMap[pkg] = time
+                            }
                         }
                     }
+
                     UsageEvents.Event.ACTIVITY_PAUSED -> {
+                        // Intra-app transition: credit duration up to pause, keep currentPkg active for next frame/backstack
                         if (currentPkg != null && currentPkg == pkg) {
                             addDuration(pkg, currentStart, time)
                             currentStart = time
-                            activeActivities.remove(activityClass)
-                            if (activeActivities.isEmpty()) {
+                        }
+                    }
+
+                    16 /* SCREEN_NON_INTERACTIVE */,
+                    17 /* KEYGUARD_SHOWN */,
+                    26 /* DEVICE_SHUTDOWN */ -> {
+                        if (!isScreenOff) {
+                            isScreenOff = true
+                            if (currentPkg != null) {
+                                addDuration(currentPkg!!, currentStart, time)
+                                suspendedPkg = currentPkg
+                                lastClosedPkg = currentPkg
+                                lastClosedTime = time
                                 currentPkg = null
                                 currentStart = 0L
                             }
                         }
                     }
-                    16 /* SCREEN_NON_INTERACTIVE */,
-                    17 /* KEYGUARD_SHOWN */,
-                    26 /* DEVICE_SHUTDOWN */ -> {
-                        if (currentPkg != null) {
-                            addDuration(currentPkg!!, currentStart, time)
-                            currentPkg = null
-                            currentStart = 0L
-                            activeActivities.clear()
+
+                    15 /* SCREEN_INTERACTIVE */,
+                    18 /* KEYGUARD_HIDDEN */ -> {
+                        if (isScreenOff) {
+                            isScreenOff = false
+                            if (suspendedPkg != null && !homePackages.contains(suspendedPkg)) {
+                                // Restore session that was active immediately before screen-off
+                                currentPkg = suspendedPkg
+                                currentStart = time
+                                suspendedPkg = null
+                            }
                         }
                     }
                 }
             }
 
-            if (currentPkg != null && currentStart > 0L) {
+            if (currentPkg != null && currentStart > 0L && !isScreenOff) {
                 addDuration(currentPkg!!, currentStart, endTime)
             }
-
-            return totalUsage
         } catch (e: Exception) {
-            Log.e(TAG, "Error in getTodayPackageUsage for $packageName", e)
-            return 0L
+            Log.e(TAG, "Error in getTodayUsageEventsMap", e)
         }
+
+        return Pair(usageMap, openCountMap)
+    }
+
+    fun getTodayPackageUsage(context: Context, packageName: String): Long {
+        val (usageMap, _) = getTodayUsageEventsMap(context)
+        return usageMap[packageName] ?: 0L
     }
 
     /**

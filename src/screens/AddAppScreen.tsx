@@ -7,6 +7,7 @@ import { NativeBridge } from "../services/nativeBridge";
 import { Search, Check } from "lucide-react-native";
 import { InstalledAppInfo } from "../types";
 import { HapticsService } from "../services/haptics";
+import { SoundService } from "../services/audio";
 
 interface DialogConfig {
   visible: boolean;
@@ -124,6 +125,7 @@ export const AddAppScreen: React.FC = () => {
 
   const handleSetTimer = () => {
     HapticsService.tick();
+    SoundService.click();
     if (!selectedApp) {
       setDialogConfig({
         visible: true,
@@ -155,6 +157,7 @@ export const AddAppScreen: React.FC = () => {
   const confirmLock = async () => {
     if (!selectedApp) return;
     HapticsService.stamp();
+    SoundService.stamp();
     const totalMs = (hours * 3600 + minutes * 60) * 1000;
     const res = await addTrackedApp(
       selectedApp.packageName,
@@ -218,6 +221,7 @@ export const AddAppScreen: React.FC = () => {
                 activeOpacity={0.7}
                 onPress={() => {
                   HapticsService.tick();
+                  SoundService.toggle();
                   setSelectedCategory(cat);
                 }}
                 className={`py-1.5 px-2.5 sm:px-3 border rounded-none items-center justify-center ${
@@ -264,6 +268,7 @@ export const AddAppScreen: React.FC = () => {
                     disabled={isAlreadyTracked}
                     onPress={() => {
                       HapticsService.tick();
+                      SoundService.click();
                       setSelectedApp(app);
                       setHours(0);
                       setMinutes(30);
@@ -310,9 +315,9 @@ export const AddAppScreen: React.FC = () => {
                           <Text className="font-mono text-xs text-ink-muted dark:text-bone-muted mt-0.5">
                             {(() => {
                               if (!app.usedTodayMs || app.usedTodayMs <= 0) return "No usage today";
-                              const minutes = Math.floor(app.usedTodayMs / (1000 * 60));
-                              const hours = Math.floor(minutes / 60);
-                              const minsRem = minutes % 60;
+                              const totalMinutes = Math.round(app.usedTodayMs / (1000 * 60));
+                              const hours = Math.floor(totalMinutes / 60);
+                              const minsRem = totalMinutes % 60;
                               if (hours > 0) {
                                 return `Used for ${hours}h ${minsRem}m today`;
                               }
@@ -364,6 +369,7 @@ export const AddAppScreen: React.FC = () => {
                                 activeOpacity={0.7}
                                 onPress={() => {
                                   HapticsService.tick();
+                                  SoundService.click();
                                   setHours(preset.h);
                                   setMinutes(preset.m);
                                 }}
@@ -400,6 +406,7 @@ export const AddAppScreen: React.FC = () => {
                               activeOpacity={0.7}
                               onPress={() => {
                                 HapticsService.tick();
+                                SoundService.click();
                                 setHours(Math.max(0, hours - 1));
                               }}
                               className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
@@ -415,6 +422,7 @@ export const AddAppScreen: React.FC = () => {
                               activeOpacity={0.7}
                               onPress={() => {
                                 HapticsService.tick();
+                                SoundService.click();
                                 setHours(Math.min(12, hours + 1));
                               }}
                               className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
@@ -436,6 +444,7 @@ export const AddAppScreen: React.FC = () => {
                               activeOpacity={0.7}
                               onPress={() => {
                                 HapticsService.tick();
+                                SoundService.click();
                                 setMinutes(Math.max(0, minutes - 1));
                               }}
                               className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
@@ -451,6 +460,7 @@ export const AddAppScreen: React.FC = () => {
                               activeOpacity={0.7}
                               onPress={() => {
                                 HapticsService.tick();
+                                SoundService.click();
                                 setMinutes(Math.min(59, minutes + 1));
                               }}
                               className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"

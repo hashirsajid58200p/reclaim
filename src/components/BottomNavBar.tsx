@@ -4,6 +4,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { LayoutGrid, BarChart2, Settings as SettingsIcon } from "lucide-react-native";
 
+import { HapticsService } from "../services/haptics";
+import { SoundService } from "../services/audio";
+
 export const BottomNavBar: React.FC = () => {
   const { currentScreen, setCurrentScreen, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
@@ -35,7 +38,13 @@ export const BottomNavBar: React.FC = () => {
           <TouchableOpacity
             key={item.id}
             activeOpacity={0.7}
-            onPress={() => setCurrentScreen(item.id as any)}
+            onPress={() => {
+              if (currentScreen !== item.id) {
+                HapticsService.tick();
+                SoundService.click();
+                setCurrentScreen(item.id as any);
+              }
+            }}
             className="flex-1 items-center justify-center py-1"
           >
             <IconComponent size={19} color={iconColor} strokeWidth={1.25} />

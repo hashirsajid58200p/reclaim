@@ -1,5 +1,7 @@
 import React from "react";
 import { TouchableOpacity, Text, View } from "react-native";
+import { HapticsService } from "../../services/haptics";
+import { SoundService } from "../../services/audio";
 
 interface ButtonProps {
   label: string;
@@ -43,7 +45,16 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <TouchableOpacity
       activeOpacity={0.8}
-      onPress={onPress}
+      onPress={() => {
+        if (variant === "danger" || label.toUpperCase().includes("LOCK") || label.toUpperCase().includes("CONFIRM")) {
+          HapticsService.stamp();
+          SoundService.stamp();
+        } else {
+          HapticsService.tick();
+          SoundService.click();
+        }
+        onPress();
+      }}
       disabled={disabled}
       className={containerStyles}
     >
