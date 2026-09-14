@@ -1,7 +1,8 @@
 import { NativeModules, Platform } from "react-native";
 import * as IntentLauncher from "expo-intent-launcher";
 
-const { BlackoutModule } = NativeModules;
+const { TimeCellModule, BlackoutModule } = NativeModules;
+const NativeTimeCell = TimeCellModule || BlackoutModule;
 
 export interface NativePermissionsStatus {
   usageStats: boolean;
@@ -14,9 +15,9 @@ export interface NativePermissionsStatus {
 
 export const NativeBridge = {
   async isDeviceAdminActive(): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.isDeviceAdminActive) {
+    if (Platform.OS === "android" && NativeTimeCell?.isDeviceAdminActive) {
       try {
-        return await BlackoutModule.isDeviceAdminActive();
+        return await NativeTimeCell.isDeviceAdminActive();
       } catch {
         return false;
       }
@@ -25,9 +26,9 @@ export const NativeBridge = {
   },
 
   async requestDeviceAdmin(): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.requestDeviceAdmin) {
+    if (Platform.OS === "android" && NativeTimeCell?.requestDeviceAdmin) {
       try {
-        return await BlackoutModule.requestDeviceAdmin();
+        return await NativeTimeCell.requestDeviceAdmin();
       } catch {
         return false;
       }
@@ -36,9 +37,9 @@ export const NativeBridge = {
   },
 
   async checkUsageStatsPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.hasUsageStatsPermission) {
+    if (Platform.OS === "android" && NativeTimeCell?.hasUsageStatsPermission) {
       try {
-        return await BlackoutModule.hasUsageStatsPermission();
+        return await NativeTimeCell.hasUsageStatsPermission();
       } catch {
         return false;
       }
@@ -48,8 +49,8 @@ export const NativeBridge = {
 
   openUsageStatsSettings(): void {
     if (Platform.OS === "android") {
-      if (BlackoutModule?.openUsageStatsSettings) {
-        BlackoutModule.openUsageStatsSettings();
+      if (NativeTimeCell?.openUsageStatsSettings) {
+        NativeTimeCell.openUsageStatsSettings();
       } else {
         IntentLauncher.startActivityAsync("android.settings.USAGE_ACCESS_SETTINGS").catch(() => {});
       }
@@ -57,9 +58,9 @@ export const NativeBridge = {
   },
 
   async checkOverlayPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.hasOverlayPermission) {
+    if (Platform.OS === "android" && NativeTimeCell?.hasOverlayPermission) {
       try {
-        return await BlackoutModule.hasOverlayPermission();
+        return await NativeTimeCell.hasOverlayPermission();
       } catch {
         return false;
       }
@@ -69,8 +70,8 @@ export const NativeBridge = {
 
   openOverlaySettings(): void {
     if (Platform.OS === "android") {
-      if (BlackoutModule?.openOverlaySettings) {
-        BlackoutModule.openOverlaySettings();
+      if (NativeTimeCell?.openOverlaySettings) {
+        NativeTimeCell.openOverlaySettings();
       } else {
         IntentLauncher.startActivityAsync("android.settings.action.MANAGE_OVERLAY_PERMISSION").catch(() => {});
       }
@@ -78,9 +79,9 @@ export const NativeBridge = {
   },
 
   async checkAccessibilityPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.hasAccessibilityPermission) {
+    if (Platform.OS === "android" && NativeTimeCell?.hasAccessibilityPermission) {
       try {
-        return await BlackoutModule.hasAccessibilityPermission();
+        return await NativeTimeCell.hasAccessibilityPermission();
       } catch {
         return false;
       }
@@ -90,8 +91,8 @@ export const NativeBridge = {
 
   openAccessibilitySettings(): void {
     if (Platform.OS === "android") {
-      if (BlackoutModule?.openAccessibilitySettings) {
-        BlackoutModule.openAccessibilitySettings();
+      if (NativeTimeCell?.openAccessibilitySettings) {
+        NativeTimeCell.openAccessibilitySettings();
       } else {
         IntentLauncher.startActivityAsync("android.settings.ACCESSIBILITY_SETTINGS").catch(() => {});
       }
@@ -99,21 +100,21 @@ export const NativeBridge = {
   },
 
   syncLockedPackages(packageNames: string[]): void {
-    if (Platform.OS === "android" && BlackoutModule?.setLockedPackages) {
-      BlackoutModule.setLockedPackages(packageNames);
+    if (Platform.OS === "android" && NativeTimeCell?.setLockedPackages) {
+      NativeTimeCell.setLockedPackages(packageNames);
     }
   },
 
   syncLockedAppsToNative(lockedAppsJson: string): void {
-    if (Platform.OS === "android" && BlackoutModule?.syncLockedAppsToNative) {
-      BlackoutModule.syncLockedAppsToNative(lockedAppsJson);
+    if (Platform.OS === "android" && NativeTimeCell?.syncLockedAppsToNative) {
+      NativeTimeCell.syncLockedAppsToNative(lockedAppsJson);
     }
   },
 
   async getTodayUsageStats(packageName: string): Promise<number> {
-    if (Platform.OS === "android" && BlackoutModule?.getTodayUsage) {
+    if (Platform.OS === "android" && NativeTimeCell?.getTodayUsage) {
       try {
-        return await BlackoutModule.getTodayUsage(packageName);
+        return await NativeTimeCell.getTodayUsage(packageName);
       } catch {
         return 0;
       }
@@ -122,9 +123,9 @@ export const NativeBridge = {
   },
 
   async getWeeklyUsageStats(): Promise<Array<{ day: string; dateStr: string; totalUsageMs: number }>> {
-    if (Platform.OS === "android" && BlackoutModule?.getWeeklyUsageStats) {
+    if (Platform.OS === "android" && NativeTimeCell?.getWeeklyUsageStats) {
       try {
-        const stats = await BlackoutModule.getWeeklyUsageStats();
+        const stats = await NativeTimeCell.getWeeklyUsageStats();
         if (Array.isArray(stats)) {
           return stats;
         }
@@ -148,9 +149,9 @@ export const NativeBridge = {
   },
 
   async getDayUsageStats(dayOffset: number): Promise<Array<{ packageName: string; appName: string; usedMs: number; openCount?: number; iconBase64?: string; iconUri?: string }>> {
-    if (Platform.OS === "android" && BlackoutModule?.getDayUsageStats) {
+    if (Platform.OS === "android" && NativeTimeCell?.getDayUsageStats) {
       try {
-        const stats = await BlackoutModule.getDayUsageStats(dayOffset);
+        const stats = await NativeTimeCell.getDayUsageStats(dayOffset);
         if (Array.isArray(stats)) {
           return stats;
         }
@@ -169,9 +170,9 @@ export const NativeBridge = {
   },
 
   async uninstallPackage(packageName: string): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.uninstallPackage) {
+    if (Platform.OS === "android" && NativeTimeCell?.uninstallPackage) {
       try {
-        return await BlackoutModule.uninstallPackage(packageName);
+        return await NativeTimeCell.uninstallPackage(packageName);
       } catch {
         return false;
       }
@@ -180,9 +181,9 @@ export const NativeBridge = {
   },
 
   async unlockPackage(packageName: string): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.unlockPackage) {
+    if (Platform.OS === "android" && NativeTimeCell?.unlockPackage) {
       try {
-        return await BlackoutModule.unlockPackage(packageName);
+        return await NativeTimeCell.unlockPackage(packageName);
       } catch (error) {
         console.error("NativeBridge.unlockPackage error:", error);
         return false;
@@ -192,13 +193,13 @@ export const NativeBridge = {
   },
 
   async getInstalledApps(): Promise<Array<{ packageName: string; appName: string; category?: string; iconBase64?: string; iconUri?: string; usedTodayMs?: number }>> {
-    if (Platform.OS === "android" && BlackoutModule?.getInstalledApps) {
+    if (Platform.OS === "android" && NativeTimeCell?.getInstalledApps) {
       try {
-        const apps = await BlackoutModule.getInstalledApps();
+        const apps = await NativeTimeCell.getInstalledApps();
         if (Array.isArray(apps) && apps.length > 0) {
           return apps.sort((a, b) => a.appName.localeCompare(b.appName));
         }
-        console.error("BlackoutModule.getInstalledApps returned empty or invalid data");
+        console.error("NativeTimeCell.getInstalledApps returned empty or invalid data");
         return [];
       } catch (error) {
         console.error("Failed to fetch installed apps from native module:", error);
@@ -214,14 +215,14 @@ export const NativeBridge = {
         { packageName: "com.android.chrome", appName: "Chrome", usedTodayMs: 2400000 },
       ];
     }
-    console.error("BlackoutModule.getInstalledApps is not available on this platform");
+    console.error("NativeTimeCell.getInstalledApps is not available on this platform");
     return [];
   },
 
   async hasNotificationPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.hasNotificationPermission) {
+    if (Platform.OS === "android" && NativeTimeCell?.hasNotificationPermission) {
       try {
-        return await BlackoutModule.hasNotificationPermission();
+        return await NativeTimeCell.hasNotificationPermission();
       } catch {
         return false;
       }
@@ -230,9 +231,9 @@ export const NativeBridge = {
   },
 
   async requestNotificationPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.requestNotificationPermission) {
+    if (Platform.OS === "android" && NativeTimeCell?.requestNotificationPermission) {
       try {
-        return await BlackoutModule.requestNotificationPermission();
+        return await NativeTimeCell.requestNotificationPermission();
       } catch {
         return false;
       }
@@ -241,9 +242,9 @@ export const NativeBridge = {
   },
 
   async isBatteryOptimizationIgnored(): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.isBatteryOptimizationIgnored) {
+    if (Platform.OS === "android" && NativeTimeCell?.isBatteryOptimizationIgnored) {
       try {
-        return await BlackoutModule.isBatteryOptimizationIgnored();
+        return await NativeTimeCell.isBatteryOptimizationIgnored();
       } catch {
         return false;
       }
@@ -252,9 +253,9 @@ export const NativeBridge = {
   },
 
   async requestIgnoreBatteryOptimization(): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.requestIgnoreBatteryOptimization) {
+    if (Platform.OS === "android" && NativeTimeCell?.requestIgnoreBatteryOptimization) {
       try {
-        return await BlackoutModule.requestIgnoreBatteryOptimization();
+        return await NativeTimeCell.requestIgnoreBatteryOptimization();
       } catch {
         return false;
       }
@@ -263,9 +264,9 @@ export const NativeBridge = {
   },
 
   syncNotificationSettings(warningsEnabled: boolean, locksEnabled: boolean, resetEnabled: boolean): void {
-    if (Platform.OS === "android" && BlackoutModule?.syncNotificationSettings) {
+    if (Platform.OS === "android" && NativeTimeCell?.syncNotificationSettings) {
       try {
-        BlackoutModule.syncNotificationSettings(warningsEnabled, locksEnabled, resetEnabled);
+        NativeTimeCell.syncNotificationSettings(warningsEnabled, locksEnabled, resetEnabled);
       } catch (e) {
         console.warn("Failed to syncNotificationSettings", e);
       }
@@ -280,12 +281,12 @@ export const NativeBridge = {
     endMinute: number;
     activeDays: string;
   }): void {
-    if (Platform.OS === "android" && BlackoutModule?.syncDowntimeSettings) {
+    if (Platform.OS === "android" && NativeTimeCell?.syncDowntimeSettings) {
       try {
         if (!downtime) {
-          BlackoutModule.syncDowntimeSettings(false, 22, 0, 6, 0, "everyday");
+          NativeTimeCell.syncDowntimeSettings(false, 22, 0, 6, 0, "everyday");
         } else {
-          BlackoutModule.syncDowntimeSettings(
+          NativeTimeCell.syncDowntimeSettings(
             downtime.enabled,
             downtime.startHour,
             downtime.startMinute,
@@ -301,9 +302,9 @@ export const NativeBridge = {
   },
 
   syncHapticSetting(enabled: boolean): void {
-    if (Platform.OS === "android" && BlackoutModule?.syncHapticSetting) {
+    if (Platform.OS === "android" && NativeTimeCell?.syncHapticSetting) {
       try {
-        BlackoutModule.syncHapticSetting(enabled);
+        NativeTimeCell.syncHapticSetting(enabled);
       } catch (e) {
         console.warn("Failed to syncHapticSetting", e);
       }
@@ -311,9 +312,9 @@ export const NativeBridge = {
   },
 
   triggerHaptic(type: "tick" | "stamp" | "strike" | "heavy"): void {
-    if (Platform.OS === "android" && BlackoutModule?.triggerHaptic) {
+    if (Platform.OS === "android" && NativeTimeCell?.triggerHaptic) {
       try {
-        BlackoutModule.triggerHaptic(type);
+        NativeTimeCell.triggerHaptic(type);
       } catch (e) {
         console.warn("Failed to triggerHaptic", e);
       }
@@ -321,9 +322,9 @@ export const NativeBridge = {
   },
 
   syncSoundSetting(enabled: boolean): void {
-    if (Platform.OS === "android" && BlackoutModule?.syncSoundSetting) {
+    if (Platform.OS === "android" && NativeTimeCell?.syncSoundSetting) {
       try {
-        BlackoutModule.syncSoundSetting(enabled);
+        NativeTimeCell.syncSoundSetting(enabled);
       } catch (e) {
         console.warn("Failed to syncSoundSetting", e);
       }
@@ -331,9 +332,9 @@ export const NativeBridge = {
   },
 
   playSound(type: "click" | "toggle" | "stamp"): void {
-    if (Platform.OS === "android" && BlackoutModule?.playSound) {
+    if (Platform.OS === "android" && NativeTimeCell?.playSound) {
       try {
-        BlackoutModule.playSound(type);
+        NativeTimeCell.playSound(type);
       } catch (e) {
         console.warn("Failed to playSound", e);
       }
@@ -347,9 +348,9 @@ export const NativeBridge = {
     isDeviceAdminActive: boolean;
     nextMidnightTimestamp: number;
   }> {
-    if (Platform.OS === "android" && BlackoutModule?.rearmDiagnostics) {
+    if (Platform.OS === "android" && NativeTimeCell?.rearmDiagnostics) {
       try {
-        return await BlackoutModule.rearmDiagnostics();
+        return await NativeTimeCell.rearmDiagnostics();
       } catch (e) {
         console.warn("rearmDiagnostics failed", e);
       }
@@ -364,9 +365,9 @@ export const NativeBridge = {
     isDeviceAdminActive: boolean;
     nextMidnightTimestamp: number;
   }> {
-    if (Platform.OS === "android" && BlackoutModule?.getDiagnostics) {
+    if (Platform.OS === "android" && NativeTimeCell?.getDiagnostics) {
       try {
-        return await BlackoutModule.getDiagnostics();
+        return await NativeTimeCell.getDiagnostics();
       } catch (e) {
         console.warn("getDiagnostics failed", e);
       }
@@ -381,9 +382,9 @@ export const NativeBridge = {
   },
 
   async setAppIcon(iconVersion: "light" | "dark"): Promise<boolean> {
-    if (Platform.OS === "android" && BlackoutModule?.setAppIcon) {
+    if (Platform.OS === "android" && NativeTimeCell?.setAppIcon) {
       try {
-        return await BlackoutModule.setAppIcon(iconVersion);
+        return await NativeTimeCell.setAppIcon(iconVersion);
       } catch (e) {
         console.warn("setAppIcon failed", e);
         return false;

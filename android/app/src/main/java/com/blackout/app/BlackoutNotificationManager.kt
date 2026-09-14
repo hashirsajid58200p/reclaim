@@ -9,12 +9,12 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 
-object BlackoutNotificationManager {
-    private const val TAG = "BlackoutNotification"
+object TimeCellNotificationManager {
+    private const val TAG = "TimeCellNotification"
 
-    const val CHANNEL_ALERTS = "blackout_alerts"
-    const val CHANNEL_DAILY = "blackout_daily"
-    const val CHANNEL_STATUS = "blackout_status"
+    const val CHANNEL_ALERTS = "timecell_alerts"
+    const val CHANNEL_DAILY = "timecell_daily"
+    const val CHANNEL_STATUS = "timecell_status"
 
     private const val PREFS_NAME = "BlackoutPrefs"
     private const val KEY_NOTIF_WARNINGS = "notif_warnings_enabled"
@@ -176,3 +176,5 @@ object BlackoutNotificationManager {
         warnedPackagesToday.remove(packageName)
     }
 }
+
+typealias BlackoutNotificationManager = TimeCellNotificationManager

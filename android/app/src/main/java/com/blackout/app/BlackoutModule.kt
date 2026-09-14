@@ -32,10 +32,10 @@ import com.facebook.react.bridge.*
 import java.io.ByteArrayOutputStream
 import java.util.*
 
-class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
+open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
     companion object {
-        private const val TAG = "BlackoutModule"
+        private const val TAG = "TimeCellModule"
     }
 
     private var soundPool: SoundPool? = null
@@ -79,7 +79,7 @@ class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextBaseJa
     }
 
     override fun getName(): String {
-        return "BlackoutModule"
+        return "TimeCellModule"
     }
 
     @ReactMethod
@@ -924,5 +924,11 @@ class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextBaseJa
             Log.e(TAG, "setAppIcon error", e)
             promise.resolve(false)
         }
+    }
+}
+
+class BlackoutModule(reactContext: ReactApplicationContext) : TimeCellModule(reactContext) {
+    override fun getName(): String {
+        return "BlackoutModule"
     }
 }

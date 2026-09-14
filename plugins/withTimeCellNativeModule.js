@@ -2,7 +2,7 @@ const { withAndroidManifest, withDangerousMod, withMainApplication } = require("
 const fs = require("fs");
 const path = require("path");
 
-const withBlackoutNativeModule = (config) => {
+const withTimeCellNativeModule = (config) => {
   // 1. Android Manifest changes
   config = withAndroidManifest(config, (config) => {
     const manifest = config.modResults.manifest;
@@ -205,10 +205,10 @@ const withBlackoutNativeModule = (config) => {
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
-    android:accessibilityFlags="flagDefault"
-    android:canRetrieveWindowContent="false"
+    android:accessibilityFlags="flagDefault|flagRetrieveInteractiveWindows"
+    android:canRetrieveWindowContent="true"
     android:description="@string/accessibility_service_description"
-    android:notificationTimeout="100" />
+    android:notificationTimeout="0" />
 `;
       fs.writeFileSync(
         path.join(resXmlDir, "accessibility_service_config.xml"),
@@ -232,13 +232,13 @@ const withBlackoutNativeModule = (config) => {
     },
   ]);
 
-  // 3. MainApplication changes to register BlackoutPackage
+  // 3. MainApplication changes to register TimeCellPackage
   config = withMainApplication(config, (config) => {
     let contents = config.modResults.contents;
-    if (!contents.includes("BlackoutPackage()")) {
+    if (!contents.includes("TimeCellPackage()") && !contents.includes("BlackoutPackage()")) {
       contents = contents.replace(
         "val packages = PackageList(this).packages",
-        "val packages = PackageList(this).packages.toMutableList()\n            packages.add(BlackoutPackage())"
+        "val packages = PackageList(this).packages.toMutableList()\n            packages.add(TimeCellPackage())"
       );
       config.modResults.contents = contents;
     }
@@ -248,4 +248,4 @@ const withBlackoutNativeModule = (config) => {
   return config;
 };
 
-module.exports = withBlackoutNativeModule;
+module.exports = withTimeCellNativeModule;

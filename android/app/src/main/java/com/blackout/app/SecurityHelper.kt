@@ -17,11 +17,30 @@ import java.util.Calendar
 import java.util.TimeZone
 
 object SecurityHelper {
-    private const val TAG = "BlackoutSecurity"
+    private const val TAG = "TimeCellSecurity"
     private const val PREFS_FILE = "BlackoutSecurePrefs"
     private const val KEY_LOCKED_APPS_JSON = "locked_apps_json"
     private const val KEY_LOCK_EXPIRATION = "lock_expiration_timestamp"
     private const val KEY_HAS_ACTIVE_LOCKS = "has_active_locks"
+
+    fun getAppPrefs(context: Context): SharedPreferences {
+        val prefs = context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
+        val oldPrefs = context.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+        if (oldPrefs.all.isNotEmpty() && prefs.all.isEmpty()) {
+            val editor = prefs.edit()
+            for ((k, v) in oldPrefs.all) {
+                when (v) {
+                    is String -> editor.putString(k, v)
+                    is Boolean -> editor.putBoolean(k, v)
+                    is Int -> editor.putInt(k, v)
+                    is Long -> editor.putLong(k, v)
+                    is Float -> editor.putFloat(k, v)
+                }
+            }
+            editor.apply()
+        }
+        return prefs
+    }
 
     private fun getPreferences(context: Context): SharedPreferences {
         return try {

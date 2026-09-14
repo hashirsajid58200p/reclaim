@@ -48,6 +48,8 @@
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="timecell"/>
+        <data android:scheme="exp+timecell"/>
         <data android:scheme="com.blackout.app"/>
         <data android:scheme="exp+blackout"/>
       </intent-filter>

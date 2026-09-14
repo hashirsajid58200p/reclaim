@@ -1,7 +1,8 @@
 {
   "expo": {
     "name": "Time Cell",
-    "slug": "blackout",
+    "slug": "timecell",
+    "scheme": "timecell",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -35,7 +36,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "./plugins/withBlackoutNativeModule.js"
+      "./plugins/withTimeCellNativeModule.js"
     ]
   }
 }

@@ -1,6 +1,30 @@
 # Active Context
 
-## Current Status: Round 6 Audit & Fix Pass — Copy, Haptics, Audio, Enforcement Speed, and Screen Time Accuracy (100% Complete & Hardware-Verified)
+## Current Status: Full App Naming Unification to TimeCell / Time Cell (100% Complete & Hardware-Verified)
+- **App Metadata & Package Configuration**:
+  - `README.md`: Updated title to `# Time Cell` with concise description.
+  - `package.json` & `package-lock.json`: Renamed root package name from `blackout` to `timecell`.
+  - `app.json`: Updated `slug` to `timecell`, added `scheme: "timecell"`, and switched plugin path to `./plugins/withTimeCellNativeModule.js`.
+  - `plugins/withTimeCellNativeModule.js`: Created standalone plugin replacing legacy `withBlackoutNativeModule.js`.
+- **iOS Configuration**:
+  - `ios/Blackout/Info.plist`: Updated `CFBundleDisplayName` and `CFBundleName` to `Time Cell`, registered `timecell` URL scheme.
+- **Android Manifest & Deep Links**:
+  - Added `<data android:scheme="timecell"/>` and `<data android:scheme="exp+timecell"/>` to deep linking intent filters.
+- **Native Android Kotlin Architecture**:
+  - `TimeCellModule.kt`: Registered primary native module `TimeCellModule` with `getName(): String = "TimeCellModule"`, plus `BlackoutModule` alias for backward compatibility.
+  - `TimeCellPackage.kt` & `BlackoutPackage.kt`: Dual-registered to provide `TimeCellModule`.
+  - `MainApplication.kt`: Updated to register `TimeCellPackage()`.
+  - `TimeCellNotificationManager.kt`: Re-branded notification channel IDs to `timecell_alerts`, `timecell_daily`, `timecell_status`, and TAG `TimeCellNotification`.
+  - `SecurityHelper.kt`: Updated TAG to `TimeCellSecurity` and added `getAppPrefs` with automated two-way synchronization between `TimeCellPrefs` and legacy `BlackoutPrefs`.
+- **TypeScript Native Bridge**:
+  - `src/services/nativeBridge.ts`: Updated to bind `TimeCellModule` with fallback `BlackoutModule`, replaced all 62 module invocations with `NativeTimeCell`.
+- **Physical Device & Build Verification**:
+  - TypeScript check (`npx tsc --noEmit`): 0 errors.
+  - Gradle debug build (`./gradlew assembleDebug`): clean build (`BUILD SUCCESSFUL in 1m 28s`).
+  - Streamed install via ADB onto Infinix X6833B (Android 14).
+  - Verified live UI, settings, permissions, and active locks on physical hardware.
+
+## Previous Milestone: Round 6 Audit & Fix Pass — Copy, Haptics, Audio, Enforcement Speed, and Screen Time Accuracy (100% Complete & Hardware-Verified)
 - **Lock Overlay Speed & Anti-Flash**:
   - Eliminated 100ms kernel event delivery delay with `android:notificationTimeout="0"` in XML and `serviceInfo.notificationTimeout = 0L`.
   - Added in-memory `appNameCache: ConcurrentHashMap<String, String>` and O(1) fast-path checking.

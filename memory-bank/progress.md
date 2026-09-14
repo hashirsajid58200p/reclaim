@@ -1,5 +1,14 @@
 # Progress Tracker
 
+- [x] **Full App Naming Unification to TimeCell / Time Cell (100% Implemented & Verified on Hardware)**:
+  - [x] **Project Metadata & Packaging**: Updated `README.md`, `package.json`, and `package-lock.json` to `timecell`.
+  - [x] **Expo Configuration & Plugins**: Updated `app.json` slug to `timecell`, added `timecell` scheme, replaced plugin with `withTimeCellNativeModule.js`.
+  - [x] **iOS Configuration**: Updated `ios/Blackout/Info.plist` to `Time Cell` display name and registered `timecell` URL scheme.
+  - [x] **Android Manifest**: Registered `timecell` and `exp+timecell` deep-link schemes.
+  - [x] **Native Android Kotlin Architecture**: Implemented `TimeCellModule` as primary module with `getName(): String = "TimeCellModule"`, added `TimeCellPackage`, re-branded notification channels to `timecell_*`, updated security TAG to `TimeCellSecurity`, and added SharedPreferences migration helper.
+  - [x] **TypeScript Native Bridge**: Replaced all 62 `BlackoutModule` invocations in `src/services/nativeBridge.ts` with `NativeTimeCell`.
+  - [x] **Hardware & Runtime Verification**: Built with Gradle (`assembleDebug` in 1m 28s), installed via ADB, and verified live on Infinix X6833B (Android 14) with active streaks, limits, and settings preserved.
+
 - [x] **Audit Round 6 — Real-Device Bug Audit, Copy Overhaul, Audio & Hardware Haptics (100% Implemented & Verified on Hardware)**:
   - [x] **Lock Overlay Speed & Anti-Flash**:
     - `android:notificationTimeout="0"` configured in XML and enforced on service connect.
