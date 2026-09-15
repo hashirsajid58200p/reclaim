@@ -167,7 +167,9 @@ export const StorageService = {
     category?: string,
     iconName?: string,
     iconBase64?: string,
-    iconUri?: string
+    iconUri?: string,
+    scheduleType?: "everyday" | "weekdays" | "weekends",
+    weekendLimitMs?: number
   ): Promise<{ success: boolean; error?: string }> {
     const apps = await StorageService.getTrackedApps();
     const today = getTodayDateString();
@@ -205,10 +207,13 @@ export const StorageService = {
       iconName,
       iconBase64,
       iconUri,
+      scheduleType: scheduleType || "everyday",
+      weekendLimitMs: weekendLimitMs || 0,
     };
 
     const updated = [...apps, newApp];
     await StorageService.saveTrackedApps(updated);
+    NativeBridge.syncLockedAppsToNative(JSON.stringify(updated));
     return { success: true };
   },
 
@@ -236,15 +241,17 @@ export const StorageService = {
 
   async unlockTrackedApp(packageName: string): Promise<{ success: boolean; error?: string }> {
     const apps = await StorageService.getTrackedApps();
-    const app = apps.find((a) => a.packageName === packageName);
-    if (!app) {
-      return { success: true };
+    const target = apps.find((a) => a.packageName === packageName);
+    if (!target) {
+      return { success: false, error: "App not found." };
     }
 
+    const today = getTodayDateString();
     const now = Date.now();
-    const expiration = app.lockExpirationTimestamp || getNextMidnightTimestamp();
-    // Strict verification: locked apps cannot be unlocked before the lock period expires
-    if (app.isLocked && now < expiration) {
+    const isToday = target.lockDate === today;
+
+    // Strict Rule: If locked today and lock expiration has NOT elapsed, refuse unlock
+    if (target.isLocked && isToday && target.lockExpirationTimestamp && now < target.lockExpirationTimestamp) {
       return {
         success: false,
         error: "This application is locked and cannot be unlocked until midnight in accordance with Time Cell rules.",
@@ -279,7 +286,9 @@ export const StorageService = {
 
   async updateTrackedAppAllowance(
     packageName: string,
-    newDailyLimitMs: number
+    newDailyLimitMs: number,
+    scheduleType?: "everyday" | "weekdays" | "weekends",
+    weekendLimitMs?: number
   ): Promise<{ success: boolean; error?: string }> {
     try {
       const apps = await StorageService.getTrackedApps();
@@ -294,13 +303,14 @@ export const StorageService = {
       apps[existingIndex] = {
         ...app,
         dailyLimitMs: newDailyLimitMs,
+        scheduleType: scheduleType ?? app.scheduleType ?? "everyday",
+        weekendLimitMs: weekendLimitMs !== undefined ? weekendLimitMs : (app.weekendLimitMs ?? 0),
       };
       await StorageService.saveTrackedApps(apps);
       NativeBridge.syncLockedAppsToNative(JSON.stringify(apps));
       return { success: true };
-    } catch (e) {
-      console.error("Error updating allowance", e);
-      return { success: false, error: "Failed to update allowance." };
+    } catch (e: any) {
+      return { success: false, error: e?.message || "Failed to update allowance" };
     }
   },
 

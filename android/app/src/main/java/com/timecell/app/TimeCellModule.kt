@@ -859,4 +859,181 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
             promise.resolve(false)
         }
     }
+
+    @ReactMethod
+    fun syncCategoryLimits(categoryLimitsJson: String) {
+        try {
+            SecurityHelper.saveCategoryLimits(reactApplicationContext, categoryLimitsJson)
+        } catch (e: Exception) {
+            TimeCellLogger.e(reactApplicationContext, TAG, "Failed to syncCategoryLimits", e)
+        }
+    }
+
+    @ReactMethod
+    fun startFocusSession(durationMinutes: Int, promise: Promise) {
+        try {
+            val until = SecurityHelper.startFocusSession(reactApplicationContext, durationMinutes)
+            TimeCellWidgetProvider.updateAllWidgets(reactApplicationContext)
+            promise.resolve(until.toDouble())
+        } catch (e: Exception) {
+            TimeCellLogger.e(reactApplicationContext, TAG, "Failed startFocusSession", e)
+            promise.reject("FOCUS_SESSION_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun getFocusSessionStatus(promise: Promise) {
+        try {
+            val active = SecurityHelper.isFocusSessionActive(reactApplicationContext)
+            val until = SecurityHelper.getFocusSessionUntil(reactApplicationContext)
+            val duration = SecurityHelper.getFocusSessionDuration(reactApplicationContext)
+            val map = WritableNativeMap().apply {
+                putBoolean("active", active)
+                putDouble("endTimestamp", until.toDouble())
+                putInt("durationMinutes", duration)
+            }
+            promise.resolve(map)
+        } catch (e: Exception) {
+            promise.reject("STATUS_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun getMonthlyUsageStats(promise: Promise) {
+        try {
+            val usageStatsManager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            if (usageStatsManager == null) {
+                promise.resolve(WritableNativeArray())
+                return
+            }
+
+            val array = WritableNativeArray()
+            val dayNames = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
+            val pm = reactApplicationContext.packageManager
+            val selfPkg = reactApplicationContext.packageName
+
+            val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
+            val homeApps = pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            val homePackages = homeApps.mapNotNull { it.activityInfo?.packageName }.toMutableSet()
+            homePackages.addAll(listOf("com.transsion.XOSLauncher", "com.android.launcher", "com.android.launcher3", "com.google.android.apps.nexuslauncher", "com.sec.android.app.launcher"))
+
+            for (i in 0..27) {
+                val dayCal = Calendar.getInstance(TimeZone.getDefault()).apply {
+                    add(Calendar.DAY_OF_YEAR, -27 + i)
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
+                val dayName = dayNames[dayCal.get(Calendar.DAY_OF_WEEK) - 1]
+                val dayStart = dayCal.timeInMillis
+                val dayEnd = if (i == 27) System.currentTimeMillis() else (dayStart + (24 * 3600 * 1000) - 1)
+
+                var dayTotalMs = 0L
+                if (i == 27) {
+                    val (todayMap, _) = getTodayUsageEventsMap(reactApplicationContext)
+                    for ((pkg, timeMs) in todayMap) {
+                        if (pkg == selfPkg || pkg == "com.timecell.app" || pkg.startsWith("com.timecell") ||
+                            pkg == "android" || pkg.contains("systemui") || pkg.contains("launcher") ||
+                            pkg.contains("navigationbar") || homePackages.contains(pkg)) {
+                            continue
+                        }
+                        if (timeMs <= 0) continue
+                        try {
+                            if (pm.getLaunchIntentForPackage(pkg) != null) {
+                                dayTotalMs += timeMs
+                            }
+                        } catch (e: Exception) {}
+                    }
+                } else {
+                    val stats = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)
+                    if (stats != null) {
+                        val packageUsageMap = mutableMapOf<String, Long>()
+                        for (stat in stats) {
+                            val pkg = stat.packageName ?: continue
+                            if (pkg == selfPkg || pkg == "com.timecell.app" || pkg.startsWith("com.timecell") ||
+                                pkg == "android" || pkg.contains("systemui") || pkg.contains("launcher") ||
+                                pkg.contains("navigationbar") || homePackages.contains(pkg)) {
+                                continue
+                            }
+                            if (stat.totalTimeInForeground <= 0) continue
+                            if (stat.firstTimeStamp > dayEnd || stat.lastTimeStamp < dayStart) continue
+                            val validTime = Math.min(stat.totalTimeInForeground, 24L * 3600 * 1000)
+                            val existing = packageUsageMap[pkg] ?: 0L
+                            if (validTime > existing) {
+                                packageUsageMap[pkg] = validTime
+                            }
+                        }
+                        for ((pkg, timeMs) in packageUsageMap) {
+                            try {
+                                if (pm.getLaunchIntentForPackage(pkg) != null) {
+                                    dayTotalMs += timeMs
+                                }
+                            } catch (e: Exception) {}
+                        }
+                    }
+                }
+                dayTotalMs = Math.min(dayTotalMs, 24L * 3600 * 1000)
+                val month = dayCal.get(Calendar.MONTH) + 1
+                val day = dayCal.get(Calendar.DAY_OF_MONTH)
+                val map = WritableNativeMap().apply {
+                    putString("day", dayName)
+                    putString("dateStr", "$month/$day")
+                    putDouble("totalUsageMs", dayTotalMs.toDouble())
+                    putInt("dayOfMonth", day)
+                }
+                array.pushMap(map)
+            }
+            promise.resolve(array)
+        } catch (e: Exception) {
+            TimeCellLogger.e(reactApplicationContext, TAG, "Failed getMonthlyUsageStats", e)
+            promise.reject("MONTHLY_STATS_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun exportLogs(promise: Promise) {
+        try {
+            val logs = TimeCellLogger.getLogs(reactApplicationContext)
+            promise.resolve(logs)
+        } catch (e: Exception) {
+            promise.reject("LOG_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun clearLogs(promise: Promise) {
+        try {
+            val success = TimeCellLogger.clearLogs(reactApplicationContext)
+            promise.resolve(success)
+        } catch (e: Exception) {
+            promise.reject("CLEAR_LOG_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun logMessage(level: String, tag: String, message: String) {
+        TimeCellLogger.appendLog(reactApplicationContext, level, tag, message)
+    }
+
+    @ReactMethod
+    fun getNativePrefsSnapshot(promise: Promise) {
+        try {
+            val snapshot = SecurityHelper.getNativePrefsSnapshot(reactApplicationContext)
+            promise.resolve(snapshot)
+        } catch (e: Exception) {
+            promise.reject("SNAPSHOT_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun restoreNativePrefsSnapshot(snapshotJson: String, promise: Promise) {
+        try {
+            val success = SecurityHelper.restoreNativePrefsSnapshot(reactApplicationContext, snapshotJson)
+            TimeCellWidgetProvider.updateAllWidgets(reactApplicationContext)
+            promise.resolve(success)
+        } catch (e: Exception) {
+            promise.reject("RESTORE_ERROR", e.message)
+        }
+    }
 }

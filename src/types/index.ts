@@ -9,6 +9,8 @@ export interface TrackedApp {
   initialUsageMs?: number; // Device usage baseline at moment timer was configured
   lockExpirationTimestamp?: number; // Milliseconds epoch for 12:00 AM next day
   lockedAtTimestamp?: number; // Milliseconds epoch when app transitioned to locked
+  scheduleType?: "everyday" | "weekdays" | "weekends";
+  weekendLimitMs?: number;
   iconName?: string;
   iconBase64?: string;
   iconUri?: string;
@@ -23,6 +25,20 @@ export interface DowntimeConfig {
   activeDays: "everyday" | "weekdays" | "weekends";
 }
 
+export interface FocusSessionState {
+  active: boolean;
+  endTimestamp: number;
+  durationMinutes: number;
+}
+
+export interface DailyMotivationState {
+  dateStr: string;
+  headline: string;
+  message: string;
+  category: string;
+  deltaText?: string;
+}
+
 export interface Settings {
   themeMode: "system" | "light" | "dark"; // default: "system"
   logoVersion?: "light" | "dark"; // default: "light"
@@ -34,6 +50,10 @@ export interface Settings {
   hapticFeedback?: boolean; // default: true (tactile mechanical clicks & stamp thuds)
   soundEffects?: boolean; // default: true (subtle analog mechanical audio effects)
   downtime?: DowntimeConfig; // Scheduled Downtime ("Night Watch")
+  categoryLimits?: Record<string, number>; // e.g. { SOCIAL: 7200000, GAMES: 3600000 }
+  lastCelebratedMilestone?: number; // 7, 30, 100
+  focusSession?: FocusSessionState;
+  dailyMotivation?: DailyMotivationState;
 }
 
 export interface SystemDiagnostics {

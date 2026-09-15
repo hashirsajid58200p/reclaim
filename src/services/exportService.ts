@@ -20,7 +20,7 @@ const formatMs = (ms: number): string => {
   return `${minsRem}m`;
 };
 
-const generateTextReport = (data: LedgerExportData): string => {
+export const generateTextReport = (data: LedgerExportData): string => {
   const now = new Date();
   const dateStr = now.toISOString().replace("T", " ").substring(0, 16);
 

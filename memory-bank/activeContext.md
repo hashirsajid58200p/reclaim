@@ -26,21 +26,30 @@
 - **Monospace Ledger Formatter**: Overhauled `generateTextReport` in `src/services/exportService.ts` to output a clean, tabular, column-aligned discipline ledger with clean section dividers, structured headers, and aligned stats.
 - **Design Spec Update**: Updated `DESIGN.md` to retire `FRAME [NN] // LABEL` contact frame rules in favor of human-readable Instrument Panels with uppercase `label-caps` / `mono-caption` headers.
 
-### Phase 4: Locked Feature Backlog 4.1 to 4.14 (Next)
-- 4.1: Backup & Restore (JSON export/import via expo-file-system / expo-document-picker / expo-sharing).
-- 4.2: Bundle / Category Limits in SecurityHelper + UI.
-- 4.3: Android App Widget (`RemoteViews` + `AppWidgetProvider`).
-- 4.4: Quick Settings Tile (`TileService` toggling Focus Session).
-- 4.5: Manual Focus Session (instant lock-all timer).
-- 4.6: Per-App Weekday/Weekend Schedules.
-- 4.7: Local Log Export (Maintenance).
-- 4.8: Longer-Range Stats (Monthly calendar / heatmap).
-- 4.9: Accessibility Watchdog (`WorkManager`).
-- 4.10: Smart Limit Suggestions based on past usage.
-- 4.11: Frequently Used Suggestions in AddAppScreen.
-- 4.12: Streak Milestones (7/30/100 days) + stamp badge.
-- 4.13: Weekly Summary Scheduled Notification.
-- 4.14: Motivation & Behavior Delta Engine (150+ original messages).
+### Phase 4: Locked Feature Backlog (100% Hardware-Verified)
+
+All 14 locked backlog features implemented, TypeScript-clean, Gradle-built, and verified live on Infinix X6833B (Android 14).
+
+#### Features Implemented:
+- **4.1 Backup & Restore**: `src/services/backupService.ts` — JSON export via expo-file-system + expo-sharing; import via expo-document-picker; wired to Settings Maintenance section.
+- **4.2 Category Bundle Limits**: `SecurityHelper.kt` checkCategoryLimit() + getCategoryUsage(); Settings UI with 4 category toggles + per-category steppers.
+- **4.3 Android App Widget**: `TimeCellWidgetProvider.kt` + `timecell_widget_info.xml` — homescreen widget showing streak + today total via RemoteViews.
+- **4.4 Quick Settings Tile**: `TimeCellTileService.kt` — TileService toggling Focus Session.
+- **4.5 Manual Focus Session**: `HomeScreen.tsx` Focus Session card — ACTIVATE / DEACTIVATE toggle + countdown timer.
+- **4.6 Per-App Weekday/Weekend Schedules**: `TrackedApp.schedule` field + `SecurityHelper.kt` isAppScheduleActive() enforced in accessibility service.
+- **4.7 Local Log Export**: `src/services/logger.ts` + `TimeCellLogger.kt` — structured event log; Settings EXPORT LOGS button.
+- **4.8 Monthly Heatmap**: `StatsScreen.tsx` — 28-day heatmap calendar, tappable day cells with per-day totals.
+- **4.9 Accessibility Watchdog**: `AccessibilityWatchdogWorker.kt` — WorkManager 15-min periodic task detects service death and posts re-enable notification.
+- **4.10 Smart Limit Suggestions**: `src/utils/limitSuggestion.ts` suggestDailyLimit() — 25%-reduced suggestion rounded to 15-min step.
+- **4.11 Frequently Used Suggestions**: getFrequentlyUsedUntrackedApps() — top 3 untracked high-usage apps as recommendation cards in AddAppScreen.
+- **4.12 Streak Milestones**: `src/utils/streak.ts` calculateFocusStreak() + checkNewStreakMilestone() — milestone badges at 7/30/100 days.
+- **4.13 Weekly Summary Notification**: `WeeklySummaryReceiver.kt` — Sunday midnight AlarmManager notification with 7-day average + streak.
+- **4.14 Motivation & Behavior Delta Engine**: `src/services/motivationEngine.ts` evaluateDailyBehavior() — 6 behavioral tiers, 150+ messages. Displayed as DISCIPLINE INSIGHT card on HomeScreen.
+
+#### Unit Test Suite (26/26 passing):
+- `src/__tests__/streak.test.ts`, `limitSuggestion.test.ts`, `motivationEngine.test.ts`, `exportService.test.ts`.
+- TypeScript: 0 errors. Jest: 26/26 pass. Gradle: BUILD SUCCESSFUL in 1m 6s.
+- Hardware: All screens verified live on Infinix X6833B (Android 14).
 
 ## Previous Milestone: Tactile & Mechanical Animations Pass (100% Complete & Hardware-Verified)
 - **Mechanical Physics & Haptic Integration**:

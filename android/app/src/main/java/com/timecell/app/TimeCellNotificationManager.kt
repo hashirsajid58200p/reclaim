@@ -175,4 +175,50 @@ object TimeCellNotificationManager {
     fun clearWarning(packageName: String) {
         warnedPackagesToday.remove(packageName)
     }
+
+    fun sendWatchdogAlert(context: Context) {
+        try {
+            initChannels(context)
+            val pendingIntent = getLaunchPendingIntent(context)
+            val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("Protection Paused by System")
+                .setContentText("Accessibility service was disabled in the background. Tap to re-enable enforcement.")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager?.notify(9003, builder.build())
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to send watchdog alert", e)
+        }
+    }
+
+    fun sendWeeklySummary(context: Context, totalUsageHours: Double, diffPercent: Double) {
+        try {
+            initChannels(context)
+            val pendingIntent = getLaunchPendingIntent(context)
+            val text = if (diffPercent < -1.0) {
+                String.format(java.util.Locale.US, "Weekly screen time: %.1fh (%.0f%% less than prior week). Steady discipline.", totalUsageHours, Math.abs(diffPercent))
+            } else if (diffPercent > 1.0) {
+                String.format(java.util.Locale.US, "Weekly screen time: %.1fh (+%.0f%% vs prior week). Review your focus ledger.", totalUsageHours, diffPercent)
+            } else {
+                String.format(java.util.Locale.US, "Weekly screen time: %.1fh. Steady rhythm preserved.", totalUsageHours)
+            }
+            val builder = NotificationCompat.Builder(context, CHANNEL_DAILY)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle("Weekly Discipline Summary")
+                .setContentText(text)
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setAutoCancel(true)
+                .setContentIntent(pendingIntent)
+
+            val manager = context.getSystemService(NotificationManager::class.java)
+            manager?.notify(9004, builder.build())
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to send weekly summary notification", e)
+        }
+    }
 }
+

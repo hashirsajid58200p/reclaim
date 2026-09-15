@@ -17,9 +17,18 @@ import {
   RefreshCw,
   MoonStar,
   Vibrate,
+  Layers,
+  Download,
+  Upload,
+  FileText,
+  CheckCircle2,
 } from "lucide-react-native";
 import { SystemDiagnostics } from "../types";
 import { HapticsService } from "../services/haptics";
+import { BackupService } from "../services/backupService";
+import { TimeCellLog } from "../services/logger";
+import * as Sharing from "expo-sharing";
+import * as FileSystem from "expo-file-system/legacy";
 
 export const SettingsScreen: React.FC = () => {
   const {
@@ -30,6 +39,8 @@ export const SettingsScreen: React.FC = () => {
     updateNotificationSetting,
     updateHapticSetting,
     updateDowntimeSetting,
+    updateCategoryLimit,
+    refreshData,
     permissions,
     setCurrentScreen,
     effectiveTheme,
@@ -121,6 +132,83 @@ export const SettingsScreen: React.FC = () => {
     await NativeBridge.requestDeviceAdmin();
     const active = await NativeBridge.isDeviceAdminActive();
     setIsAdminActive(active);
+  };
+
+  const [maintenanceNotice, setMaintenanceNotice] = useState<string | null>(null);
+  const [isExportingBackup, setIsExportingBackup] = useState(false);
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
+  const [isExportingLogs, setIsExportingLogs] = useState(false);
+
+  const handleExportBackup = async () => {
+    HapticsService.stamp();
+    setIsExportingBackup(true);
+    try {
+      const res = await BackupService.exportBackup();
+      if (res.success) {
+        setMaintenanceNotice("Backup exported successfully");
+      } else {
+        setMaintenanceNotice(res.error || "Export failed");
+      }
+    } catch (e: any) {
+      setMaintenanceNotice(`Export failed: ${e.message || e}`);
+    } finally {
+      setIsExportingBackup(false);
+      setTimeout(() => setMaintenanceNotice(null), 4000);
+    }
+  };
+
+  const handleRestoreBackup = async () => {
+    HapticsService.stamp();
+    setIsRestoringBackup(true);
+    try {
+      const res = await BackupService.restoreBackup();
+      if (res.success) {
+        await refreshData();
+        setMaintenanceNotice("Backup restored successfully");
+      } else if (res.error !== "canceled") {
+        setMaintenanceNotice(res.error || "Restore failed");
+      }
+    } catch (e: any) {
+      setMaintenanceNotice(`Restore failed: ${e.message || e}`);
+    } finally {
+      setIsRestoringBackup(false);
+      setTimeout(() => setMaintenanceNotice(null), 4000);
+    }
+  };
+
+  const handleExportLogs = async () => {
+    HapticsService.tick();
+    setIsExportingLogs(true);
+    try {
+      const logs = await TimeCellLog.getLogs();
+      const fileName = `timecell_logs_${Date.now()}.txt`;
+      const fileUri = `${FileSystem.documentDirectory}${fileName}`;
+      await FileSystem.writeAsStringAsync(fileUri, logs);
+      if (await Sharing.isAvailableAsync()) {
+        await Sharing.shareAsync(fileUri, {
+          mimeType: "text/plain",
+          dialogTitle: "Export Time Cell Diagnostic Logs",
+        });
+      }
+      setMaintenanceNotice("Diagnostic logs exported");
+    } catch (e: any) {
+      setMaintenanceNotice(`Log export failed: ${e.message || e}`);
+    } finally {
+      setIsExportingLogs(false);
+      setTimeout(() => setMaintenanceNotice(null), 4000);
+    }
+  };
+
+  const handleClearLogs = async () => {
+    HapticsService.stamp();
+    try {
+      await TimeCellLog.clearLogs();
+      setMaintenanceNotice("Diagnostic logs cleared");
+    } catch (e: any) {
+      setMaintenanceNotice(`Failed clearing logs: ${e.message || e}`);
+    } finally {
+      setTimeout(() => setMaintenanceNotice(null), 3500);
+    }
   };
 
   const themeOptions: Array<{ mode: "system" | "light" | "dark"; label: string; icon: any }> = [
@@ -462,7 +550,91 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* ── 5. Protection & Security ───────────────────────────────────────────── */}
+        {/* ── 5. Category Bundle Limits ─────────────────────────────────────────── */}
+        <View className="flex-col gap-2.5 mb-6">
+          <View className="flex-row justify-between items-center px-1">
+            <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
+              CATEGORY BUNDLE LIMITS
+            </Text>
+            <Layers size={14} strokeWidth={1.25} color={iconColor} />
+          </View>
+
+          <View className="border border-hairline dark:border-hairline-dark p-3.5 sm:p-4 bg-paper-surface dark:bg-espresso-surface flex-col gap-4 rounded-none">
+            <Text className="font-body text-xs text-ink-muted dark:text-bone-muted leading-relaxed">
+              Enforce aggregate group allowances across all applications within a category.
+            </Text>
+
+            {[
+              { key: "SOCIAL", label: "SOCIAL MEDIA", desc: "WhatsApp, Instagram, Twitter, Facebook, TikTok" },
+              { key: "GAMES", label: "GAMING", desc: "All gaming and arcade applications" },
+              { key: "MEDIA", label: "ENTERTAINMENT", desc: "YouTube, Netflix, Spotify, media players" },
+              { key: "BROWSERS", label: "WEB BROWSERS", desc: "Chrome, Firefox, system browsers" },
+            ].map((cat, idx) => {
+              const currentLimitMs = settings.categoryLimits?.[cat.key] || 0;
+              const currentHours = currentLimitMs / (3600 * 1000);
+
+              return (
+                <View
+                  key={cat.key}
+                  className={`flex-col gap-2 ${
+                    idx > 0 ? "pt-3 border-t border-hairline/40 dark:border-hairline-dark/40" : ""
+                  }`}
+                >
+                  <View className="flex-row justify-between items-center">
+                    <Text className="font-body-bold text-xs uppercase tracking-[0.08em] text-ink dark:text-bone">
+                      {cat.label}
+                    </Text>
+                    <Text className="font-mono text-[10px] text-brass dark:text-brass-dark uppercase">
+                      {currentLimitMs > 0 ? `${currentHours}h DAILY QUOTA` : "NO LIMIT"}
+                    </Text>
+                  </View>
+                  <Text className="font-body text-[11px] text-ink-muted dark:text-bone-muted leading-tight">
+                    {cat.desc}
+                  </Text>
+
+                  {/* Preset Quotas Dial */}
+                  <View className="flex-row border border-hairline dark:border-hairline-dark rounded-none overflow-hidden mt-1">
+                    {[
+                      { label: "OFF", ms: 0 },
+                      { label: "1H", ms: 3600000 },
+                      { label: "2H", ms: 7200000 },
+                      { label: "3H", ms: 10800000 },
+                    ].map((preset, pIdx) => {
+                      const isSelected = currentLimitMs === preset.ms;
+                      return (
+                        <TouchableOpacity
+                          key={preset.label}
+                          activeOpacity={0.7}
+                          onPress={() => {
+                            HapticsService.tick();
+                            updateCategoryLimit(cat.key, preset.ms);
+                          }}
+                          className={`flex-1 py-1.5 items-center justify-center ${
+                            isSelected
+                              ? "bg-ink dark:bg-bone"
+                              : "bg-paper dark:bg-espresso"
+                          } ${pIdx > 0 ? "border-l border-hairline dark:border-hairline-dark" : ""}`}
+                        >
+                          <Text
+                            className={`font-mono text-[10px] uppercase ${
+                              isSelected
+                                ? "text-paper dark:text-espresso font-mono-bold"
+                                : "text-ink dark:text-bone"
+                            }`}
+                          >
+                            {preset.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* ── 6. Protection & Security ───────────────────────────────────────────── */}
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
             <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
@@ -559,7 +731,7 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* ── 6. Maintenance ─────────────────────────────────────────────────────── */}
+        {/* ── 7. Maintenance ─────────────────────────────────────────────────────── */}
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
             <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
@@ -568,7 +740,17 @@ export const SettingsScreen: React.FC = () => {
             <Trash2 size={14} strokeWidth={1.25} color={iconColor} />
           </View>
 
-          <View className="border border-hairline dark:border-hairline-dark p-3.5 sm:p-4 bg-paper-surface dark:bg-espresso-surface flex-col rounded-none">
+          <View className="border border-hairline dark:border-hairline-dark p-3.5 sm:p-4 bg-paper-surface dark:bg-espresso-surface flex-col gap-4 rounded-none">
+            {/* Feedback alert if present */}
+            {maintenanceNotice && (
+              <View className="p-2 bg-brass/10 border border-brass/50 items-center">
+                <Text className="text-[10px] font-mono-bold text-brass uppercase tracking-[0.08em]">
+                  ✓ {maintenanceNotice}
+                </Text>
+              </View>
+            )}
+
+            {/* Auto-clean */}
             <View className="flex-row items-center justify-between gap-2.5">
               <View className="flex-1 min-w-0 pr-1">
                 <Text numberOfLines={1} className="font-body-bold text-xs sm:text-sm uppercase tracking-[0.06em] sm:tracking-[0.1em] text-ink dark:text-bone">
@@ -585,10 +767,78 @@ export const SettingsScreen: React.FC = () => {
                 accessibilityLabel="Toggle auto-clean uninstalled apps"
               />
             </View>
+
+            {/* Backup & Restore */}
+            <View className="flex-col pt-3 border-t border-hairline/40 dark:border-hairline-dark/40 gap-2">
+              <Text className="font-body-bold text-xs uppercase tracking-[0.08em] text-ink dark:text-bone">
+                DATA BACKUP & RESTORATION
+              </Text>
+              <Text className="font-body text-xs text-ink-muted dark:text-bone-muted leading-relaxed">
+                Export an offline encrypted JSON snapshot of your tracked rules and settings, or restore from a prior backup.
+              </Text>
+              <View className="flex-row gap-2 mt-1">
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  disabled={isExportingBackup}
+                  onPress={handleExportBackup}
+                  className="flex-1 py-2 px-2 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso flex-row items-center justify-center gap-1.5 active:bg-ink/5 dark:active:bg-bone/5"
+                >
+                  <Download size={13} color={iconColor} strokeWidth={1.5} />
+                  <Text className="font-mono text-[10px] uppercase text-ink dark:text-bone">
+                    {isExportingBackup ? "EXPORTING..." : "EXPORT BACKUP"}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  disabled={isRestoringBackup}
+                  onPress={handleRestoreBackup}
+                  className="flex-1 py-2 px-2 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso flex-row items-center justify-center gap-1.5 active:bg-ink/5 dark:active:bg-bone/5"
+                >
+                  <Upload size={13} color={iconColor} strokeWidth={1.5} />
+                  <Text className="font-mono text-[10px] uppercase text-ink dark:text-bone">
+                    {isRestoringBackup ? "RESTORING..." : "RESTORE BACKUP"}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
+
+            {/* Diagnostic Logs Export */}
+            <View className="flex-col pt-3 border-t border-hairline/40 dark:border-hairline-dark/40 gap-2">
+              <Text className="font-body-bold text-xs uppercase tracking-[0.08em] text-ink dark:text-bone">
+                DIAGNOSTIC LOGGING
+              </Text>
+              <Text className="font-body text-xs text-ink-muted dark:text-bone-muted leading-relaxed">
+                Review size-capped rotating local logs for watchdog and accessibility troubleshooting.
+              </Text>
+              <View className="flex-row gap-2 mt-1">
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  disabled={isExportingLogs}
+                  onPress={handleExportLogs}
+                  className="flex-1 py-2 px-2 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso flex-row items-center justify-center gap-1.5 active:bg-ink/5 dark:active:bg-bone/5"
+                >
+                  <FileText size={13} color={iconColor} strokeWidth={1.5} />
+                  <Text className="font-mono text-[10px] uppercase text-ink dark:text-bone">
+                    {isExportingLogs ? "READING..." : "EXPORT LOGS"}
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={handleClearLogs}
+                  className="py-2 px-3 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso items-center justify-center active:bg-ink/5 dark:active:bg-bone/5"
+                >
+                  <Text className="font-mono text-[10px] uppercase text-stamp-red">
+                    CLEAR
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </View>
           </View>
         </View>
 
-        {/* ── 7. System Status ───────────────────────────────────────────────────── */}
+        {/* ── 8. System Status ───────────────────────────────────────────────────── */}
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
             <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
@@ -697,7 +947,7 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* ── 8. About ───────────────────────────────────────────────────────────── */}
+        {/* ── 9. About ───────────────────────────────────────────────────────────── */}
         <View className="flex-col gap-2.5 mb-6">
           <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em] px-1">
             ABOUT

@@ -81,12 +81,20 @@ object SecurityHelper {
                             // Lock has expired; do not block
                             continue
                         }
+                        val scheduleType = item.optString("scheduleType", "everyday")
+                        if (!isScheduleActiveToday(scheduleType)) {
+                            // Schedule not active today
+                            continue
+                        }
+
                         val isLocked = item.optBoolean("isLocked", false)
                         val usedTodayMs = item.optDouble("usedTodayMs", 0.0)
                         val dailyLimitMs = item.optDouble("dailyLimitMs", 0.0)
+                        val weekendLimitMs = item.optDouble("weekendLimitMs", 0.0)
+                        val effectiveLimitMs = getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
                         val initialUsageMs = item.optDouble("initialUsageMs", 0.0)
                         val currentElapsed = Math.max(0.0, usedTodayMs)
-                        if (pkg.isNotEmpty() && (isLocked || (dailyLimitMs > 0 && currentElapsed >= dailyLimitMs))) {
+                        if (pkg.isNotEmpty() && (isLocked || (effectiveLimitMs > 0 && currentElapsed >= effectiveLimitMs))) {
                             blockedSet.add(pkg)
                         }
                     } else {
@@ -276,12 +284,19 @@ object SecurityHelper {
                     if (itemExpiration > 0L && now >= itemExpiration) {
                         continue // Lock for this item has expired
                     }
+                    val scheduleType = item.optString("scheduleType", "everyday")
+                    if (!isScheduleActiveToday(scheduleType)) {
+                        continue
+                    }
+
                     val isLocked = item.optBoolean("isLocked", false)
                     var usedTodayMs = item.optDouble("usedTodayMs", 0.0)
                     val dailyLimitMs = item.optDouble("dailyLimitMs", 0.0)
+                    val weekendLimitMs = item.optDouble("weekendLimitMs", 0.0)
+                    val effectiveLimitMs = getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
                     val initialUsageMs = item.optDouble("initialUsageMs", 0.0)
                     val pkg = item.optString("packageName")
-                    if (dailyLimitMs > 0 && pkg.isNotEmpty()) {
+                    if (effectiveLimitMs > 0 && pkg.isNotEmpty()) {
                         val liveUsage = getTodayPackageUsage(context, pkg)
                         val liveElapsed = Math.max(0.0, liveUsage.toDouble() - initialUsageMs)
                         if (liveElapsed > usedTodayMs) {
@@ -289,7 +304,7 @@ object SecurityHelper {
                         }
                     }
                     val currentElapsed = Math.max(0.0, usedTodayMs)
-                    if (isLocked || (dailyLimitMs > 0 && currentElapsed >= dailyLimitMs)) {
+                    if (isLocked || (effectiveLimitMs > 0 && currentElapsed >= effectiveLimitMs)) {
                         return true
                     }
                 } else {
@@ -630,4 +645,187 @@ object SecurityHelper {
             "22:00 - 06:00"
         }
     }
+
+    /**
+     * Resolves if a schedule is active for the current or given calendar day.
+     * Pure function for unit testing.
+     */
+    fun isScheduleActiveToday(scheduleType: String, calendar: Calendar = Calendar.getInstance()): Boolean {
+        val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
+        return when (scheduleType.lowercase()) {
+            "weekdays" -> dayOfWeek in Calendar.MONDAY..Calendar.FRIDAY
+            "weekends" -> dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY
+            else -> true // "everyday"
+        }
+    }
+
+    /**
+     * Resolves effective daily limit in ms based on weekday vs weekend allowance.
+     * Pure function for unit testing.
+     */
+    fun getEffectiveDailyLimitMs(dailyLimitMs: Double, weekendLimitMs: Double, calendar: Calendar = Calendar.getInstance()): Double {
+        val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
+        val isWeekend = dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY
+        return if (isWeekend && weekendLimitMs > 0.0) weekendLimitMs else dailyLimitMs
+    }
+
+    // --- Category Bundle Limits ---
+    private const val KEY_CATEGORY_LIMITS_JSON = "category_limits_json"
+
+    fun saveCategoryLimits(context: Context, jsonString: String) {
+        try {
+            val prefs = getAppPrefs(context)
+            prefs.edit().putString(KEY_CATEGORY_LIMITS_JSON, jsonString).apply()
+            TimeCellLogger.d(context, TAG, "Saved category limits: $jsonString")
+        } catch (e: Exception) {
+            TimeCellLogger.e(context, TAG, "Failed to save category limits", e)
+        }
+    }
+
+    fun getCategoryLimits(context: Context): Map<String, Long> {
+        val result = mutableMapOf<String, Long>()
+        try {
+            val prefs = getAppPrefs(context)
+            val jsonString = prefs.getString(KEY_CATEGORY_LIMITS_JSON, null) ?: return result
+            val obj = org.json.JSONObject(jsonString)
+            val keys = obj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                result[k.uppercase()] = obj.optLong(k, 0L)
+            }
+        } catch (e: Exception) {
+            TimeCellLogger.e(context, TAG, "Failed to parse category limits", e)
+        }
+        return result
+    }
+
+    fun isCategoryLimitExceeded(context: Context, category: String): Boolean {
+        if (category.isEmpty()) return false
+        val limits = getCategoryLimits(context)
+        val capMs = limits[category.uppercase()] ?: return false
+        if (capMs <= 0) return false
+
+        val totalUsage = getCategoryTotalUsage(context, category)
+        return totalUsage >= capMs
+    }
+
+    fun getCategoryTotalUsage(context: Context, category: String): Long {
+        var totalUsage = 0L
+        try {
+            val prefs = getAppPrefs(context)
+            val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null) ?: return 0L
+            val jsonArray = JSONArray(jsonString)
+            for (i in 0 until jsonArray.length()) {
+                val item = jsonArray.optJSONObject(i) ?: continue
+                val itemCategory = item.optString("category", "").uppercase()
+                if (itemCategory == category.uppercase()) {
+                    val pkg = item.optString("packageName")
+                    var usedTodayMs = item.optLong("usedTodayMs", 0L)
+                    val initialUsageMs = item.optLong("initialUsageMs", 0L)
+                    if (pkg.isNotEmpty()) {
+                        val liveUsage = getTodayPackageUsage(context, pkg)
+                        val liveElapsed = Math.max(0L, liveUsage - initialUsageMs)
+                        if (liveElapsed > usedTodayMs) {
+                            usedTodayMs = liveElapsed
+                        }
+                    }
+                    totalUsage += usedTodayMs
+                }
+            }
+        } catch (e: Exception) {
+            TimeCellLogger.e(context, TAG, "Error calculating category usage for $category", e)
+        }
+        return totalUsage
+    }
+
+    // --- Manual Focus Session ---
+    private const val KEY_FOCUS_SESSION_ACTIVE = "focus_session_active"
+    private const val KEY_FOCUS_SESSION_UNTIL = "focus_session_until"
+    private const val KEY_FOCUS_SESSION_DURATION = "focus_session_duration"
+
+    fun startFocusSession(context: Context, durationMinutes: Int): Long {
+        val prefs = getAppPrefs(context)
+        val until = System.currentTimeMillis() + (durationMinutes * 60 * 1000L)
+        prefs.edit()
+            .putBoolean(KEY_FOCUS_SESSION_ACTIVE, true)
+            .putLong(KEY_FOCUS_SESSION_UNTIL, until)
+            .putInt(KEY_FOCUS_SESSION_DURATION, durationMinutes)
+            .apply()
+        TimeCellLogger.i(context, TAG, "Started Focus Session: $durationMinutes min, until $until")
+        return until
+    }
+
+    fun isFocusSessionActive(context: Context): Boolean {
+        val prefs = getAppPrefs(context)
+        val active = prefs.getBoolean(KEY_FOCUS_SESSION_ACTIVE, false)
+        if (!active) return false
+        val until = prefs.getLong(KEY_FOCUS_SESSION_UNTIL, 0L)
+        val now = System.currentTimeMillis()
+        if (now >= until) {
+            prefs.edit().putBoolean(KEY_FOCUS_SESSION_ACTIVE, false).apply()
+            return false
+        }
+        return true
+    }
+
+    fun getFocusSessionUntil(context: Context): Long {
+        val prefs = getAppPrefs(context)
+        return if (isFocusSessionActive(context)) prefs.getLong(KEY_FOCUS_SESSION_UNTIL, 0L) else 0L
+    }
+
+    fun getFocusSessionDuration(context: Context): Int {
+        val prefs = getAppPrefs(context)
+        return prefs.getInt(KEY_FOCUS_SESSION_DURATION, 25)
+    }
+
+    // --- Native Prefs Snapshot (Backup & Restore) ---
+    fun getNativePrefsSnapshot(context: Context): String {
+        val obj = org.json.JSONObject()
+        try {
+            val prefs = getAppPrefs(context)
+            obj.put("locked_apps_json", prefs.getString(KEY_LOCKED_APPS_JSON, "[]"))
+            obj.put("category_limits_json", prefs.getString(KEY_CATEGORY_LIMITS_JSON, "{}"))
+            obj.put("downtime_enabled", prefs.getBoolean("downtime_enabled", false))
+            obj.put("downtime_start_hour", prefs.getInt("downtime_start_hour", 22))
+            obj.put("downtime_start_min", prefs.getInt("downtime_start_min", 0))
+            obj.put("downtime_end_hour", prefs.getInt("downtime_end_hour", 6))
+            obj.put("downtime_end_min", prefs.getInt("downtime_end_min", 0))
+            obj.put("downtime_active_days", prefs.getString("downtime_active_days", "everyday"))
+            obj.put("haptic_feedback_enabled", prefs.getBoolean("haptic_feedback_enabled", true))
+        } catch (e: Exception) {
+            TimeCellLogger.e(context, TAG, "Error creating native prefs snapshot", e)
+        }
+        return obj.toString()
+    }
+
+    fun restoreNativePrefsSnapshot(context: Context, snapshotJson: String): Boolean {
+        return try {
+            val obj = org.json.JSONObject(snapshotJson)
+            val prefs = getAppPrefs(context)
+            val editor = prefs.edit()
+            if (obj.has("locked_apps_json")) {
+                val appsJson = obj.getString("locked_apps_json")
+                editor.putString(KEY_LOCKED_APPS_JSON, appsJson)
+                saveLockedApps(context, appsJson)
+            }
+            if (obj.has("category_limits_json")) {
+                val catJson = obj.getString("category_limits_json")
+                editor.putString(KEY_CATEGORY_LIMITS_JSON, catJson)
+            }
+            if (obj.has("downtime_enabled")) editor.putBoolean("downtime_enabled", obj.getBoolean("downtime_enabled"))
+            if (obj.has("downtime_start_hour")) editor.putInt("downtime_start_hour", obj.getInt("downtime_start_hour"))
+            if (obj.has("downtime_start_min")) editor.putInt("downtime_start_min", obj.getInt("downtime_start_min"))
+            if (obj.has("downtime_end_hour")) editor.putInt("downtime_end_hour", obj.getInt("downtime_end_hour"))
+            if (obj.has("downtime_end_min")) editor.putInt("downtime_end_min", obj.getInt("downtime_end_min"))
+            if (obj.has("downtime_active_days")) editor.putString("downtime_active_days", obj.getString("downtime_active_days"))
+            if (obj.has("haptic_feedback_enabled")) editor.putBoolean("haptic_feedback_enabled", obj.getBoolean("haptic_feedback_enabled"))
+            editor.apply()
+            TimeCellLogger.i(context, TAG, "Successfully restored native prefs snapshot")
+            true
+        } catch (e: Exception) {
+            TimeCellLogger.e(context, TAG, "Failed restoring native prefs snapshot", e)
+            false
+        }
+    }
 }
+

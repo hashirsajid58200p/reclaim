@@ -47,6 +47,10 @@ class MainApplication : Application(), ReactApplication {
       load()
     }
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
+    TimeCellNotificationManager.initChannels(this)
+    AccessibilityWatchdogWorker.schedule(this)
+    WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(this)
+    TimeCellWidgetProvider.updateAllWidgets(this)
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {

@@ -372,4 +372,117 @@ export const NativeBridge = {
     }
     return true;
   },
+
+  syncCategoryLimits(categoryLimits: Record<string, number>): void {
+    if (Platform.OS === "android" && NativeTimeCell?.syncCategoryLimits) {
+      try {
+        NativeTimeCell.syncCategoryLimits(JSON.stringify(categoryLimits));
+      } catch (e) {
+        console.warn("Failed syncCategoryLimits", e);
+      }
+    }
+  },
+
+  async startFocusSession(durationMinutes: number): Promise<number> {
+    if (Platform.OS === "android" && NativeTimeCell?.startFocusSession) {
+      try {
+        return await NativeTimeCell.startFocusSession(durationMinutes);
+      } catch (e) {
+        console.warn("Failed startFocusSession", e);
+      }
+    }
+    return Date.now() + durationMinutes * 60 * 1000;
+  },
+
+  async getFocusSessionStatus(): Promise<{ active: boolean; endTimestamp: number; durationMinutes: number }> {
+    if (Platform.OS === "android" && NativeTimeCell?.getFocusSessionStatus) {
+      try {
+        return await NativeTimeCell.getFocusSessionStatus();
+      } catch (e) {
+        console.warn("Failed getFocusSessionStatus", e);
+      }
+    }
+    return { active: false, endTimestamp: 0, durationMinutes: 25 };
+  },
+
+  async getMonthlyUsageStats(): Promise<Array<{ day: string; dateStr: string; totalUsageMs: number; dayOfMonth?: number }>> {
+    if (Platform.OS === "android" && NativeTimeCell?.getMonthlyUsageStats) {
+      try {
+        const stats = await NativeTimeCell.getMonthlyUsageStats();
+        if (Array.isArray(stats)) {
+          return stats;
+        }
+      } catch (e) {
+        console.warn("Failed getMonthlyUsageStats", e);
+      }
+    }
+    // Fallback: 28 days
+    const dayNames = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+    const fallback = [];
+    for (let i = 27; i >= 0; i--) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      fallback.push({
+        day: dayNames[d.getDay()],
+        dateStr: `${d.getMonth() + 1}/${d.getDate()}`,
+        totalUsageMs: 0,
+        dayOfMonth: d.getDate(),
+      });
+    }
+    return fallback;
+  },
+
+  async exportLogs(): Promise<string> {
+    if (Platform.OS === "android" && NativeTimeCell?.exportLogs) {
+      try {
+        return await NativeTimeCell.exportLogs();
+      } catch (e) {
+        return `Error reading logs: ${e}`;
+      }
+    }
+    return "Diagnostic logging is only available on Android devices.";
+  },
+
+  async clearLogs(): Promise<boolean> {
+    if (Platform.OS === "android" && NativeTimeCell?.clearLogs) {
+      try {
+        return await NativeTimeCell.clearLogs();
+      } catch {
+        return false;
+      }
+    }
+    return true;
+  },
+
+  logMessage(level: "DEBUG" | "INFO" | "WARN" | "ERROR", tag: string, message: string): void {
+    if (Platform.OS === "android" && NativeTimeCell?.logMessage) {
+      try {
+        NativeTimeCell.logMessage(level, tag, message);
+      } catch {}
+    }
+  },
+
+  async getNativePrefsSnapshot(): Promise<string> {
+    if (Platform.OS === "android" && NativeTimeCell?.getNativePrefsSnapshot) {
+      try {
+        return await NativeTimeCell.getNativePrefsSnapshot();
+      } catch (e) {
+        console.warn("getNativePrefsSnapshot failed", e);
+      }
+    }
+    return "{}";
+  },
+
+  async restoreNativePrefsSnapshot(snapshotJson: string): Promise<boolean> {
+    if (Platform.OS === "android" && NativeTimeCell?.restoreNativePrefsSnapshot) {
+      try {
+        return await NativeTimeCell.restoreNativePrefsSnapshot(snapshotJson);
+      } catch (e) {
+        console.warn("restoreNativePrefsSnapshot failed", e);
+        return false;
+      }
+    }
+    return true;
+  },
 };
+

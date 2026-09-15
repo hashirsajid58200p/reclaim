@@ -8,10 +8,11 @@ import { Card } from "../components/ui/Card";
 import { ProgressBar } from "../components/ui/ProgressBar";
 import { StatusPill } from "../components/ui/StatusPill";
 import { Modal } from "../components/ui/Modal";
-import { Plus, ShieldAlert, Lock, Trash2, Sliders } from "lucide-react-native";
+import { Plus, ShieldAlert, Lock, Trash2, Sliders, Zap, Award } from "lucide-react-native";
 import { TrackedApp } from "../types";
 import { StorageService } from "../services/storage";
 import { HapticsService } from "../services/haptics";
+import { getAchievedMilestone } from "../utils/streak";
 
 const formatMs = (ms: number): string => {
   const totalMinutes = Math.round(ms / (1000 * 60));
@@ -50,11 +51,45 @@ export const HomeScreen: React.FC = () => {
     removeTrackedApp,
     updateAppAllowance,
     isInitialized,
+    focusSession,
+    startFocusSession,
+    refreshFocusSession,
+    dailyMotivation,
+    activeStreak,
   } = useApp();
   const [selectedAppPackage, setSelectedAppPackage] = useState<string | null>(null);
   const [editingApp, setEditingApp] = useState<TrackedApp | null>(null);
   const [editHours, setEditHours] = useState(0);
   const [editMinutes, setEditMinutes] = useState(30);
+  const [editScheduleType, setEditScheduleType] = useState<"everyday" | "weekdays" | "weekends">("everyday");
+  const [focusRemainingSeconds, setFocusRemainingSeconds] = useState(0);
+
+  useEffect(() => {
+    refreshFocusSession();
+  }, [refreshFocusSession]);
+
+  useEffect(() => {
+    if (!focusSession?.active || !focusSession.endTimestamp) {
+      setFocusRemainingSeconds(0);
+      return;
+    }
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.floor((focusSession.endTimestamp - Date.now()) / 1000));
+      setFocusRemainingSeconds(remaining);
+      if (remaining <= 0) {
+        refreshFocusSession();
+      }
+    };
+    updateRemaining();
+    const interval = setInterval(updateRemaining, 1000);
+    return () => clearInterval(interval);
+  }, [focusSession?.active, focusSession?.endTimestamp, refreshFocusSession]);
+
+  const formatSeconds = (sec: number) => {
+    const mins = Math.floor(sec / 60);
+    const secs = sec % 60;
+    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
+  };
 
   const ringAnim = useRef(new Animated.Value(0)).current;
   const fabScaleAnim = useRef(new Animated.Value(1)).current;
@@ -118,6 +153,7 @@ export const HomeScreen: React.FC = () => {
     const totalMinutes = Math.floor(app.dailyLimitMs / (1000 * 60));
     setEditHours(Math.floor(totalMinutes / 60));
     setEditMinutes(totalMinutes % 60);
+    setEditScheduleType(app.scheduleType || "everyday");
     setEditingApp(app);
   };
 
@@ -137,7 +173,7 @@ export const HomeScreen: React.FC = () => {
       return;
     }
     HapticsService.stamp();
-    const res = await updateAppAllowance(editingApp.packageName, newLimitMs);
+    const res = await updateAppAllowance(editingApp.packageName, newLimitMs, editScheduleType);
     if (res.success) {
       setEditingApp(null);
     } else {
@@ -375,6 +411,7 @@ export const HomeScreen: React.FC = () => {
   });
 
   const activeFocusApp = appSegments.find((a) => a.packageName === selectedAppPackage);
+  const milestone = getAchievedMilestone(activeStreak);
 
   return (
     <View className="flex-1 bg-paper dark:bg-espresso">
@@ -408,6 +445,61 @@ export const HomeScreen: React.FC = () => {
               Tap to grant Usage Access, Overlay, Accessibility & Device Admin privileges
             </Text>
           </TouchableOpacity>
+        )}
+
+        {/* Focus Session Trigger / Active Display */}
+        {focusSession?.active && focusRemainingSeconds > 0 ? (
+          <Card className="p-4 mb-6 border border-brass dark:border-brass-dark bg-paper-surface dark:bg-espresso-surface rounded-none">
+            <View className="flex-row items-center justify-between mb-1.5">
+              <View className="flex-row items-center gap-2">
+                <View className="w-2 h-2 rounded-none bg-brass dark:bg-brass-dark" />
+                <Text className="font-body-bold text-[11px] text-brass dark:text-brass-dark uppercase tracking-[0.12em]">
+                  FOCUS SESSION ACTIVE
+                </Text>
+              </View>
+              <Text className="font-mono-bold text-sm text-brass dark:text-brass-dark">
+                {formatSeconds(focusRemainingSeconds)}
+              </Text>
+            </View>
+            <Text className="font-body text-xs text-ink-muted dark:text-bone-muted leading-relaxed">
+              Deep cognitive lock engaged. Non-essential applications are strictly restricted until timer expiry.
+            </Text>
+          </Card>
+        ) : (
+          <Card className="p-3.5 mb-6 border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none">
+            <View className="flex-row items-center justify-between mb-2.5">
+              <View className="flex-row items-center gap-2">
+                <Zap size={14} color={isDark ? "#E0973F" : "#C1752F"} strokeWidth={1.5} />
+                <Text className="font-body-bold text-[11px] text-ink dark:text-bone uppercase tracking-[0.12em]">
+                  FOCUS SESSION
+                </Text>
+              </View>
+              <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase">
+                INSTANT LOCK-ALL
+              </Text>
+            </View>
+            <View className="flex-row gap-2">
+              {[
+                { label: "25M", mins: 25 },
+                { label: "45M", mins: 45 },
+                { label: "60M", mins: 60 },
+              ].map((preset) => (
+                <TouchableOpacity
+                  key={preset.label}
+                  activeOpacity={0.7}
+                  onPress={() => {
+                    HapticsService.stamp();
+                    startFocusSession(preset.mins);
+                  }}
+                  className="flex-1 py-2 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso items-center justify-center active:bg-ink/5 dark:active:bg-bone/5"
+                >
+                  <Text className="font-mono-bold text-xs text-ink dark:text-bone">
+                    {preset.label}
+                  </Text>
+                </TouchableOpacity>
+              ))}
+            </View>
+          </Card>
         )}
 
         {/* Multi-Segment Donut Chart */}
@@ -519,6 +611,50 @@ export const HomeScreen: React.FC = () => {
             </View>
           )}
         </Card>
+
+        {/* Streak Milestone Stamp Badge */}
+        {milestone && (
+          <View className="mb-6 p-3.5 border border-brass/60 dark:border-brass-dark/60 bg-brass/10 dark:bg-brass-dark/10 rounded-none flex-row items-center gap-3">
+            <View className="w-9 h-9 border border-brass dark:border-brass-dark items-center justify-center shrink-0">
+              <Award size={18} color={isDark ? "#E0973F" : "#C1752F"} strokeWidth={1.5} />
+            </View>
+            <View className="flex-1">
+              <Text className="font-mono-bold text-[10px] text-brass dark:text-brass-dark uppercase tracking-[0.1em]">
+                ★ {milestone.milestone}-DAY DISCIPLINE STAMP ACHIEVED
+              </Text>
+              <Text className="font-body text-xs text-ink dark:text-bone font-bold mt-0.5">
+                {milestone.label}
+              </Text>
+              <Text className="font-body text-[11px] text-ink-muted dark:text-bone-muted leading-tight mt-0.5">
+                {milestone.subtext}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* Discipline Insight Card */}
+        {dailyMotivation && (
+          <Card className="p-4 mb-6 border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none">
+            <View className="flex-row items-center justify-between mb-1.5">
+              <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.08em]">
+                DISCIPLINE INSIGHT // {dailyMotivation.category}
+              </Text>
+              {dailyMotivation.deltaText ? (
+                <View className="px-1.5 py-0.5 border border-hairline dark:border-hairline-dark">
+                  <Text className="font-mono-bold text-[9px] text-brass dark:text-brass-dark uppercase">
+                    {dailyMotivation.deltaText}
+                  </Text>
+                </View>
+              ) : null}
+            </View>
+            <Text className="font-display text-sm font-bold text-ink dark:text-bone mb-1">
+              "{dailyMotivation.headline}"
+            </Text>
+            <Text className="font-body text-xs text-ink-muted dark:text-bone-muted leading-relaxed">
+              {dailyMotivation.message}
+            </Text>
+          </Card>
+        )}
 
         {/* Tracked Apps List */}
         {trackedApps.length === 0 ? (
@@ -726,6 +862,47 @@ export const HomeScreen: React.FC = () => {
                           }`}
                         >
                           {preset.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              {/* Schedule Selector */}
+              <View className="flex-col gap-1.5">
+                <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
+                  ACTIVE SCHEDULE
+                </Text>
+                <View className="flex-row border border-hairline dark:border-hairline-dark rounded-none overflow-hidden">
+                  {[
+                    { type: "everyday" as const, label: "EVERYDAY" },
+                    { type: "weekdays" as const, label: "WEEKDAYS" },
+                    { type: "weekends" as const, label: "WEEKENDS" },
+                  ].map((sched, idx) => {
+                    const isSchedSelected = editScheduleType === sched.type;
+                    return (
+                      <TouchableOpacity
+                        key={sched.type}
+                        activeOpacity={0.7}
+                        onPress={() => {
+                          HapticsService.tick();
+                          setEditScheduleType(sched.type);
+                        }}
+                        className={`flex-1 py-2 items-center justify-center ${
+                          isSchedSelected
+                            ? "bg-ink dark:bg-bone"
+                            : "bg-paper-surface dark:bg-espresso-surface"
+                        } ${idx > 0 ? "border-l border-hairline dark:border-hairline-dark" : ""}`}
+                      >
+                        <Text
+                          className={`font-mono text-[10px] uppercase tracking-[0.08em] ${
+                            isSchedSelected
+                              ? "text-paper dark:text-espresso font-mono-bold"
+                              : "text-ink dark:text-bone"
+                          }`}
+                        >
+                          {sched.label}
                         </Text>
                       </TouchableOpacity>
                     );

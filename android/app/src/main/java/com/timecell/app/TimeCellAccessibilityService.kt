@@ -133,16 +133,23 @@ class TimeCellAccessibilityService : AccessibilityService() {
         return success
     }
 
-    private fun enforceBlock(packageName: String, isDowntime: Boolean = false) {
-        Log.i(TAG, "enforceBlock triggered for package: $packageName (isDowntime=$isDowntime)")
+    enum class BlockMode {
+        DAILY_LIMIT,
+        DOWNTIME,
+        FOCUS_SESSION,
+        CATEGORY_LIMIT
+    }
+
+    private fun enforceBlock(packageName: String, mode: BlockMode = BlockMode.DAILY_LIMIT, extraInfo: String = "") {
+        Log.i(TAG, "enforceBlock triggered for package: $packageName (mode=$mode, extra=$extraInfo)")
         removeCountdownOverlay()
-        if (!isDowntime) {
+        if (mode == BlockMode.DAILY_LIMIT) {
             lockedPackages.add(packageName)
             SecurityHelper.markPackageLocked(applicationContext, packageName)
             notifyLockedAppIfApplicable(packageName)
         }
         triggerOverlayHaptic()
-        showOverlay(packageName, isDowntime)
+        showOverlay(packageName, mode, extraInfo)
 
         isTransitioningToHome = true
         lastBlockedPackage = packageName
@@ -156,6 +163,35 @@ class TimeCellAccessibilityService : AccessibilityService() {
         // Safety timeout: if no window state change arrives within 5s, dismiss overlay safely
         mainHandler.removeCallbacks(safetyTimeoutRunnable)
         mainHandler.postDelayed(safetyTimeoutRunnable, 5000L)
+    }
+
+    private fun enforceBlock(packageName: String, isDowntime: Boolean) {
+        enforceBlock(packageName, if (isDowntime) BlockMode.DOWNTIME else BlockMode.DAILY_LIMIT)
+    }
+
+    private fun isDialerOrEmergency(packageName: String): Boolean {
+        val lower = packageName.lowercase()
+        return lower.contains("dialer") ||
+                lower.contains("telecom") ||
+                lower.contains("phone") ||
+                lower.contains("incall") ||
+                lower == "com.android.server.telecom" ||
+                lower.contains("emergency")
+    }
+
+    private fun getPackageCategory(packageName: String): String {
+        try {
+            val prefs = getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
+            val jsonString = prefs.getString("locked_apps_json", null) ?: return ""
+            val jsonArray = JSONArray(jsonString)
+            for (i in 0 until jsonArray.length()) {
+                val item = jsonArray.optJSONObject(i) ?: continue
+                if (item.optString("packageName") == packageName) {
+                    return item.optString("category", "")
+                }
+            }
+        } catch (e: Exception) {}
+        return ""
     }
 
     private fun isIgnoredPackage(packageName: String): Boolean {
@@ -332,17 +368,34 @@ class TimeCellAccessibilityService : AccessibilityService() {
             return
         }
 
-        // 4. Check if Night Watch scheduled downtime is active on this package
+        // 4. Check if Manual Focus Session is active
+        if (SecurityHelper.isFocusSessionActive(this)) {
+            if (!isIgnoredPackage(pkg) && !isLauncherOrHome(pkg) && !isDialerOrEmergency(pkg)) {
+                Log.i(TAG, "Focus session active, blocking package: $pkg")
+                enforceBlock(pkg, BlockMode.FOCUS_SESSION)
+                return
+            }
+        }
+
+        // 5. Check if Night Watch scheduled downtime is active on this package
         if (SecurityHelper.isDowntimeActive(this) && isPackageTracked(pkg)) {
             Log.i(TAG, "Night Watch scheduled downtime active for $pkg, triggering enforceBlock")
-            enforceBlock(pkg, isDowntime = true)
+            enforceBlock(pkg, BlockMode.DOWNTIME)
             return
         }
 
-        // 5. Check if app is blocked by daily limit
+        // 6. Check Category Bundle Limit
+        val appCategory = getPackageCategory(pkg)
+        if (appCategory.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(this, appCategory)) {
+            Log.i(TAG, "Category bundle limit reached for $appCategory, blocking $pkg")
+            enforceBlock(pkg, BlockMode.CATEGORY_LIMIT, appCategory)
+            return
+        }
+
+        // 7. Check if app is blocked by daily limit
         if (isAppBlocked(pkg)) {
             Log.i(TAG, "App is blocked: $pkg, triggering enforceBlock")
-            enforceBlock(pkg, isDowntime = false)
+            enforceBlock(pkg, BlockMode.DAILY_LIMIT)
         } else {
             // Normal unblocked app: hide overlay if previously visible
             if (overlayView?.visibility == View.VISIBLE) {
@@ -401,12 +454,20 @@ class TimeCellAccessibilityService : AccessibilityService() {
                         return false
                     }
 
+                    val scheduleType = itemObj.optString("scheduleType", "everyday")
+                    if (!SecurityHelper.isScheduleActiveToday(scheduleType)) {
+                        lockedPackages.remove(packageName)
+                        return false
+                    }
+
                     val isLocked = itemObj.optBoolean("isLocked", false)
                     val dailyLimitMs = itemObj.optDouble("dailyLimitMs", 0.0)
+                    val weekendLimitMs = itemObj.optDouble("weekendLimitMs", 0.0)
+                    val effectiveLimitMs = SecurityHelper.getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
                     var usedTodayMs = itemObj.optDouble("usedTodayMs", 0.0)
                     val initialUsageMs = itemObj.optDouble("initialUsageMs", 0.0)
 
-                    if (dailyLimitMs > 0) {
+                    if (effectiveLimitMs > 0) {
                         val liveUsage = SecurityHelper.getTodayPackageUsage(this, packageName)
                         val liveElapsed = Math.max(0.0, liveUsage.toDouble() - initialUsageMs)
                         if (liveElapsed > usedTodayMs) {
@@ -415,7 +476,7 @@ class TimeCellAccessibilityService : AccessibilityService() {
                     }
 
                     val currentElapsed = Math.max(0.0, usedTodayMs)
-                    if (isLocked || (dailyLimitMs > 0 && currentElapsed >= dailyLimitMs)) {
+                    if (isLocked || (effectiveLimitMs > 0 && currentElapsed >= effectiveLimitMs)) {
                         return true
                     } else {
                         lockedPackages.remove(packageName)
@@ -568,7 +629,7 @@ class TimeCellAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun showOverlay(packageName: String, isDowntime: Boolean = false) {
+    private fun showOverlay(packageName: String, mode: BlockMode = BlockMode.DAILY_LIMIT, extraInfo: String = "") {
         val action = Runnable {
             if (overlayView == null) {
                 initOverlayView()
@@ -587,34 +648,65 @@ class TimeCellAccessibilityService : AccessibilityService() {
             }
 
             val density = resources.displayMetrics.density
-            if (isDowntime) {
-                val drawable = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                    cornerRadius = 0f
-                    setColor(Color.parseColor("#1E1B18"))
-                    setStroke((1f * density).toInt(), Color.parseColor("#E0973F")) // Amber accent dark
+            when (mode) {
+                BlockMode.FOCUS_SESSION -> {
+                    val drawable = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                        cornerRadius = 0f
+                        setColor(Color.parseColor("#1E1B18"))
+                        setStroke((1f * density).toInt(), Color.parseColor("#E0973F")) // Amber
+                    }
+                    stampBoxView?.background = drawable
+                    stampTv?.text = "FOCUS SESSION"
+                    stampTv?.setTextColor(Color.parseColor("#E0973F"))
+                    titleTv?.text = "Focus Session"
+                    appNameTextView?.text = "$targetAppName is locked"
+                    warningTextView?.text = "Focus session in progress.\nNon-essential applications are locked."
                 }
-                stampBoxView?.background = drawable
-                stampTv?.text = "NIGHT WATCH"
-                stampTv?.setTextColor(Color.parseColor("#E0973F"))
-                titleTv?.text = "Night Watch"
-                appNameTextView?.text = "$targetAppName is paused"
-                val windowStr = SecurityHelper.getDowntimeWindowString(this)
-                warningTextView?.text = "Night Watch is active ($windowStr).\nThis app is restricted during quiet hours."
-            } else {
-                val drawable = android.graphics.drawable.GradientDrawable().apply {
-                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
-                    cornerRadius = 0f
-                    setColor(Color.parseColor("#1E1B18"))
-                    setStroke((1f * density).toInt(), Color.parseColor("#B5453A")) // Locked-red dark
+                BlockMode.CATEGORY_LIMIT -> {
+                    val drawable = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                        cornerRadius = 0f
+                        setColor(Color.parseColor("#1E1B18"))
+                        setStroke((1f * density).toInt(), Color.parseColor("#B5453A")) // Locked-red
+                    }
+                    stampBoxView?.background = drawable
+                    stampTv?.text = "CATEGORY QUOTA"
+                    stampTv?.setTextColor(Color.parseColor("#B5453A"))
+                    titleTv?.text = "Time Cell"
+                    appNameTextView?.text = "$targetAppName is locked"
+                    warningTextView?.text = "Collective limit for '${extraInfo.ifEmpty { "bundle" }}' reached.\nAll apps in this category are locked until midnight."
                 }
-                stampBoxView?.background = drawable
-                stampTv?.text = "DAILY LIMIT REACHED"
-                stampTv?.setTextColor(Color.parseColor("#B5453A"))
-                titleTv?.text = "Time Cell"
-                appNameTextView?.text = "$targetAppName is locked"
-                warningTextView?.text = "You've reached your daily limit for $targetAppName.\nIt will unlock automatically at midnight."
-                TimeCellNotificationManager.sendLockoutNotification(this, packageName, targetAppName)
+                BlockMode.DOWNTIME -> {
+                    val drawable = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                        cornerRadius = 0f
+                        setColor(Color.parseColor("#1E1B18"))
+                        setStroke((1f * density).toInt(), Color.parseColor("#E0973F")) // Amber accent dark
+                    }
+                    stampBoxView?.background = drawable
+                    stampTv?.text = "NIGHT WATCH"
+                    stampTv?.setTextColor(Color.parseColor("#E0973F"))
+                    titleTv?.text = "Night Watch"
+                    appNameTextView?.text = "$targetAppName is paused"
+                    val windowStr = SecurityHelper.getDowntimeWindowString(this)
+                    warningTextView?.text = "Night Watch is active ($windowStr).\nThis app is restricted during quiet hours."
+                }
+                BlockMode.DAILY_LIMIT -> {
+                    val drawable = android.graphics.drawable.GradientDrawable().apply {
+                        shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                        cornerRadius = 0f
+                        setColor(Color.parseColor("#1E1B18"))
+                        setStroke((1f * density).toInt(), Color.parseColor("#B5453A")) // Locked-red dark
+                    }
+                    stampBoxView?.background = drawable
+                    stampTv?.text = "DAILY LIMIT REACHED"
+                    stampTv?.setTextColor(Color.parseColor("#B5453A"))
+                    titleTv?.text = "Time Cell"
+                    appNameTextView?.text = "$targetAppName is locked"
+                    warningTextView?.text = "You've reached your daily limit for $targetAppName.\nIt will unlock automatically at midnight."
+                    TimeCellNotificationManager.sendLockoutNotification(this, packageName, targetAppName)
+                }
             }
 
             if (view.visibility != View.VISIBLE) {
@@ -627,7 +719,7 @@ class TimeCellAccessibilityService : AccessibilityService() {
                     Log.e(TAG, "Failed to update overlay params to visible", e)
                 }
                 view.visibility = View.VISIBLE
-                Log.d(TAG, "Overlay visibility set to VISIBLE for $packageName (isDowntime=$isDowntime)")
+                Log.d(TAG, "Overlay visibility set to VISIBLE for $packageName (mode=$mode)")
             }
         }
         if (Looper.myLooper() == Looper.getMainLooper()) {
@@ -635,6 +727,10 @@ class TimeCellAccessibilityService : AccessibilityService() {
         } else {
             mainHandler.post(action)
         }
+    }
+
+    private fun showOverlay(packageName: String, isDowntime: Boolean) {
+        showOverlay(packageName, if (isDowntime) BlockMode.DOWNTIME else BlockMode.DAILY_LIMIT)
     }
 
     private fun hideOverlay() {

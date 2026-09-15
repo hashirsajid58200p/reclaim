@@ -1,9 +1,11 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useColorScheme as useRNColorScheme, Appearance, AppState, NativeEventEmitter, Platform } from "react-native";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
-import { TrackedApp, Settings, WeeklyStats, DowntimeConfig } from "../types";
-import { StorageService } from "../services/storage";
+import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState } from "../types";
+import { StorageService, getTodayDateString } from "../services/storage";
 import { NativeBridge, NativePermissionsStatus } from "../services/nativeBridge";
+import { evaluateDailyBehavior } from "../services/motivationEngine";
+import { calculateFocusStreak } from "../utils/streak";
 
 type ScreenType =
   | "onboarding"
@@ -43,7 +45,9 @@ interface AppContextType {
   updateDowntimeSetting: (downtime: DowntimeConfig) => Promise<void>;
   updateAppAllowance: (
     packageName: string,
-    newDailyLimitMs: number
+    newDailyLimitMs: number,
+    scheduleType?: "everyday" | "weekdays" | "weekends",
+    weekendLimitMs?: number
   ) => Promise<{ success: boolean; error?: string }>;
   addTrackedApp: (
     packageName: string,
@@ -52,7 +56,9 @@ interface AppContextType {
     category?: string,
     iconName?: string,
     iconBase64?: string,
-    iconUri?: string
+    iconUri?: string,
+    scheduleType?: "everyday" | "weekdays" | "weekends",
+    weekendLimitMs?: number
   ) => Promise<{ success: boolean; error?: string }>;
   unlockTrackedApp: (packageName: string) => Promise<{ success: boolean; error?: string }>;
   removeTrackedApp: (packageName: string) => Promise<{ success: boolean; error?: string }>;
@@ -64,6 +70,12 @@ interface AppContextType {
   weeklyUsageStats: WeeklyStats[];
   refreshUsageStats: () => Promise<void>;
   isInitialized: boolean;
+  focusSession: FocusSessionState;
+  startFocusSession: (durationMinutes: number) => Promise<void>;
+  refreshFocusSession: () => Promise<void>;
+  updateCategoryLimit: (category: string, limitMs: number) => Promise<void>;
+  dailyMotivation: DailyMotivationState | null;
+  activeStreak: number;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -95,6 +107,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [todayDeviceUsage, setTodayDeviceUsage] = useState<DeviceAppUsage[]>([]);
   const [todayTotalUsageMs, setTodayTotalUsageMs] = useState<number>(0);
   const [weeklyUsageStats, setWeeklyUsageStats] = useState<WeeklyStats[]>([]);
+  const [focusSession, setFocusSession] = useState<FocusSessionState>({
+    active: false,
+    endTimestamp: 0,
+    durationMinutes: 25,
+  });
+  const [dailyMotivation, setDailyMotivation] = useState<DailyMotivationState | null>(null);
 
   // ── Compute effective theme and auto-inverted logo ──────────────────────────
   // Rule: Dark theme uses Light logo, Light theme uses Dark logo for maximum contrast
@@ -415,8 +433,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await StorageService.saveSettings(newSettings);
   };
 
-  const updateAppAllowance = async (packageName: string, newDailyLimitMs: number) => {
-    const result = await StorageService.updateTrackedAppAllowance(packageName, newDailyLimitMs);
+  const updateAppAllowance = async (
+    packageName: string,
+    newDailyLimitMs: number,
+    scheduleType?: "everyday" | "weekdays" | "weekends",
+    weekendLimitMs?: number
+  ) => {
+    const result = await StorageService.updateTrackedAppAllowance(
+      packageName,
+      newDailyLimitMs,
+      scheduleType,
+      weekendLimitMs
+    );
     if (result.success) {
       await refreshData();
     }
@@ -430,7 +458,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     category?: string,
     iconName?: string,
     iconBase64?: string,
-    iconUri?: string
+    iconUri?: string,
+    scheduleType?: "everyday" | "weekdays" | "weekends",
+    weekendLimitMs?: number
   ) => {
     const result = await StorageService.addTrackedApp(
       packageName,
@@ -439,7 +469,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       category,
       iconName,
       iconBase64,
-      iconUri
+      iconUri,
+      scheduleType,
+      weekendLimitMs
     );
     if (result.success) {
       await refreshData();
@@ -462,6 +494,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     return result;
   };
+
+  const refreshFocusSession = useCallback(async () => {
+    const status = await NativeBridge.getFocusSessionStatus();
+    setFocusSession(status);
+  }, []);
+
+  const startFocusSession = async (durationMinutes: number) => {
+    const until = await NativeBridge.startFocusSession(durationMinutes);
+    NativeBridge.triggerHaptic("stamp");
+    setFocusSession({
+      active: true,
+      endTimestamp: until,
+      durationMinutes,
+    });
+  };
+
+  const updateCategoryLimit = async (category: string, limitMs: number) => {
+    const prevLimits = settings.categoryLimits || {};
+    const newLimits = { ...prevLimits, [category.toUpperCase()]: limitMs };
+    const newSettings: Settings = { ...settings, categoryLimits: newLimits };
+    setSettings(newSettings);
+    await StorageService.saveSettings(newSettings);
+    NativeBridge.syncCategoryLimits(newLimits);
+  };
+
+  const activeStreak = calculateFocusStreak(weeklyUsageStats, trackedApps);
+
+  useEffect(() => {
+    if (weeklyUsageStats.length > 0) {
+      const todayMs = todayTotalUsageMs;
+      const yesterday = weeklyUsageStats[weeklyUsageStats.length - 2]?.totalUsageMs || 0;
+      const evalResult = evaluateDailyBehavior(
+        todayMs,
+        yesterday,
+        weeklyUsageStats,
+        trackedApps,
+        activeStreak,
+        settings.lastCelebratedMilestone || 0
+      );
+      setDailyMotivation({
+        dateStr: getTodayDateString(),
+        headline: evalResult.headline,
+        message: evalResult.message,
+        category: evalResult.category,
+        deltaText: evalResult.deltaText,
+      });
+    }
+  }, [todayTotalUsageMs, weeklyUsageStats, trackedApps, activeStreak, settings.lastCelebratedMilestone]);
 
   return (
     <AppContext.Provider
@@ -493,6 +573,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         weeklyUsageStats,
         refreshUsageStats,
         isInitialized,
+        focusSession,
+        startFocusSession,
+        refreshFocusSession,
+        updateCategoryLimit,
+        dailyMotivation,
+        activeStreak,
       }}
     >
       {children}

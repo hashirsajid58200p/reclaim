@@ -7,6 +7,7 @@ import { NativeBridge } from "../services/nativeBridge";
 import { Search, Check } from "lucide-react-native";
 import { InstalledAppInfo } from "../types";
 import { HapticsService } from "../services/haptics";
+import { suggestDailyLimit, getFrequentlyUsedUntrackedApps } from "../utils/limitSuggestion";
 
 interface DialogConfig {
   visible: boolean;
@@ -36,6 +37,18 @@ export const AddAppScreen: React.FC = () => {
   const [selectedApp, setSelectedApp] = useState<InstalledAppInfo | null>(null);
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(30);
+  const [scheduleType, setScheduleType] = useState<"everyday" | "weekdays" | "weekends">("everyday");
+
+  const selectApp = (app: InstalledAppInfo) => {
+    HapticsService.tick();
+    setSelectedApp(app);
+    const suggested = suggestDailyLimit(app.usedTodayMs);
+    setHours(suggested.hours);
+    setMinutes(suggested.minutes);
+    setScheduleType("everyday");
+    bumpHours();
+    bumpMinutes();
+  };
 
   const hoursBumpAnim = useRef(new Animated.Value(1)).current;
   const minutesBumpAnim = useRef(new Animated.Value(1)).current;
@@ -88,6 +101,8 @@ export const AddAppScreen: React.FC = () => {
       isMounted = false;
     };
   }, []);
+
+  const frequentlyUsed = getFrequentlyUsedUntrackedApps(appsList, trackedApps, 3);
 
   const filteredApps = appsList.filter((app) => {
     const matchesSearch =
@@ -186,7 +201,8 @@ export const AddAppScreen: React.FC = () => {
       selectedApp.category,
       undefined,
       selectedApp.iconBase64,
-      selectedApp.iconUri
+      selectedApp.iconUri,
+      scheduleType
     );
 
     setShowConfirmModal(false);
@@ -230,6 +246,58 @@ export const AddAppScreen: React.FC = () => {
             />
           </View>
         </View>
+
+        {/* Frequently Used Recommendations */}
+        {searchQuery.trim() === "" && frequentlyUsed.length > 0 && (
+          <View className="flex-col gap-2 mb-4">
+            <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
+              FREQUENTLY USED // SUGGESTED TARGETS
+            </Text>
+            <View className="flex-row gap-2">
+              {frequentlyUsed.map((app) => {
+                const sugg = suggestDailyLimit(app.usedTodayMs);
+                const isSelected = selectedApp?.packageName === app.packageName;
+                return (
+                  <TouchableOpacity
+                    key={`freq-${app.packageName}`}
+                    activeOpacity={0.7}
+                    onPress={() => selectApp(app)}
+                    className={`flex-1 p-2.5 border rounded-none flex-col justify-between ${
+                      isSelected
+                        ? "border-ink dark:border-bone bg-ink/5 dark:bg-bone/5"
+                        : "border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface"
+                    }`}
+                  >
+                    <View className="flex-row items-center gap-1.5 mb-1.5">
+                      {app.iconUri ? (
+                        <Image source={{ uri: app.iconUri }} className="w-5 h-5" resizeMode="contain" />
+                      ) : app.iconBase64 ? (
+                        <Image source={{ uri: `data:image/png;base64,${app.iconBase64}` }} className="w-5 h-5" resizeMode="contain" />
+                      ) : (
+                        <View className="w-5 h-5 bg-paper dark:bg-espresso border border-hairline dark:border-hairline-dark items-center justify-center">
+                          <Text className="font-display text-[10px] font-bold text-ink dark:text-bone">
+                            {app.appName.charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                      <Text numberOfLines={1} className="font-body-bold text-[11px] text-ink dark:text-bone flex-1">
+                        {app.appName}
+                      </Text>
+                    </View>
+                    <View>
+                      <Text className="font-mono text-[9px] text-ink-muted dark:text-bone-muted">
+                        Used: {Math.round((app.usedTodayMs || 0) / 60000)}m
+                      </Text>
+                      <Text className="font-mono-bold text-[10px] text-brass dark:text-brass-dark mt-0.5">
+                        LIMIT: {sugg.hours > 0 ? `${sugg.hours}h ` : ""}{sugg.minutes}m
+                      </Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        )}
 
         {/* Category Filter Chips */}
         <View className="flex-row flex-wrap gap-1.5 mb-4">
@@ -285,12 +353,7 @@ export const AddAppScreen: React.FC = () => {
                   <TouchableOpacity
                     activeOpacity={0.7}
                     disabled={isAlreadyTracked}
-                    onPress={() => {
-                      HapticsService.tick();
-                      setSelectedApp(app);
-                      setHours(0);
-                      setMinutes(30);
-                    }}
+                    onPress={() => selectApp(app)}
                     className={`p-3.5 border rounded-none flex-col gap-1 ${
                       isAlreadyTracked
                         ? "border-hairline/50 dark:border-hairline-dark/50 opacity-40 bg-paper-surface/50 dark:bg-espresso-surface/50"
@@ -413,6 +476,47 @@ export const AddAppScreen: React.FC = () => {
                         </View>
                       </View>
 
+                      {/* Schedule Selector */}
+                      <View className="flex-col gap-1.5">
+                        <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
+                          ACTIVE SCHEDULE
+                        </Text>
+                        <View className="flex-row border border-hairline dark:border-hairline-dark rounded-none overflow-hidden">
+                          {[
+                            { type: "everyday" as const, label: "EVERYDAY" },
+                            { type: "weekdays" as const, label: "WEEKDAYS" },
+                            { type: "weekends" as const, label: "WEEKENDS" },
+                          ].map((sched, idx) => {
+                            const isSchedSelected = scheduleType === sched.type;
+                            return (
+                              <TouchableOpacity
+                                key={sched.type}
+                                activeOpacity={0.7}
+                                onPress={() => {
+                                  HapticsService.tick();
+                                  setScheduleType(sched.type);
+                                }}
+                                className={`flex-1 py-2.5 items-center justify-center ${
+                                  isSchedSelected
+                                    ? "bg-ink dark:bg-bone"
+                                    : "bg-paper-surface dark:bg-espresso-surface"
+                                } ${idx > 0 ? "border-l border-hairline dark:border-hairline-dark" : ""}`}
+                              >
+                                <Text
+                                  className={`font-mono text-[10px] uppercase tracking-[0.08em] ${
+                                    isSchedSelected
+                                      ? "text-paper dark:text-espresso font-mono-bold"
+                                      : "text-ink dark:text-bone"
+                                  }`}
+                                >
+                                  {sched.label}
+                                </Text>
+                              </TouchableOpacity>
+                            );
+                          })}
+                        </View>
+                      </View>
+
                       {/* Responsive Time Pickers Row: Data Inputs & Shutter Dials Stepper */}
                       <View className="flex-row items-center justify-center gap-3 sm:gap-4 py-3 px-2 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso">
                         {/* Hours Picker Column */}
@@ -527,7 +631,7 @@ export const AddAppScreen: React.FC = () => {
       <Modal
         visible={showConfirmModal}
         title="CONFIRM LOCK"
-        description={`Set a daily limit of ${hours}h ${minutes}m for ${selectedApp?.appName}?`}
+        description={`Set a daily limit of ${hours}h ${minutes}m (${scheduleType.toUpperCase()}) for ${selectedApp?.appName}?`}
         variant="warning"
         calloutText="This lock cannot be edited, paused, or undone today."
         calloutVariant="danger"

@@ -6,9 +6,9 @@ import { BottomNavBar } from "../components/BottomNavBar";
 import { Card } from "../components/ui/Card";
 import { NativeBridge } from "../services/nativeBridge";
 import { WeeklyStats } from "../types";
-import { BarChart2, ChevronLeft, ChevronRight, Share2, Copy, FileText, CheckCircle2, X } from "lucide-react-native";
+import { BarChart2, ChevronLeft, ChevronRight, Share2, Copy, FileText, CheckCircle2, X, Calendar, Award } from "lucide-react-native";
 import { ExportService } from "../services/exportService";
-import { calculateFocusStreak } from "../utils/streak";
+import { calculateFocusStreak, getAchievedMilestone } from "../utils/streak";
 import { HapticsService } from "../services/haptics";
 
 interface DayAppUsage {
@@ -134,6 +134,20 @@ export const StatsScreen: React.FC = () => {
   const [isLoadingHistorical, setIsLoadingHistorical] = useState<boolean>(false);
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
   const [exportFeedback, setExportFeedback] = useState<string | null>(null);
+  const [viewMode, setViewMode] = useState<"weekly" | "monthly">("weekly");
+  const [monthlyStats, setMonthlyStats] = useState<Array<{ day: string; dateStr: string; totalUsageMs: number; dayOfMonth?: number }>>([]);
+  const [selectedMonthlyIndex, setSelectedMonthlyIndex] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (viewMode === "monthly") {
+      NativeBridge.getMonthlyUsageStats().then((data) => {
+        if (data && data.length > 0) {
+          setMonthlyStats(data);
+          setSelectedMonthlyIndex(data.length - 1);
+        }
+      });
+    }
+  }, [viewMode]);
 
   useEffect(() => {
     refreshUsageStats();
@@ -212,6 +226,8 @@ export const StatsScreen: React.FC = () => {
   const totalWeeklyMs = activeWeeklyStats.reduce((acc, curr) => acc + curr.totalUsageMs, 0);
   const weeklyAverageMs = totalWeeklyMs / 7;
   const maxUsage = Math.max(1, ...activeWeeklyStats.map((w) => w.totalUsageMs));
+  const streakDays = calculateFocusStreak(activeWeeklyStats, trackedApps);
+  const milestone = getAchievedMilestone(streakDays);
 
   // Selected Day Label
   const getSelectedDayLabel = () => {
@@ -308,7 +324,171 @@ export const StatsScreen: React.FC = () => {
           </View>
         )}
 
-        {/* Date Selector Carousel */}
+        {/* Streak Milestone Stamp Badge if achieved */}
+        {milestone && (
+          <View className="mb-4 p-3.5 border border-brass/60 dark:border-brass-dark/60 bg-brass/10 dark:bg-brass-dark/10 rounded-none flex-row items-center gap-3">
+            <View className="w-9 h-9 border border-brass dark:border-brass-dark items-center justify-center shrink-0">
+              <Award size={18} color={isDark ? "#E0973F" : "#C1752F"} strokeWidth={1.5} />
+            </View>
+            <View className="flex-1">
+              <Text className="font-mono-bold text-[10px] text-brass dark:text-brass-dark uppercase tracking-[0.1em]">
+                ★ {milestone.milestone}-DAY DISCIPLINE STAMP ACHIEVED
+              </Text>
+              <Text className="font-body text-xs text-ink dark:text-bone font-bold mt-0.5">
+                {milestone.label}
+              </Text>
+              <Text className="font-body text-[11px] text-ink-muted dark:text-bone-muted leading-tight mt-0.5">
+                {milestone.subtext}
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* View Toggle Dial */}
+        <View className="flex-row border border-hairline dark:border-hairline-dark rounded-none overflow-hidden mb-5">
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => {
+              HapticsService.tick();
+              setViewMode("weekly");
+            }}
+            className={`flex-1 py-2.5 items-center justify-center ${
+              viewMode === "weekly"
+                ? "bg-ink dark:bg-bone"
+                : "bg-paper-surface dark:bg-espresso-surface"
+            }`}
+          >
+            <Text
+              className={`font-mono text-[10px] uppercase tracking-[0.08em] ${
+                viewMode === "weekly"
+                  ? "text-paper dark:text-espresso font-mono-bold"
+                  : "text-ink dark:text-bone"
+              }`}
+            >
+              7-DAY LEDGER
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={() => {
+              HapticsService.tick();
+              setViewMode("monthly");
+            }}
+            className={`flex-1 py-2.5 items-center justify-center border-l border-hairline dark:border-hairline-dark ${
+              viewMode === "monthly"
+                ? "bg-ink dark:bg-bone"
+                : "bg-paper-surface dark:bg-espresso-surface"
+            }`}
+          >
+            <Text
+              className={`font-mono text-[10px] uppercase tracking-[0.08em] ${
+                viewMode === "monthly"
+                  ? "text-paper dark:text-espresso font-mono-bold"
+                  : "text-ink dark:text-bone"
+              }`}
+            >
+              MONTHLY HEATMAP
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        {viewMode === "monthly" ? (
+          <Card className="p-4 mb-5 border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none">
+            <View className="flex-row items-center justify-between mb-3 px-1">
+              <View className="flex-row items-center gap-2">
+                <Calendar size={14} color={iconColor} strokeWidth={1.25} />
+                <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
+                  28-Day Activity Heatmap
+                </Text>
+              </View>
+              <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase">
+                EXPOSURE RAMP
+              </Text>
+            </View>
+
+            {/* Day of week headers */}
+            <View className="flex-row justify-between mb-2 px-1">
+              {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
+                <View key={`dow-${i}`} className="flex-1 items-center">
+                  <Text className="font-mono text-[9px] text-ink-muted dark:text-bone-muted uppercase">
+                    {d}
+                  </Text>
+                </View>
+              ))}
+            </View>
+
+            {/* 28-day grid */}
+            <View className="flex-row flex-wrap justify-between gap-y-1.5">
+              {monthlyStats.map((item, idx) => {
+                const isSelected = selectedMonthlyIndex === idx;
+                const hoursVal = item.totalUsageMs / (1000 * 3600);
+                let heatClass = "border border-hairline dark:border-hairline-dark bg-transparent";
+                if (item.totalUsageMs > 0) {
+                  if (hoursVal < 1.0) {
+                    heatClass = isDark ? "bg-[#332E27] border-[#544E45]" : "bg-[#DAD6CC] border-[#B7B3A8]";
+                  } else if (hoursVal < 2.5) {
+                    heatClass = isDark ? "bg-[#746D62] border-[#948D80]" : "bg-[#958F84] border-[#726C60]";
+                  } else if (hoursVal < 4.0) {
+                    heatClass = isDark ? "bg-[#B2ACA1] border-[#CFCBC1]" : "bg-[#555148] border-[#38352F]";
+                  } else {
+                    heatClass = isDark ? "bg-brass-dark border-brass-dark" : "bg-brass border-brass";
+                  }
+                }
+
+                return (
+                  <TouchableOpacity
+                    key={`month-${idx}`}
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      HapticsService.tick();
+                      setSelectedMonthlyIndex(idx);
+                    }}
+                    style={{ width: "13%" }}
+                    className={`aspect-square items-center justify-center rounded-none ${heatClass} ${
+                      isSelected ? "border-2 border-ink dark:border-bone" : ""
+                    }`}
+                  >
+                    <Text
+                      className={`font-mono text-[10px] ${
+                        isSelected
+                          ? "font-mono-bold text-ink dark:text-bone"
+                          : hoursVal >= 2.5
+                          ? isDark ? "text-espresso font-mono-bold" : "text-paper font-mono-bold"
+                          : "text-ink dark:text-bone"
+                      }`}
+                    >
+                      {item.dayOfMonth || idx + 1}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Detail row */}
+            {selectedMonthlyIndex !== null && monthlyStats[selectedMonthlyIndex] && (
+              <View className="mt-4 pt-3 border-t border-hairline/60 dark:border-hairline-dark/60 flex-row items-center justify-between px-1">
+                <View className="flex-col">
+                  <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase">
+                    RECORD DATE
+                  </Text>
+                  <Text className="font-body-bold text-xs text-ink dark:text-bone mt-0.5">
+                    {monthlyStats[selectedMonthlyIndex].dateStr} ({monthlyStats[selectedMonthlyIndex].day})
+                  </Text>
+                </View>
+                <View className="flex-col items-end">
+                  <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase">
+                    TOTAL SCREEN TIME
+                  </Text>
+                  <Text className="font-mono-bold text-sm text-ink dark:text-bone mt-0.5">
+                    {formatHoursVal(monthlyStats[selectedMonthlyIndex].totalUsageMs)}
+                  </Text>
+                </View>
+              </View>
+            )}
+          </Card>
+        ) : (
+          <>
+            {/* Date Selector Carousel */}
         <View className="flex-row items-center justify-between border border-hairline dark:border-hairline-dark p-2 bg-paper-surface dark:bg-espresso-surface rounded-none mb-5 gap-2">
           <TouchableOpacity
             activeOpacity={0.7}
@@ -490,7 +670,9 @@ export const StatsScreen: React.FC = () => {
               );
             })
           )}
-        </View>
+          </View>
+        </>
+      )}
       </ScrollView>
 
       <BottomNavBar />

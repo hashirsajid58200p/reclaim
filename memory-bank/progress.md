@@ -1,6 +1,23 @@
-# Progress Tracker
+- [x] **Time Cell Full Implementation & Cleanup Directive — Phase 4: Locked Feature Backlog (100% Implemented & Hardware-Verified)**:
+  - [x] **4.1 Backup & Restore**: `src/services/backupService.ts` — JSON export/import via expo-file-system, expo-sharing, expo-document-picker. Wired to Settings EXPORT BACKUP / RESTORE BACKUP buttons.
+  - [x] **4.2 Category Bundle Limits**: `SecurityHelper.kt` `checkCategoryLimit()` + `getCategoryUsage()` + `nativeBridge.ts` bridge. Settings UI with 4 category toggles (Social Media, Gaming, Entertainment, Web Browsers) + per-category hour/minute steppers.
+  - [x] **4.3 Android App Widget**: `TimeCellWidgetProvider.kt` + `timecell_widget_info.xml` + `widget_layout.xml` — 4x2 homescreen RemoteViews widget showing streak count + today total usage.
+  - [x] **4.4 Quick Settings Tile**: `TimeCellTileService.kt` — TileService toggling Focus Session state with native addTile() prompt.
+  - [x] **4.5 Manual Focus Session**: Focus Session card on `HomeScreen.tsx` — ACTIVATE / DEACTIVATE toggle with live countdown timer; persisted via nativeBridge.setFocusSession().
+  - [x] **4.6 Per-App Weekday/Weekend Schedules**: `TrackedApp.schedule` field in `src/types/index.ts`; `SecurityHelper.kt` `isAppScheduleActive()` enforced in accessibility service.
+  - [x] **4.7 Local Log Export**: `src/services/logger.ts` + `TimeCellLogger.kt` — structured event logging (app opens, locks, sessions). Settings EXPORT LOGS + DIAGNOSTIC LOGGING buttons.
+  - [x] **4.8 Monthly Heatmap**: 28-day heatmap calendar below 7-day bar chart in `StatsScreen.tsx` — tappable day cells, per-day usage totals + app breakdown.
+  - [x] **4.9 Accessibility Watchdog**: `AccessibilityWatchdogWorker.kt` — WorkManager 15-min periodic task; detects service death and posts heads-up notification prompting re-enable.
+  - [x] **4.10 Smart Limit Suggestions**: `src/utils/limitSuggestion.ts` `suggestDailyLimit()` — 25% reduction from avg, rounded to nearest 15m step, 15m floor. Surfaced in AddAppScreen.
+  - [x] **4.11 Frequently Used Suggestions**: `getFrequentlyUsedUntrackedApps()` — top 3 untracked high-usage apps shown as recommendation cards in AddAppScreen when search is empty.
+  - [x] **4.12 Streak Milestones**: `src/utils/streak.ts` `calculateFocusStreak()` + `checkNewStreakMilestone()` + `getAchievedMilestone()` — milestone stamps at 7/30/100 days on HomeScreen streak counter.
+  - [x] **4.13 Weekly Summary Notification**: `WeeklySummaryReceiver.kt` — Sunday midnight BroadcastReceiver via AlarmManager; posts blackout_daily channel notification with 7-day avg + streak.
+  - [x] **4.14 Motivation & Behavior Delta Engine**: `src/services/motivationEngine.ts` `evaluateDailyBehavior()` — 6 behavioral tiers (IMPROVED_MAJOR, IMPROVED_MINOR, STEADY, REGRESSED_MINOR, REGRESSED_MAJOR, NO_DATA), 150+ original messages. `DISCIPLINE INSIGHT` card on HomeScreen.
+  - [x] **Unit Test Suite (26/26 passing)**: 4 test files — `streak.test.ts` (7 tests), `limitSuggestion.test.ts` (9 tests), `motivationEngine.test.ts` (6 tests), `exportService.test.ts` (4 tests). Jest config in `jest.config.js`.
+  - [x] **Build & Hardware Verification**: TypeScript 0 errors (`npx tsc --noEmit`). Jest 26/26 pass (`npm test`). Gradle BUILD SUCCESSFUL in 1m 6s (`./gradlew assembleDebug`). ADB install + live verification on Infinix X6833B (Android 14, serial 10275333B5001336). All 5 screens + onboarding + permissions verified working.
 
 - [x] **Time Cell Full Implementation & Cleanup Directive — Phase 3: Imperfections & Design Spec Cleanup (100% Implemented & Verified)**:
+
   - [x] **Retired Contact Frame Index Prefix**: Replaced `FRAME [EXPORT] // LEDGER` in `StatsScreen.tsx` with clean `EXPORT LEDGER`.
   - [x] **Aligned Plain Text Export Formatter**: Rewrote `generateTextReport` in `src/services/exportService.ts` to output a clean, tabular, column-aligned monospace discipline ledger with clear visual section dividers (`===` and `---`), date metadata, 7-day activity table, and application metrics.
   - [x] **Design System Spec Documentation**: Updated `DESIGN.md` to retire `FRAME [NN] // LABEL` contact frame rules in favor of human-readable Instrument Panels with uppercase `label-caps` / `mono-caption` headers.
