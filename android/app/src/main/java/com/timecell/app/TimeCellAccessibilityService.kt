@@ -1,4 +1,4 @@
-package com.blackout.app
+package com.timecell.app
 
 import android.accessibilityservice.AccessibilityService
 import android.app.NotificationChannel
@@ -25,15 +25,15 @@ import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 import java.util.Calendar
 
-class BlackoutAccessibilityService : AccessibilityService() {
+class TimeCellAccessibilityService : AccessibilityService() {
 
     companion object {
-        private const val TAG = "BlackoutAccessibility"
-        const val NOTIFICATION_CHANNEL_ID = "blackout_channel"
+        private const val TAG = "TimeCellAccessibility"
+        const val NOTIFICATION_CHANNEL_ID = "timecell_channel"
         const val NOTIFICATION_ID = 1001
 
         var lockedPackages: MutableSet<String> = mutableSetOf()
-        var instance: BlackoutAccessibilityService? = null
+        var instance: TimeCellAccessibilityService? = null
         val appNameCache: java.util.concurrent.ConcurrentHashMap<String, String> = java.util.concurrent.ConcurrentHashMap()
 
         // Real-time tracking
@@ -62,7 +62,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
     private fun isPackageTracked(packageName: String): Boolean {
         try {
-            val prefs = getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             val jsonString = prefs.getString("locked_apps_json", null) ?: return false
             val jsonArray = org.json.JSONArray(jsonString)
             for (i in 0 until jsonArray.length()) {
@@ -77,7 +77,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
     private fun triggerOverlayHaptic() {
         try {
-            val prefs = getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             if (!prefs.getBoolean("haptic_feedback_enabled", true)) return
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager
@@ -160,8 +160,8 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
     private fun isIgnoredPackage(packageName: String): Boolean {
         val lower = packageName.lowercase()
-        return lower == "com.blackout.app" ||
-                lower.startsWith("com.blackout") ||
+        return lower == "com.timecell.app" ||
+                lower.startsWith("com.timecell") ||
                 lower.contains("systemui") ||
                 lower.contains("navigationbar")
     }
@@ -235,7 +235,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                                 removeCountdownOverlay()
                                 cancelLockedAppNotification()
                             }
-                        } else if (SecurityHelper.isDowntimeActive(this@BlackoutAccessibilityService) && isPackageTracked(activePkg)) {
+                        } else if (SecurityHelper.isDowntimeActive(this@TimeCellAccessibilityService) && isPackageTracked(activePkg)) {
                             Log.w(TAG, "Safety net detected active Night Watch package: $activePkg")
                             enforceBlock(activePkg, isDowntime = true)
                         } else if (isAppBlocked(activePkg)) {
@@ -247,9 +247,10 @@ class BlackoutAccessibilityService : AccessibilityService() {
                     }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error in safety net runnable", e)
+                Log.e(TAG, "Safety net runnable error", e)
+            } finally {
+                mainHandler.postDelayed(this, 1000L)
             }
-            mainHandler.postDelayed(this, 3000L)
         }
     }
 
@@ -261,18 +262,15 @@ class BlackoutAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        try {
-            val info = serviceInfo
-            info.notificationTimeout = 0L
-            serviceInfo = info
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to set notificationTimeout programmatically", e)
+        serviceInfo = serviceInfo.apply {
+            flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
+            notificationTimeout = 0L
         }
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         initOverlayView()
         SecurityHelper.scheduleMidnightReset(this)
         mainHandler.post(safetyNetRunnable)
-        Log.d(TAG, "Blackout Accessibility Service connected successfully")
+        Log.d(TAG, "Time Cell Accessibility Service connected successfully")
     }
 
     fun resetDailyUsage() {
@@ -296,10 +294,10 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
         Log.i(TAG, "onAccessibilityEvent: pkg=$pkg, isTransitioningToHome=$isTransitioningToHome")
 
-        // 1. If user opened Blackout itself, dismiss overlay if open (unless we are transitioning to home)
-        if (pkg == "com.blackout.app" || pkg.startsWith("com.blackout")) {
+        // 1. If user opened Time Cell itself, dismiss overlay if open (unless we are transitioning to home)
+        if (pkg == "com.timecell.app" || pkg.startsWith("com.timecell")) {
             if (isTransitioningToHome) {
-                Log.d(TAG, "Ignoring com.blackout.app event during transition to home")
+                Log.d(TAG, "Ignoring com.timecell.app event during transition to home")
                 return
             }
             if (overlayView?.visibility == View.VISIBLE) {
@@ -366,7 +364,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
         }
         try {
             val now = System.currentTimeMillis()
-            val prefs = getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             val jsonString = prefs.getString("locked_apps_json", null) ?: return false
             val jsonArray = JSONArray(jsonString)
             for (i in 0 until jsonArray.length()) {
@@ -616,7 +614,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 titleTv?.text = "Time Cell"
                 appNameTextView?.text = "$targetAppName is locked"
                 warningTextView?.text = "You've reached your daily limit for $targetAppName.\nIt will unlock automatically at midnight."
-                BlackoutNotificationManager.sendLockoutNotification(this, packageName, targetAppName)
+                TimeCellNotificationManager.sendLockoutNotification(this, packageName, targetAppName)
             }
 
             if (view.visibility != View.VISIBLE) {
@@ -720,7 +718,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 appName = packageManager.getApplicationLabel(appInfo).toString()
             } catch (e: Exception) {}
 
-            val prefs = getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             val jsonString = prefs.getString("locked_apps_json", null)
             if (jsonString != null) {
                 val jsonArray = JSONArray(jsonString)
@@ -742,7 +740,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
     private fun checkCountdownIfAboutToBlock(packageName: String) {
         try {
-            val prefs = getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             val jsonString = prefs.getString("locked_apps_json", null) ?: return
             val jsonArray = JSONArray(jsonString)
             for (i in 0 until jsonArray.length()) {
@@ -769,7 +767,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                         } catch (e: Exception) {}
                         val remainingMs = (dailyLimitMs - totalUsage).toLong()
                         val remainingMins = Math.max(1, Math.ceil(remainingMs / 60000.0).toInt())
-                        BlackoutNotificationManager.sendWarningNotification(this, packageName, appName, remainingMins)
+                        TimeCellNotificationManager.sendWarningNotification(this, packageName, appName, remainingMins)
                     }
 
                     if (totalUsage >= (dailyLimitMs - 10000.0) && totalUsage < dailyLimitMs) {

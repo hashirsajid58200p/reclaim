@@ -1,4 +1,4 @@
-package com.blackout.app
+package com.timecell.app
 
 import android.app.Application
 import android.content.res.Configuration

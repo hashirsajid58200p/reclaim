@@ -15,7 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.blackout.app"
+      "bundleIdentifier": "com.timecell.app"
     },
     "android": {
       "compileSdkVersion": 35,
@@ -24,7 +24,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#121110"
       },
-      "package": "com.blackout.app",
+      "package": "com.timecell.app",
       "permissions": [
         "PACKAGE_USAGE_STATS",
         "SYSTEM_ALERT_WINDOW",

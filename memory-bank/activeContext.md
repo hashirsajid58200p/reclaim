@@ -1,6 +1,28 @@
 # Active Context
 
-## Current Status: Tactile & Mechanical Animations Pass (100% Complete & Hardware-Verified)
+## Current Status: Time Cell Full Implementation & Cleanup Directive — In Progress
+
+### Phase 0: Repo-Wide Audit (Complete)
+- **Occurrences cataloged**: All package IDs, Kotlin source directories, classes, preferences keys, bridge fallbacks, and iOS references identified.
+- **Label audit**: Identified `FRAME [EXPORT] // LEDGER` in `StatsScreen.tsx` and guidelines in `DESIGN.md`.
+- **SoundService audit**: Identified 39 call sites to be removed in Phase 2.
+
+### Phase 1: Complete Rebrand & Native Architecture (100% Hardware-Verified)
+- **Package ID Updated**: `com.blackout.app` → `com.timecell.app` in `app.json`, `android/app/build.gradle` (`namespace` & `applicationId`), `AndroidManifest.xml`, and `plugins/withTimeCellNativeModule.js`.
+- **Native Directory Moved**: `android/app/src/main/java/com/blackout/app/` → `android/app/src/main/java/com/timecell/app/`.
+- **Kotlin Classes & Files**: Renamed and refactored `TimeCellModule.kt`, `TimeCellAccessibilityService.kt`, `TimeCellDeviceAdminReceiver.kt`, `TimeCellNotificationManager.kt`, `TimeCellPackage.kt`, `MainActivity.kt`, `MainApplication.kt`, `MidnightResetReceiver.kt`.
+- **SharedPreferences & Security**: Updated `SecurityHelper.kt` to `TimeCellPrefs`, `TimeCellSecurePrefs`, and `TimeCellPrivatePrefs`.
+- **TypeScript Bridge**: Direct binding to `TimeCellModule` in `src/services/nativeBridge.ts`.
+- **iOS Scaffolding**: Renamed `ios/Blackout` → `ios/TimeCell`, `ios/Blackout.xcodeproj` → `ios/TimeCell.xcodeproj`, updated `Podfile` target to `TimeCell`.
+- **Hardware & Build Verification**: Passed TypeScript (`npx tsc --noEmit`), clean Gradle build (`assembleDebug` in 1m 41s), installed via ADB, and verified live on Infinix X6833B (Android 14) running `com.timecell.app`.
+
+### Phase 2: Remove UI Tap Sound & Calibrate Distinct Haptics (Next)
+- Remove `SoundService` call sites across UI components.
+- Deprecate/remove `SoundPool` and audio assets in `TimeCellModule.kt`.
+- Simplify Settings to single Haptic toggle.
+- Calibrate distinct tactile sensations for buttons, switches, steppers, and locks.
+
+## Previous Milestone: Tactile & Mechanical Animations Pass (100% Complete & Hardware-Verified)
 - **Mechanical Physics & Haptic Integration**:
   - Implemented tactile depression animations (`scale: 0.96 -> 1.0` on buttons, `0.92 -> 1.0` on FAB) paired with native audio clicks and haptic ticks.
   - Built precision dial scale bump (`scale: 1.0 -> 1.08 -> 1.0`) on hour/minute steppers in `AddAppScreen` and `HomeScreen` edit modal.

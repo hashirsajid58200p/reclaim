@@ -1,4 +1,4 @@
-package com.blackout.app
+package com.timecell.app
 
 import android.Manifest
 import android.app.AppOpsManager
@@ -86,7 +86,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
     fun isDeviceAdminActive(promise: Promise) {
         try {
             val dpm = reactApplicationContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-            val adminComponent = ComponentName(reactApplicationContext, BlackoutDeviceAdminReceiver::class.java)
+            val adminComponent = ComponentName(reactApplicationContext, TimeCellDeviceAdminReceiver::class.java)
             val isActive = dpm.isAdminActive(adminComponent)
             Log.d(TAG, "isDeviceAdminActive: $isActive")
             promise.resolve(isActive)
@@ -100,7 +100,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
     fun requestDeviceAdmin(promise: Promise) {
         try {
             val dpm = reactApplicationContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-            val adminComponent = ComponentName(reactApplicationContext, BlackoutDeviceAdminReceiver::class.java)
+            val adminComponent = ComponentName(reactApplicationContext, TimeCellDeviceAdminReceiver::class.java)
             if (!dpm.isAdminActive(adminComponent)) {
                 val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
                     putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
@@ -179,7 +179,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun hasAccessibilityPermission(promise: Promise) {
         try {
-            if (BlackoutAccessibilityService.instance != null) {
+            if (TimeCellAccessibilityService.instance != null) {
                 promise.resolve(true)
                 return
             }
@@ -197,7 +197,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
             val contentResolver = reactApplicationContext.contentResolver
             val enabledSetting = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             val isEnabled = enabledSetting != null && (
-                enabledSetting.contains("BlackoutAccessibilityService") ||
+                enabledSetting.contains("TimeCellAccessibilityService") ||
                 enabledSetting.contains(reactApplicationContext.packageName)
             )
             Log.d(TAG, "hasAccessibilityPermission: $isEnabled")
@@ -226,7 +226,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
         for (i in 0 until packagesList.size()) {
             packagesList.getString(i)?.let { set.add(it) }
         }
-        BlackoutAccessibilityService.lockedPackages = set
+        TimeCellAccessibilityService.lockedPackages = set
         Log.d(TAG, "setLockedPackages in-memory: $set")
     }
 
@@ -235,10 +235,10 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
         Log.d(TAG, "syncLockedAppsToNative called: $lockedAppsJson")
         SecurityHelper.saveLockedApps(reactApplicationContext, lockedAppsJson)
         try {
-            val prefs = reactApplicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = reactApplicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             prefs.edit().putString("locked_apps_json", lockedAppsJson).apply()
         } catch (e: Exception) {
-            Log.e(TAG, "Error saving locked_apps_json to BlackoutPrefs", e)
+            Log.e(TAG, "Error saving locked_apps_json to TimeCellPrefs", e)
         }
     }
 
@@ -362,8 +362,8 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
                 val packageName = resolveInfo.activityInfo?.packageName ?: continue
                 if (addedPackages.contains(packageName) || 
                     packageName == selfPkg || 
-                    packageName == "com.blackout.app" || 
-                    packageName.startsWith("com.blackout") || 
+                    packageName == "com.timecell.app" || 
+                    packageName.startsWith("com.timecell") || 
                     homePackages.contains(packageName)) {
                     continue
                 }
@@ -438,7 +438,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
                     // Today: use event-accurate foreground durations
                     val (todayMap, _) = getTodayUsageEventsMap(reactApplicationContext)
                     for ((pkg, timeMs) in todayMap) {
-                        if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
+                        if (pkg == selfPkg || pkg == "com.timecell.app" || pkg.startsWith("com.timecell") ||
                             pkg == "android" || pkg.contains("systemui") || pkg.contains("launcher") ||
                             pkg.contains("navigationbar") || homePackages.contains(pkg)) {
                             continue
@@ -458,7 +458,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
                         val packageUsageMap = mutableMapOf<String, Long>()
                         for (stat in stats) {
                             val pkg = stat.packageName ?: continue
-                            if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
+                            if (pkg == selfPkg || pkg == "com.timecell.app" || pkg.startsWith("com.timecell") ||
                                 pkg == "android" || pkg.contains("systemui") || pkg.contains("launcher") ||
                                 pkg.contains("navigationbar") || homePackages.contains(pkg)) {
                                 continue
@@ -546,7 +546,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
 
             val filteredList = mutableListOf<Triple<String, Long, Int>>()
             for ((pkg, timeMs) in packageUsageMap) {
-                if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout")) {
+                if (pkg == selfPkg || pkg == "com.timecell.app" || pkg.startsWith("com.timecell")) {
                     continue
                 }
                 if (pkg.contains("systemui") || pkg.contains("launcher") || pkg.contains("navigationbar") ||
@@ -709,7 +709,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun syncNotificationSettings(warningsEnabled: Boolean, locksEnabled: Boolean, resetEnabled: Boolean) {
         try {
-            val prefs = reactApplicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = reactApplicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             prefs.edit()
                 .putBoolean("notif_warnings_enabled", warningsEnabled)
                 .putBoolean("notif_locks_enabled", locksEnabled)
@@ -724,7 +724,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun getDiagnostics(promise: Promise) {
         try {
-            val isAccessibilityActive = BlackoutAccessibilityService.instance != null
+            val isAccessibilityActive = TimeCellAccessibilityService.instance != null
             val pm = reactApplicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
             val isBatteryIgnored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 pm?.isIgnoringBatteryOptimizations(reactApplicationContext.packageName) ?: false
@@ -740,7 +740,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
             }
 
             val dpm = reactApplicationContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-            val adminComponent = ComponentName(reactApplicationContext, BlackoutDeviceAdminReceiver::class.java)
+            val adminComponent = ComponentName(reactApplicationContext, TimeCellDeviceAdminReceiver::class.java)
             val isAdminActive = dpm.isAdminActive(adminComponent)
 
             val map = Arguments.createMap().apply {
@@ -763,7 +763,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
             // Re-arm midnight reset AlarmManager
             SecurityHelper.scheduleMidnightReset(reactApplicationContext)
             // Re-verify notification channels
-            BlackoutNotificationManager.initChannels(reactApplicationContext)
+            TimeCellNotificationManager.initChannels(reactApplicationContext)
             // Return fresh diagnostics
             getDiagnostics(promise)
         } catch (e: Exception) {
@@ -782,7 +782,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
         activeDays: String
     ) {
         try {
-            val prefs = reactApplicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = reactApplicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             prefs.edit()
                 .putBoolean("downtime_enabled", enabled)
                 .putInt("downtime_start_hour", startHour)
@@ -800,7 +800,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun syncHapticSetting(enabled: Boolean) {
         try {
-            val prefs = reactApplicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = reactApplicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             prefs.edit().putBoolean("haptic_feedback_enabled", enabled).apply()
             Log.d(TAG, "Synced haptic setting: $enabled")
         } catch (e: Exception) {
@@ -811,7 +811,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun syncSoundSetting(enabled: Boolean) {
         try {
-            val prefs = reactApplicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = reactApplicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             prefs.edit().putBoolean("sound_effects_enabled", enabled).apply()
             Log.d(TAG, "Synced sound setting: $enabled")
         } catch (e: Exception) {
@@ -822,7 +822,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun playSound(type: String) {
         try {
-            val prefs = reactApplicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = reactApplicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             if (!prefs.getBoolean("sound_effects_enabled", true)) {
                 return
             }
@@ -845,7 +845,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun triggerHaptic(type: String) {
         try {
-            val prefs = reactApplicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = reactApplicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             if (!prefs.getBoolean("haptic_feedback_enabled", true)) {
                 return
             }
@@ -924,11 +924,5 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
             Log.e(TAG, "setAppIcon error", e)
             promise.resolve(false)
         }
-    }
-}
-
-class BlackoutModule(reactContext: ReactApplicationContext) : TimeCellModule(reactContext) {
-    override fun getName(): String {
-        return "BlackoutModule"
     }
 }

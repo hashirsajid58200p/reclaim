@@ -1,4 +1,4 @@
-package com.blackout.app
+package com.timecell.app
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

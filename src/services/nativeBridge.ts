@@ -1,8 +1,8 @@
 import { NativeModules, Platform } from "react-native";
 import * as IntentLauncher from "expo-intent-launcher";
 
-const { TimeCellModule, BlackoutModule } = NativeModules;
-const NativeTimeCell = TimeCellModule || BlackoutModule;
+const { TimeCellModule } = NativeModules;
+const NativeTimeCell = TimeCellModule;
 
 export interface NativePermissionsStatus {
   usageStats: boolean;

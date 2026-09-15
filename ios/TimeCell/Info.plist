@@ -27,7 +27,7 @@
       <dict>
         <key>CFBundleURLSchemes</key>
         <array>
-          <string>com.blackout.app</string>
+          <string>com.timecell.app</string>
           <string>timecell</string>
         </array>
       </dict>

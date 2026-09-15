@@ -51,7 +51,7 @@ const withTimeCellNativeModule = (config) => {
       mainApplication["service"] = [];
     }
 
-    const serviceName = "com.blackout.app.BlackoutAccessibilityService";
+    const serviceName = "com.timecell.app.TimeCellAccessibilityService";
     const existingService = mainApplication["service"].find(
       (s) => s["$"]["android:name"] === serviceName
     );
@@ -90,7 +90,7 @@ const withTimeCellNativeModule = (config) => {
       mainApplication["receiver"] = [];
     }
 
-    const receiverName = "com.blackout.app.BlackoutDeviceAdminReceiver";
+    const receiverName = "com.timecell.app.TimeCellDeviceAdminReceiver";
     const existingReceiver = mainApplication["receiver"].find(
       (r) => r["$"]["android:name"] === receiverName
     );
@@ -126,7 +126,7 @@ const withTimeCellNativeModule = (config) => {
       });
     }
 
-    const midnightReceiverName = "com.blackout.app.MidnightResetReceiver";
+    const midnightReceiverName = "com.timecell.app.MidnightResetReceiver";
     const existingMidnightReceiver = mainApplication["receiver"].find(
       (r) => r["$"]["android:name"] === midnightReceiverName
     );
@@ -235,7 +235,7 @@ const withTimeCellNativeModule = (config) => {
   // 3. MainApplication changes to register TimeCellPackage
   config = withMainApplication(config, (config) => {
     let contents = config.modResults.contents;
-    if (!contents.includes("TimeCellPackage()") && !contents.includes("BlackoutPackage()")) {
+    if (!contents.includes("TimeCellPackage()")) {
       contents = contents.replace(
         "val packages = PackageList(this).packages",
         "val packages = PackageList(this).packages.toMutableList()\n            packages.add(TimeCellPackage())"

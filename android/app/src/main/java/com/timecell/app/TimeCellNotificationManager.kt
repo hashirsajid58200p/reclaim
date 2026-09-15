@@ -1,4 +1,4 @@
-package com.blackout.app
+package com.timecell.app
 
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,7 +16,7 @@ object TimeCellNotificationManager {
     const val CHANNEL_DAILY = "timecell_daily"
     const val CHANNEL_STATUS = "timecell_status"
 
-    private const val PREFS_NAME = "BlackoutPrefs"
+    private const val PREFS_NAME = "TimeCellPrefs"
     private const val KEY_NOTIF_WARNINGS = "notif_warnings_enabled"
     private const val KEY_NOTIF_LOCKS = "notif_locks_enabled"
     private const val KEY_NOTIF_RESET = "notif_reset_enabled"
@@ -176,5 +176,3 @@ object TimeCellNotificationManager {
         warnedPackagesToday.remove(packageName)
     }
 }
-
-typealias BlackoutNotificationManager = TimeCellNotificationManager

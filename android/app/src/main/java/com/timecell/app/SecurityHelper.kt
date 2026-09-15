@@ -1,4 +1,4 @@
-package com.blackout.app
+package com.timecell.app
 
 import android.app.AlarmManager
 import android.app.PendingIntent
@@ -18,28 +18,13 @@ import java.util.TimeZone
 
 object SecurityHelper {
     private const val TAG = "TimeCellSecurity"
-    private const val PREFS_FILE = "BlackoutSecurePrefs"
+    private const val PREFS_FILE = "TimeCellSecurePrefs"
     private const val KEY_LOCKED_APPS_JSON = "locked_apps_json"
     private const val KEY_LOCK_EXPIRATION = "lock_expiration_timestamp"
     private const val KEY_HAS_ACTIVE_LOCKS = "has_active_locks"
 
     fun getAppPrefs(context: Context): SharedPreferences {
-        val prefs = context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
-        val oldPrefs = context.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
-        if (oldPrefs.all.isNotEmpty() && prefs.all.isEmpty()) {
-            val editor = prefs.edit()
-            for ((k, v) in oldPrefs.all) {
-                when (v) {
-                    is String -> editor.putString(k, v)
-                    is Boolean -> editor.putBoolean(k, v)
-                    is Int -> editor.putInt(k, v)
-                    is Long -> editor.putLong(k, v)
-                    is Float -> editor.putFloat(k, v)
-                }
-            }
-            editor.apply()
-        }
-        return prefs
+        return context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
     }
 
     private fun getPreferences(context: Context): SharedPreferences {
@@ -57,7 +42,7 @@ object SecurityHelper {
             )
         } catch (e: Exception) {
             Log.w(TAG, "EncryptedSharedPreferences init failed, falling back to private prefs", e)
-            context.getSharedPreferences("BlackoutPrivatePrefs", Context.MODE_PRIVATE)
+            context.getSharedPreferences("TimeCellPrivatePrefs", Context.MODE_PRIVATE)
         }
     }
 
@@ -122,10 +107,10 @@ object SecurityHelper {
                 .putBoolean(KEY_HAS_ACTIVE_LOCKS, hasLocks)
                 .apply()
 
-            val blackoutPrefs = context.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
-            blackoutPrefs.edit().putString("locked_apps_json", jsonString).apply()
+            val timeCellPrefs = context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
+            timeCellPrefs.edit().putString("locked_apps_json", jsonString).apply()
 
-            BlackoutAccessibilityService.lockedPackages = blockedSet
+            TimeCellAccessibilityService.lockedPackages = blockedSet
             scheduleMidnightReset(context)
             Log.d(TAG, "Saved locked apps. Has active locks: $hasLocks, next midnight: $nextMidnight, packages: $blockedSet")
         } catch (e: Exception) {
@@ -224,9 +209,9 @@ object SecurityHelper {
                     .apply()
             }
 
-            val blackoutPrefs = context.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
-            val bEditor = blackoutPrefs.edit()
-            val allEntries = blackoutPrefs.all
+            val timeCellPrefs = context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
+            val bEditor = timeCellPrefs.edit()
+            val allEntries = timeCellPrefs.all
             for ((key, _) in allEntries) {
                 if (key.startsWith("realtime_usage_")) {
                     bEditor.remove(key)
@@ -237,8 +222,8 @@ object SecurityHelper {
             }
             bEditor.apply()
 
-            BlackoutAccessibilityService.lockedPackages.clear()
-            BlackoutAccessibilityService.instance?.resetDailyUsage()
+            TimeCellAccessibilityService.lockedPackages.clear()
+            TimeCellAccessibilityService.instance?.resetDailyUsage()
             Log.d(TAG, "Midnight reset successfully completed: lock flags cleared.")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to reset midnight locks", e)
@@ -507,10 +492,10 @@ object SecurityHelper {
                 .putBoolean(KEY_HAS_ACTIVE_LOCKS, true)
                 .apply()
 
-            val blackoutPrefs = context.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
-            blackoutPrefs.edit().putString("locked_apps_json", updated.toString()).apply()
+            val timeCellPrefs = context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
+            timeCellPrefs.edit().putString("locked_apps_json", updated.toString()).apply()
 
-            BlackoutAccessibilityService.lockedPackages.add(packageName)
+            TimeCellAccessibilityService.lockedPackages.add(packageName)
             Log.d(TAG, "Marked package as locked: $packageName")
         } catch (e: Exception) {
             Log.e(TAG, "Error marking package locked", e)
@@ -577,10 +562,10 @@ object SecurityHelper {
                 .putBoolean(KEY_HAS_ACTIVE_LOCKS, hasLocks)
                 .apply()
 
-            val blackoutPrefs = context.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
-            blackoutPrefs.edit().putString("locked_apps_json", updated.toString()).apply()
+            val timeCellPrefs = context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
+            timeCellPrefs.edit().putString("locked_apps_json", updated.toString()).apply()
 
-            BlackoutAccessibilityService.lockedPackages.remove(packageName)
+            TimeCellAccessibilityService.lockedPackages.remove(packageName)
             Log.i(TAG, "Successfully unlocked package: $packageName")
             return true
         } catch (e: Exception) {
@@ -594,7 +579,7 @@ object SecurityHelper {
      */
     fun isDowntimeActive(context: Context): Boolean {
         try {
-            val prefs = context.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             val enabled = prefs.getBoolean("downtime_enabled", false)
             if (!enabled) return false
 
@@ -635,7 +620,7 @@ object SecurityHelper {
 
     fun getDowntimeWindowString(context: Context): String {
         return try {
-            val prefs = context.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
+            val prefs = context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
             val startHour = prefs.getInt("downtime_start_hour", 22)
             val startMin = prefs.getInt("downtime_start_min", 0)
             val endHour = prefs.getInt("downtime_end_hour", 6)

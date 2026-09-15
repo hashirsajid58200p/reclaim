@@ -15,9 +15,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-               BuildableName = "Blackout.app"
-               BlueprintName = "Blackout"
-               ReferencedContainer = "container:Blackout.xcodeproj">
+               BuildableName = "TimeCell.app"
+               BlueprintName = "TimeCell"
+               ReferencedContainer = "container:TimeCell.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -33,9 +33,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "00E356ED1AD99517003FC87E"
-               BuildableName = "BlackoutTests.xctest"
-               BlueprintName = "BlackoutTests"
-               ReferencedContainer = "container:Blackout.xcodeproj">
+               BuildableName = "TimeCellTests.xctest"
+               BlueprintName = "TimeCellTests"
+               ReferencedContainer = "container:TimeCell.xcodeproj">
             </BuildableReference>
          </TestableReference>
       </Testables>
@@ -55,9 +55,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "Blackout.app"
-            BlueprintName = "Blackout"
-            ReferencedContainer = "container:Blackout.xcodeproj">
+            BuildableName = "TimeCell.app"
+            BlueprintName = "TimeCell"
+            ReferencedContainer = "container:TimeCell.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -72,9 +72,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "Blackout.app"
-            BlueprintName = "Blackout"
-            ReferencedContainer = "container:Blackout.xcodeproj">
+            BuildableName = "TimeCell.app"
+            BlueprintName = "TimeCell"
+            ReferencedContainer = "container:TimeCell.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>
