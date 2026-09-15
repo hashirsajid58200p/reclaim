@@ -16,11 +16,31 @@
 - **iOS Scaffolding**: Renamed `ios/Blackout` → `ios/TimeCell`, `ios/Blackout.xcodeproj` → `ios/TimeCell.xcodeproj`, updated `Podfile` target to `TimeCell`.
 - **Hardware & Build Verification**: Passed TypeScript (`npx tsc --noEmit`), clean Gradle build (`assembleDebug` in 1m 41s), installed via ADB, and verified live on Infinix X6833B (Android 14) running `com.timecell.app`.
 
-### Phase 2: Remove UI Tap Sound & Calibrate Distinct Haptics (Next)
-- Remove `SoundService` call sites across UI components.
-- Deprecate/remove `SoundPool` and audio assets in `TimeCellModule.kt`.
-- Simplify Settings to single Haptic toggle.
-- Calibrate distinct tactile sensations for buttons, switches, steppers, and locks.
+### Phase 2: Remove UI Tap Sound & Calibrate Distinct Haptics (Complete)
+- **Eliminated Audio Engine**: Removed all 39 `SoundService` call sites across UI components (`BottomNavBar`, `Button`, `MechanicalSwitch`, `AddAppScreen`, `HomeScreen`, `SettingsScreen`, `StatsScreen`). Deleted `src/services/audio.ts` and raw WAV audio assets (`sound_click.wav`, `sound_stamp.wav`, `sound_toggle.wav`).
+- **Native & State Cleanup**: Stripped SoundPool initialization and playback from `TimeCellModule.kt`. Removed `updateSoundSetting` from `AppContext.tsx` and simplified Settings to a single "TACTILE HAPTIC FEEDBACK" toggle under the "HAPTICS" group.
+- **Calibrated Multi-Tier Haptics**: Implemented distinct tactile profiles (`tick` 12ms/140 amp, `pulse` 24ms/200 amp, `stamp` 45ms/255 amp, `success` dual-pulse waveform, and `strike` warning burst) in `TimeCellModule.kt` and `HapticsService`.
+
+### Phase 3: Imperfections & Design Spec Cleanup (Complete)
+- **Retired Contact Frame Index**: Replaced `FRAME [EXPORT] // LEDGER` in `StatsScreen.tsx` with clean `EXPORT LEDGER`.
+- **Monospace Ledger Formatter**: Overhauled `generateTextReport` in `src/services/exportService.ts` to output a clean, tabular, column-aligned discipline ledger with clean section dividers, structured headers, and aligned stats.
+- **Design Spec Update**: Updated `DESIGN.md` to retire `FRAME [NN] // LABEL` contact frame rules in favor of human-readable Instrument Panels with uppercase `label-caps` / `mono-caption` headers.
+
+### Phase 4: Locked Feature Backlog 4.1 to 4.14 (Next)
+- 4.1: Backup & Restore (JSON export/import via expo-file-system / expo-document-picker / expo-sharing).
+- 4.2: Bundle / Category Limits in SecurityHelper + UI.
+- 4.3: Android App Widget (`RemoteViews` + `AppWidgetProvider`).
+- 4.4: Quick Settings Tile (`TileService` toggling Focus Session).
+- 4.5: Manual Focus Session (instant lock-all timer).
+- 4.6: Per-App Weekday/Weekend Schedules.
+- 4.7: Local Log Export (Maintenance).
+- 4.8: Longer-Range Stats (Monthly calendar / heatmap).
+- 4.9: Accessibility Watchdog (`WorkManager`).
+- 4.10: Smart Limit Suggestions based on past usage.
+- 4.11: Frequently Used Suggestions in AddAppScreen.
+- 4.12: Streak Milestones (7/30/100 days) + stamp badge.
+- 4.13: Weekly Summary Scheduled Notification.
+- 4.14: Motivation & Behavior Delta Engine (150+ original messages).
 
 ## Previous Milestone: Tactile & Mechanical Animations Pass (100% Complete & Hardware-Verified)
 - **Mechanical Physics & Haptic Integration**:

@@ -1,7 +1,6 @@
 import React, { useRef } from "react";
 import { TouchableWithoutFeedback, Animated, Text, View } from "react-native";
 import { HapticsService } from "../../services/haptics";
-import { SoundService } from "../../services/audio";
 
 interface ButtonProps {
   label: string;
@@ -67,10 +66,8 @@ export const Button: React.FC<ButtonProps> = ({
         if (disabled) return;
         if (variant === "danger" || label.toUpperCase().includes("LOCK") || label.toUpperCase().includes("CONFIRM")) {
           HapticsService.stamp();
-          SoundService.stamp();
         } else {
           HapticsService.tick();
-          SoundService.click();
         }
         onPress();
       }}

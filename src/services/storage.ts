@@ -46,7 +46,6 @@ export const StorageService = {
       );
       NativeBridge.syncDowntimeSettings(settings.downtime);
       NativeBridge.syncHapticSetting(settings.hapticFeedback !== false);
-      NativeBridge.syncSoundSetting(settings.soundEffects !== false);
     } catch (e) {
       console.error("Error saving settings", e);
     }

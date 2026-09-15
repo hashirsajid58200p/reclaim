@@ -311,32 +311,12 @@ export const NativeBridge = {
     }
   },
 
-  triggerHaptic(type: "tick" | "stamp" | "strike" | "heavy"): void {
+  triggerHaptic(type: "tick" | "pulse" | "stamp" | "strike" | "heavy" | "success"): void {
     if (Platform.OS === "android" && NativeTimeCell?.triggerHaptic) {
       try {
         NativeTimeCell.triggerHaptic(type);
       } catch (e) {
         console.warn("Failed to triggerHaptic", e);
-      }
-    }
-  },
-
-  syncSoundSetting(enabled: boolean): void {
-    if (Platform.OS === "android" && NativeTimeCell?.syncSoundSetting) {
-      try {
-        NativeTimeCell.syncSoundSetting(enabled);
-      } catch (e) {
-        console.warn("Failed to syncSoundSetting", e);
-      }
-    }
-  },
-
-  playSound(type: "click" | "toggle" | "stamp"): void {
-    if (Platform.OS === "android" && NativeTimeCell?.playSound) {
-      try {
-        NativeTimeCell.playSound(type);
-      } catch (e) {
-        console.warn("Failed to playSound", e);
       }
     }
   },

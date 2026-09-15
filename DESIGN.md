@@ -242,11 +242,11 @@ One square 56x56px control, solid Primary Ink fill, containing a centered plus g
 ### Bottom Instrument Bar (Navigation)
 Three destinations only. Flat Surface/Canvas background, 1px top hairline, no shadow. Each destination pairs a 1.25px-stroke line icon with a `label-caps` text label stacked beneath it. Active destination renders fully in Primary Ink; inactive destinations render in Secondary Ink. This is the one place icon + label travel together, since it's structural wayfinding rather than decoration.
 
-### Contact Frames (Cards)
+### Instrument Panels & Cards
 - Rectangular surfaces with a 1px hairline perimeter.
-- Header contains an index counter in `mono-caption` (e.g., `FRAME [01] // BLOCKLIST_ALPHA`) separated from the body by a continuous 1px rule.
+- Clean, human-readable section headers in tracked uppercase `label-caps` or `mono-caption` (e.g., `TODAY'S USAGE OVERVIEW`, `7-DAY ACTIVITY`, `THEME MODE`), separated from the body by subtle spacing or a continuous 1px hairline rule.
 - Flat background (Surface color for the active theme).
-- Apply this indexed-header convention consistently: the Home usage card, the Stats weekly card, and each Settings group should all carry a `FRAME [NN] // LABEL` header rather than a plain title, so the motif reads as one continuous system rather than a one-off flourish.
+- Obsolete stylistic indexing prefixes (such as `FRAME [NN] //` or artificial code delimiters) are retired in favor of clean, accessible typography.
 
 ### Lists & Blocked Application Rows
 - Full-width stacked rows separated by 1px hairlines.

@@ -1,5 +1,21 @@
 # Progress Tracker
 
+- [x] **Time Cell Full Implementation & Cleanup Directive — Phase 3: Imperfections & Design Spec Cleanup (100% Implemented & Verified)**:
+  - [x] **Retired Contact Frame Index Prefix**: Replaced `FRAME [EXPORT] // LEDGER` in `StatsScreen.tsx` with clean `EXPORT LEDGER`.
+  - [x] **Aligned Plain Text Export Formatter**: Rewrote `generateTextReport` in `src/services/exportService.ts` to output a clean, tabular, column-aligned monospace discipline ledger with clear visual section dividers (`===` and `---`), date metadata, 7-day activity table, and application metrics.
+  - [x] **Design System Spec Documentation**: Updated `DESIGN.md` to retire `FRAME [NN] // LABEL` contact frame rules in favor of human-readable Instrument Panels with uppercase `label-caps` / `mono-caption` headers.
+
+- [x] **Time Cell Full Implementation & Cleanup Directive — Phase 2: Remove UI Tap Sound & Calibrate Distinct Haptics (100% Implemented & Verified)**:
+  - [x] **Removed UI Tap Audio**: Removed all 39 `SoundService` call sites across `BottomNavBar.tsx`, `Button.tsx`, `MechanicalSwitch.tsx`, `AddAppScreen.tsx`, `HomeScreen.tsx`, `SettingsScreen.tsx`, and `StatsScreen.tsx`.
+  - [x] **Removed SoundPool & Audio Assets**: Deleted `src/services/audio.ts`, removed SoundPool initialization and playback from `TimeCellModule.kt`, and deleted raw audio wav files from `android/app/src/main/res/raw/`.
+  - [x] **Settings Simplification**: Removed mechanical sound effects switch and `updateSoundSetting` from `SettingsScreen.tsx` and `AppContext.tsx`, leaving a single streamlined "TACTILE HAPTIC FEEDBACK" toggle under the simplified "HAPTICS" section.
+  - [x] **Calibrated Distinct Haptic Feedback Engine**:
+    - `tick`: short, crisp click (12ms, 140 amp) for buttons, tab bar navigation, presets, and carousels.
+    - `pulse`: tactile notch (24ms, 200 amp) for mechanical switches and stepper adjustments (`-`/`+`).
+    - `stamp`: authoritative physical latch (45ms, 255 amp) for lock commitments and confirmations.
+    - `success`: pleasant two-pulse confirmation waveform (timings: 0, 18, 40, 28) for ledger exports and saves.
+    - `strike`: high-priority double strike warning pattern for lock overlay enforcement.
+
 - [x] **Time Cell Full Implementation & Cleanup Directive — Phase 1: Complete Rebrand & Native Architecture (100% Implemented & Hardware-Verified)**:
   - [x] **Package & Application ID**: Updated `namespace` and `applicationId` to `com.timecell.app` across `android/app/build.gradle`, `AndroidManifest.xml`, `app.json`, and `withTimeCellNativeModule.js`.
   - [x] **Directory & Kotlin Renames**: Relocated source package to `android/app/src/main/java/com/timecell/app/`. Renamed and refactored all Kotlin classes (`TimeCellModule`, `TimeCellAccessibilityService`, `TimeCellDeviceAdminReceiver`, `TimeCellNotificationManager`, `TimeCellPackage`, `MainActivity`, `MainApplication`, `MidnightResetReceiver`).

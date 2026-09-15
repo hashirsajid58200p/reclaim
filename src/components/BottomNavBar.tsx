@@ -5,7 +5,6 @@ import { useApp } from "../context/AppContext";
 import { LayoutGrid, BarChart2, Settings as SettingsIcon } from "lucide-react-native";
 
 import { HapticsService } from "../services/haptics";
-import { SoundService } from "../services/audio";
 
 interface NavButtonProps {
   item: { id: string; icon: any; label: string };
@@ -90,7 +89,6 @@ export const BottomNavBar: React.FC = () => {
           onPress={() => {
             if (currentScreen !== item.id) {
               HapticsService.tick();
-              SoundService.click();
               setCurrentScreen(item.id as any);
             }
           }}

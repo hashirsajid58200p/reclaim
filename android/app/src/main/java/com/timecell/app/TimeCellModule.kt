@@ -26,8 +26,6 @@ import android.os.Vibrator
 import android.os.VibrationEffect
 import android.os.VibratorManager
 import android.os.VibrationAttributes
-import android.media.AudioAttributes
-import android.media.SoundPool
 import com.facebook.react.bridge.*
 import java.io.ByteArrayOutputStream
 import java.util.*
@@ -36,46 +34,6 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
 
     companion object {
         private const val TAG = "TimeCellModule"
-    }
-
-    private var soundPool: SoundPool? = null
-    private var clickSoundId = 0
-    private var toggleSoundId = 0
-    private var stampSoundId = 0
-
-    init {
-        initSoundPool()
-    }
-
-    private fun initSoundPool() {
-        try {
-            val audioAttributes = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-
-            soundPool = SoundPool.Builder()
-                .setMaxStreams(4)
-                .setAudioAttributes(audioAttributes)
-                .build()
-
-            soundPool?.let { sp ->
-                clickSoundId = sp.load(reactApplicationContext, R.raw.sound_click, 1)
-                toggleSoundId = sp.load(reactApplicationContext, R.raw.sound_toggle, 1)
-                stampSoundId = sp.load(reactApplicationContext, R.raw.sound_stamp, 1)
-            }
-            Log.d(TAG, "SoundPool initialized successfully")
-        } catch (e: Exception) {
-            Log.w(TAG, "Failed to initialize SoundPool", e)
-        }
-    }
-
-    override fun onCatalystInstanceDestroy() {
-        super.onCatalystInstanceDestroy()
-        try {
-            soundPool?.release()
-            soundPool = null
-        } catch (e: Exception) {}
     }
 
     override fun getName(): String {
@@ -809,40 +767,6 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
     }
 
     @ReactMethod
-    fun syncSoundSetting(enabled: Boolean) {
-        try {
-            val prefs = reactApplicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
-            prefs.edit().putBoolean("sound_effects_enabled", enabled).apply()
-            Log.d(TAG, "Synced sound setting: $enabled")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to sync sound setting", e)
-        }
-    }
-
-    @ReactMethod
-    fun playSound(type: String) {
-        try {
-            val prefs = reactApplicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
-            if (!prefs.getBoolean("sound_effects_enabled", true)) {
-                return
-            }
-
-            val sp = soundPool ?: return
-            val soundId = when (type) {
-                "click" -> clickSoundId
-                "toggle" -> toggleSoundId
-                "stamp" -> stampSoundId
-                else -> clickSoundId
-            }
-            if (soundId != 0) {
-                sp.play(soundId, 1.0f, 1.0f, 1, 0, 1.0f)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "playSound error", e)
-        }
-    }
-
-    @ReactMethod
     fun triggerHaptic(type: String) {
         try {
             val prefs = reactApplicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
@@ -854,6 +778,7 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
                 val vm = reactApplicationContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
                 vm?.defaultVibrator ?: (reactApplicationContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
             } else {
+                @Suppress("DEPRECATION")
                 reactApplicationContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
             } ?: return
 
@@ -861,14 +786,20 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val effect = when (type) {
-                    "tick" -> VibrationEffect.createOneShot(15L, 180)
-                    "stamp", "heavy" -> VibrationEffect.createOneShot(40L, 255)
+                    "tick" -> VibrationEffect.createOneShot(12L, 140)
+                    "pulse", "toggle" -> VibrationEffect.createOneShot(24L, 200)
+                    "stamp", "heavy" -> VibrationEffect.createOneShot(45L, 255)
+                    "success" -> {
+                        val timings = longArrayOf(0, 18, 40, 28)
+                        val amplitudes = intArrayOf(0, 160, 0, 240)
+                        VibrationEffect.createWaveform(timings, amplitudes, -1)
+                    }
                     "strike" -> {
                         val timings = longArrayOf(0, 35, 45, 60)
                         val amplitudes = intArrayOf(0, 200, 0, 255)
                         VibrationEffect.createWaveform(timings, amplitudes, -1)
                     }
-                    else -> VibrationEffect.createOneShot(15L, 180)
+                    else -> VibrationEffect.createOneShot(12L, 140)
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -882,11 +813,14 @@ open class TimeCellModule(reactContext: ReactApplicationContext) : ReactContextB
             } else {
                 @Suppress("DEPRECATION")
                 val duration = when (type) {
-                    "tick" -> 15L
-                    "stamp", "heavy" -> 40L
+                    "tick" -> 12L
+                    "pulse", "toggle" -> 25L
+                    "stamp", "heavy" -> 45L
+                    "success" -> 50L
                     "strike" -> 100L
-                    else -> 15L
+                    else -> 12L
                 }
+                @Suppress("DEPRECATION")
                 vibrator.vibrate(duration)
             }
         } catch (e: Exception) {

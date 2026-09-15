@@ -27,36 +27,54 @@ const generateTextReport = (data: LedgerExportData): string => {
   const totalWeeklyMs = data.weeklyUsage.reduce((acc, curr) => acc + curr.totalUsageMs, 0);
   const avgWeeklyMs = Math.round(totalWeeklyMs / Math.max(1, data.weeklyUsage.length));
 
-  let content = `TIME CELL FOCUS REPORT\n`;
-  content += `Generated: ${dateStr}\n`;
-  content += `Environment: Monolith Offline Engine (Zero Telemetry)\n`;
-  content += `====================================================\n\n`;
+  const divider = "=".repeat(64);
+  const subDivider = "-".repeat(64);
+
+  let content = `${divider}\n`;
+  content += `TIME CELL // DISCIPLINE LEDGER & USAGE REPORT\n`;
+  content += `${divider}\n`;
+  content += `Generated : ${dateStr}\n`;
+  content += `Engine    : Monolithic Offline Instrument (Zero Telemetry)\n`;
+  content += `${subDivider}\n\n`;
 
   content += `[ 1. FOCUS DISCIPLINE METRICS ]\n`;
-  content += `Current Discipline Streak: ${data.streakDays} DAYS UNBROKEN\n`;
-  content += `7-Day Total Screen Time: ${(totalWeeklyMs / (1000 * 3600)).toFixed(1)}h\n`;
-  content += `7-Day Daily Average: ${(avgWeeklyMs / (1000 * 3600)).toFixed(1)}h\n\n`;
+  content += `${subDivider}\n`;
+  content += `Focus Streak        : ${data.streakDays} DAYS UNBROKEN\n`;
+  content += `7-Day Total Time    : ${(totalWeeklyMs / (1000 * 3600)).toFixed(1)}h\n`;
+  content += `7-Day Daily Average : ${(avgWeeklyMs / (1000 * 3600)).toFixed(1)}h\n\n`;
 
-  content += `[ 2. 7-DAY USAGE LOG ]\n`;
+  content += `[ 2. 7-DAY ACTIVITY HISTORY ]\n`;
+  content += `${subDivider}\n`;
+  content += `DAY   DATE          SCREEN TIME\n`;
+  content += `${subDivider}\n`;
   data.weeklyUsage.forEach((w) => {
-    const hours = (w.totalUsageMs / (1000 * 3600)).toFixed(1);
-    content += `• ${w.day.padEnd(4)} (${w.dateStr}): ${hours}h\n`;
+    const dayStr = w.day.padEnd(5);
+    const date = (w.dateStr || "—").padEnd(14);
+    const hours = `${(w.totalUsageMs / (1000 * 3600)).toFixed(1)}h`;
+    content += `${dayStr} ${date} ${hours}\n`;
   });
-  content += `\n`;
+  content += `${subDivider}\n\n`;
 
-  content += `[ 3. ACTIVE MONITORED APPLICATIONS ]\n`;
+  content += `[ 3. MONITORED APPLICATIONS ]\n`;
+  content += `${subDivider}\n`;
   if (data.trackedApps.length === 0) {
-    content += `• No applications currently tracked under daily limits.\n`;
+    content += `No applications currently monitored under daily allowance.\n`;
   } else {
+    content += `${"APPLICATION".padEnd(22)} ${"ALLOWANCE".padEnd(14)} ${"USED TODAY".padEnd(14)} STATUS\n`;
+    content += `${subDivider}\n`;
     data.trackedApps.forEach((app) => {
-      const status = app.isLocked ? "Locked" : "Active";
-      content += `• ${app.appName}\n`;
-      content += `  Allowance: ${formatMs(app.dailyLimitMs)} | Used: ${formatMs(app.usedTodayMs)} [${status}]\n`;
+      const name = (app.appName.length > 20 ? app.appName.substring(0, 19) + "…" : app.appName).padEnd(22);
+      const allowance = formatMs(app.dailyLimitMs).padEnd(14);
+      const used = formatMs(app.usedTodayMs).padEnd(14);
+      const status = app.isLocked ? "LOCKED" : "ACTIVE";
+      content += `${name} ${allowance} ${used} ${status}\n`;
     });
   }
+  content += `${subDivider}\n\n`;
 
-  content += `\n====================================================\n`;
-  content += `Time Cell: Analog-inspired digital wellbeing.\n`;
+  content += `${divider}\n`;
+  content += `Time Cell — Analog-Calm Digital Wellbeing & Intentional Restraint\n`;
+  content += `${divider}\n`;
 
   return content;
 };

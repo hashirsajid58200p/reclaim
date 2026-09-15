@@ -12,7 +12,6 @@ import { Plus, ShieldAlert, Lock, Trash2, Sliders } from "lucide-react-native";
 import { TrackedApp } from "../types";
 import { StorageService } from "../services/storage";
 import { HapticsService } from "../services/haptics";
-import { SoundService } from "../services/audio";
 
 const formatMs = (ms: number): string => {
   const totalMinutes = Math.round(ms / (1000 * 60));
@@ -745,7 +744,7 @@ export const HomeScreen: React.FC = () => {
                     <TouchableOpacity
                       activeOpacity={0.7}
                       onPress={() => {
-                        HapticsService.tick();
+                        HapticsService.pulse();
                         bumpHours();
                         setEditHours(Math.max(0, editHours - 1));
                       }}
@@ -764,7 +763,7 @@ export const HomeScreen: React.FC = () => {
                     <TouchableOpacity
                       activeOpacity={0.7}
                       onPress={() => {
-                        HapticsService.tick();
+                        HapticsService.pulse();
                         bumpHours();
                         setEditHours(Math.min(12, editHours + 1));
                       }}
@@ -786,7 +785,7 @@ export const HomeScreen: React.FC = () => {
                     <TouchableOpacity
                       activeOpacity={0.7}
                       onPress={() => {
-                        HapticsService.tick();
+                        HapticsService.pulse();
                         bumpMinutes();
                         setEditMinutes(Math.max(0, editMinutes - 1));
                       }}
@@ -805,7 +804,7 @@ export const HomeScreen: React.FC = () => {
                     <TouchableOpacity
                       activeOpacity={0.7}
                       onPress={() => {
-                        HapticsService.tick();
+                        HapticsService.pulse();
                         bumpMinutes();
                         setEditMinutes(Math.min(59, editMinutes + 1));
                       }}
@@ -865,7 +864,6 @@ export const HomeScreen: React.FC = () => {
         }}
         onPress={() => {
           HapticsService.tick();
-          SoundService.click();
           setCurrentScreen("add_app");
         }}
       >

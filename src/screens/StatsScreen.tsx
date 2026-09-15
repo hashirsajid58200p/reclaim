@@ -10,7 +10,6 @@ import { BarChart2, ChevronLeft, ChevronRight, Share2, Copy, FileText, CheckCirc
 import { ExportService } from "../services/exportService";
 import { calculateFocusStreak } from "../utils/streak";
 import { HapticsService } from "../services/haptics";
-import { SoundService } from "../services/audio";
 
 interface DayAppUsage {
   packageName: string;
@@ -244,14 +243,11 @@ export const StatsScreen: React.FC = () => {
   };
 
   const handleExport = () => {
-    HapticsService.stamp();
-    SoundService.click();
+    HapticsService.tick();
     setShowExportModal(true);
   };
 
   const handleCopyClipboard = async () => {
-    HapticsService.stamp();
-    SoundService.stamp();
     setShowExportModal(false);
     const streakDays = calculateFocusStreak(activeWeeklyStats, trackedApps);
     const success = await ExportService.copyLedgerToClipboard({
@@ -260,14 +256,14 @@ export const StatsScreen: React.FC = () => {
       streakDays,
     });
     if (success) {
+      HapticsService.success();
       setExportFeedback("Report copied to clipboard");
       setTimeout(() => setExportFeedback(null), 3500);
     }
   };
 
   const handleSharePdf = async () => {
-    HapticsService.stamp();
-    SoundService.stamp();
+    HapticsService.success();
     setShowExportModal(false);
     const streakDays = calculateFocusStreak(activeWeeklyStats, trackedApps);
     await ExportService.shareLedgerAsPdf(
@@ -319,7 +315,6 @@ export const StatsScreen: React.FC = () => {
             disabled={selectedDayOffset <= -6}
             onPress={() => {
               HapticsService.tick();
-              SoundService.click();
               setSelectedDayOffset((prev) => Math.max(-6, prev - 1));
             }}
             className={`w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark items-center justify-center shrink-0 ${
@@ -343,7 +338,6 @@ export const StatsScreen: React.FC = () => {
             disabled={selectedDayOffset >= 0}
             onPress={() => {
               HapticsService.tick();
-              SoundService.click();
               setSelectedDayOffset((prev) => Math.min(0, prev + 1));
             }}
             className={`w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark items-center justify-center shrink-0 ${
@@ -433,7 +427,6 @@ export const StatsScreen: React.FC = () => {
                   barBorder={barBorder}
                   onSelect={(offset) => {
                     HapticsService.tick();
-                    SoundService.click();
                     setSelectedDayOffset(offset);
                   }}
                 />
@@ -515,7 +508,7 @@ export const StatsScreen: React.FC = () => {
             <View className="flex-row items-center justify-between pb-3 mb-4 border-b border-hairline dark:border-hairline-dark">
               <View className="flex-1">
                 <Text className="font-mono text-[10px] text-amber dark:text-amber-dark uppercase tracking-widest mb-0.5">
-                  FRAME [EXPORT] // LEDGER
+                  EXPORT LEDGER
                 </Text>
                 <Text className="font-display text-xl text-ink dark:text-bone">
                   Export & Share

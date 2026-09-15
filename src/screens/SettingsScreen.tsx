@@ -17,11 +17,9 @@ import {
   RefreshCw,
   MoonStar,
   Vibrate,
-  Volume2,
 } from "lucide-react-native";
 import { SystemDiagnostics } from "../types";
 import { HapticsService } from "../services/haptics";
-import { SoundService } from "../services/audio";
 
 export const SettingsScreen: React.FC = () => {
   const {
@@ -31,7 +29,6 @@ export const SettingsScreen: React.FC = () => {
     updateAutoCleanSetting,
     updateNotificationSetting,
     updateHapticSetting,
-    updateSoundSetting,
     updateDowntimeSetting,
     permissions,
     setCurrentScreen,
@@ -46,7 +43,6 @@ export const SettingsScreen: React.FC = () => {
   const isMidnightNotifEnabled = settings.midnightResetNotifications !== false;
   const isStatusBarNotifEnabled = settings.statusBarNotification !== false;
   const isHapticEnabled = settings.hapticFeedback !== false;
-  const isSoundEnabled = settings.soundEffects !== false;
 
   const downtime = settings.downtime || {
     enabled: false,
@@ -87,7 +83,6 @@ export const SettingsScreen: React.FC = () => {
 
   const handleRefreshDiagnostics = async () => {
     HapticsService.tick();
-    SoundService.click();
     setIsRefreshingDiag(true);
     await loadNativeStatus();
     setTimeout(() => setIsRefreshingDiag(false), 400);
@@ -95,7 +90,6 @@ export const SettingsScreen: React.FC = () => {
 
   const handleRearmDiagnostics = async () => {
     HapticsService.stamp();
-    SoundService.stamp();
     setIsRefreshingDiag(true);
     try {
       const res = await NativeBridge.rearmDiagnostics();
@@ -111,14 +105,12 @@ export const SettingsScreen: React.FC = () => {
 
   const handleRequestBatteryExemption = async () => {
     HapticsService.tick();
-    SoundService.click();
     await NativeBridge.requestIgnoreBatteryOptimization();
     setTimeout(loadNativeStatus, 1200);
   };
 
   const handleRequestNotificationPermission = async () => {
     HapticsService.tick();
-    SoundService.click();
     const granted = await NativeBridge.requestNotificationPermission();
     setHasNotifPermission(granted);
     setTimeout(loadNativeStatus, 400);
@@ -126,7 +118,6 @@ export const SettingsScreen: React.FC = () => {
 
   const handleRequestDeviceAdmin = async () => {
     HapticsService.tick();
-    SoundService.click();
     await NativeBridge.requestDeviceAdmin();
     const active = await NativeBridge.isDeviceAdminActive();
     setIsAdminActive(active);
@@ -164,7 +155,6 @@ export const SettingsScreen: React.FC = () => {
                   activeOpacity={0.7}
                   onPress={() => {
                     HapticsService.tick();
-                    SoundService.toggle();
                     updateThemeMode(item.mode);
                   }}
                   className={`flex-1 py-3 px-2 items-center justify-center ${
@@ -191,27 +181,24 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* ── 2. Sound & Haptics ─────────────────────────────────────────────────── */}
+        {/* ── 2. Haptics ─────────────────────────────────────────────────────────── */}
         <View className="flex-col gap-2.5 mb-6">
           <View className="flex-row justify-between items-center px-1">
             <Text className="font-mono text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.05em]">
-              SOUND & HAPTICS
+              HAPTICS
             </Text>
-            <View className="flex-row items-center gap-2">
-              <Vibrate size={14} strokeWidth={1.25} color={iconColor} />
-              <Volume2 size={14} strokeWidth={1.25} color={iconColor} />
-            </View>
+            <Vibrate size={14} strokeWidth={1.25} color={iconColor} />
           </View>
 
-          <View className="border border-hairline dark:border-hairline-dark p-3.5 sm:p-4 bg-paper-surface dark:bg-espresso-surface flex-col gap-4 rounded-none">
+          <View className="border border-hairline dark:border-hairline-dark p-3.5 sm:p-4 bg-paper-surface dark:bg-espresso-surface flex-col rounded-none">
             {/* Haptic Feedback Toggle */}
-            <View className="flex-row items-center justify-between gap-2.5 pb-3 border-b border-hairline/40 dark:border-hairline-dark/40">
+            <View className="flex-row items-center justify-between gap-2.5">
               <View className="flex-1 min-w-0 pr-1">
                 <Text numberOfLines={1} className="font-body-bold text-xs sm:text-sm uppercase tracking-[0.06em] sm:tracking-[0.1em] text-ink dark:text-bone">
                   TACTILE HAPTIC FEEDBACK
                 </Text>
                 <Text className="font-body text-xs text-ink-muted dark:text-bone-muted mt-1 leading-relaxed">
-                  Physical vibration feedback on steppers, dials, and lock enforcement.
+                  Physical vibration feedback on steppers, switches, and lock enforcement.
                 </Text>
               </View>
 
@@ -219,24 +206,6 @@ export const SettingsScreen: React.FC = () => {
                 value={isHapticEnabled}
                 onValueChange={updateHapticSetting}
                 accessibilityLabel="Toggle tactile haptic feedback"
-              />
-            </View>
-
-            {/* Sound Effects Toggle */}
-            <View className="flex-row items-center justify-between gap-2.5">
-              <View className="flex-1 min-w-0 pr-1">
-                <Text numberOfLines={1} className="font-body-bold text-xs sm:text-sm uppercase tracking-[0.06em] sm:tracking-[0.1em] text-ink dark:text-bone">
-                  MECHANICAL SOUND EFFECTS
-                </Text>
-                <Text className="font-body text-xs text-ink-muted dark:text-bone-muted mt-1 leading-relaxed">
-                  Subtle analog clicks, lever switches, and lock stamps. Muted automatically in silent mode.
-                </Text>
-              </View>
-
-              <MechanicalSwitch
-                value={isSoundEnabled}
-                onValueChange={updateSoundSetting}
-                accessibilityLabel="Toggle mechanical sound effects"
               />
             </View>
           </View>
@@ -392,7 +361,6 @@ export const SettingsScreen: React.FC = () => {
                           activeOpacity={0.7}
                           onPress={() => {
                             HapticsService.tick();
-                            SoundService.click();
                             updateDowntimeSetting({ ...downtime, activeDays: days });
                           }}
                           className={`flex-1 py-2.5 px-1 items-center justify-center ${
@@ -430,8 +398,7 @@ export const SettingsScreen: React.FC = () => {
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => {
-                          HapticsService.tick();
-                          SoundService.click();
+                          HapticsService.pulse();
                           const newH = (downtime.startHour + 23) % 24;
                           updateDowntimeSetting({ ...downtime, startHour: newH });
                         }}
@@ -445,8 +412,7 @@ export const SettingsScreen: React.FC = () => {
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => {
-                          HapticsService.tick();
-                          SoundService.click();
+                          HapticsService.pulse();
                           const newH = (downtime.startHour + 1) % 24;
                           updateDowntimeSetting({ ...downtime, startHour: newH });
                         }}
@@ -466,8 +432,7 @@ export const SettingsScreen: React.FC = () => {
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => {
-                          HapticsService.tick();
-                          SoundService.click();
+                          HapticsService.pulse();
                           const newH = (downtime.endHour + 23) % 24;
                           updateDowntimeSetting({ ...downtime, endHour: newH });
                         }}
@@ -481,8 +446,7 @@ export const SettingsScreen: React.FC = () => {
                       <TouchableOpacity
                         activeOpacity={0.7}
                         onPress={() => {
-                          HapticsService.tick();
-                          SoundService.click();
+                          HapticsService.pulse();
                           const newH = (downtime.endHour + 1) % 24;
                           updateDowntimeSetting({ ...downtime, endHour: newH });
                         }}
@@ -576,7 +540,6 @@ export const SettingsScreen: React.FC = () => {
               activeOpacity={0.7}
               onPress={() => {
                 HapticsService.tick();
-                SoundService.click();
                 setCurrentScreen("permissions");
               }}
               className="flex-row items-center justify-between pt-1"

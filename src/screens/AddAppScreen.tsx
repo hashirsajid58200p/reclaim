@@ -7,7 +7,6 @@ import { NativeBridge } from "../services/nativeBridge";
 import { Search, Check } from "lucide-react-native";
 import { InstalledAppInfo } from "../types";
 import { HapticsService } from "../services/haptics";
-import { SoundService } from "../services/audio";
 
 interface DialogConfig {
   visible: boolean;
@@ -148,7 +147,6 @@ export const AddAppScreen: React.FC = () => {
 
   const handleSetTimer = () => {
     HapticsService.tick();
-    SoundService.click();
     if (!selectedApp) {
       setDialogConfig({
         visible: true,
@@ -180,7 +178,6 @@ export const AddAppScreen: React.FC = () => {
   const confirmLock = async () => {
     if (!selectedApp) return;
     HapticsService.stamp();
-    SoundService.stamp();
     const totalMs = (hours * 3600 + minutes * 60) * 1000;
     const res = await addTrackedApp(
       selectedApp.packageName,
@@ -244,7 +241,6 @@ export const AddAppScreen: React.FC = () => {
                 activeOpacity={0.7}
                 onPress={() => {
                   HapticsService.tick();
-                  SoundService.toggle();
                   setSelectedCategory(cat);
                 }}
                 className={`py-1.5 px-2.5 sm:px-3 border rounded-none items-center justify-center ${
@@ -291,7 +287,6 @@ export const AddAppScreen: React.FC = () => {
                     disabled={isAlreadyTracked}
                     onPress={() => {
                       HapticsService.tick();
-                      SoundService.click();
                       setSelectedApp(app);
                       setHours(0);
                       setMinutes(30);
@@ -392,7 +387,6 @@ export const AddAppScreen: React.FC = () => {
                                 activeOpacity={0.7}
                                 onPress={() => {
                                   HapticsService.tick();
-                                  SoundService.click();
                                   bumpHours();
                                   bumpMinutes();
                                   setHours(preset.h);
@@ -430,8 +424,7 @@ export const AddAppScreen: React.FC = () => {
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
-                                HapticsService.tick();
-                                SoundService.click();
+                                HapticsService.pulse();
                                 bumpHours();
                                 setHours(Math.max(0, hours - 1));
                               }}
@@ -450,8 +443,7 @@ export const AddAppScreen: React.FC = () => {
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
-                                HapticsService.tick();
-                                SoundService.click();
+                                HapticsService.pulse();
                                 bumpHours();
                                 setHours(Math.min(12, hours + 1));
                               }}
@@ -473,8 +465,7 @@ export const AddAppScreen: React.FC = () => {
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
-                                HapticsService.tick();
-                                SoundService.click();
+                                HapticsService.pulse();
                                 bumpMinutes();
                                 setMinutes(Math.max(0, minutes - 1));
                               }}
@@ -493,8 +484,7 @@ export const AddAppScreen: React.FC = () => {
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
-                                HapticsService.tick();
-                                SoundService.click();
+                                HapticsService.pulse();
                                 bumpMinutes();
                                 setMinutes(Math.min(59, minutes + 1));
                               }}

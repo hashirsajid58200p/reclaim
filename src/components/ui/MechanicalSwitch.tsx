@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { TouchableOpacity, Animated, Text, View } from "react-native";
 import { HapticsService } from "../../services/haptics";
-import { SoundService } from "../../services/audio";
 
 interface MechanicalSwitchProps {
   value: boolean;
@@ -31,12 +30,7 @@ export const MechanicalSwitch: React.FC<MechanicalSwitchProps> = ({
   const handleToggle = () => {
     if (disabled) return;
     const next = !value;
-    if (next) {
-      HapticsService.stamp();
-    } else {
-      HapticsService.tick();
-    }
-    SoundService.toggle();
+    HapticsService.pulse();
     onValueChange(next);
   };
 

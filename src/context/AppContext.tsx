@@ -40,7 +40,6 @@ interface AppContextType {
     enabled: boolean
   ) => Promise<void>;
   updateHapticSetting: (enabled: boolean) => Promise<void>;
-  updateSoundSetting: (enabled: boolean) => Promise<void>;
   updateDowntimeSetting: (downtime: DowntimeConfig) => Promise<void>;
   updateAppAllowance: (
     packageName: string,
@@ -81,7 +80,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const [currentScreen, setCurrentScreen] = useState<ScreenType>("home");
   const [trackedApps, setTrackedApps] = useState<TrackedApp[]>([]);
-  const [settings, setSettings] = useState<Settings>({ themeMode: "system", logoVersion: "light", autoCleanUninstalled: true, hapticFeedback: true, soundEffects: true });
+  const [settings, setSettings] = useState<Settings>({ themeMode: "system", logoVersion: "light", autoCleanUninstalled: true, hapticFeedback: true });
   const [permissions, setPermissions] = useState<NativePermissionsStatus>({
     usageStats: false,
     overlay: false,
@@ -410,12 +409,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await StorageService.saveSettings(newSettings);
   };
 
-  const updateSoundSetting = async (enabled: boolean) => {
-    const newSettings = { ...settings, soundEffects: enabled };
-    setSettings(newSettings);
-    await StorageService.saveSettings(newSettings);
-  };
-
   const updateDowntimeSetting = async (downtime: DowntimeConfig) => {
     const newSettings = { ...settings, downtime };
     setSettings(newSettings);
@@ -487,7 +480,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateAutoCleanSetting,
         updateNotificationSetting,
         updateHapticSetting,
-        updateSoundSetting,
         updateDowntimeSetting,
         updateAppAllowance,
         addTrackedApp,
