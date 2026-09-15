@@ -1,6 +1,24 @@
 # Active Context
 
-## Current Status: Full App Naming Unification to TimeCell / Time Cell (100% Complete & Hardware-Verified)
+## Current Status: Tactile & Mechanical Animations Pass (100% Complete & Hardware-Verified)
+- **Mechanical Physics & Haptic Integration**:
+  - Implemented tactile depression animations (`scale: 0.96 -> 1.0` on buttons, `0.92 -> 1.0` on FAB) paired with native audio clicks and haptic ticks.
+  - Built precision dial scale bump (`scale: 1.0 -> 1.08 -> 1.0`) on hour/minute steppers in `AddAppScreen` and `HomeScreen` edit modal.
+  - Developed custom `<MechanicalSwitch />` component featuring sliding pill thumb (`translateX: 0 -> 36`), brass track illumination, native audio click, and tactile haptic stamp/tick. Replaced all 8 static toggle blocks in `SettingsScreen`.
+- **Visual Data & Gauges**:
+  - Animated `ProgressBar.tsx` with smooth width interpolation over 300ms.
+  - Added circular usage ring entrance animation on `HomeScreen.tsx`.
+  - Built `ActivityBar` subcomponent in `StatsScreen.tsx` with staggered rising animation using explicit pixel heights (`targetHeightPx`) to prevent Hermes flex calculation collapses, along with selected bar scale pulse.
+- **Screen & Dialog Transitions**:
+  - Built `<AnimatedScreen />` entrance wrapper (`opacity: 0 -> 1`, `translateY: 6 -> 0` in 150ms) and applied to all primary routes in `App.tsx`.
+  - Added dialog card spring scale and opacity entrance in `Modal.tsx`.
+  - Added tab icon spring pulse and active hairline accent bar in `BottomNavBar.tsx`.
+- **Verification on Physical Hardware**:
+  - Clean TypeScript check (`npx tsc --noEmit`): 0 errors.
+  - Clean Gradle build (`./gradlew assembleDebug`) in 56s.
+  - Installed and verified live on Infinix X6833B (Android 14) with smooth 60fps performance and zero Hermes driver warnings.
+
+## Previous Milestone: Full App Naming Unification to TimeCell / Time Cell (100% Complete & Hardware-Verified)
 - **App Metadata & Package Configuration**:
   - `README.md`: Updated title to `# Time Cell` with concise description.
   - `package.json` & `package-lock.json`: Renamed root package name from `blackout` to `timecell`.

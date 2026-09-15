@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Image, ActivityIndicator, Modal as RNModal } from "react-native";
+import React, { useEffect, useState, useRef } from "react";
+import { View, Text, ScrollView, TouchableOpacity, Image, ActivityIndicator, Modal as RNModal, Animated } from "react-native";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
 import { BottomNavBar } from "../components/BottomNavBar";
@@ -19,6 +19,103 @@ interface DayAppUsage {
   iconBase64?: string;
   iconUri?: string;
 }
+
+const formatHoursVal = (ms: number) => {
+  const hours = (ms / (1000 * 3600)).toFixed(1);
+  return `${hours}h`;
+};
+
+interface ActivityBarProps {
+  item: { day: string; totalUsageMs: number };
+  idx: number;
+  targetHeightPx: number;
+  isSelected: boolean;
+  dayOffsetForBar: number;
+  barBg: string;
+  barBorder: string;
+  onSelect: (offset: number) => void;
+}
+
+const ActivityBar: React.FC<ActivityBarProps> = ({
+  item,
+  idx,
+  targetHeightPx,
+  isSelected,
+  dayOffsetForBar,
+  barBg,
+  barBorder,
+  onSelect,
+}) => {
+  const heightAnim = useRef(new Animated.Value(6)).current;
+  const selectScaleAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    heightAnim.setValue(6);
+    const delay = idx * 30;
+    const timer = setTimeout(() => {
+      Animated.timing(heightAnim, {
+        toValue: targetHeightPx,
+        duration: 260,
+        useNativeDriver: false,
+      }).start();
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [targetHeightPx, idx]);
+
+  useEffect(() => {
+    if (isSelected) {
+      selectScaleAnim.setValue(0.92);
+      Animated.spring(selectScaleAnim, {
+        toValue: 1,
+        friction: 5,
+        tension: 140,
+        useNativeDriver: true,
+      }).start();
+    }
+  }, [isSelected]);
+
+  return (
+    <TouchableOpacity
+      activeOpacity={0.7}
+      onPress={() => onSelect(dayOffsetForBar)}
+      className="flex-col items-center flex-1"
+    >
+      <View className="w-full h-36 justify-end items-center px-1">
+        <Text
+          numberOfLines={1}
+          className={`font-mono-bold text-[10px] sm:text-[11px] text-center mb-1 ${
+            isSelected ? "text-ink dark:text-bone" : "text-ink/80 dark:text-bone/80"
+          }`}
+        >
+          {formatHoursVal(item.totalUsageMs)}
+        </Text>
+
+        <Animated.View
+          style={{ height: heightAnim }}
+          className={`w-full rounded-none border ${barBg} ${barBorder}`}
+        />
+      </View>
+
+      <Animated.View
+        style={{ transform: [{ scale: isSelected ? selectScaleAnim : 1 }] }}
+        className="items-center mt-1.5"
+      >
+        <Text
+          className={`text-xs ${
+            isSelected ? "font-body-bold text-ink dark:text-bone" : "font-body text-ink-muted dark:text-bone-muted"
+          }`}
+        >
+          {item.day}
+        </Text>
+        {isSelected ? (
+          <View className="w-1.5 h-1.5 rounded-none bg-ink dark:bg-bone mt-0.5" />
+        ) : (
+          <View className="w-1.5 h-1.5 mt-0.5" />
+        )}
+      </Animated.View>
+    </TouchableOpacity>
+  );
+};
 
 export const StatsScreen: React.FC = () => {
   const {
@@ -303,8 +400,7 @@ export const StatsScreen: React.FC = () => {
 
           <View className="flex-row justify-between items-end h-48 pt-2 px-1">
             {activeWeeklyStats.map((item, idx) => {
-              // Bar height calculation: up to 80% to leave headroom for hours text
-              const heightPercent = Math.min(80, Math.max(6, Math.round((item.totalUsageMs / maxUsage) * 80)));
+              const targetHeightPx = Math.min(105, Math.max(6, Math.round((item.totalUsageMs / maxUsage) * 105)));
               const isSelected = idx === selectedIndex;
               const dayOffsetForBar = idx - 6;
               const isOverAverage = item.totalUsageMs > weeklyAverageMs;
@@ -326,50 +422,21 @@ export const StatsScreen: React.FC = () => {
               }
 
               return (
-                <TouchableOpacity
+                <ActivityBar
                   key={idx}
-                  activeOpacity={0.7}
-                  onPress={() => {
+                  item={item}
+                  idx={idx}
+                  targetHeightPx={targetHeightPx}
+                  isSelected={isSelected}
+                  dayOffsetForBar={dayOffsetForBar}
+                  barBg={barBg}
+                  barBorder={barBorder}
+                  onSelect={(offset) => {
                     HapticsService.tick();
                     SoundService.click();
-                    setSelectedDayOffset(dayOffsetForBar);
+                    setSelectedDayOffset(offset);
                   }}
-                  className="flex-col items-center flex-1"
-                >
-                  {/* Container with justify-end so the hours text sits directly on top of the bar */}
-                  <View className="w-full h-36 justify-end items-center px-1">
-                    <Text
-                      numberOfLines={1}
-                      className={`font-mono-bold text-[10px] sm:text-[11px] text-center mb-1 ${
-                        isSelected ? "text-ink dark:text-bone" : "text-ink/80 dark:text-bone/80"
-                      }`}
-                    >
-                      {formatHours(item.totalUsageMs)}
-                    </Text>
-
-                    {/* Flat hairline-bordered bar */}
-                    <View
-                      style={{ height: `${heightPercent}%` }}
-                      className={`w-full rounded-none border ${barBg} ${barBorder}`}
-                    />
-                  </View>
-
-                  {/* Day label */}
-                  <View className="items-center mt-1.5">
-                    <Text
-                      className={`text-xs ${
-                        isSelected ? "font-body-bold text-ink dark:text-bone" : "font-body text-ink-muted dark:text-bone-muted"
-                      }`}
-                    >
-                      {item.day}
-                    </Text>
-                    {isSelected ? (
-                      <View className="w-1.5 h-1.5 rounded-none bg-ink dark:bg-bone mt-0.5" />
-                    ) : (
-                      <View className="w-1.5 h-1.5 mt-0.5" />
-                    )}
-                  </View>
-                </TouchableOpacity>
+                />
               );
             })}
           </View>

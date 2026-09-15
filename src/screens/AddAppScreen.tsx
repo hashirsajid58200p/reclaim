@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { View, Text, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Image } from "react-native";
+import React, { useState, useEffect, useRef } from "react";
+import { View, Text, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Image, Animated } from "react-native";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
 import { Modal } from "../components/ui/Modal";
@@ -37,6 +37,29 @@ export const AddAppScreen: React.FC = () => {
   const [selectedApp, setSelectedApp] = useState<InstalledAppInfo | null>(null);
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(30);
+
+  const hoursBumpAnim = useRef(new Animated.Value(1)).current;
+  const minutesBumpAnim = useRef(new Animated.Value(1)).current;
+
+  const bumpHours = () => {
+    hoursBumpAnim.setValue(1.15);
+    Animated.spring(hoursBumpAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 160,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const bumpMinutes = () => {
+    minutesBumpAnim.setValue(1.15);
+    Animated.spring(minutesBumpAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 160,
+      useNativeDriver: true,
+    }).start();
+  };
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [dialogConfig, setDialogConfig] = useState<DialogConfig>({
     visible: false,
@@ -370,6 +393,8 @@ export const AddAppScreen: React.FC = () => {
                                 onPress={() => {
                                   HapticsService.tick();
                                   SoundService.click();
+                                  bumpHours();
+                                  bumpMinutes();
                                   setHours(preset.h);
                                   setMinutes(preset.m);
                                 }}
@@ -407,22 +432,27 @@ export const AddAppScreen: React.FC = () => {
                               onPress={() => {
                                 HapticsService.tick();
                                 SoundService.click();
+                                bumpHours();
                                 setHours(Math.max(0, hours - 1));
                               }}
                               className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                             >
                               <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
                             </TouchableOpacity>
-                            <View className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface">
+                            <Animated.View
+                              style={{ transform: [{ scale: hoursBumpAnim }] }}
+                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface"
+                            >
                               <Text className="font-mono-bold text-lg text-ink dark:text-bone text-center">
                                 {hours}
                               </Text>
-                            </View>
+                            </Animated.View>
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
                                 HapticsService.tick();
                                 SoundService.click();
+                                bumpHours();
                                 setHours(Math.min(12, hours + 1));
                               }}
                               className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
@@ -445,22 +475,27 @@ export const AddAppScreen: React.FC = () => {
                               onPress={() => {
                                 HapticsService.tick();
                                 SoundService.click();
+                                bumpMinutes();
                                 setMinutes(Math.max(0, minutes - 1));
                               }}
                               className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                             >
                               <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
                             </TouchableOpacity>
-                            <View className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface">
+                            <Animated.View
+                              style={{ transform: [{ scale: minutesBumpAnim }] }}
+                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface"
+                            >
                               <Text className="font-mono-bold text-lg text-ink dark:text-bone text-center">
                                 {String(minutes).padStart(2, "0")}
                               </Text>
-                            </View>
+                            </Animated.View>
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
                                 HapticsService.tick();
                                 SoundService.click();
+                                bumpMinutes();
                                 setMinutes(Math.min(59, minutes + 1));
                               }}
                               className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"

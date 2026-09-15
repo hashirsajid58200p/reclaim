@@ -1,5 +1,5 @@
-import React from "react";
-import { TouchableOpacity, Text, View } from "react-native";
+import React, { useRef } from "react";
+import { TouchableWithoutFeedback, Animated, Text, View } from "react-native";
 import { HapticsService } from "../../services/haptics";
 import { SoundService } from "../../services/audio";
 
@@ -20,6 +20,27 @@ export const Button: React.FC<ButtonProps> = ({
   icon,
   fullWidth = true,
 }) => {
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = () => {
+    if (disabled) return;
+    Animated.timing(scaleAnim, {
+      toValue: 0.96,
+      duration: 80,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    if (disabled) return;
+    Animated.spring(scaleAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 120,
+      useNativeDriver: true,
+    }).start();
+  };
+
   let containerStyles = "h-touch-target flex-row items-center justify-center px-6 rounded-none border ";
   let textStyles = "font-body-bold text-xs uppercase tracking-[0.1em] ";
 
@@ -38,14 +59,12 @@ export const Button: React.FC<ButtonProps> = ({
     containerStyles += " opacity-40";
   }
 
-  if (fullWidth) {
-    containerStyles += " w-full";
-  }
-
   return (
-    <TouchableOpacity
-      activeOpacity={0.8}
+    <TouchableWithoutFeedback
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
       onPress={() => {
+        if (disabled) return;
         if (variant === "danger" || label.toUpperCase().includes("LOCK") || label.toUpperCase().includes("CONFIRM")) {
           HapticsService.stamp();
           SoundService.stamp();
@@ -56,10 +75,14 @@ export const Button: React.FC<ButtonProps> = ({
         onPress();
       }}
       disabled={disabled}
-      className={containerStyles}
     >
-      {icon && <View className="mr-2">{icon}</View>}
-      <Text className={textStyles}>{label}</Text>
-    </TouchableOpacity>
+      <Animated.View
+        style={[{ transform: [{ scale: scaleAnim }] }, fullWidth ? { width: "100%" } : undefined]}
+        className={`${containerStyles} ${fullWidth ? "w-full" : ""}`}
+      >
+        {icon && <View className="mr-2">{icon}</View>}
+        <Text className={textStyles}>{label}</Text>
+      </Animated.View>
+    </TouchableWithoutFeedback>
   );
 };

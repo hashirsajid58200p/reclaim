@@ -4,7 +4,7 @@ import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { Card } from "../components/ui/Card";
-import { Modal } from "../components/ui/Modal";
+import { MechanicalSwitch } from "../components/ui/MechanicalSwitch";
 import { NativeBridge } from "../services/nativeBridge";
 import {
   Moon,
@@ -18,25 +18,10 @@ import {
   MoonStar,
   Vibrate,
   Volume2,
-  BatteryCharging,
 } from "lucide-react-native";
 import { SystemDiagnostics } from "../types";
 import { HapticsService } from "../services/haptics";
 import { SoundService } from "../services/audio";
-
-interface DialogConfig {
-  visible: boolean;
-  title: string;
-  description: string;
-  variant?: "default" | "danger" | "warning" | "info" | "success";
-  calloutText?: string;
-  calloutVariant?: "danger" | "warning" | "info";
-  confirmLabel?: string;
-  cancelLabel?: string;
-  singleButton?: boolean;
-  onConfirm?: () => void;
-  onCancel: () => void;
-}
 
 export const SettingsScreen: React.FC = () => {
   const {
@@ -78,13 +63,6 @@ export const SettingsScreen: React.FC = () => {
   const [diagnostics, setDiagnostics] = useState<SystemDiagnostics | null>(null);
   const [isRefreshingDiag, setIsRefreshingDiag] = useState(false);
   const [rearmedNotice, setRearmedNotice] = useState<string | null>(null);
-
-  const [dialogConfig, setDialogConfig] = useState<DialogConfig>({
-    visible: false,
-    title: "",
-    description: "",
-    onCancel: () => {},
-  });
 
   const loadNativeStatus = async () => {
     try {
@@ -237,28 +215,11 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  const next = !isHapticEnabled;
-                  if (next) HapticsService.stamp();
-                  SoundService.toggle();
-                  updateHapticSetting(next);
-                }}
-                className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
-              >
-                <View className={`w-9 py-1 items-center justify-center ${!isHapticEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${!isHapticEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    OFF
-                  </Text>
-                </View>
-                <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`w-9 py-1 items-center justify-center ${isHapticEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${isHapticEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    ON
-                  </Text>
-                </View>
-              </TouchableOpacity>
+              <MechanicalSwitch
+                value={isHapticEnabled}
+                onValueChange={updateHapticSetting}
+                accessibilityLabel="Toggle tactile haptic feedback"
+              />
             </View>
 
             {/* Sound Effects Toggle */}
@@ -272,28 +233,11 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  const next = !isSoundEnabled;
-                  HapticsService.tick();
-                  if (next) SoundService.stamp();
-                  updateSoundSetting(next);
-                }}
-                className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
-              >
-                <View className={`w-9 py-1 items-center justify-center ${!isSoundEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${!isSoundEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    OFF
-                  </Text>
-                </View>
-                <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`w-9 py-1 items-center justify-center ${isSoundEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${isSoundEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    ON
-                  </Text>
-                </View>
-              </TouchableOpacity>
+              <MechanicalSwitch
+                value={isSoundEnabled}
+                onValueChange={updateSoundSetting}
+                accessibilityLabel="Toggle mechanical sound effects"
+              />
             </View>
           </View>
         </View>
@@ -340,27 +284,11 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  HapticsService.tick();
-                  SoundService.toggle();
-                  updateNotificationSetting("warningNotifications", !isWarningNotifEnabled);
-                }}
-                className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
-              >
-                <View className={`w-9 py-1 items-center justify-center ${!isWarningNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${!isWarningNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    OFF
-                  </Text>
-                </View>
-                <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`w-9 py-1 items-center justify-center ${isWarningNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${isWarningNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    ON
-                  </Text>
-                </View>
-              </TouchableOpacity>
+              <MechanicalSwitch
+                value={isWarningNotifEnabled}
+                onValueChange={(val) => updateNotificationSetting("warningNotifications", val)}
+                accessibilityLabel="Toggle warning notifications"
+              />
             </View>
 
             {/* Lockout Confirmations */}
@@ -374,27 +302,11 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  HapticsService.tick();
-                  SoundService.toggle();
-                  updateNotificationSetting("lockoutNotifications", !isLockoutNotifEnabled);
-                }}
-                className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
-              >
-                <View className={`w-9 py-1 items-center justify-center ${!isLockoutNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${!isLockoutNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    OFF
-                  </Text>
-                </View>
-                <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`w-9 py-1 items-center justify-center ${isLockoutNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${isLockoutNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    ON
-                  </Text>
-                </View>
-              </TouchableOpacity>
+              <MechanicalSwitch
+                value={isLockoutNotifEnabled}
+                onValueChange={(val) => updateNotificationSetting("lockoutNotifications", val)}
+                accessibilityLabel="Toggle lockout confirmations"
+              />
             </View>
 
             {/* Midnight Reset */}
@@ -408,27 +320,11 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  HapticsService.tick();
-                  SoundService.toggle();
-                  updateNotificationSetting("midnightResetNotifications", !isMidnightNotifEnabled);
-                }}
-                className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
-              >
-                <View className={`w-9 py-1 items-center justify-center ${!isMidnightNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${!isMidnightNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    OFF
-                  </Text>
-                </View>
-                <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`w-9 py-1 items-center justify-center ${isMidnightNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${isMidnightNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    ON
-                  </Text>
-                </View>
-              </TouchableOpacity>
+              <MechanicalSwitch
+                value={isMidnightNotifEnabled}
+                onValueChange={(val) => updateNotificationSetting("midnightResetNotifications", val)}
+                accessibilityLabel="Toggle daily midnight reset report"
+              />
             </View>
 
             {/* Ongoing Status Bar Indicator */}
@@ -442,27 +338,11 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  HapticsService.tick();
-                  SoundService.toggle();
-                  updateNotificationSetting("statusBarNotification", !isStatusBarNotifEnabled);
-                }}
-                className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
-              >
-                <View className={`w-9 py-1 items-center justify-center ${!isStatusBarNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${!isStatusBarNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    OFF
-                  </Text>
-                </View>
-                <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`w-9 py-1 items-center justify-center ${isStatusBarNotifEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${isStatusBarNotifEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    ON
-                  </Text>
-                </View>
-              </TouchableOpacity>
+              <MechanicalSwitch
+                value={isStatusBarNotifEnabled}
+                onValueChange={(val) => updateNotificationSetting("statusBarNotification", val)}
+                accessibilityLabel="Toggle status bar indicator"
+              />
             </View>
           </View>
         </View>
@@ -488,27 +368,11 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  HapticsService.tick();
-                  SoundService.toggle();
-                  updateDowntimeSetting({ ...downtime, enabled: !downtime.enabled });
-                }}
-                className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
-              >
-                <View className={`w-9 py-1 items-center justify-center ${!downtime.enabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${!downtime.enabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    OFF
-                  </Text>
-                </View>
-                <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`w-9 py-1 items-center justify-center ${downtime.enabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${downtime.enabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    ON
-                  </Text>
-                </View>
-              </TouchableOpacity>
+              <MechanicalSwitch
+                value={downtime.enabled}
+                onValueChange={(val) => updateDowntimeSetting({ ...downtime, enabled: val })}
+                accessibilityLabel="Toggle scheduled downtime"
+              />
             </View>
 
             {/* Time Window Steppers (when enabled) */}
@@ -752,27 +616,11 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
-                onPress={() => {
-                  HapticsService.tick();
-                  SoundService.toggle();
-                  updateAutoCleanSetting(!isAutoCleanEnabled);
-                }}
-                className="flex-row items-center border border-hairline dark:border-hairline-dark rounded-none overflow-hidden self-center shrink-0"
-              >
-                <View className={`w-9 py-1 items-center justify-center ${!isAutoCleanEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${!isAutoCleanEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    OFF
-                  </Text>
-                </View>
-                <View className="w-px h-full bg-hairline dark:bg-hairline-dark" />
-                <View className={`w-9 py-1 items-center justify-center ${isAutoCleanEnabled ? "bg-ink dark:bg-bone" : "bg-transparent"}`}>
-                  <Text className={`font-mono-bold text-[10px] uppercase ${isAutoCleanEnabled ? "text-paper dark:text-espresso" : "text-ink-muted dark:text-bone-muted"}`}>
-                    ON
-                  </Text>
-                </View>
-              </TouchableOpacity>
+              <MechanicalSwitch
+                value={isAutoCleanEnabled}
+                onValueChange={updateAutoCleanSetting}
+                accessibilityLabel="Toggle auto-clean uninstalled apps"
+              />
             </View>
           </View>
         </View>
@@ -916,22 +764,6 @@ export const SettingsScreen: React.FC = () => {
       </ScrollView>
 
       <BottomNavBar />
-
-      {dialogConfig.visible && (
-        <Modal
-          visible={dialogConfig.visible}
-          title={dialogConfig.title}
-          description={dialogConfig.description}
-          variant={dialogConfig.variant}
-          calloutText={dialogConfig.calloutText}
-          calloutVariant={dialogConfig.calloutVariant}
-          confirmLabel={dialogConfig.confirmLabel}
-          cancelLabel={dialogConfig.cancelLabel}
-          singleButton={dialogConfig.singleButton}
-          onConfirm={dialogConfig.onConfirm}
-          onCancel={dialogConfig.onCancel}
-        />
-      )}
     </View>
   );
 };

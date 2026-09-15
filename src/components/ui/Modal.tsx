@@ -1,5 +1,5 @@
-import React from "react";
-import { Modal as RNModal, View, Text } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { Modal as RNModal, View, Text, Animated } from "react-native";
 import { Button } from "./Button";
 import { AlertTriangle, Info, CheckCircle2 } from "lucide-react-native";
 import { useApp } from "../../context/AppContext";
@@ -41,6 +41,36 @@ export const Modal: React.FC<ModalProps> = ({
   const isDark = effectiveTheme === "dark";
   const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
 
+  const scaleAnim = useRef(new Animated.Value(0.94)).current;
+  const translateYAnim = useRef(new Animated.Value(8)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (visible) {
+      scaleAnim.setValue(0.94);
+      translateYAnim.setValue(8);
+      opacityAnim.setValue(0);
+      Animated.parallel([
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          friction: 6,
+          tension: 140,
+          useNativeDriver: true,
+        }),
+        Animated.timing(translateYAnim, {
+          toValue: 0,
+          duration: 160,
+          useNativeDriver: true,
+        }),
+        Animated.timing(opacityAnim, {
+          toValue: 1,
+          duration: 160,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  }, [visible]);
+
   const renderIcon = () => {
     if (icon) return icon;
     switch (variant) {
@@ -66,7 +96,13 @@ export const Modal: React.FC<ModalProps> = ({
       onRequestClose={onCancel}
     >
       <View className="flex-1 bg-black/75 justify-center items-center px-margin-page">
-        <View className="w-full max-w-[360px] bg-paper-surface dark:bg-espresso-surface border border-hairline dark:border-hairline-dark p-6 rounded-none flex-col gap-4">
+        <Animated.View
+          style={{
+            opacity: opacityAnim,
+            transform: [{ scale: scaleAnim }, { translateY: translateYAnim }],
+          }}
+          className="w-full max-w-[360px] bg-paper-surface dark:bg-espresso-surface border border-hairline dark:border-hairline-dark p-6 rounded-none flex-col gap-4"
+        >
           <View className="flex-row items-center gap-3">
             {renderIcon()}
             <Text
@@ -123,7 +159,7 @@ export const Modal: React.FC<ModalProps> = ({
               </>
             )}
           </View>
-        </View>
+        </Animated.View>
       </View>
     </RNModal>
   );

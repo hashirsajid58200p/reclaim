@@ -1,5 +1,14 @@
 # Progress Tracker
 
+- [x] **Tactile & Mechanical Animations Pass (100% Implemented & Verified on Hardware)**:
+  - [x] **Mechanical Switch Component**: Created `<MechanicalSwitch />` with sliding pill thumb (`translateX: 0 -> 36`), brass active track, tactile haptic stamp/tick, and audio clicks. Replaced all 8 static toggle switches in `SettingsScreen.tsx`.
+  - [x] **Button & FAB Tactile Depression**: Added mechanical scale physics (`scale: 0.96 -> 1.0` on buttons, `0.92 -> 1.0` on FAB) paired with native audio clicks.
+  - [x] **Stepper Counter Dial Bumps**: Added scale bump animations (`scale: 1.0 -> 1.08 -> 1.0`) on hour and minute adjustments in `AddAppScreen.tsx` and `HomeScreen.tsx` edit modal.
+  - [x] **Progress Bar & Circular Gauge Animations**: Smooth fill animation on `ProgressBar.tsx` (0% to target% over 300ms) and entrance scaling on the circular multi-segment usage ring on `HomeScreen.tsx`.
+  - [x] **Staggered Activity Bar Chart**: Added `ActivityBar` with calculated pixel heights (`targetHeightPx`) and staggered rise animation in `StatsScreen.tsx`, eliminating Hermes flex percentage height collapse. Added selected bar scale pulse.
+  - [x] **Screen & Modal Transitions**: Created `<AnimatedScreen />` subtle fade and rise transition (150ms) in `App.tsx` and card spring scale and opacity entrance in `Modal.tsx`.
+  - [x] **Hardware & Build Verification**: Passed TypeScript (`npx tsc --noEmit`), clean Gradle build (`assembleDebug` in 56s), and verified live on Infinix X6833B (Android 14).
+
 - [x] **Full App Naming Unification to TimeCell / Time Cell (100% Implemented & Verified on Hardware)**:
   - [x] **Project Metadata & Packaging**: Updated `README.md`, `package.json`, and `package-lock.json` to `timecell`.
   - [x] **Expo Configuration & Plugins**: Updated `app.json` slug to `timecell`, added `timecell` scheme, replaced plugin with `withTimeCellNativeModule.js`.

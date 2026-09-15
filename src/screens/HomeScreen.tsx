@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Image, Modal as RNModal } from "react-native";
+import React, { useState, useEffect, useRef } from "react";
+import { View, Text, ScrollView, TouchableOpacity, TouchableWithoutFeedback, Animated, Image, Modal as RNModal } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
@@ -56,6 +56,40 @@ export const HomeScreen: React.FC = () => {
   const [editingApp, setEditingApp] = useState<TrackedApp | null>(null);
   const [editHours, setEditHours] = useState(0);
   const [editMinutes, setEditMinutes] = useState(30);
+
+  const ringAnim = useRef(new Animated.Value(0)).current;
+  const fabScaleAnim = useRef(new Animated.Value(1)).current;
+  const hoursBumpAnim = useRef(new Animated.Value(1)).current;
+  const minutesBumpAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    Animated.spring(ringAnim, {
+      toValue: 1,
+      friction: 6,
+      tension: 110,
+      useNativeDriver: true,
+    }).start();
+  }, []);
+
+  const bumpHours = () => {
+    hoursBumpAnim.setValue(1.15);
+    Animated.spring(hoursBumpAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 160,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const bumpMinutes = () => {
+    minutesBumpAnim.setValue(1.15);
+    Animated.spring(minutesBumpAnim, {
+      toValue: 1,
+      friction: 5,
+      tension: 160,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const [dialogConfig, setDialogConfig] = useState<DialogConfig>({
     visible: false,
@@ -386,7 +420,13 @@ export const HomeScreen: React.FC = () => {
           </View>
 
           {/* Circular SVG Chart */}
-          <View className="relative w-48 h-48 items-center justify-center mb-4">
+          <Animated.View
+            style={{
+              opacity: ringAnim,
+              transform: [{ scale: ringAnim.interpolate({ inputRange: [0, 1], outputRange: [0.93, 1] }) }],
+            }}
+            className="relative w-48 h-48 items-center justify-center mb-4"
+          >
             <Svg width={192} height={192} viewBox="0 0 160 160">
               <Circle
                 cx="80"
@@ -439,7 +479,7 @@ export const HomeScreen: React.FC = () => {
                 {activeFocusApp ? activeFocusApp.appName : "Total Usage"}
               </Text>
             </View>
-          </View>
+          </Animated.View>
 
           {/* App Usage Segment Legend Breakdown */}
           {appSegments.length > 0 && (
@@ -706,21 +746,26 @@ export const HomeScreen: React.FC = () => {
                       activeOpacity={0.7}
                       onPress={() => {
                         HapticsService.tick();
+                        bumpHours();
                         setEditHours(Math.max(0, editHours - 1));
                       }}
                       className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                     >
                       <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
                     </TouchableOpacity>
-                    <View className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface">
+                    <Animated.View
+                      style={{ transform: [{ scale: hoursBumpAnim }] }}
+                      className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface"
+                    >
                       <Text className="font-mono-bold text-lg text-ink dark:text-bone text-center">
                         {editHours}
                       </Text>
-                    </View>
+                    </Animated.View>
                     <TouchableOpacity
                       activeOpacity={0.7}
                       onPress={() => {
                         HapticsService.tick();
+                        bumpHours();
                         setEditHours(Math.min(12, editHours + 1));
                       }}
                       className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
@@ -742,21 +787,26 @@ export const HomeScreen: React.FC = () => {
                       activeOpacity={0.7}
                       onPress={() => {
                         HapticsService.tick();
+                        bumpMinutes();
                         setEditMinutes(Math.max(0, editMinutes - 1));
                       }}
                       className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
                     >
                       <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
                     </TouchableOpacity>
-                    <View className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface">
+                    <Animated.View
+                      style={{ transform: [{ scale: minutesBumpAnim }] }}
+                      className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface"
+                    >
                       <Text className="font-mono-bold text-lg text-ink dark:text-bone text-center">
                         {String(editMinutes).padStart(2, "0")}
                       </Text>
-                    </View>
+                    </Animated.View>
                     <TouchableOpacity
                       activeOpacity={0.7}
                       onPress={() => {
                         HapticsService.tick();
+                        bumpMinutes();
                         setEditMinutes(Math.min(59, editMinutes + 1));
                       }}
                       className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
@@ -797,18 +847,35 @@ export const HomeScreen: React.FC = () => {
       </RNModal>
 
       {/* Floating Action Button (FAB) */}
-      <TouchableOpacity
-        activeOpacity={0.8}
+      <TouchableWithoutFeedback
+        onPressIn={() => {
+          Animated.timing(fabScaleAnim, {
+            toValue: 0.92,
+            duration: 80,
+            useNativeDriver: true,
+          }).start();
+        }}
+        onPressOut={() => {
+          Animated.spring(fabScaleAnim, {
+            toValue: 1,
+            friction: 5,
+            tension: 140,
+            useNativeDriver: true,
+          }).start();
+        }}
         onPress={() => {
           HapticsService.tick();
           SoundService.click();
           setCurrentScreen("add_app");
         }}
-        style={{ zIndex: 60 }}
-        className="absolute bottom-[84px] right-5 w-14 h-14 bg-ink dark:bg-bone rounded-none items-center justify-center border border-ink dark:border-bone shadow-none active:scale-95"
       >
-        <Plus size={24} color={fabIconColor} strokeWidth={1.5} />
-      </TouchableOpacity>
+        <Animated.View
+          style={{ zIndex: 60, transform: [{ scale: fabScaleAnim }] }}
+          className="absolute bottom-[84px] right-5 w-14 h-14 bg-ink dark:bg-bone rounded-none items-center justify-center border border-ink dark:border-bone shadow-none"
+        >
+          <Plus size={24} color={fabIconColor} strokeWidth={1.5} />
+        </Animated.View>
+      </TouchableWithoutFeedback>
 
       <BottomNavBar />
 

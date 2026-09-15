@@ -23,6 +23,7 @@ import { HomeScreen } from "./src/screens/HomeScreen";
 import { AddAppScreen } from "./src/screens/AddAppScreen";
 import { StatsScreen } from "./src/screens/StatsScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
+import { AnimatedScreen } from "./src/components/AnimatedScreen";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -99,7 +100,9 @@ const MainContent: React.FC = () => {
         backgroundColor="transparent"
         barStyle={isDark ? "light-content" : "dark-content"}
       />
-      {renderScreen()}
+      <AnimatedScreen key={currentScreen}>
+        {renderScreen()}
+      </AnimatedScreen>
     </View>
   );
 };
