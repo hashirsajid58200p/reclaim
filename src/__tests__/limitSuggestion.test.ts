@@ -47,6 +47,7 @@ describe("Limit Suggestion Utility", () => {
       { packageName: "com.youtube.android", appName: "YouTube", usedTodayMs: 60 * 60 * 1000 },
       { packageName: "com.reddit.frontpage", appName: "Reddit", usedTodayMs: 40 * 60 * 1000 },
       { packageName: "com.android.launcher", appName: "Launcher", usedTodayMs: 200 * 60 * 1000 },
+      { packageName: "com.blackout.app", appName: "Blackout", usedTodayMs: 55 * 60 * 1000 },
       { packageName: "com.timecell.app", appName: "Time Cell", usedTodayMs: 50 * 60 * 1000 },
     ];
 
@@ -66,7 +67,7 @@ describe("Limit Suggestion Utility", () => {
       expect(top.length).toBe(3);
       // Instagram was filtered because tracked
       // Launcher filtered because system
-      // Time Cell filtered because self
+      // Blackout & Time Cell filtered because self
       // Remaining: Twitter (90m), YouTube (60m), Reddit (40m)
       expect(top[0].packageName).toBe("com.twitter.android");
       expect(top[1].packageName).toBe("com.youtube.android");

@@ -1,17 +1,17 @@
-# Project Brief: Time Cell (formerly Blackout)
+# Project Brief: Blackout
 
 ## Overview
-**Time Cell** is an offline, zero-telemetry, analog-inspired Android digital wellbeing application engineered for uncompromised cognitive focus, built with **React Native (Expo SDK 54 / bare workflow)** and custom **Android Native Modules (Kotlin)**. It enforces immutable daily screen-time allowances on chosen applications. Once an app reaches its set limit, it is instantly blocked for the rest of the day until midnight.
+**Blackout** is an offline, zero-telemetry, analog-inspired Android digital wellbeing application engineered for uncompromised cognitive focus, built with **React Native (Expo SDK 54 / bare workflow)** and custom **Android Native Modules (Kotlin)**. It enforces immutable daily screen-time allowances on chosen applications. Once an app reaches its set limit, it is instantly blocked for the rest of the day until midnight.
 
 ## Official Branding & Identity
-- **Official Brand Name**: **`Time Cell`** (exact capitalization).
-- **Official Brand Name**: **`Time Cell`** (exact capitalization).
+- **Official Brand Name**: **`Blackout`** (canonical application name).
+- **Official Package ID**: **`com.blackout.app`**
 - **Official Assets**: Sourced directly from `Logos/` folder (Master Logo, Google Play Store icon, Favicon mark, Adaptive Foreground & Background, Monochrome Notification SVG across Light and Dark variants).
 - **Theme-Based Dynamic Logo & Launcher Contrast**:
   - Dark Theme (`#121110` canvas) automatically binds to Light logo mark (`favico_logo_light.png` / `MainActivityLight`) for sharp visual contrast.
   - Light Theme (`#F6F4EF` canvas) automatically binds to Dark logo mark (`favico_logo_dark.png` / `MainActivityDark`) for sharp visual contrast.
-  - Dynamic Android launcher icon switching via `activity-alias` (`MainActivityLight` and `MainActivityDark`). Settings manual picker eliminated for seamless automation.
-- **Preserved Internal Identifiers**: Package ID `com.blackout.app`, SharedPreferences `BlackoutPrefs`, and Kotlin bridge module names are preserved for update identity, permission stability, and persistent data continuity.
+  - Dynamic Android launcher icon switching via `activity-alias` (`MainActivityLight` and `MainActivityDark`).
+- **Internal Identifiers**: Package ID `com.blackout.app`, SharedPreferences `BlackoutPrefs` & `BlackoutSecurePrefs`, and Kotlin bridge module `BlackoutModule`. Backward-compatibility migration guarantees seamless data retention from legacy `TimeCellPrefs`.
 
 ## Core Philosophy & Design Language
 - **Design Aesthetic**: "Darkroom Instrument / Vintage Minimalist" per `DESIGN.md`.

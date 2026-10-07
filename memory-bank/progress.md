@@ -1,3 +1,12 @@
+- [x] **Blackout Branding Restoration & Comprehensive App Audit (100% Implemented)**:
+  - [x] **Branding & Package Restoration**: Restored canonical `Blackout` branding and `com.blackout.app` across `app.json`, `package.json`, `package-lock.json`, `android/app/build.gradle`, `AndroidManifest.xml`, `strings.xml`, `plugins/withBlackoutNativeModule.js`, and iOS project (`Blackout.xcodeproj`, `Info.plist`, `Podfile`).
+  - [x] **Native Kotlin Migration**: Moved and updated all 14 Kotlin classes to `com.blackout.app` with automatic fallback migration from legacy `TimeCellPrefs`/`TimeCellSecurePrefs` to `BlackoutPrefs`/`BlackoutSecurePrefs`.
+  - [x] **Tracking Engine Repaired (`SecurityHelper.kt`)**: Fixed background-counting bug by immediately ending active sessions on `ACTIVITY_PAUSED`/`ACTIVITY_STOPPED` and clearing `currentPkg = null`; fixed dropped device events (`SCREEN_NON_INTERACTIVE`, `KEYGUARD_SHOWN`, `DEVICE_SHUTDOWN`); clamped query intervals strictly to `todayMidnight`.
+  - [x] **Enforcement Harmonization**: Synchronized schedule and weekend allowance rules across Kotlin and JS polling, and hardened in-memory fast-path lock check in `BlackoutAccessibilityService.kt`.
+  - [x] **UI Polish**: Added `showsVerticalScrollIndicator={false}` and `showsHorizontalScrollIndicator={false}` to all `ScrollView` instances across `HomeScreen`, `StatsScreen`, `AddAppScreen`, `PermissionsScreen`, and `SettingsScreen`.
+  - [x] **Feature Robustness & Streak Persistence**: Implemented durable `FocusStreakRecord` persistence in `storage.ts` and `streak.ts`, enabling 30- and 100-day milestones and deduplicated celebrations; added status bar indicator sync; hardened backup schema validation.
+  - [x] **Dead Code Cleanup**: Removed dead `soundEffects` from `Settings` and defaults.
+
 - [x] **Time Cell Full Implementation & Cleanup Directive — Phase 4: Locked Feature Backlog (100% Implemented & Hardware-Verified)**:
   - [x] **4.1 Backup & Restore**: `src/services/backupService.ts` — JSON export/import via expo-file-system, expo-sharing, expo-document-picker. Wired to Settings EXPORT BACKUP / RESTORE BACKUP buttons.
   - [x] **4.2 Category Bundle Limits**: `SecurityHelper.kt` `checkCategoryLimit()` + `getCategoryUsage()` + `nativeBridge.ts` bridge. Settings UI with 4 category toggles (Social Media, Gaming, Entertainment, Web Browsers) + per-category hour/minute steppers.

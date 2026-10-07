@@ -26,7 +26,7 @@ import {
 import { SystemDiagnostics } from "../types";
 import { HapticsService } from "../services/haptics";
 import { BackupService } from "../services/backupService";
-import { TimeCellLog } from "../services/logger";
+import { BlackoutLog } from "../services/logger";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
 
@@ -180,14 +180,14 @@ export const SettingsScreen: React.FC = () => {
     HapticsService.tick();
     setIsExportingLogs(true);
     try {
-      const logs = await TimeCellLog.getLogs();
-      const fileName = `timecell_logs_${Date.now()}.txt`;
+      const logs = await BlackoutLog.getLogs();
+      const fileName = `blackout_logs_${Date.now()}.txt`;
       const fileUri = `${FileSystem.documentDirectory}${fileName}`;
       await FileSystem.writeAsStringAsync(fileUri, logs);
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(fileUri, {
           mimeType: "text/plain",
-          dialogTitle: "Export Time Cell Diagnostic Logs",
+          dialogTitle: "Export Blackout Diagnostic Logs",
         });
       }
       setMaintenanceNotice("Diagnostic logs exported");
@@ -202,7 +202,7 @@ export const SettingsScreen: React.FC = () => {
   const handleClearLogs = async () => {
     HapticsService.stamp();
     try {
-      await TimeCellLog.clearLogs();
+      await BlackoutLog.clearLogs();
       setMaintenanceNotice("Diagnostic logs cleared");
     } catch (e: any) {
       setMaintenanceNotice(`Failed clearing logs: ${e.message || e}`);
@@ -221,7 +221,12 @@ export const SettingsScreen: React.FC = () => {
     <View className="flex-1 bg-paper dark:bg-espresso">
       <NavigationHeader title="SETTINGS" showBack />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 100 }} className="px-margin-page pt-4 flex-1">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 100 }}
+        className="px-margin-page pt-4 flex-1"
+      >
         {/* Title */}
         <Text numberOfLines={1} className="font-display text-3xl text-ink dark:text-bone tracking-tight mb-4">
           Preferences
@@ -671,7 +676,7 @@ export const SettingsScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
               <Text className="font-body text-xs text-ink-muted dark:text-bone-muted leading-relaxed">
-                Android Device Administrator protection prevents bypassing active app limits by uninstalling Time Cell.
+                Android Device Administrator protection prevents bypassing active app limits by uninstalling Blackout.
               </Text>
             </View>
 
@@ -703,7 +708,7 @@ export const SettingsScreen: React.FC = () => {
                 </TouchableOpacity>
               </View>
               <Text className="font-body text-xs text-ink-muted dark:text-bone-muted leading-relaxed">
-                Exempt Time Cell from Android Doze to guarantee seamless background tracking and on-time midnight resets.
+                Exempt Blackout from Android Doze to guarantee seamless background tracking and on-time midnight resets.
               </Text>
             </View>
 
@@ -962,7 +967,7 @@ export const SettingsScreen: React.FC = () => {
                   resizeMode="contain"
                 />
                 <Text className="font-body-bold text-sm text-ink dark:text-bone tracking-[0.05em]">
-                  Time Cell
+                  Blackout
                 </Text>
               </View>
               <Text className="font-mono text-xs text-ink-muted dark:text-bone-muted">

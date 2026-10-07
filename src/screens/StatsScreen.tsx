@@ -296,7 +296,12 @@ export const StatsScreen: React.FC = () => {
     <View className="flex-1 bg-paper dark:bg-espresso">
       <NavigationHeader title="STATS" showBack />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 100 }} className="px-margin-page pt-4 flex-1">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 100 }}
+        className="px-margin-page pt-4 flex-1"
+      >
         {/* Title: Serif Display + Export Ledger Button */}
         <View className="flex-row items-center justify-between mb-3 gap-2">
           <Text numberOfLines={1} className="font-display text-2xl sm:text-3xl text-ink dark:text-bone tracking-tight flex-1 min-w-0">

@@ -5,6 +5,38 @@ import { NativeBridge } from "./nativeBridge";
 const TRACKED_APPS_KEY = "tracked_apps";
 const SETTINGS_KEY = "settings";
 const ONBOARDING_COMPLETED_KEY = "onboarding_completed";
+const FOCUS_STREAK_KEY = "focus_streak_record";
+
+export interface FocusStreakRecord {
+  currentStreak: number;
+  lastActiveDate: string;
+  highestMilestoneCelebrated: number;
+  lastUpdatedTimestamp?: number;
+}
+
+export const isScheduleActiveToday = (
+  scheduleType?: "everyday" | "weekdays" | "weekends",
+  date: Date = new Date()
+): boolean => {
+  const day = date.getDay(); // 0 is Sunday, 6 is Saturday
+  const isWeekend = day === 0 || day === 6;
+  if (scheduleType === "weekdays") return !isWeekend;
+  if (scheduleType === "weekends") return isWeekend;
+  return true;
+};
+
+export const getEffectiveDailyLimitMs = (
+  dailyLimitMs: number,
+  weekendLimitMs?: number,
+  date: Date = new Date()
+): number => {
+  const day = date.getDay();
+  const isWeekend = day === 0 || day === 6;
+  if (isWeekend && (weekendLimitMs ?? 0) > 0) {
+    return weekendLimitMs!;
+  }
+  return dailyLimitMs;
+};
 
 export const getTodayDateString = (): string => {
   const d = new Date();
@@ -28,27 +60,45 @@ export const StorageService = {
     try {
       const data = await AsyncStorage.getItem(SETTINGS_KEY);
       if (data) {
-        return { themeMode: "system", logoVersion: "light", hapticFeedback: true, soundEffects: true, ...JSON.parse(data) };
+        return { themeMode: "system", logoVersion: "light", hapticFeedback: true, statusBarNotification: true, ...JSON.parse(data) };
       }
     } catch (e) {
       console.error("Error reading settings", e);
     }
-    return { themeMode: "system", logoVersion: "light", hapticFeedback: true, soundEffects: true };
+    return { themeMode: "system", logoVersion: "light", hapticFeedback: true, statusBarNotification: true };
   },
 
   async saveSettings(settings: Settings): Promise<void> {
+    await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    NativeBridge.syncNotificationSettings(
+      settings.warningNotifications !== false,
+      settings.lockoutNotifications !== false,
+      settings.midnightResetNotifications !== false,
+      settings.statusBarNotification !== false
+    );
+    NativeBridge.syncDowntimeSettings(settings.downtime);
+    NativeBridge.syncHapticSetting(settings.hapticFeedback !== false);
+  },
+
+  async getFocusStreakRecord(): Promise<FocusStreakRecord> {
     try {
-      await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-      NativeBridge.syncNotificationSettings(
-        settings.warningNotifications !== false,
-        settings.lockoutNotifications !== false,
-        settings.midnightResetNotifications !== false
-      );
-      NativeBridge.syncDowntimeSettings(settings.downtime);
-      NativeBridge.syncHapticSetting(settings.hapticFeedback !== false);
+      const data = await AsyncStorage.getItem(FOCUS_STREAK_KEY);
+      if (data) {
+        return JSON.parse(data);
+      }
     } catch (e) {
-      console.error("Error saving settings", e);
+      console.error("Error reading focus streak record", e);
     }
+    return {
+      currentStreak: 1,
+      lastActiveDate: getTodayDateString(),
+      highestMilestoneCelebrated: 0,
+      lastUpdatedTimestamp: Date.now(),
+    };
+  },
+
+  async saveFocusStreakRecord(record: FocusStreakRecord): Promise<void> {
+    await AsyncStorage.setItem(FOCUS_STREAK_KEY, JSON.stringify(record));
   },
 
   async getTrackedApps(): Promise<TrackedApp[]> {
@@ -65,11 +115,7 @@ export const StorageService = {
   },
 
   async saveTrackedApps(apps: TrackedApp[]): Promise<void> {
-    try {
-      await AsyncStorage.setItem(TRACKED_APPS_KEY, JSON.stringify(apps));
-    } catch (e) {
-      console.error("Error saving tracked apps", e);
-    }
+    await AsyncStorage.setItem(TRACKED_APPS_KEY, JSON.stringify(apps));
   },
 
   /**
@@ -223,7 +269,9 @@ export const StorageService = {
       if (app.packageName === packageName) {
         const initial = app.initialUsageMs || 0;
         const elapsed = Math.max(0, currentDeviceUsageMs - initial);
-        const shouldLock = app.dailyLimitMs > 0 && elapsed >= app.dailyLimitMs;
+        const scheduleActive = isScheduleActiveToday(app.scheduleType);
+        const effectiveLimit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
+        const shouldLock = scheduleActive && effectiveLimit > 0 && elapsed >= effectiveLimit;
         const lockChanged = !app.isLocked && shouldLock;
         return {
           ...app,
@@ -254,7 +302,7 @@ export const StorageService = {
     if (target.isLocked && isToday && target.lockExpirationTimestamp && now < target.lockExpirationTimestamp) {
       return {
         success: false,
-        error: "This application is locked and cannot be unlocked until midnight in accordance with Time Cell rules.",
+        error: "This application is locked and cannot be unlocked until midnight in accordance with Blackout rules.",
       };
     }
 
@@ -332,7 +380,7 @@ export const StorageService = {
     if (currentlyLocked) {
       return {
         success: false,
-        error: "This application is locked and cannot be removed until midnight in accordance with Time Cell rules.",
+        error: "This application is locked and cannot be removed until midnight in accordance with Blackout rules.",
       };
     }
 

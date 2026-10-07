@@ -27,11 +27,14 @@ def run():
     
     # Defaults (Light)
     shutil.copy2(master_light_src, os.path.join(ASSETS_DIR, "master-logo.png"))
+    shutil.copy2(master_light_src, os.path.join(RES_DIR, "drawable", "blackout_master_logo.png"))
     shutil.copy2(master_light_src, os.path.join(RES_DIR, "drawable", "time_cell_master_logo.png"))
     
     # Both variants for explicit access
     shutil.copy2(master_light_src, os.path.join(ASSETS_DIR, "master_logo_light.png"))
     shutil.copy2(master_dark_src, os.path.join(ASSETS_DIR, "master_logo_dark.png"))
+    shutil.copy2(master_light_src, os.path.join(RES_DIR, "drawable", "blackout_master_logo_light.png"))
+    shutil.copy2(master_dark_src, os.path.join(RES_DIR, "drawable", "blackout_master_logo_dark.png"))
     shutil.copy2(master_light_src, os.path.join(RES_DIR, "drawable", "time_cell_master_logo_light.png"))
     shutil.copy2(master_dark_src, os.path.join(RES_DIR, "drawable", "time_cell_master_logo_dark.png"))
     print("✓ Master logos (Light default + Dark) synced to assets/ and android drawable/")

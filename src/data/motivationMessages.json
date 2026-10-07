@@ -558,7 +558,7 @@
     {
       "id": 112,
       "category": "over_usage",
-      "text": "High usage detected. Remember why you installed Time Cell."
+      "text": "High usage detected. Remember why you installed Blackout."
     },
     {
       "id": 113,
@@ -933,7 +933,7 @@
     {
       "id": 187,
       "category": "FIRST_DAY",
-      "text": "A clean slate. Time Cell stands watch as you build your streak."
+      "text": "A clean slate. Blackout stands watch as you build your streak."
     },
     {
       "id": 188,

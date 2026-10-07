@@ -24,7 +24,7 @@ export const OnboardingScreen: React.FC = () => {
       title: "Monolithic Focus",
       subtitle: "RECLAIM YOUR TIME",
       description:
-        "Time Cell is an analog-calm, strict digital wellbeing tool. Zero distractions, absolute focus control.",
+        "Blackout is an analog-calm, strict digital wellbeing tool. Zero distractions, absolute focus control.",
     },
     {
       icon: Lock,
@@ -68,7 +68,7 @@ export const OnboardingScreen: React.FC = () => {
             resizeMode="contain"
           />
           <Text className="font-display text-lg tracking-wider text-ink dark:text-bone">
-            Time Cell
+            Blackout
           </Text>
         </View>
         <TouchableOpacity

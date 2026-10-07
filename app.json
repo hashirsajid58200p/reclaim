@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Time Cell",
-    "slug": "timecell",
-    "scheme": "timecell",
+    "name": "Blackout",
+    "slug": "blackout",
+    "scheme": "blackout",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -15,7 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.timecell.app"
+      "bundleIdentifier": "com.blackout.app"
     },
     "android": {
       "compileSdkVersion": 35,
@@ -24,7 +24,7 @@
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#121110"
       },
-      "package": "com.timecell.app",
+      "package": "com.blackout.app",
       "permissions": [
         "PACKAGE_USAGE_STATS",
         "SYSTEM_ALERT_WINDOW",
@@ -36,7 +36,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "./plugins/withTimeCellNativeModule.js"
+      "./plugins/withBlackoutNativeModule.js"
     ]
   }
 }

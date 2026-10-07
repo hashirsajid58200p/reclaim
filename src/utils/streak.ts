@@ -1,16 +1,21 @@
 import { WeeklyStats, TrackedApp } from "../types";
+import { FocusStreakRecord, getTodayDateString } from "../services/storage";
 
 /**
  * Computes consecutive focus streak (in days) where the user maintained deliberate discipline.
  * If active tracked apps have not been prematurely breached and daily screen time remains disciplined,
- * streak increments.
+ * streak increments. Incorporates durable streak records so long-term milestones (30, 100 days)
+ * are retained beyond the 7-day rolling window.
  */
 export const calculateFocusStreak = (
   weeklyStats: WeeklyStats[],
-  trackedApps: TrackedApp[]
+  trackedApps: TrackedApp[],
+  durableRecord?: FocusStreakRecord
 ): number => {
+  const durableStreak = durableRecord?.currentStreak || 0;
+
   if (!weeklyStats || weeklyStats.length === 0) {
-    return 1;
+    return Math.max(1, durableStreak);
   }
 
   // Calculate 7-day average threshold
@@ -39,10 +44,65 @@ export const calculateFocusStreak = (
 
   // If user has active tracked apps enforcing discipline, ensure at least 1 day baseline
   if (streak === 0 && trackedApps.length > 0) {
-    return 1;
+    streak = 1;
   }
 
-  return Math.max(1, streak);
+  return Math.max(1, streak, durableStreak);
+};
+
+export const updateDurableStreakRecord = (
+  record: FocusStreakRecord,
+  weeklyStats: WeeklyStats[],
+  trackedApps: TrackedApp[],
+  todayStr: string = getTodayDateString()
+): FocusStreakRecord => {
+  if (record.lastActiveDate === todayStr) {
+    const weeklyStreak = calculateFocusStreak(weeklyStats, trackedApps);
+    if (weeklyStreak > record.currentStreak) {
+      return {
+        ...record,
+        currentStreak: weeklyStreak,
+        lastUpdatedTimestamp: Date.now(),
+      };
+    }
+    return record;
+  }
+
+  const parts = record.lastActiveDate.split("-").map(Number);
+  let daysDiff = 1;
+  if (parts.length === 3) {
+    const lastDate = new Date(parts[0], parts[1] - 1, parts[2]);
+    const todayDate = new Date();
+    todayDate.setHours(0, 0, 0, 0);
+    lastDate.setHours(0, 0, 0, 0);
+    const msDiff = todayDate.getTime() - lastDate.getTime();
+    daysDiff = Math.round(msDiff / (1000 * 60 * 60 * 24));
+  }
+
+  if (daysDiff === 1) {
+    const total = weeklyStats.reduce((acc, curr) => acc + curr.totalUsageMs, 0);
+    const avgMs = weeklyStats.length > 0 ? total / weeklyStats.length : 0;
+    const thresholdMs = Math.max(avgMs * 1.25, 5 * 3600 * 1000);
+    const yesterdayUsage = weeklyStats.length >= 2 ? weeklyStats[weeklyStats.length - 2].totalUsageMs : 0;
+    const compliant = yesterdayUsage <= thresholdMs || trackedApps.length > 0;
+
+    const newStreak = compliant ? record.currentStreak + 1 : 1;
+    return {
+      ...record,
+      currentStreak: newStreak,
+      lastActiveDate: todayStr,
+      lastUpdatedTimestamp: Date.now(),
+    };
+  } else if (daysDiff > 1) {
+    return {
+      ...record,
+      currentStreak: 1,
+      lastActiveDate: todayStr,
+      lastUpdatedTimestamp: Date.now(),
+    };
+  }
+
+  return record;
 };
 
 export const STREAK_MILESTONES = [7, 30, 100] as const;

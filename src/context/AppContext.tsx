@@ -2,10 +2,20 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { useColorScheme as useRNColorScheme, Appearance, AppState, NativeEventEmitter, Platform } from "react-native";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
 import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState } from "../types";
-import { StorageService, getTodayDateString } from "../services/storage";
+import {
+  StorageService,
+  getTodayDateString,
+  isScheduleActiveToday,
+  getEffectiveDailyLimitMs,
+  FocusStreakRecord,
+} from "../services/storage";
 import { NativeBridge, NativePermissionsStatus } from "../services/nativeBridge";
 import { evaluateDailyBehavior } from "../services/motivationEngine";
-import { calculateFocusStreak } from "../utils/streak";
+import {
+  calculateFocusStreak,
+  updateDurableStreakRecord,
+  checkNewStreakMilestone,
+} from "../utils/streak";
 
 type ScreenType =
   | "onboarding"
@@ -113,6 +123,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     durationMinutes: 25,
   });
   const [dailyMotivation, setDailyMotivation] = useState<DailyMotivationState | null>(null);
+  const [streakRecord, setStreakRecord] = useState<FocusStreakRecord | null>(null);
 
   // ── Compute effective theme and auto-inverted logo ──────────────────────────
   // Rule: Dark theme uses Light logo, Light theme uses Dark logo for maximum contrast
@@ -272,6 +283,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     setTrackedApps(loadedApps);
 
+    // Sync durable focus streak record
+    try {
+      const currentStreakRecord = await StorageService.getFocusStreakRecord();
+      const updatedStreak = updateDurableStreakRecord(currentStreakRecord, weeklyUsageStats, loadedApps);
+      if (
+        updatedStreak.currentStreak !== currentStreakRecord.currentStreak ||
+        updatedStreak.lastActiveDate !== currentStreakRecord.lastActiveDate
+      ) {
+        await StorageService.saveFocusStreakRecord(updatedStreak);
+      }
+      setStreakRecord(updatedStreak);
+    } catch (e) {
+      console.warn("Failed to sync durable streak record", e);
+    }
+
     // Sync locked packages list to Native Accessibility Service & EncryptedSharedPreferences
     const lockedPkgs = loadedApps
       .filter((a) => a.isLocked)
@@ -282,7 +308,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     await refreshPermissions();
     await refreshUsageStats();
-  }, [refreshPermissions, refreshUsageStats]);
+  }, [refreshPermissions, refreshUsageStats, weeklyUsageStats]);
 
   useEffect(() => {
     let isMounted = true;
@@ -365,7 +391,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
           const isExpired = Boolean(app.lockExpirationTimestamp && now >= app.lockExpirationTimestamp);
           const effectiveLocked = !isExpired && app.isLocked;
-          const isNowLocked = app.dailyLimitMs > 0 && elapsed >= app.dailyLimitMs;
+          const scheduleActive = isScheduleActiveToday(app.scheduleType);
+          const effectiveLimit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
+          const isNowLocked = scheduleActive && effectiveLimit > 0 && elapsed >= effectiveLimit;
           const finalLocked = effectiveLocked || isNowLocked;
           const lockChanged = app.isLocked !== finalLocked;
 
@@ -519,7 +547,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     NativeBridge.syncCategoryLimits(newLimits);
   };
 
-  const activeStreak = calculateFocusStreak(weeklyUsageStats, trackedApps);
+  const activeStreak = streakRecord
+    ? Math.max(streakRecord.currentStreak, calculateFocusStreak(weeklyUsageStats, trackedApps, streakRecord))
+    : calculateFocusStreak(weeklyUsageStats, trackedApps);
+
+  useEffect(() => {
+    const syncStreak = async () => {
+      if (weeklyUsageStats.length > 0) {
+        try {
+          const loaded = streakRecord || (await StorageService.getFocusStreakRecord());
+          const updated = updateDurableStreakRecord(loaded, weeklyUsageStats, trackedApps);
+          if (
+            updated.currentStreak !== loaded.currentStreak ||
+            updated.lastActiveDate !== loaded.lastActiveDate
+          ) {
+            await StorageService.saveFocusStreakRecord(updated);
+          }
+          setStreakRecord(updated);
+        } catch (e) {
+          console.warn("Failed to update durable streak on weekly stats change", e);
+        }
+      }
+    };
+    syncStreak();
+  }, [weeklyUsageStats, trackedApps]);
+
+  useEffect(() => {
+    if (activeStreak > 0 && streakRecord) {
+      const lastCelebrated = streakRecord.highestMilestoneCelebrated || settings.lastCelebratedMilestone || 0;
+      const newMilestone = checkNewStreakMilestone(activeStreak, lastCelebrated);
+      if (newMilestone && newMilestone > lastCelebrated) {
+        const updatedRecord = { ...streakRecord, highestMilestoneCelebrated: newMilestone };
+        setStreakRecord(updatedRecord);
+        StorageService.saveFocusStreakRecord(updatedRecord).catch(() => {});
+        const updatedSettings = { ...settings, lastCelebratedMilestone: newMilestone };
+        setSettings(updatedSettings);
+        StorageService.saveSettings(updatedSettings).catch(() => {});
+      }
+    }
+  }, [activeStreak, streakRecord, settings]);
 
   useEffect(() => {
     if (weeklyUsageStats.length > 0) {

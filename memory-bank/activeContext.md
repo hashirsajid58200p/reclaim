@@ -1,30 +1,27 @@
 # Active Context
 
-## Current Status: Time Cell Full Implementation & Cleanup Directive — In Progress
+## Current Status: Blackout Branding Restored & Comprehensive App Audit Complete
 
-### Phase 0: Repo-Wide Audit (Complete)
-- **Occurrences cataloged**: All package IDs, Kotlin source directories, classes, preferences keys, bridge fallbacks, and iOS references identified.
-- **Label audit**: Identified `FRAME [EXPORT] // LEDGER` in `StatsScreen.tsx` and guidelines in `DESIGN.md`.
-- **SoundService audit**: Identified 39 call sites to be removed in Phase 2.
-
-### Phase 1: Complete Rebrand & Native Architecture (100% Hardware-Verified)
-- **Package ID Updated**: `com.blackout.app` → `com.timecell.app` in `app.json`, `android/app/build.gradle` (`namespace` & `applicationId`), `AndroidManifest.xml`, and `plugins/withTimeCellNativeModule.js`.
-- **Native Directory Moved**: `android/app/src/main/java/com/blackout/app/` → `android/app/src/main/java/com/timecell/app/`.
-- **Kotlin Classes & Files**: Renamed and refactored `TimeCellModule.kt`, `TimeCellAccessibilityService.kt`, `TimeCellDeviceAdminReceiver.kt`, `TimeCellNotificationManager.kt`, `TimeCellPackage.kt`, `MainActivity.kt`, `MainApplication.kt`, `MidnightResetReceiver.kt`.
-- **SharedPreferences & Security**: Updated `SecurityHelper.kt` to `TimeCellPrefs`, `TimeCellSecurePrefs`, and `TimeCellPrivatePrefs`.
-- **TypeScript Bridge**: Direct binding to `TimeCellModule` in `src/services/nativeBridge.ts`.
-- **iOS Scaffolding**: Renamed `ios/Blackout` → `ios/TimeCell`, `ios/Blackout.xcodeproj` → `ios/TimeCell.xcodeproj`, updated `Podfile` target to `TimeCell`.
-- **Hardware & Build Verification**: Passed TypeScript (`npx tsc --noEmit`), clean Gradle build (`assembleDebug` in 1m 41s), installed via ADB, and verified live on Infinix X6833B (Android 14) running `com.timecell.app`.
-
-### Phase 2: Remove UI Tap Sound & Calibrate Distinct Haptics (Complete)
-- **Eliminated Audio Engine**: Removed all 39 `SoundService` call sites across UI components (`BottomNavBar`, `Button`, `MechanicalSwitch`, `AddAppScreen`, `HomeScreen`, `SettingsScreen`, `StatsScreen`). Deleted `src/services/audio.ts` and raw WAV audio assets (`sound_click.wav`, `sound_stamp.wav`, `sound_toggle.wav`).
-- **Native & State Cleanup**: Stripped SoundPool initialization and playback from `TimeCellModule.kt`. Removed `updateSoundSetting` from `AppContext.tsx` and simplified Settings to a single "TACTILE HAPTIC FEEDBACK" toggle under the "HAPTICS" group.
-- **Calibrated Multi-Tier Haptics**: Implemented distinct tactile profiles (`tick` 12ms/140 amp, `pulse` 24ms/200 amp, `stamp` 45ms/255 amp, `success` dual-pulse waveform, and `strike` warning burst) in `TimeCellModule.kt` and `HapticsService`.
-
-### Phase 3: Imperfections & Design Spec Cleanup (Complete)
-- **Retired Contact Frame Index**: Replaced `FRAME [EXPORT] // LEDGER` in `StatsScreen.tsx` with clean `EXPORT LEDGER`.
-- **Monospace Ledger Formatter**: Overhauled `generateTextReport` in `src/services/exportService.ts` to output a clean, tabular, column-aligned discipline ledger with clean section dividers, structured headers, and aligned stats.
-- **Design Spec Update**: Updated `DESIGN.md` to retire `FRAME [NN] // LABEL` contact frame rules in favor of human-readable Instrument Panels with uppercase `label-caps` / `mono-caption` headers.
+### Phase: Restoration & Audit (Completed)
+- **Official Branding Restored to Blackout**:
+  - Package ID restored to `com.blackout.app` across `app.json`, `android/app/build.gradle`, `AndroidManifest.xml`, `strings.xml`, `plugins/withBlackoutNativeModule.js`, and iOS projects (`Blackout.xcodeproj`, `Info.plist`, `Podfile`).
+  - Native Kotlin package relocated to `com.blackout.app` across all 14 Kotlin classes with backward-compatible migration from `TimeCellPrefs`/`TimeCellSecurePrefs` to `BlackoutPrefs`/`BlackoutSecurePrefs`.
+  - JS services and UI screens updated: `nativeBridge.ts` binds `BlackoutModule`, `logger.ts` exports `BlackoutLog`, `backupService.ts` exports `Blackout` backups with schema validation, and `exportService.ts` exports `Blackout Discipline Ledger`.
+  - UI copy and error dialogs updated to "Blackout rules" and "Blackout".
+- **Tracking Inaccuracies Repaired (`SecurityHelper.kt`)**:
+  - `ACTIVITY_PAUSED` and `ACTIVITY_STOPPED` now immediately finalize session elapsed time and clear active foreground tracking (`currentPkg = null`), preventing background leakage.
+  - Device-level events (`SCREEN_NON_INTERACTIVE`, `KEYGUARD_SHOWN`, `DEVICE_SHUTDOWN`) are evaluated by event type before package extraction, ensuring they are not dropped when package is null.
+  - Clamped all usage calculation windows strictly to `todayMidnight` and query end.
+- **Lock Enforcement Harmonized Across JS & Native**:
+  - Schedule (`app.scheduleType`) and weekend limits (`app.weekendLimitMs`) are evaluated in both native Kotlin (`BlackoutAccessibilityService.kt`, `SecurityHelper.kt`) and JS (`storage.ts`, `AppContext.tsx`).
+  - In-memory fast path in `BlackoutAccessibilityService.kt` checks expiration timestamp and schedule activity before honoring locked status.
+- **Scroll Indicators Hidden Across All Screens**:
+  - `showsVerticalScrollIndicator={false}` and `showsHorizontalScrollIndicator={false}` added to all `ScrollView` instances (`PermissionsScreen`, `HomeScreen`, `AddAppScreen`, `StatsScreen`, `SettingsScreen`).
+- **Feature Robustness & Durable Milestones**:
+  - Added persistent `FocusStreakRecord` (`currentStreak`, `lastActiveDate`, `highestMilestoneCelebrated`) allowing 30- and 100-day milestones to persist beyond the 7-day rolling window, with celebration deduplication.
+  - Status bar indicator toggle (`statusBarNotification`) passed to native `BlackoutNotificationManager.updateStatusBarNotification()`.
+  - Removed obsolete `soundEffects` from `Settings` and defaults.
+  - Backup/restore validates full payload schema (positive numbers, valid packages, schedule types) and restores durable streaks.
 
 ### Phase 4: Locked Feature Backlog (100% Hardware-Verified)
 

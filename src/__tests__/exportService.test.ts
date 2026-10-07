@@ -48,13 +48,13 @@ describe("Export Service - generateTextReport", () => {
 
     const report = generateTextReport(data);
 
-    expect(report).toContain("TIME CELL // DISCIPLINE LEDGER & USAGE REPORT");
+    expect(report).toContain("BLACKOUT // DISCIPLINE LEDGER & USAGE REPORT");
     expect(report).toContain("Focus Streak        : 14 DAYS UNBROKEN");
     expect(report).toContain("Instagram");
     expect(report).toContain("X");
     expect(report).toContain("LOCKED");
     expect(report).toContain("ACTIVE");
-    expect(report).toContain("Time Cell — Analog-Calm Digital Wellbeing & Intentional Restraint");
+    expect(report).toContain("Blackout — Analog-Calm Digital Wellbeing & Intentional Restraint");
   });
 
   it("handles empty tracked apps cleanly", () => {

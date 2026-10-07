@@ -31,7 +31,7 @@ export const generateTextReport = (data: LedgerExportData): string => {
   const subDivider = "-".repeat(64);
 
   let content = `${divider}\n`;
-  content += `TIME CELL // DISCIPLINE LEDGER & USAGE REPORT\n`;
+  content += `BLACKOUT // DISCIPLINE LEDGER & USAGE REPORT\n`;
   content += `${divider}\n`;
   content += `Generated : ${dateStr}\n`;
   content += `Engine    : Monolithic Offline Instrument (Zero Telemetry)\n`;
@@ -73,7 +73,7 @@ export const generateTextReport = (data: LedgerExportData): string => {
   content += `${subDivider}\n\n`;
 
   content += `${divider}\n`;
-  content += `Time Cell — Analog-Calm Digital Wellbeing & Intentional Restraint\n`;
+  content += `Blackout — Analog-Calm Digital Wellbeing & Intentional Restraint\n`;
   content += `${divider}\n`;
 
   return content;
@@ -100,7 +100,7 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Time Cell Focus Report</title>
+  <title>Blackout Focus Report</title>
   <style>
     @page {
       size: A4 portrait;
@@ -264,7 +264,7 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
   <div class="container">
     <div class="header-box">
       <div class="header-row">
-        <div class="brand-title serif">Time Cell</div>
+        <div class="brand-title serif">Blackout</div>
         <div class="report-badge monospace">Weekly Focus Report</div>
       </div>
       <div class="meta-row monospace">
@@ -356,7 +356,7 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
     </table>
 
     <div class="footer monospace">
-      TIME CELL • ANALOG-INSPIRED DIGITAL WELLBEING • IMMUTABLE LIMIT ENFORCEMENT
+      BLACKOUT • ANALOG-INSPIRED DIGITAL WELLBEING • IMMUTABLE LIMIT ENFORCEMENT
     </div>
   </div>
 </body>
@@ -392,7 +392,7 @@ export const ExportService = {
       if (isAvailable) {
         await Sharing.shareAsync(uri, {
           mimeType: "application/pdf",
-          dialogTitle: "Time Cell Discipline Ledger",
+          dialogTitle: "Blackout Discipline Ledger",
           UTI: ".pdf",
         });
         return true;
@@ -414,11 +414,11 @@ export const ExportService = {
       const content = generateTextReport(data);
       const result = await Share.share(
         {
-          title: "Time Cell Discipline Ledger",
+          title: "Blackout Discipline Ledger",
           message: content,
         },
         {
-          dialogTitle: "EXPORT TIME CELL LEDGER",
+          dialogTitle: "EXPORT BLACKOUT LEDGER",
         }
       );
 

@@ -226,6 +226,8 @@ export const AddAppScreen: React.FC = () => {
       <NavigationHeader title="SET TIMER" showBack />
 
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 60 }}
         className="px-margin-page pt-4 flex-1"

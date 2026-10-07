@@ -84,7 +84,7 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "overlay",
       title: "DRAW OVER APPS",
-      description: "Displays full-screen Time Cell lock overlay",
+      description: "Displays full-screen Blackout lock overlay",
       icon: AppWindow,
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
@@ -100,7 +100,7 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "deviceAdmin",
       title: "DEVICE ADMINISTRATOR",
-      description: "Prevents unauthorized uninstallation of Time Cell",
+      description: "Prevents unauthorized uninstallation of Blackout",
       icon: Lock,
       isGranted: isDeviceAdminGranted,
       onGrant: handleGrantDeviceAdmin,
@@ -125,7 +125,12 @@ export const PermissionsScreen: React.FC = () => {
 
   return (
     <View style={{ paddingTop: topPadding }} className="flex-1 bg-paper dark:bg-espresso">
-      <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: 30 }} className="flex-1 px-margin-page pt-6">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 30 }}
+        className="flex-1 px-margin-page pt-6"
+      >
         <View className="items-center justify-center my-auto py-2">
           {/* Top Logo */}
           <View className="mb-4 border border-hairline dark:border-hairline-dark rounded-none w-14 h-14 bg-paper-surface dark:bg-espresso-surface justify-center items-center">
@@ -139,7 +144,7 @@ export const PermissionsScreen: React.FC = () => {
 
           {/* Paragraph */}
           <Text className="font-body text-xs text-ink-muted dark:text-bone-muted text-center mb-5 max-w-[290px] leading-5">
-            To detect locked apps in real-time and block them instantly, Time Cell requires system privileges.
+            To detect locked apps in real-time and block them instantly, Blackout requires system privileges.
           </Text>
 
           {/* Permission Cards */}
@@ -220,10 +225,11 @@ export const PermissionsScreen: React.FC = () => {
           />
 
           <Text className="font-body text-xs text-ink-muted dark:text-bone-muted max-w-[270px] text-center pt-3 leading-4">
-            Time Cell operates completely offline. No usage data ever leaves your device.
+            Blackout operates completely offline. No usage data ever leaves your device.
           </Text>
         </View>
       </ScrollView>
     </View>
   );
 };
+

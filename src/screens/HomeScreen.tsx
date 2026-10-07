@@ -142,7 +142,7 @@ export const HomeScreen: React.FC = () => {
       setDialogConfig({
         visible: true,
         title: "LOCK ACTIVE",
-        description: "Locked applications cannot be modified until midnight in accordance with Time Cell rules.",
+        description: "Locked applications cannot be modified until midnight in accordance with Blackout rules.",
         variant: "danger",
         singleButton: true,
         confirmLabel: "ACKNOWLEDGE",
@@ -195,7 +195,7 @@ export const HomeScreen: React.FC = () => {
         visible: true,
         title: "CANNOT REMOVE",
         description:
-          "Locked applications cannot be removed until midnight in accordance with Time Cell rules.",
+          "Locked applications cannot be removed until midnight in accordance with Blackout rules.",
         variant: "danger",
         singleButton: true,
         confirmLabel: "ACKNOWLEDGE",
@@ -243,7 +243,7 @@ export const HomeScreen: React.FC = () => {
         setDialogConfig({
           visible: true,
           title: "LOCK ACTIVE",
-          description: `${app.appName} is locked and cannot be unlocked until midnight in accordance with Time Cell rules.`,
+          description: `${app.appName} is locked and cannot be unlocked until midnight in accordance with Blackout rules.`,
           variant: "danger",
           calloutText: "This lock cannot be edited, paused, or undone today.",
           calloutVariant: "danger",
@@ -417,7 +417,12 @@ export const HomeScreen: React.FC = () => {
     <View className="flex-1 bg-paper dark:bg-espresso">
       <NavigationHeader title="HOME" />
 
-      <ScrollView contentContainerStyle={{ paddingBottom: 160 }} className="px-margin-page pt-4 flex-1">
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{ paddingBottom: 160 }}
+        className="px-margin-page pt-4 flex-1"
+      >
         {/* Date Header */}
         <View className="flex-col gap-1 mb-4">
           <Text className="font-display text-3xl text-ink dark:text-bone tracking-tight">
