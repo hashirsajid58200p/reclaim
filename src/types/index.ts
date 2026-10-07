@@ -39,8 +39,12 @@ export interface DailyMotivationState {
   deltaText?: string;
 }
 
+export type ColorTheme = "coral" | "ocean" | "glacier" | "mint" | "apricot";
+export type AppearanceMode = "system" | "light" | "dark";
+
 export interface Settings {
-  themeMode: "system" | "light" | "dark"; // default: "system"
+  themeMode: AppearanceMode; // default: "system"
+  colorTheme?: ColorTheme; // default: "coral"
   logoVersion?: "light" | "dark"; // default: "light"
   autoCleanUninstalled?: boolean; // default: true
   warningNotifications?: boolean; // default: true (5m remaining alert)

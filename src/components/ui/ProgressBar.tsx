@@ -11,8 +11,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   progressPercent,
   isLocked = false,
 }) => {
-  const { effectiveTheme } = useApp();
-  const isDark = effectiveTheme === "dark";
+  const { tokens } = useApp();
 
   const clamped = Math.min(100, Math.max(0, progressPercent));
   const animatedWidth = useRef(new Animated.Value(clamped)).current;
@@ -30,16 +29,18 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
     outputRange: ["0%", "100%"],
   });
 
-  const fillColor = isLocked
-    ? isDark
-      ? "#F0A6AF"
-      : "#A43C46"
-    : isDark
-    ? "#A3BFE1"
-    : "#385D86";
+  const fillColor = isLocked ? tokens.danger : tokens.accent;
 
   return (
-    <View className="w-full h-[4px] bg-[#EAF0F6] dark:bg-[#202936] rounded-full overflow-hidden">
+    <View
+      style={{
+        width: "100%",
+        height: 4,
+        backgroundColor: tokens.chartTrack,
+        borderRadius: 9999,
+        overflow: "hidden",
+      }}
+    >
       <Animated.View
         style={{
           height: "100%",

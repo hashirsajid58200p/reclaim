@@ -19,10 +19,8 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
   onBackPress,
   rightAction,
 }) => {
-  const { setCurrentScreen, effectiveTheme } = useApp();
+  const { setCurrentScreen, tokens } = useApp();
   const insets = useSafeAreaInsets();
-  const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDF2F8" : "#17212F";
 
   const topPadding =
     Platform.OS === "android"
@@ -39,8 +37,13 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
 
   return (
     <View
-      style={{ paddingTop: topPadding }}
-      className="bg-[#F5F7FA] dark:bg-[#11151B] border-b border-[#DFE5ED] dark:border-[#303C4D] z-40"
+      style={{
+        paddingTop: topPadding,
+        backgroundColor: tokens.background,
+        borderBottomColor: tokens.borderSubtle,
+        borderBottomWidth: 1,
+      }}
+      className="z-40"
     >
       <View className="px-5 pb-3 pt-1 flex-row items-center justify-between">
         <View className="flex-row items-center flex-1 pr-3">
@@ -51,23 +54,25 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Go back"
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              className="w-12 h-12 -ml-2 mr-2 items-center justify-center rounded-[12px] active:bg-[#EAF0F6] dark:active:bg-[#202936]"
+              className="w-12 h-12 -ml-2 mr-2 items-center justify-center rounded-[12px]"
             >
-              <ChevronLeft size={24} color={iconColor} strokeWidth={2} />
+              <ChevronLeft size={24} color={tokens.textPrimary} strokeWidth={2} />
             </TouchableOpacity>
           )}
 
           <View className="flex-1">
             <Text
               numberOfLines={1}
-              className="font-body-semibold text-[24px] leading-[30px] text-[#17212F] dark:text-[#EDF2F8] tracking-tight"
+              style={{ color: tokens.textPrimary }}
+              className="font-body-semibold text-[26px] leading-[32px] tracking-tight"
             >
               {title}
             </Text>
             {subtitle ? (
               <Text
                 numberOfLines={1}
-                className="font-body text-[14px] leading-[20px] text-[#526174] dark:text-[#B3BECE] mt-0.5"
+                style={{ color: tokens.textSecondary }}
+                className="font-body text-[14px] leading-[20px] mt-0.5"
               >
                 {subtitle}
               </Text>

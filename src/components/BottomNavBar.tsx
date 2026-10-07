@@ -8,16 +8,14 @@ import { HapticsService } from "../services/haptics";
 interface NavButtonProps {
   item: { id: string; icon: any; label: string };
   isActive: boolean;
-  isDark: boolean;
   onPress: () => void;
 }
 
-const NavButton: React.FC<NavButtonProps> = ({ item, isActive, isDark, onPress }) => {
+const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
+  const { tokens } = useApp();
   const IconComponent = item.icon;
 
-  const activeColor = isDark ? "#A3BFE1" : "#385D86";
-  const inactiveColor = isDark ? "#B3BECE" : "#526174";
-  const color = isActive ? activeColor : inactiveColor;
+  const color = isActive ? tokens.accentInk : tokens.textTertiary;
 
   return (
     <TouchableOpacity
@@ -29,13 +27,14 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, isDark, onPress }
       className="flex-1 items-center justify-center py-1.5 min-h-[52px]"
     >
       <View
-        className={`px-3 py-1 rounded-[12px] items-center justify-center ${
-          isActive
-            ? isDark
-              ? "bg-[#243A54]"
-              : "bg-[#E5EDF7]"
-            : "bg-transparent"
-        }`}
+        style={{
+          backgroundColor: isActive ? tokens.accentContainer : "transparent",
+          paddingHorizontal: 12,
+          paddingVertical: 4,
+          borderRadius: 12,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
       >
         <IconComponent size={22} color={color} strokeWidth={isActive ? 2.2 : 1.75} />
       </View>
@@ -52,9 +51,8 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, isDark, onPress }
 };
 
 export const BottomNavBar: React.FC = () => {
-  const { currentScreen, setCurrentScreen, effectiveTheme } = useApp();
+  const { currentScreen, setCurrentScreen, tokens } = useApp();
   const insets = useSafeAreaInsets();
-  const isDark = effectiveTheme === "dark";
 
   const navItems = [
     { id: "home", icon: LayoutGrid, label: "Home" },
@@ -64,15 +62,20 @@ export const BottomNavBar: React.FC = () => {
 
   return (
     <View
-      style={{ paddingBottom: Math.max(insets.bottom, 8), elevation: 20 }}
-      className="absolute bottom-0 left-0 right-0 bg-white dark:bg-[#1A2029] border-t border-[#DFE5ED] dark:border-[#303C4D] flex-row justify-around items-center pt-1 z-50"
+      style={{
+        paddingBottom: Math.max(insets.bottom, 8),
+        elevation: 20,
+        backgroundColor: tokens.surface,
+        borderTopColor: tokens.borderSubtle,
+        borderTopWidth: 1,
+      }}
+      className="absolute bottom-0 left-0 right-0 flex-row justify-around items-center pt-1 z-50"
     >
       {navItems.map((item) => (
         <NavButton
           key={item.id}
           item={item}
           isActive={currentScreen === item.id}
-          isDark={isDark}
           onPress={() => {
             if (currentScreen !== item.id) {
               HapticsService.tick();

@@ -60,16 +60,38 @@ export const StorageService = {
     try {
       const data = await AsyncStorage.getItem(SETTINGS_KEY);
       if (data) {
-        return { themeMode: "system", logoVersion: "light", hapticFeedback: true, statusBarNotification: true, ...JSON.parse(data) };
+        const parsed = JSON.parse(data);
+        const validThemes = ["coral", "ocean", "glacier", "mint", "apricot"];
+        const sanitizedTheme = validThemes.includes(parsed.colorTheme) ? parsed.colorTheme : "coral";
+        return {
+          themeMode: "system",
+          logoVersion: "light",
+          hapticFeedback: true,
+          statusBarNotification: true,
+          ...parsed,
+          colorTheme: sanitizedTheme,
+        };
       }
     } catch (e) {
       console.error("Error reading settings", e);
     }
-    return { themeMode: "system", logoVersion: "light", hapticFeedback: true, statusBarNotification: true };
+    return {
+      themeMode: "system",
+      colorTheme: "coral",
+      logoVersion: "light",
+      hapticFeedback: true,
+      statusBarNotification: true,
+    };
   },
 
   async saveSettings(settings: Settings): Promise<void> {
-    await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    const validThemes = ["coral", "ocean", "glacier", "mint", "apricot"];
+    const sanitizedTheme = validThemes.includes(settings.colorTheme as any) ? settings.colorTheme : "coral";
+    const sanitizedSettings: Settings = {
+      ...settings,
+      colorTheme: sanitizedTheme,
+    };
+    await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitizedSettings));
     NativeBridge.syncNotificationSettings(
       settings.warningNotifications !== false,
       settings.lockoutNotifications !== false,

@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useColorScheme as useRNColorScheme, Appearance, AppState, NativeEventEmitter, Platform } from "react-native";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
-import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState } from "../types";
+import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState, ColorTheme, AppearanceMode } from "../types";
+import { ThemeColors, getThemeTokens, resolveColorTheme } from "../theme/tokens";
 import {
   StorageService,
   getTodayDateString,
@@ -42,6 +43,9 @@ interface AppContextType {
   permissions: NativePermissionsStatus;
   refreshPermissions: () => Promise<boolean>;
   updateThemeMode: (mode: "system" | "light" | "dark") => Promise<void>;
+  colorTheme: ColorTheme;
+  updateColorTheme: (theme: ColorTheme) => Promise<void>;
+  tokens: ThemeColors;
   logoVersion: "light" | "dark";
   appLogo: any;
   masterLogo: any;
@@ -129,6 +133,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Rule: Dark theme uses Light logo, Light theme uses Dark logo for maximum contrast
   const effectiveTheme: "light" | "dark" =
     settings.themeMode === "system" ? sysScheme : settings.themeMode;
+
+  const colorTheme: ColorTheme = resolveColorTheme(settings.colorTheme);
+
+  const tokens: ThemeColors = React.useMemo(
+    () => getThemeTokens(colorTheme, effectiveTheme === "dark"),
+    [colorTheme, effectiveTheme]
+  );
+
+  const updateColorTheme = useCallback(async (theme: ColorTheme) => {
+    const resolved = resolveColorTheme(theme);
+    const newSettings: Settings = { ...settings, colorTheme: resolved };
+    setSettings(newSettings);
+    await StorageService.saveSettings(newSettings);
+    NativeBridge.syncTheme(resolved, newSettings.themeMode, effectiveTheme === "dark");
+  }, [settings, effectiveTheme]);
+
+  useEffect(() => {
+    NativeBridge.syncTheme(colorTheme, settings.themeMode, effectiveTheme === "dark");
+  }, [colorTheme, settings.themeMode, effectiveTheme]);
 
   const logoVersion: "light" | "dark" = effectiveTheme === "dark" ? "light" : "dark";
 
@@ -322,6 +345,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const initialScheme = loadedSettings.themeMode === "system" ? sysScheme : loadedSettings.themeMode;
         setColorSchemeRef.current(initialScheme);
         NativeBridge.setAppIcon(initialScheme === "dark" ? "light" : "dark").catch(() => {});
+        const initialColor = resolveColorTheme(loadedSettings.colorTheme);
+        NativeBridge.syncTheme(initialColor, loadedSettings.themeMode, initialScheme === "dark");
 
         // 2. Check onboarding and system permissions to resolve initial route
         const onboardingCompleted = await StorageService.isOnboardingCompleted();
@@ -619,6 +644,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         permissions,
         refreshPermissions,
         updateThemeMode,
+        colorTheme,
+        updateColorTheme,
+        tokens,
         logoVersion,
         appLogo,
         masterLogo,

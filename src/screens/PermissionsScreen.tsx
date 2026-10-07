@@ -9,11 +9,11 @@ import { Shield, Check, AppWindow, Eye, Lock, Bell, Zap, CircleAlert } from "luc
 import { HapticsService } from "../services/haptics";
 
 export const PermissionsScreen: React.FC = () => {
-  const { permissions, refreshPermissions, setCurrentScreen, effectiveTheme } = useApp();
+  const { permissions, refreshPermissions, setCurrentScreen, effectiveTheme, tokens } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#8C9CAE" : "#5E6F84";
-  const accentColor = isDark ? "#A3BFE1" : "#385D86";
+  const iconColor = tokens.textSecondary;
+  const accentColor = tokens.accentInk;
 
   const topPadding =
     Platform.OS === "android"
@@ -132,7 +132,10 @@ export const PermissionsScreen: React.FC = () => {
   ];
 
   return (
-    <View style={{ paddingTop: topPadding }} className="flex-1 bg-[#F5F7FA] dark:bg-[#11151B]">
+    <View
+      style={{ paddingTop: topPadding, backgroundColor: tokens.background }}
+      className="flex-1"
+    >
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
@@ -141,17 +144,26 @@ export const PermissionsScreen: React.FC = () => {
       >
         <View className="items-center justify-center my-auto py-2">
           {/* Top Icon */}
-          <View className="mb-4 rounded-full w-14 h-14 bg-[#E6EDF5] dark:bg-[#233245] justify-center items-center">
+          <View
+            className="mb-4 rounded-full w-14 h-14 justify-center items-center"
+            style={{ backgroundColor: tokens.accentContainer }}
+          >
             <Shield size={28} color={accentColor} strokeWidth={2} />
           </View>
 
           {/* Heading */}
-          <Text className="font-body-semibold text-[24px] text-[#1A2029] dark:text-[#EDF2F7] text-center mb-1">
+          <Text
+            className="font-body-semibold text-[24px] text-center mb-1"
+            style={{ color: tokens.textPrimary }}
+          >
             System permissions
           </Text>
 
           {/* Description */}
-          <Text className="font-body text-[13px] text-[#5E6F84] dark:text-[#8C9CAE] text-center mb-6 max-w-[320px] leading-relaxed">
+          <Text
+            className="font-body text-[13px] text-center mb-6 max-w-[320px] leading-relaxed"
+            style={{ color: tokens.textSecondary }}
+          >
             Blackout is local-first with zero telemetry. Permissions are required to measure usage and enforce active limits.
           </Text>
 
@@ -163,10 +175,17 @@ export const PermissionsScreen: React.FC = () => {
               return (
                 <Card
                   key={item.id}
-                  className="p-4 rounded-[16px] flex-col bg-white dark:bg-[#1A2029] border-[#DFE5ED] dark:border-[#303C4D]"
+                  className="p-4 rounded-[16px] flex-col"
+                  style={{
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                  }}
                 >
                   <View className="flex-row items-start gap-3">
-                    <View className="w-9 h-9 rounded-[8px] bg-[#EEF2F6] dark:bg-[#222B37] items-center justify-center shrink-0 mt-0.5">
+                    <View
+                      className="w-9 h-9 rounded-[8px] items-center justify-center shrink-0 mt-0.5"
+                      style={{ backgroundColor: tokens.surfaceMuted }}
+                    >
                       <IconComponent
                         size={18}
                         color={item.isGranted ? accentColor : iconColor}
@@ -176,25 +195,44 @@ export const PermissionsScreen: React.FC = () => {
 
                     <View className="flex-1 pr-1">
                       <View className="flex-row items-center justify-between">
-                        <Text className="font-body-semibold text-[14px] text-[#1A2029] dark:text-[#EDF2F7]">
+                        <Text
+                          className="font-body-semibold text-[14px]"
+                          style={{ color: tokens.textPrimary }}
+                        >
                           {item.title}
                         </Text>
                         {item.isRequired ? (
-                          <Text className="text-[11px] font-body text-[#5E6F84] dark:text-[#8C9CAE]">
+                          <Text
+                            className="text-[11px] font-body"
+                            style={{ color: tokens.textTertiary }}
+                          >
                             Required
                           </Text>
                         ) : null}
                       </View>
 
-                      <Text className="font-body text-[12px] text-[#5E6F84] dark:text-[#8C9CAE] mt-0.5 leading-relaxed">
+                      <Text
+                        className="font-body text-[12px] mt-0.5 leading-relaxed"
+                        style={{ color: tokens.textSecondary }}
+                      >
                         {item.description}
                       </Text>
 
                       <View className="flex-row justify-end mt-3">
                         {item.isGranted ? (
-                          <View className="bg-[#E6EDF5] dark:bg-[#233245] border border-[#385D86]/20 dark:border-[#A3BFE1]/20 px-3 py-1.5 rounded-[6px] flex-row items-center gap-1.5">
+                          <View
+                            className="px-3 py-1.5 rounded-[6px] flex-row items-center gap-1.5"
+                            style={{
+                              backgroundColor: tokens.accentContainer,
+                              borderColor: tokens.borderSubtle,
+                              borderWidth: 1,
+                            }}
+                          >
                             <Check size={13} color={accentColor} strokeWidth={2.5} />
-                            <Text className="text-[12px] font-body-semibold text-[#2B4A6F] dark:text-[#C7DBF0]">
+                            <Text
+                              className="text-[12px] font-body-semibold"
+                              style={{ color: tokens.onAccentContainer }}
+                            >
                               Granted
                             </Text>
                           </View>
@@ -203,9 +241,20 @@ export const PermissionsScreen: React.FC = () => {
                             activeOpacity={0.7}
                             onPress={item.onGrant}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            className="bg-[#385D86] dark:bg-[#A3BFE1] px-4 py-2 rounded-[12px] items-center justify-center min-h-[36px]"
+                            className="px-4 py-2 rounded-[12px] items-center justify-center"
+                            style={{
+                              backgroundColor: tokens.accent,
+                              minHeight: 48,
+                              minWidth: 72,
+                            }}
                           >
-                            <Text className="text-[12px] font-body-semibold text-white dark:text-[#11151B]">
+                            <Text
+                              className="text-[13px]"
+                              style={{
+                                color: tokens.onAccent,
+                                fontFamily: "WorkSans-SemiBold",
+                              }}
+                            >
                               Grant
                             </Text>
                           </TouchableOpacity>
@@ -238,7 +287,10 @@ export const PermissionsScreen: React.FC = () => {
             }}
           />
 
-          <Text className="font-body text-[12px] text-[#5E6F84] dark:text-[#8C9CAE] max-w-[280px] text-center pt-3 leading-relaxed">
+          <Text
+            className="font-body text-[12px] max-w-[280px] text-center pt-3 leading-relaxed"
+            style={{ color: tokens.textTertiary }}
+          >
             All usage metrics are stored privately on your device with zero cloud tracking.
           </Text>
         </View>

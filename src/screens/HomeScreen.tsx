@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View,
   Text,
@@ -17,6 +17,7 @@ import { ProgressBar } from "../components/ui/ProgressBar";
 import { StatusPill } from "../components/ui/StatusPill";
 import { Modal } from "../components/ui/Modal";
 import { Button } from "../components/ui/Button";
+import { DonutChart, DonutChartSlice } from "../components/DonutChart";
 import {
   Plus,
   ShieldAlert,
@@ -67,6 +68,7 @@ export const HomeScreen: React.FC = () => {
     setCurrentScreen,
     permissions,
     effectiveTheme,
+    tokens,
     todayDeviceUsage,
     todayTotalUsageMs,
     refreshUsageStats,
@@ -89,8 +91,6 @@ export const HomeScreen: React.FC = () => {
   const [focusRemainingSeconds, setFocusRemainingSeconds] = useState(0);
 
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDF2F8" : "#17212F";
-  const secondaryIconColor = isDark ? "#B3BECE" : "#526174";
 
   useEffect(() => {
     refreshFocusSession();
@@ -123,23 +123,17 @@ export const HomeScreen: React.FC = () => {
   const minutesBumpAnim = useRef(new Animated.Value(1)).current;
 
   const bumpHours = () => {
-    hoursBumpAnim.setValue(1.1);
-    Animated.spring(hoursBumpAnim, {
-      toValue: 1,
-      friction: 5,
-      tension: 160,
-      useNativeDriver: true,
-    }).start();
+    Animated.sequence([
+      Animated.timing(hoursBumpAnim, { toValue: 1.15, duration: 60, useNativeDriver: true }),
+      Animated.timing(hoursBumpAnim, { toValue: 1, duration: 80, useNativeDriver: true }),
+    ]).start();
   };
 
   const bumpMinutes = () => {
-    minutesBumpAnim.setValue(1.1);
-    Animated.spring(minutesBumpAnim, {
-      toValue: 1,
-      friction: 5,
-      tension: 160,
-      useNativeDriver: true,
-    }).start();
+    Animated.sequence([
+      Animated.timing(minutesBumpAnim, { toValue: 1.15, duration: 60, useNativeDriver: true }),
+      Animated.timing(minutesBumpAnim, { toValue: 1, duration: 80, useNativeDriver: true }),
+    ]).start();
   };
 
   const [dialogConfig, setDialogConfig] = useState<DialogConfig>({
@@ -153,21 +147,9 @@ export const HomeScreen: React.FC = () => {
     setDialogConfig((prev) => ({ ...prev, visible: false }));
   };
 
-  const openEditAllowance = (app: TrackedApp) => {
+  const openEditModal = (app: TrackedApp) => {
     HapticsService.tick();
-    if (app.isLocked) {
-      setDialogConfig({
-        visible: true,
-        title: "Lock active",
-        description: "Locked applications cannot be modified until midnight in accordance with Blackout rules.",
-        variant: "danger",
-        singleButton: true,
-        confirmLabel: "Acknowledge",
-        onCancel: closeDialog,
-      });
-      return;
-    }
-    const totalMinutes = Math.floor(app.dailyLimitMs / (1000 * 60));
+    const totalMinutes = Math.round(app.dailyLimitMs / (1000 * 60));
     setEditHours(Math.floor(totalMinutes / 60));
     setEditMinutes(totalMinutes % 60);
     setEditScheduleType(app.scheduleType || "everyday");
@@ -176,127 +158,90 @@ export const HomeScreen: React.FC = () => {
 
   const handleSaveAllowance = async () => {
     if (!editingApp) return;
-    const newLimitMs = (editHours * 3600 + editMinutes * 60) * 1000;
+    const newLimitMs = (editHours * 60 + editMinutes) * 60 * 1000;
     if (newLimitMs < 60000) {
       setDialogConfig({
         visible: true,
-        title: "Invalid limit",
-        description: "Daily allowance must be at least 1 minute.",
+        title: "Minimum limit required",
+        description: "Daily limits must be set to at least 1 minute.",
         variant: "warning",
         singleButton: true,
-        confirmLabel: "Acknowledge",
+        confirmLabel: "Understood",
         onCancel: closeDialog,
       });
       return;
     }
-    HapticsService.tick();
+
     const res = await updateAppAllowance(editingApp.packageName, newLimitMs, editScheduleType);
-    if (res.success) {
-      setEditingApp(null);
-    } else {
+    if (!res.success) {
       setDialogConfig({
         visible: true,
-        title: "Update error",
-        description: res.error || "Could not update allowance.",
-        variant: "danger",
+        title: "Limit is locked today",
+        description:
+          res.error ||
+          "For discipline consistency, allowances cannot be extended on the same day once configured.",
+        variant: "warning",
+        calloutText: "Resets automatically at midnight",
+        calloutVariant: "warning",
         singleButton: true,
-        confirmLabel: "Dismiss",
+        confirmLabel: "Understood",
         onCancel: closeDialog,
       });
+      return;
     }
+
+    HapticsService.tick();
+    setEditingApp(null);
   };
 
   const promptRemoveApp = (app: TrackedApp) => {
-    if (app.isLocked) {
-      setDialogConfig({
-        visible: true,
-        title: "Cannot remove",
-        description: "Locked applications cannot be removed until midnight in accordance with Blackout rules.",
-        variant: "danger",
-        singleButton: true,
-        confirmLabel: "Acknowledge",
-        calloutText: "Active lock enforced until midnight.",
-        calloutVariant: "danger",
-        onCancel: closeDialog,
-      });
-      return;
-    }
-
+    HapticsService.stamp();
     setDialogConfig({
       visible: true,
-      title: "Remove app limit",
-      description: `Stop tracking and remove daily limit for ${app.appName}? Normal usage will no longer be restricted.`,
+      title: "Remove app limit?",
+      description: `Stop tracking daily screen time for ${app.appName}? Usage records for today will remain in your history.`,
       variant: "danger",
       confirmLabel: "Remove limit",
-      cancelLabel: "Keep tracking",
-      calloutText: "Daily allowance and tracking history will be reset.",
-      calloutVariant: "warning",
+      cancelLabel: "Cancel",
       onConfirm: async () => {
+        closeDialog();
         const res = await removeTrackedApp(app.packageName);
         if (!res.success) {
           setDialogConfig({
             visible: true,
-            title: "Remove error",
-            description: res.error || "Could not remove app.",
+            title: "Cannot remove locked app",
+            description: res.error || "Locked apps cannot be removed until midnight reset.",
             variant: "danger",
             singleButton: true,
             confirmLabel: "Dismiss",
             onCancel: closeDialog,
           });
-        } else {
-          closeDialog();
         }
       },
       onCancel: closeDialog,
     });
   };
 
-  const handleRemovePress = (app: TrackedApp) => {
-    promptRemoveApp(app);
-  };
-
-  const handleUnlockPress = (app: TrackedApp) => {
-    const now = Date.now();
-    const expiration = app.lockExpirationTimestamp || StorageService.getNextMidnightTimestamp();
+  const handleUnlockPress = async (app: TrackedApp) => {
     if (app.isLocked) {
-      if (now < expiration) {
-        setDialogConfig({
-          visible: true,
-          title: "Lock active",
-          description: `${app.appName} is locked and cannot be unlocked until midnight in accordance with Blackout rules.`,
-          variant: "danger",
-          calloutText: "This lock cannot be edited, paused, or undone today.",
-          calloutVariant: "danger",
-          singleButton: true,
-          confirmLabel: "Acknowledge",
-          onCancel: closeDialog,
-        });
-        return;
-      }
+      HapticsService.stamp();
       setDialogConfig({
         visible: true,
-        title: "Unlock application",
-        description: `The daily lock period has completed. Restore normal access to ${app.appName}?`,
-        variant: "info",
-        confirmLabel: "Unlock",
-        cancelLabel: "Cancel",
+        title: "App is locked today",
+        description: `${app.appName} reached its limit and is locked for the remainder of today. For genuine digital wellbeing, limits cannot be bypassed.`,
+        variant: "danger",
+        calloutText: "Unlocks at midnight",
+        calloutVariant: "danger",
+        confirmLabel: "Emergency unlock",
+        cancelLabel: "Respect limit",
         onConfirm: async () => {
+          closeDialog();
           const res = await unlockTrackedApp(app.packageName);
-          if (res.success) {
+          if (!res.success) {
             setDialogConfig({
               visible: true,
-              title: "Unlocked",
-              description: `${app.appName} has been unlocked. Normal access restored.`,
-              variant: "success",
-              singleButton: true,
-              confirmLabel: "Dismiss",
-              onCancel: closeDialog,
-            });
-          } else {
-            setDialogConfig({
-              visible: true,
-              title: "Unlock error",
-              description: res.error || "Could not unlock app.",
+              title: "Cannot unlock",
+              description: res.error || "This app cannot be unlocked.",
               variant: "danger",
               singleButton: true,
               confirmLabel: "Dismiss",
@@ -325,12 +270,54 @@ export const HomeScreen: React.FC = () => {
 
   const milestone = getAchievedMilestone(activeStreak);
 
+  // Donut chart slices from real device usage
+  const donutSlices: DonutChartSlice[] = useMemo(() => {
+    const valid = todayDeviceUsage
+      .filter((u) => u.usedMs > 60000 && !u.packageName.startsWith("com.blackout.app"))
+      .sort((a, b) => b.usedMs - a.usedMs);
+
+    if (valid.length === 0) {
+      if (totalUsedTodayMs > 0) {
+        return [{ key: "all", name: "Screen time", value: totalUsedTodayMs, color: tokens.accent }];
+      }
+      return [];
+    }
+
+    const top3 = valid.slice(0, 3);
+    const otherUsage = valid.slice(3).reduce((acc, curr) => acc + curr.usedMs, 0);
+
+    const colors = [
+      tokens.accent,
+      tokens.chartSecondary,
+      tokens.chartTertiary,
+      isDark ? "#555555" : "#B5B3AE",
+    ];
+
+    const result: DonutChartSlice[] = top3.map((app, idx) => ({
+      key: app.packageName,
+      name: app.appName.length > 14 ? app.appName.substring(0, 13) + "…" : app.appName,
+      value: app.usedMs,
+      color: colors[idx],
+    }));
+
+    if (otherUsage > 60000) {
+      result.push({
+        key: "other",
+        name: "Other",
+        value: otherUsage,
+        color: colors[3],
+      });
+    }
+
+    return result;
+  }, [todayDeviceUsage, totalUsedTodayMs, tokens, isDark]);
+
   return (
-    <View className="flex-1 bg-[#F5F7FA] dark:bg-[#11151B]">
-      {/* Header with compact title & supporting text */}
+    <View style={{ flex: 1, backgroundColor: tokens.background }}>
+      {/* Header */}
       <NavigationHeader
         title="Blackout"
-        subtitle="Make room for what matters."
+        subtitle="Your attention, your choice."
       />
 
       <ScrollView
@@ -348,53 +335,68 @@ export const HomeScreen: React.FC = () => {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setCurrentScreen("permissions")}
-              className="border border-[#A43C46]/30 dark:border-[#F0A6AF]/30 bg-[#FBECEE] dark:bg-[#3C252D] p-3.5 mb-5 rounded-[12px] flex-col"
+              style={{
+                borderColor: `${tokens.danger}50`,
+                backgroundColor: tokens.dangerContainer,
+                padding: 14,
+                marginBottom: 20,
+                borderRadius: 12,
+              }}
+              className="flex-col"
             >
               <View className="flex-row items-center gap-2 mb-1">
-                <ShieldAlert size={18} color={isDark ? "#F0A6AF" : "#A43C46"} strokeWidth={2} />
-                <Text className="font-body-semibold text-[14px] text-[#A43C46] dark:text-[#F0A6AF] flex-1">
+                <ShieldAlert size={18} color={tokens.danger} strokeWidth={2} />
+                <Text
+                  style={{ color: tokens.danger }}
+                  className="font-body-semibold text-[14px] flex-1"
+                >
                   Permissions required
                 </Text>
               </View>
-              <Text className="font-body text-[13px] text-[#A43C46]/90 dark:text-[#F0A6AF]/90 leading-relaxed">
+              <Text
+                style={{ color: tokens.danger, opacity: 0.9 }}
+                className="font-body text-[13px] leading-relaxed"
+              >
                 Tap to grant necessary permissions so Blackout can track and enforce daily limits.
               </Text>
             </TouchableOpacity>
           )}
 
-        {/* TODAY'S USAGE: Flat prominent summary without large decorative ring */}
-        <View className="py-2 mb-6">
-          <Text className="font-body text-[14px] text-[#526174] dark:text-[#B3BECE]">
-            Today's screen time
-          </Text>
-          <Text className="font-body-medium text-[44px] leading-[52px] text-[#17212F] dark:text-[#EDF2F8] tracking-tight mt-1">
-            {formatMs(totalUsedTodayMs)}
-          </Text>
+        {/* TODAY'S USAGE: Donut Chart Section */}
+        <View className="mb-6 items-center">
+          <View className="w-full flex-row items-baseline justify-between px-0.5 mb-1">
+            <Text style={{ color: tokens.textSecondary }} className="font-body text-[14px]">
+              Today's screen time
+            </Text>
+            {dailyMotivation?.deltaText ? (
+              <Text style={{ color: tokens.textTertiary }} className="font-body text-[12px]">
+                {dailyMotivation.deltaText}
+              </Text>
+            ) : null}
+          </View>
 
-          {/* Subordinate delta/comparison sentence */}
-          {dailyMotivation?.deltaText ? (
-            <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mt-1.5">
-              {dailyMotivation.deltaText} • {dailyMotivation.headline}
-            </Text>
-          ) : (
-            <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mt-1.5">
-              Across installed applications today
-            </Text>
-          )}
+          <DonutChart
+            totalMs={totalUsedTodayMs}
+            slices={donutSlices}
+            tokens={tokens}
+          />
         </View>
 
         {/* FOCUS SESSION CARD */}
-        <Card className="p-4 mb-6 border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] rounded-[16px]">
+        <Card className="p-4 mb-6">
           <View className="flex-row items-center justify-between mb-2">
             <View className="flex-row items-center gap-2">
-              <Zap size={18} color={isDark ? "#A3BFE1" : "#385D86"} strokeWidth={2} />
-              <Text className="font-body-semibold text-[16px] text-[#17212F] dark:text-[#EDF2F8]">
+              <Zap size={18} color={tokens.accentInk} strokeWidth={2} />
+              <Text style={{ color: tokens.textPrimary }} className="font-body-semibold text-[16px]">
                 Focus session
               </Text>
             </View>
             {focusSession?.active && (
-              <View className="px-2.5 py-0.5 rounded-[6px] bg-[#E5EDF7] dark:bg-[#243A54]">
-                <Text className="font-body-semibold text-[12px] text-[#27496F] dark:text-[#D7E7FC]">
+              <View
+                style={{ backgroundColor: tokens.accentContainer }}
+                className="px-2.5 py-0.5 rounded-[6px]"
+              >
+                <Text style={{ color: tokens.onAccentContainer }} className="font-body-semibold text-[12px]">
                   Active
                 </Text>
               </View>
@@ -403,26 +405,37 @@ export const HomeScreen: React.FC = () => {
 
           {focusSession?.active && focusRemainingSeconds > 0 ? (
             <View className="mt-1">
-              <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mb-2 leading-relaxed">
+              <Text style={{ color: tokens.textSecondary }} className="font-body text-[13px] mb-2 leading-relaxed">
                 Quiet focus engaged. Non-essential apps remain locked until the timer ends.
               </Text>
               <View className="flex-row items-baseline gap-2 py-2">
-                <Text className="font-mono-bold text-[32px] text-[#385D86] dark:text-[#A3BFE1]">
+                <Text
+                  style={{ color: tokens.accent }}
+                  className="font-mono-bold text-[32px]"
+                >
                   {formatSeconds(focusRemainingSeconds)}
                 </Text>
-                <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE]">
+                <Text style={{ color: tokens.textSecondary }} className="font-body text-[13px]">
                   remaining
                 </Text>
               </View>
             </View>
           ) : (
             <View className="mt-1">
-              <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mb-3 leading-relaxed">
+              <Text style={{ color: tokens.textSecondary }} className="font-body text-[13px] mb-3 leading-relaxed">
                 Silence distractions and lock non-essential apps for a set period.
               </Text>
 
               {/* Segmented duration choices */}
-              <View className="flex-row border border-[#DFE5ED] dark:border-[#303C4D] bg-[#F5F7FA] dark:bg-[#202936] rounded-[12px] p-1 gap-1 mb-3.5">
+              <View
+                style={{
+                  backgroundColor: tokens.surfaceMuted,
+                  borderColor: tokens.borderSubtle,
+                  borderWidth: 1,
+                  borderRadius: 12,
+                }}
+                className="flex-row p-1 gap-1 mb-3.5"
+              >
                 {[
                   { label: "15m", value: 15 },
                   { label: "25m", value: 25 },
@@ -438,17 +451,19 @@ export const HomeScreen: React.FC = () => {
                         HapticsService.tick();
                         setSelectedFocusDuration(choice.value);
                       }}
+                      style={{
+                        backgroundColor: isSelected ? tokens.surface : "transparent",
+                      }}
                       className={`flex-1 py-2 items-center justify-center rounded-[10px] ${
-                        isSelected
-                          ? "bg-white dark:bg-[#1A2029] shadow-sm"
-                          : "bg-transparent"
+                        isSelected ? "shadow-sm" : ""
                       }`}
                     >
                       <Text
+                        style={{
+                          color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                        }}
                         className={`text-[13px] ${
-                          isSelected
-                            ? "font-body-semibold text-[#17212F] dark:text-[#EDF2F8]"
-                            : "font-body text-[#526174] dark:text-[#B3BECE]"
+                          isSelected ? "font-body-semibold" : "font-body"
                         }`}
                       >
                         {choice.label}
@@ -472,15 +487,25 @@ export const HomeScreen: React.FC = () => {
 
         {/* Streak Milestone Badge if achieved */}
         {milestone && (
-          <View className="mb-6 p-3.5 border border-[#385D86]/20 dark:border-[#A3BFE1]/20 bg-[#E5EDF7]/70 dark:bg-[#243A54]/50 rounded-[12px] flex-row items-center gap-3">
-            <View className="w-9 h-9 rounded-[10px] bg-[#385D86] dark:bg-[#A3BFE1] items-center justify-center shrink-0">
-              <Award size={18} color={isDark ? "#14283F" : "#FFFFFF"} strokeWidth={2} />
+          <View
+            style={{
+              backgroundColor: tokens.accentContainer,
+              borderColor: tokens.accent,
+              borderWidth: 1,
+            }}
+            className="mb-6 p-3.5 rounded-[12px] flex-row items-center gap-3"
+          >
+            <View
+              style={{ backgroundColor: tokens.accent }}
+              className="w-9 h-9 rounded-[10px] items-center justify-center shrink-0"
+            >
+              <Award size={18} color={tokens.onAccent} strokeWidth={2} />
             </View>
             <View className="flex-1">
-              <Text className="font-body-semibold text-[13px] text-[#27496F] dark:text-[#D7E7FC]">
+              <Text style={{ color: tokens.onAccentContainer }} className="font-body-semibold text-[13px]">
                 {milestone.milestone}-day milestone reached
               </Text>
-              <Text className="font-body text-[12px] text-[#526174] dark:text-[#B3BECE] mt-0.5">
+              <Text style={{ color: tokens.textSecondary }} className="font-body text-[12px] mt-0.5">
                 {milestone.label} • {milestone.subtext}
               </Text>
             </View>
@@ -490,7 +515,7 @@ export const HomeScreen: React.FC = () => {
         {/* APP LIMITS SECTION */}
         <View className="mb-4">
           <View className="flex-row items-center justify-between mb-3 px-0.5">
-            <Text className="font-body-semibold text-[18px] text-[#17212F] dark:text-[#EDF2F8]">
+            <Text style={{ color: tokens.textPrimary }} className="font-body-semibold text-[18px]">
               App limits
             </Text>
             <TouchableOpacity
@@ -500,9 +525,10 @@ export const HomeScreen: React.FC = () => {
                 setCurrentScreen("add_app");
               }}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              className="py-1 px-2.5 rounded-[8px] bg-[#E5EDF7] dark:bg-[#243A54]"
+              style={{ backgroundColor: tokens.accentContainer }}
+              className="py-1 px-2.5 rounded-[8px]"
             >
-              <Text className="font-body-semibold text-[13px] text-[#385D86] dark:text-[#A3BFE1]">
+              <Text style={{ color: tokens.accentInk }} className="font-body-semibold text-[13px]">
                 Add app
               </Text>
             </TouchableOpacity>
@@ -510,135 +536,144 @@ export const HomeScreen: React.FC = () => {
 
           {/* EMPTY STATE */}
           {trackedApps.length === 0 ? (
-            <View className="py-10 px-4 items-center justify-center border border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] rounded-[16px] text-center">
-              <View className="w-12 h-12 rounded-[12px] bg-[#E5EDF7] dark:bg-[#243A54] items-center justify-center mb-3">
-                <Layers size={22} color={isDark ? "#A3BFE1" : "#385D86"} strokeWidth={1.8} />
+            <View
+              style={{
+                backgroundColor: tokens.surface,
+                borderColor: tokens.borderSubtle,
+                borderWidth: 1,
+                borderRadius: 16,
+              }}
+              className="py-10 px-4 items-center justify-center text-center"
+            >
+              <View
+                style={{ backgroundColor: tokens.accentContainer }}
+                className="w-12 h-12 rounded-[12px] items-center justify-center mb-3"
+              >
+                <Layers size={22} color={tokens.accentInk} strokeWidth={1.8} />
               </View>
-              <Text className="font-body-semibold text-[16px] text-[#17212F] dark:text-[#EDF2F8] mb-1">
+              <Text style={{ color: tokens.textPrimary }} className="font-body-semibold text-[16px] mb-1">
                 Choose your first app limit
               </Text>
-              <Text className="font-body text-[14px] text-[#526174] dark:text-[#B3BECE] text-center max-w-[260px] leading-relaxed mb-4">
-                Select an app from your device and set a daily allowance to protect your attention.
+              <Text
+                style={{ color: tokens.textSecondary }}
+                className="font-body text-[14px] text-center max-w-[260px] leading-relaxed mb-4"
+              >
+                Protect focus by giving distracting apps a firm daily allowance.
               </Text>
               <Button
-                label="Add app"
+                label="Select an app"
                 variant="primary"
-                onPress={() => setCurrentScreen("add_app")}
                 fullWidth={false}
+                onPress={() => setCurrentScreen("add_app")}
               />
             </View>
           ) : (
-            /* Clean Flat App Rows (Not one raised card per app) */
-            <View className="border border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] rounded-[16px] overflow-hidden">
+            /* APP LIMITS LIST: Clean list rows on canvas */
+            <View
+              style={{
+                backgroundColor: tokens.surface,
+                borderColor: tokens.borderSubtle,
+                borderWidth: 1,
+                borderRadius: 16,
+              }}
+              className="overflow-hidden"
+            >
               {trackedApps.map((app, index) => {
-                const percent =
-                  app.dailyLimitMs > 0
-                    ? Math.min(100, Math.max(0, Math.round((app.usedTodayMs / app.dailyLimitMs) * 100)))
-                    : 0;
+                const used = app.usedTodayMs || 0;
+                const limit = app.dailyLimitMs || 1;
+                const progressPct = Math.min(100, (used / limit) * 100);
+                const isOver = app.isLocked || used >= limit;
                 const isLast = index === trackedApps.length - 1;
 
                 return (
-                  <View
-                    key={app.packageName}
-                    className={`p-4 flex-col gap-2.5 ${
-                      !isLast ? "border-b border-[#DFE5ED] dark:border-[#303C4D]" : ""
-                    }`}
-                  >
-                    {/* Top Row: App Icon + Name + Used/Limit + Right Status */}
-                    <View className="flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3 flex-1 pr-2">
-                        {app.iconUri ? (
-                          <Image
-                            source={{ uri: app.iconUri }}
-                            className="w-10 h-10 rounded-[10px]"
-                            resizeMode="contain"
-                          />
-                        ) : app.iconBase64 ? (
-                          <Image
-                            source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
-                            className="w-10 h-10 rounded-[10px]"
-                            resizeMode="contain"
-                          />
-                        ) : (
-                          <View className="w-10 h-10 rounded-[10px] bg-[#EAF0F6] dark:bg-[#202936] items-center justify-center">
-                            <Text className="font-body-semibold text-[16px] text-[#17212F] dark:text-[#EDF2F8]">
-                              {app.appName.charAt(0).toUpperCase()}
+                  <View key={app.packageName}>
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => openEditModal(app)}
+                      className="py-3.5 px-4 flex-col"
+                    >
+                      {/* Top Row: Icon + Name + Lock/Time Status */}
+                      <View className="flex-row items-center justify-between mb-2">
+                        <View className="flex-row items-center flex-1 pr-2 gap-3">
+                          {app.iconBase64 ? (
+                            <Image
+                              source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
+                              className="w-8 h-8 rounded-[8px]"
+                              resizeMode="contain"
+                            />
+                          ) : app.iconUri ? (
+                            <Image
+                              source={{ uri: app.iconUri }}
+                              className="w-8 h-8 rounded-[8px]"
+                              resizeMode="contain"
+                            />
+                          ) : (
+                            <View
+                              style={{ backgroundColor: tokens.surfaceMuted }}
+                              className="w-8 h-8 rounded-[8px] items-center justify-center"
+                            >
+                              <Lock size={16} color={tokens.textSecondary} />
+                            </View>
+                          )}
+
+                          <View className="flex-1">
+                            <Text
+                              numberOfLines={1}
+                              style={{ color: tokens.textPrimary }}
+                              className="font-body-medium text-[16px] leading-[22px]"
+                            >
+                              {app.appName}
+                            </Text>
+                            <Text
+                              style={{ color: tokens.textSecondary }}
+                              className="font-body text-[13px] leading-[18px]"
+                            >
+                              {formatMs(used)} of {formatMs(limit)}
+                              {app.scheduleType && app.scheduleType !== "everyday"
+                                ? ` • ${app.scheduleType}`
+                                : ""}
                             </Text>
                           </View>
-                        )}
+                        </View>
 
-                        <View className="flex-1">
-                          <Text
-                            numberOfLines={1}
-                            className="font-body-medium text-[16px] text-[#17212F] dark:text-[#EDF2F8]"
+                        {/* Status / Remaining Pill */}
+                        <View className="flex-row items-center gap-2">
+                          {isOver ? (
+                            <StatusPill isLocked={true} label="Locked" />
+                          ) : (
+                            <Text
+                              style={{ color: tokens.textSecondary }}
+                              className="font-body text-[13px]"
+                            >
+                              {formatRemaining(limit, used)}
+                            </Text>
+                          )}
+
+                          <TouchableOpacity
+                            onPress={() => handleUnlockPress(app)}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            className="p-1"
+                            accessibilityRole="button"
+                            accessibilityLabel={`Options for ${app.appName}`}
                           >
-                            {app.appName}
-                          </Text>
-                          <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mt-0.5">
-                            {app.isLocked
-                              ? "Daily limit reached"
-                              : `${formatMs(app.usedTodayMs)} used · ${formatMs(app.dailyLimitMs)} daily limit`}
-                          </Text>
+                            <Trash2 size={16} color={tokens.textTertiary} strokeWidth={1.8} />
+                          </TouchableOpacity>
                         </View>
                       </View>
 
-                      {/* Right: Remaining time or Locked status */}
-                      <View className="items-end shrink-0 pl-1">
-                        {app.isLocked ? (
-                          <StatusPill isLocked={true} label="Locked" />
-                        ) : (
-                          <Text className="font-body-semibold text-[13px] text-[#385D86] dark:text-[#A3BFE1]">
-                            {formatRemaining(app.dailyLimitMs, app.usedTodayMs)}
-                          </Text>
-                        )}
-                      </View>
-                    </View>
+                      {/* Thin Progress Track */}
+                      <ProgressBar progressPercent={progressPct} isLocked={isOver} />
+                    </TouchableOpacity>
 
-                    {/* Progress track */}
-                    <ProgressBar progressPercent={percent} isLocked={app.isLocked} />
-
-                    {/* Row footer actions */}
-                    <View className="flex-row items-center justify-end gap-2 pt-0.5">
-                      {app.isLocked ? (
-                        <TouchableOpacity
-                          activeOpacity={0.7}
-                          onPress={() => handleUnlockPress(app)}
-                          className="py-1 px-2.5 rounded-[8px] bg-[#F5F7FA] dark:bg-[#202936] border border-[#DFE5ED] dark:border-[#303C4D] flex-row items-center gap-1.5"
-                        >
-                          <Lock size={12} color={secondaryIconColor} strokeWidth={1.8} />
-                          <Text className="font-body text-[12px] text-[#526174] dark:text-[#B3BECE]">
-                            Lock details
-                          </Text>
-                        </TouchableOpacity>
-                      ) : (
-                        <>
-                          <TouchableOpacity
-                            activeOpacity={0.7}
-                            onPress={() => openEditAllowance(app)}
-                            accessibilityLabel={`Adjust limit for ${app.appName}`}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            className="py-1 px-2.5 rounded-[8px] bg-[#F5F7FA] dark:bg-[#202936] border border-[#DFE5ED] dark:border-[#303C4D] flex-row items-center gap-1"
-                          >
-                            <Sliders size={13} color={secondaryIconColor} strokeWidth={1.8} />
-                            <Text className="font-body text-[12px] text-[#526174] dark:text-[#B3BECE]">
-                              Adjust
-                            </Text>
-                          </TouchableOpacity>
-                          <TouchableOpacity
-                            activeOpacity={0.7}
-                            onPress={() => handleRemovePress(app)}
-                            accessibilityLabel={`Remove ${app.appName}`}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            className="py-1 px-2.5 rounded-[8px] bg-[#F5F7FA] dark:bg-[#202936] border border-[#DFE5ED] dark:border-[#303C4D] flex-row items-center gap-1"
-                          >
-                            <Trash2 size={13} color={secondaryIconColor} strokeWidth={1.8} />
-                            <Text className="font-body text-[12px] text-[#526174] dark:text-[#B3BECE]">
-                              Remove
-                            </Text>
-                          </TouchableOpacity>
-                        </>
-                      )}
-                    </View>
+                    {!isLast && (
+                      <View
+                        style={{
+                          height: 1,
+                          backgroundColor: tokens.borderSubtle,
+                          marginLeft: 56,
+                        }}
+                      />
+                    )}
                   </View>
                 );
               })}
@@ -646,17 +681,44 @@ export const HomeScreen: React.FC = () => {
           )}
         </View>
 
-        {/* OPTIONAL INSIGHT: One quiet sentence or compact inline block */}
-        {dailyMotivation?.message ? (
-          <View className="mt-2 mb-6 p-3.5 bg-[#EAF0F6] dark:bg-[#202936] rounded-[12px] border border-[#DFE5ED] dark:border-[#303C4D]">
-            <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] leading-relaxed">
+        {/* DISCIPLINE INSIGHT CARD */}
+        {dailyMotivation && (
+          <View
+            style={{
+              backgroundColor: tokens.surface,
+              borderColor: tokens.borderSubtle,
+              borderWidth: 1,
+              borderRadius: 16,
+            }}
+            className="p-4 mb-6"
+          >
+            <View className="flex-row items-center gap-2 mb-2">
+              <View
+                style={{
+                  width: 6,
+                  height: 6,
+                  borderRadius: 3,
+                  backgroundColor: tokens.accent,
+                }}
+              />
+              <Text
+                style={{ color: tokens.textSecondary }}
+                className="font-body-semibold text-[13px]"
+              >
+                {dailyMotivation.headline}
+              </Text>
+            </View>
+            <Text
+              style={{ color: tokens.textPrimary }}
+              className="font-body text-[14px] leading-relaxed"
+            >
               {dailyMotivation.message}
             </Text>
           </View>
-        ) : null}
+        )}
       </ScrollView>
 
-      {/* Edit Allowance Modal */}
+      {/* EDIT ALLOWANCE MODAL */}
       <RNModal
         visible={Boolean(editingApp)}
         transparent
@@ -667,35 +729,37 @@ export const HomeScreen: React.FC = () => {
           <View className="flex-1 bg-black/60 justify-center items-center px-5">
             <TouchableWithoutFeedback>
               {editingApp ? (
-                <View className="w-full max-w-[360px] border border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] p-6 flex-col gap-4 rounded-[20px] shadow-lg">
-                  <View className="flex-row justify-between items-start">
-                    <View className="flex-1 pr-2">
-                      <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE]">
-                        Adjust daily allowance
-                      </Text>
+                <View
+                  style={{
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                    borderWidth: 1,
+                    borderRadius: 20,
+                  }}
+                  className="w-full max-w-[360px] p-6 flex-col gap-4 shadow-md"
+                >
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center gap-2.5 flex-1 pr-2">
+                      {editingApp.iconBase64 ? (
+                        <Image
+                          source={{ uri: `data:image/png;base64,${editingApp.iconBase64}` }}
+                          className="w-7 h-7 rounded-[6px]"
+                        />
+                      ) : null}
                       <Text
                         numberOfLines={1}
-                        className="font-body-semibold text-[18px] text-[#17212F] dark:text-[#EDF2F8] mt-0.5"
+                        style={{ color: tokens.textPrimary }}
+                        className="font-body-semibold text-[18px] flex-1"
                       >
                         {editingApp.appName}
                       </Text>
                     </View>
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        HapticsService.tick();
-                        setEditingApp(null);
-                      }}
-                      className="w-8 h-8 rounded-full border border-[#DFE5ED] dark:border-[#303C4D] items-center justify-center"
-                    >
-                      <Text className="font-body text-[14px] text-[#526174] dark:text-[#B3BECE]">✕</Text>
-                    </TouchableOpacity>
                   </View>
 
-                  {/* Quick Presets */}
+                  {/* Preset chips */}
                   <View className="flex-col gap-1.5">
-                    <Text className="text-[12px] font-body text-[#526174] dark:text-[#B3BECE]">
-                      Presets
+                    <Text style={{ color: tokens.textSecondary }} className="text-[12px] font-body">
+                      Preset limits
                     </Text>
                     <View className="flex-row gap-2 justify-between">
                       {[
@@ -714,18 +778,17 @@ export const HomeScreen: React.FC = () => {
                               setEditHours(preset.h);
                               setEditMinutes(preset.m);
                             }}
-                            className={`flex-1 py-2 rounded-[10px] border items-center justify-center ${
-                              isCurrent
-                                ? "border-[#385D86] dark:border-[#A3BFE1] bg-[#E5EDF7] dark:bg-[#243A54]"
-                                : "border-[#DFE5ED] dark:border-[#303C4D] bg-[#F5F7FA] dark:bg-[#202936]"
-                            }`}
+                            style={{
+                              borderColor: isCurrent ? tokens.accent : tokens.borderSubtle,
+                              backgroundColor: isCurrent ? tokens.accentContainer : tokens.surfaceMuted,
+                            }}
+                            className="flex-1 py-2 rounded-[10px] border items-center justify-center"
                           >
                             <Text
-                              className={`font-body-semibold text-[13px] ${
-                                isCurrent
-                                  ? "text-[#27496F] dark:text-[#D7E7FC]"
-                                  : "text-[#17212F] dark:text-[#EDF2F8]"
-                              }`}
+                              style={{
+                                color: isCurrent ? tokens.onAccentContainer : tokens.textPrimary,
+                              }}
+                              className="font-body-semibold text-[13px]"
                             >
                               {preset.label}
                             </Text>
@@ -737,10 +800,16 @@ export const HomeScreen: React.FC = () => {
 
                   {/* Schedule Selector */}
                   <View className="flex-col gap-1.5">
-                    <Text className="text-[12px] font-body text-[#526174] dark:text-[#B3BECE]">
+                    <Text style={{ color: tokens.textSecondary }} className="text-[12px] font-body">
                       Schedule
                     </Text>
-                    <View className="flex-row border border-[#DFE5ED] dark:border-[#303C4D] rounded-[12px] overflow-hidden bg-[#F5F7FA] dark:bg-[#202936] p-1 gap-1">
+                    <View
+                      style={{
+                        borderColor: tokens.borderSubtle,
+                        backgroundColor: tokens.surfaceMuted,
+                      }}
+                      className="flex-row border rounded-[12px] p-1 gap-1"
+                    >
                       {[
                         { type: "everyday" as const, label: "Everyday" },
                         { type: "weekdays" as const, label: "Weekdays" },
@@ -755,17 +824,19 @@ export const HomeScreen: React.FC = () => {
                               HapticsService.tick();
                               setEditScheduleType(sched.type);
                             }}
+                            style={{
+                              backgroundColor: isSchedSelected ? tokens.surface : "transparent",
+                            }}
                             className={`flex-1 py-1.5 rounded-[10px] items-center justify-center ${
-                              isSchedSelected
-                                ? "bg-white dark:bg-[#1A2029] shadow-sm"
-                                : "bg-transparent"
+                              isSchedSelected ? "shadow-sm" : ""
                             }`}
                           >
                             <Text
+                              style={{
+                                color: isSchedSelected ? tokens.textPrimary : tokens.textSecondary,
+                              }}
                               className={`text-[12px] ${
-                                isSchedSelected
-                                  ? "font-body-semibold text-[#17212F] dark:text-[#EDF2F8]"
-                                  : "font-body text-[#526174] dark:text-[#B3BECE]"
+                                isSchedSelected ? "font-body-semibold" : "font-body"
                               }`}
                             >
                               {sched.label}
@@ -777,10 +848,16 @@ export const HomeScreen: React.FC = () => {
                   </View>
 
                   {/* Steppers */}
-                  <View className="flex-row items-center justify-center gap-4 py-3 px-3 border border-[#DFE5ED] dark:border-[#303C4D] bg-[#F5F7FA] dark:bg-[#202936] rounded-[12px]">
+                  <View
+                    style={{
+                      borderColor: tokens.borderSubtle,
+                      backgroundColor: tokens.surfaceMuted,
+                    }}
+                    className="flex-row items-center justify-center gap-4 py-3 px-3 border rounded-[12px]"
+                  >
                     {/* Hours */}
                     <View className="flex-col items-center flex-1">
-                      <Text className="text-[11px] font-body text-[#526174] dark:text-[#B3BECE] mb-1.5">
+                      <Text style={{ color: tokens.textSecondary }} className="text-[11px] font-body mb-1.5">
                         Hours
                       </Text>
                       <View className="flex-row items-center justify-center gap-2 w-full">
@@ -791,15 +868,19 @@ export const HomeScreen: React.FC = () => {
                             bumpHours();
                             setEditHours(Math.max(0, editHours - 1));
                           }}
-                          className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-white dark:bg-[#1A2029]"
+                          style={{
+                            borderColor: tokens.borderSubtle,
+                            backgroundColor: tokens.surface,
+                          }}
+                          className="w-10 h-10 border rounded-[10px] items-center justify-center"
                         >
-                          <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">−</Text>
+                          <Text style={{ color: tokens.textPrimary }} className="font-body text-[18px]">{"−"}</Text>
                         </TouchableOpacity>
                         <Animated.View
                           style={{ transform: [{ scale: hoursBumpAnim }] }}
                           className="w-10 h-10 items-center justify-center"
                         >
-                          <Text className="font-mono-bold text-[18px] text-[#17212F] dark:text-[#EDF2F8] text-center">
+                          <Text style={{ color: tokens.textPrimary }} className="font-mono-bold text-[18px] text-center">
                             {editHours}
                           </Text>
                         </Animated.View>
@@ -810,18 +891,22 @@ export const HomeScreen: React.FC = () => {
                             bumpHours();
                             setEditHours(Math.min(12, editHours + 1));
                           }}
-                          className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-white dark:bg-[#1A2029]"
+                          style={{
+                            borderColor: tokens.borderSubtle,
+                            backgroundColor: tokens.surface,
+                          }}
+                          className="w-10 h-10 border rounded-[10px] items-center justify-center"
                         >
-                          <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">+</Text>
+                          <Text style={{ color: tokens.textPrimary }} className="font-body text-[18px]">+</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
 
-                    <Text className="font-mono text-[18px] text-[#526174] dark:text-[#B3BECE] self-center">:</Text>
+                    <Text style={{ color: tokens.textSecondary }} className="font-mono text-[18px] self-center">:</Text>
 
                     {/* Minutes */}
                     <View className="flex-col items-center flex-1">
-                      <Text className="text-[11px] font-body text-[#526174] dark:text-[#B3BECE] mb-1.5">
+                      <Text style={{ color: tokens.textSecondary }} className="text-[11px] font-body mb-1.5">
                         Minutes
                       </Text>
                       <View className="flex-row items-center justify-center gap-2 w-full">
@@ -832,15 +917,19 @@ export const HomeScreen: React.FC = () => {
                             bumpMinutes();
                             setEditMinutes(Math.max(0, editMinutes - 1));
                           }}
-                          className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-white dark:bg-[#1A2029]"
+                          style={{
+                            borderColor: tokens.borderSubtle,
+                            backgroundColor: tokens.surface,
+                          }}
+                          className="w-10 h-10 border rounded-[10px] items-center justify-center"
                         >
-                          <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">−</Text>
+                          <Text style={{ color: tokens.textPrimary }} className="font-body text-[18px]">{"−"}</Text>
                         </TouchableOpacity>
                         <Animated.View
                           style={{ transform: [{ scale: minutesBumpAnim }] }}
                           className="w-10 h-10 items-center justify-center"
                         >
-                          <Text className="font-mono-bold text-[18px] text-[#17212F] dark:text-[#EDF2F8] text-center">
+                          <Text style={{ color: tokens.textPrimary }} className="font-mono-bold text-[18px] text-center">
                             {String(editMinutes).padStart(2, "0")}
                           </Text>
                         </Animated.View>
@@ -851,9 +940,13 @@ export const HomeScreen: React.FC = () => {
                             bumpMinutes();
                             setEditMinutes(Math.min(59, editMinutes + 1));
                           }}
-                          className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-white dark:bg-[#1A2029]"
+                          style={{
+                            borderColor: tokens.borderSubtle,
+                            backgroundColor: tokens.surface,
+                          }}
+                          className="w-10 h-10 border rounded-[10px] items-center justify-center"
                         >
-                          <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">+</Text>
+                          <Text style={{ color: tokens.textPrimary }} className="font-body text-[18px]">+</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -891,10 +984,14 @@ export const HomeScreen: React.FC = () => {
         }}
         accessibilityRole="button"
         accessibilityLabel="Add new app limit"
-        style={{ elevation: 25, zIndex: 60 }}
-        className="absolute bottom-[80px] right-5 w-14 h-14 bg-[#385D86] dark:bg-[#A3BFE1] rounded-[16px] items-center justify-center shadow-md"
+        style={{
+          elevation: 25,
+          zIndex: 60,
+          backgroundColor: tokens.accent,
+        }}
+        className="absolute bottom-[80px] right-5 w-14 h-14 rounded-[16px] items-center justify-center shadow-md"
       >
-        <Plus size={24} color={isDark ? "#14283F" : "#FFFFFF"} strokeWidth={2.2} />
+        <Plus size={24} color={tokens.onAccent} strokeWidth={2.2} />
       </TouchableOpacity>
 
       <BottomNavBar />

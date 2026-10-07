@@ -38,8 +38,7 @@ export const Modal: React.FC<ModalProps> = ({
   onConfirm,
   onCancel,
 }) => {
-  const { effectiveTheme } = useApp();
-  const isDark = effectiveTheme === "dark";
+  const { tokens } = useApp();
 
   const translateYAnim = useRef(new Animated.Value(8)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
@@ -67,14 +66,14 @@ export const Modal: React.FC<ModalProps> = ({
     if (icon) return icon;
     switch (variant) {
       case "danger":
-        return <AlertTriangle size={20} color={isDark ? "#F0A6AF" : "#A43C46"} strokeWidth={1.75} />;
+        return <AlertTriangle size={20} color={tokens.danger} strokeWidth={1.75} />;
       case "warning":
-        return <AlertTriangle size={20} color={isDark ? "#DBC48E" : "#785A21"} strokeWidth={1.75} />;
+        return <AlertTriangle size={20} color={tokens.warning} strokeWidth={1.75} />;
       case "success":
-        return <CheckCircle2 size={20} color={isDark ? "#A2CFB3" : "#35694F"} strokeWidth={1.75} />;
+        return <CheckCircle2 size={20} color={tokens.success} strokeWidth={1.75} />;
       case "info":
       default:
-        return <Info size={20} color={isDark ? "#A3BFE1" : "#385D86"} strokeWidth={1.75} />;
+        return <Info size={20} color={tokens.accent} strokeWidth={1.75} />;
     }
   };
 
@@ -95,39 +94,59 @@ export const Modal: React.FC<ModalProps> = ({
               style={{
                 opacity: opacityAnim,
                 transform: [{ translateY: translateYAnim }],
+                backgroundColor: tokens.surface,
+                borderColor: tokens.borderSubtle,
+                borderWidth: 1,
+                borderRadius: 20,
               }}
-              className="w-full max-w-[360px] bg-white dark:bg-[#1A2029] border border-[#DFE5ED] dark:border-[#303C4D] p-6 rounded-[20px] flex-col gap-4 shadow-md"
+              className="w-full max-w-[360px] p-6 flex-col gap-4 shadow-md"
             >
               <View className="flex-row items-center gap-3">
-                <View className="w-9 h-9 rounded-full bg-[#EAF0F6] dark:bg-[#202936] items-center justify-center shrink-0">
+                <View
+                  style={{ backgroundColor: tokens.surfaceMuted }}
+                  className="w-9 h-9 rounded-full items-center justify-center shrink-0"
+                >
                   {renderIcon()}
                 </View>
                 <Text
                   numberOfLines={2}
-                  className="font-body-semibold text-[18px] text-[#17212F] dark:text-[#EDF2F8] flex-1"
+                  style={{ color: tokens.textPrimary }}
+                  className="font-body-semibold text-[18px] flex-1"
                 >
                   {title}
                 </Text>
               </View>
 
-              <Text className="font-body text-[14px] text-[#526174] dark:text-[#B3BECE] leading-relaxed">
+              <Text
+                style={{ color: tokens.textSecondary }}
+                className="font-body text-[14px] leading-relaxed"
+              >
                 {description}
               </Text>
 
               {calloutText ? (
                 <View
-                  className={`p-3 rounded-[8px] border ${
-                    calloutVariant === "info"
-                      ? "bg-[#E5EDF7] dark:bg-[#243A54] border-[#385D86]/30 dark:border-[#A3BFE1]/30"
-                      : "bg-[#FBECEE] dark:bg-[#3C252D] border-[#A43C46]/30 dark:border-[#F0A6AF]/30"
-                  }`}
+                  style={{
+                    backgroundColor:
+                      calloutVariant === "info"
+                        ? tokens.accentContainer
+                        : tokens.dangerContainer,
+                    borderColor:
+                      calloutVariant === "info"
+                        ? tokens.accent
+                        : tokens.danger,
+                    borderWidth: 1,
+                  }}
+                  className="p-3 rounded-[8px]"
                 >
                   <Text
-                    className={`text-[13px] font-body-semibold text-center ${
-                      calloutVariant === "info"
-                        ? "text-[#27496F] dark:text-[#D7E7FC]"
-                        : "text-[#A43C46] dark:text-[#F0A6AF]"
-                    }`}
+                    style={{
+                      color:
+                        calloutVariant === "info"
+                          ? tokens.onAccentContainer
+                          : tokens.danger,
+                    }}
+                    className="text-[13px] font-body-semibold text-center"
                   >
                     {calloutText}
                   </Text>

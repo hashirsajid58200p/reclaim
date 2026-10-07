@@ -373,6 +373,16 @@ export const NativeBridge = {
     return true;
   },
 
+  syncTheme(colorTheme: string, appearanceMode: string, isDark: boolean): void {
+    if (Platform.OS === "android" && NativeBlackout?.syncTheme) {
+      try {
+        NativeBlackout.syncTheme(colorTheme, appearanceMode, isDark);
+      } catch (e) {
+        console.warn("Failed syncTheme", e);
+      }
+    }
+  },
+
   syncCategoryLimits(categoryLimits: Record<string, number>): void {
     if (Platform.OS === "android" && NativeBlackout?.syncCategoryLimits) {
       try {

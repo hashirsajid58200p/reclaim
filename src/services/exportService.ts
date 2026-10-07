@@ -79,7 +79,7 @@ export const generateTextReport = (data: LedgerExportData): string => {
   return content;
 };
 
-const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
+const generatePdfHtml = (data: LedgerExportData, accentHex: string = "#E8A08F"): string => {
   const now = new Date();
   const dateStr = now.toLocaleDateString("en-US", {
     weekday: "short",
@@ -113,15 +113,12 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
     }
     body {
       background-color: #FFFFFF;
-      color: #1A2029;
+      color: #202020;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       line-height: 1.5;
       font-size: 12px;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
-    }
-    .monospace {
-      font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
     }
     .container {
       width: 100%;
@@ -129,7 +126,7 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
       margin: 0 auto;
     }
     .header-box {
-      border-bottom: 1px solid #DFE5ED;
+      border-bottom: 1px solid #E3E3DE;
       padding-bottom: 14px;
       margin-bottom: 20px;
     }
@@ -142,24 +139,24 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
       font-size: 24px;
       font-weight: 700;
       letter-spacing: -0.02em;
-      color: #1A2029;
+      color: #202020;
     }
     .report-badge {
       font-size: 11px;
       font-weight: 600;
-      color: #385D86;
+      color: #626260;
       letter-spacing: 0.04em;
       text-transform: uppercase;
     }
     .meta-row {
       margin-top: 6px;
       font-size: 10px;
-      color: #5E6F84;
+      color: #74746F;
     }
     .section-title {
       font-size: 11px;
       font-weight: 600;
-      color: #1A2029;
+      color: #202020;
       margin-bottom: 8px;
     }
     .metrics-grid {
@@ -169,8 +166,8 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
     }
     .metric-box {
       flex: 1;
-      border: 1px solid #DFE5ED;
-      background: #F5F7FA;
+      border: 1px solid #E3E3DE;
+      background: #F7F7F3;
       border-radius: 12px;
       padding: 12px 14px;
       text-align: center;
@@ -178,20 +175,20 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
     .metric-label {
       font-size: 10px;
       font-weight: 500;
-      color: #5E6F84;
+      color: #626260;
       margin-bottom: 4px;
     }
     .metric-value {
       font-size: 20px;
       font-weight: 700;
-      color: #1A2029;
+      color: #202020;
     }
     .table {
       width: 100%;
       border-collapse: collapse;
       font-size: 11px;
       margin-bottom: 22px;
-      border: 1px solid #DFE5ED;
+      border: 1px solid #E3E3DE;
       border-radius: 12px;
       overflow: hidden;
     }
@@ -199,16 +196,16 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
       text-align: left;
       font-size: 10px;
       font-weight: 600;
-      color: #5E6F84;
+      color: #626260;
       padding: 9px 12px;
-      background: #F5F7FA;
-      border-bottom: 1px solid #DFE5ED;
+      background: #F7F7F3;
+      border-bottom: 1px solid #E3E3DE;
     }
     .table td {
       padding: 9px 12px;
-      border-bottom: 1px solid #EEF2F6;
+      border-bottom: 1px solid #EFEFEB;
       vertical-align: middle;
-      color: #1A2029;
+      color: #202020;
     }
     .table tr:last-child td {
       border-bottom: none;
@@ -216,7 +213,7 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
     .bar-container {
       width: 120px;
       height: 6px;
-      background: #EEF2F6;
+      background: #EFEFEB;
       border-radius: 3px;
       display: inline-block;
       vertical-align: middle;
@@ -225,7 +222,7 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
     }
     .bar-fill {
       height: 100%;
-      background: #385D86;
+      background: ${accentHex};
       border-radius: 3px;
     }
     .badge {
@@ -242,16 +239,16 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
       border-color: #F0A6AF;
     }
     .badge-active {
-      background: #E6EDF5;
-      color: #2B4A6F;
-      border-color: #A3BFE1;
+      background: #F7F7F3;
+      color: #202020;
+      border-color: #E3E3DE;
     }
     .footer {
-      border-top: 1px solid #DFE5ED;
+      border-top: 1px solid #E3E3DE;
       padding-top: 14px;
       text-align: center;
       font-size: 10px;
-      color: #5E6F84;
+      color: #74746F;
       margin-top: 24px;
     }
   </style>
@@ -303,13 +300,13 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
             return `
           <tr>
             <td style="font-weight: 600;">${w.day}</td>
-            <td style="color: #5E6F84;">${w.dateStr}</td>
+            <td style="color: #626260;">${w.dateStr}</td>
             <td style="font-weight: 600;">${hours}h</td>
             <td>
               <div class="bar-container">
                 <div class="bar-fill" style="width: ${percent}%;"></div>
               </div>
-              <span style="font-size: 10px; color: #5E6F84;">${percent}%</span>
+              <span style="font-size: 10px; color: #626260;">${percent}%</span>
             </td>
           </tr>
         `;
@@ -332,14 +329,14 @@ const generatePdfHtml = (data: LedgerExportData, _isDark?: boolean): string => {
       <tbody>
         ${
           data.trackedApps.length === 0
-            ? `<tr><td colspan="4" style="text-align: center; color: #5E6F84; padding: 18px;">No applications tracked under daily limits today</td></tr>`
+            ? `<tr><td colspan="4" style="text-align: center; color: #626260; padding: 18px;">No applications tracked under daily limits today</td></tr>`
             : data.trackedApps
                 .map((app) => {
                   const statusClass = app.isLocked ? "badge-locked" : "badge-active";
                   const statusLabel = app.isLocked ? "Locked" : "Active";
                   return `
             <tr>
-              <td style="font-weight: 600; color: #1A2029;">${app.appName}</td>
+              <td style="font-weight: 600; color: #202020;">${app.appName}</td>
               <td>${formatMs(app.dailyLimitMs)}</td>
               <td>${formatMs(app.usedTodayMs)}</td>
               <td><span class="badge ${statusClass}">${statusLabel}</span></td>
@@ -378,10 +375,13 @@ export const ExportService = {
   /**
    * Generates a beautifully styled theme-matching PDF and invokes native Share sheet.
    */
-  async shareLedgerAsPdf(data: LedgerExportData, theme: "light" | "dark"): Promise<boolean> {
+  async shareLedgerAsPdf(
+    data: LedgerExportData,
+    _theme?: "light" | "dark",
+    accentHex?: string
+  ): Promise<boolean> {
     try {
-      const isDark = theme === "dark";
-      const html = generatePdfHtml(data, isDark);
+      const html = generatePdfHtml(data, accentHex);
       const { uri } = await Print.printToFileAsync({ html });
 
       const isAvailable = await Sharing.isAvailableAsync();
@@ -425,4 +425,3 @@ export const ExportService = {
     }
   },
 };
-

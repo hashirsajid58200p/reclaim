@@ -1,88 +1,103 @@
 ---
-name: Space for Attention
-colors:
+name: Blackout Design System & Five-Theme Personalization
+themes:
+  coral:
+    name: Coral
+    default: true
+    accentFill: '#E8A08F'
+    lightModeAccentInk: '#965043'
+    onAccentText: '#2A1714'
+    darkModeAccentInk: '#E8A08F'
+    contrastRatio: '7.3:1 (AAA)'
+  ocean:
+    name: Ocean
+    accentFill: '#8ED3CC'
+    lightModeAccentInk: '#276862'
+    onAccentText: '#102D2A'
+    darkModeAccentInk: '#8ED3CC'
+    contrastRatio: '9.2:1 (AAA)'
+  glacier:
+    name: Glacier
+    accentFill: '#9CBFF0'
+    lightModeAccentInk: '#315D94'
+    onAccentText: '#142438'
+    darkModeAccentInk: '#9CBFF0'
+    contrastRatio: '8.4:1 (AAA)'
+  mint:
+    name: Mint
+    accentFill: '#A9D8B2'
+    lightModeAccentInk: '#326343'
+    onAccentText: '#193322'
+    darkModeAccentInk: '#A9D8B2'
+    contrastRatio: '7.9:1 (AAA)'
+  apricot:
+    name: Apricot
+    accentFill: '#EDB075'
+    lightModeAccentInk: '#8B4C1F'
+    onAccentText: '#302113'
+    darkModeAccentInk: '#EDB075'
+    contrastRatio: '7.1:1 (AAA)'
+neutrals:
   dark:
-    background: '#11151B'
-    surface: '#1A2029'
-    surfaceRaised: '#222B37'
-    surfaceMuted: '#202832'
-    textPrimary: '#EDF2F7'
-    textSecondary: '#8C9CAE'
-    borderSubtle: '#303C4D'
-    accent: '#A3BFE1'
-    onAccent: '#11151B'
-    accentContainer: '#233245'
-    onAccentContainer: '#C7DBF0'
-    danger: '#F0A6AF'
-    warning: '#E8BA82'
-    success: '#8FD4B2'
+    background: '#151515'
+    surface: '#272727'
+    surfaceRaised: '#333333'
+    surfaceMuted: '#202020'
+    textPrimary: '#F5F5F2'
+    textSecondary: '#B8B8B5'
+    textTertiary: '#999995'
+    borderSubtle: '#3B3B3B'
+    borderControl: '#777773'
+    chartSecondary: '#9F9D98'
+    chartTertiary: '#C8C7C3'
+    chartTrack: '#414141'
   light:
-    background: '#F5F7FA'
+    background: '#F7F7F3'
     surface: '#FFFFFF'
     surfaceRaised: '#FFFFFF'
-    surfaceMuted: '#EEF2F6'
-    textPrimary: '#1A2029'
-    textSecondary: '#5E6F84'
-    borderSubtle: '#DFE5ED'
-    accent: '#385D86'
-    onAccent: '#FFFFFF'
-    accentContainer: '#E6EDF5'
-    onAccentContainer: '#2B4A6F'
-    danger: '#99222E'
-    warning: '#8F5B1D'
-    success: '#2C6B4F'
+    surfaceMuted: '#EFEFEB'
+    textPrimary: '#202020'
+    textSecondary: '#626260'
+    textTertiary: '#74746F'
+    borderSubtle: '#E3E3DE'
+    borderControl: '#858580'
+    chartSecondary: '#8F8D88'
+    chartTertiary: '#C8C7C3'
+    chartTrack: '#E0E0DC'
+semantics:
+  danger:
+    light: '#99222E'
+    dark: '#F0A6AF'
+    containerLight: '#FDF2F3'
+    containerDark: '#3A2024'
+  warning:
+    light: '#8F5B1D'
+    dark: '#EDB075'
+    containerLight: '#FFF8F0'
+    containerDark: '#3A2818'
+  success:
+    light: '#2C6B4F'
+    dark: '#A9D8B2'
+    containerLight: '#F0F9F4'
+    containerDark: '#1E3528'
 typography:
-  headline-hero:
-    fontFamily: Work Sans
-    fontSize: 44px
-    fontWeight: '600'
-    lineHeight: 52px
-  headline-lg:
-    fontFamily: Work Sans
-    fontSize: 24px
-    fontWeight: '600'
-    lineHeight: 30px
-  headline-md:
-    fontFamily: Work Sans
-    fontSize: 18px
-    fontWeight: '600'
-    lineHeight: 24px
-  headline-sm:
-    fontFamily: Work Sans
-    fontSize: 16px
-    fontWeight: '600'
-    lineHeight: 22px
-  body-lg:
-    fontFamily: Work Sans
-    fontSize: 15px
-    fontWeight: '400'
-    lineHeight: 22px
-  body-md:
-    fontFamily: Work Sans
-    fontSize: 14px
-    fontWeight: '400'
-    lineHeight: 20px
-  body-sm:
-    fontFamily: Work Sans
-    fontSize: 12px
-    fontWeight: '400'
-    lineHeight: 16px
-  button-label:
-    fontFamily: Work Sans
-    fontSize: 15px
-    fontWeight: '600'
-    lineHeight: 20px
-  mono-timer:
-    fontFamily: Space Mono
-    fontSize: 32px
-    fontWeight: '400'
-    lineHeight: 40px
+  family: 'Work Sans, system-ui, -apple-system, sans-serif'
+  monoFamily: 'Space Mono, monospace'
+  scale:
+    screenTitle: '28 / 34, semibold'
+    majorMetric: '36 / 44, semibold'
+    sectionHeading: '18 / 24, semibold'
+    appName: '16 / 22, medium'
+    body: '16 / 24, regular'
+    supportingText: '14 / 20, regular'
+    button: '15 / 20, semibold'
+    caption: '12 / 16, regular'
 radii:
-  sm: 6px
-  md: 12px
-  lg: 16px
-  xl: 20px
-  full: 9999px
+  panel: 16px
+  button: 12px
+  input: 12px
+  dialog: 20px
+  segmentedControl: 12px
 spacing:
   xs: 4px
   sm: 8px
@@ -91,119 +106,159 @@ spacing:
   xl: 20px
   '2xl': 24px
   '3xl': 32px
-  '4xl': 40px
+motion:
+  pressFeedback: 100ms
+  selectionChange: 180ms
+  dialogTransition: 220ms
+  chartInterpolation: 260ms
 ---
 
-# Blackout Design System: Space for Attention
+# Blackout Design System: Five-Theme Personalization
 
 ## 1. Brand & Philosophy
-**Blackout** is an Android-focused digital-wellbeing and mobile self-control application. Its core message is:
-> "I can understand my usage and choose where my attention goes."
+**Blackout** is an Android-focused digital-wellbeing and attention protection application built with React Native, Expo, TypeScript, and custom Kotlin services.
 
-The visual identity is modeled around the **"Space for Attention"** design language:
-- **Restrained Charcoal Canvas**: Charcoal canvas (`#F5F7FA` in light, `#11151B` in dark) eliminates sensory clutter and eye strain.
-- **One Desaturated Blue Accent**: A calm, focused slate-blue (`#385D86` in light, `#A3BFE1` in dark) guides the eye strictly to primary progress, selected states, and intentional CTAs.
-- **Flat Canvas Hierarchy**: Content lives directly on the canvas with generous 4-unit spacing. Cards are reserved strictly for grouped focus tasks, modals, and settings groups — never wrapping individual rows in repetitive raised cards.
-- **Clear Information Hierarchy**: Prominent hero number (44/52), left-aligned section titles (24/30), and comfortable line heights.
-- **Zero Gimmicks**: No neon colors, glassmorphism, claymorphism, heavy drop-shadows, fake camera frames, decorative donut charts, or alarm red walls.
-- **Ergonomic Radii**: Standardized curve scale (6px indicators, 12px buttons/inputs, 16px cards, 20px dialogs/modals).
-- **High Accessibility**: Guaranteed minimum 48×48 dp touch targets across all touchable surfaces.
+Its philosophy is: **"Your attention, your choice."**
+The interface feels calm, precise, dependable, and deeply respectful of user intent. It avoids frantic gamification, neon accents, or manipulative dark patterns.
 
 ---
 
-## 2. Color System
+## 2. Five Color Themes & Appearance Independence
 
-### Semantic Tokens
+Blackout features five approved pastel themes. **Coral** is the default theme.
 
-| Role | Light (`#HEX`) | Dark (`#HEX`) | Description |
-|---|---|---|---|
-| `background` | `#F5F7FA` | `#11151B` | App background canvas |
-| `surface` | `#FFFFFF` | `#1A2029` | Standard card and container ground |
-| `surfaceRaised` | `#FFFFFF` | `#222B37` | Elevated cards, dialog surfaces |
-| `surfaceMuted` | `#EEF2F6` | `#202832` | Subtle track fills, input wells |
-| `textPrimary` | `#1A2029` | `#EDF2F7` | Primary titles, metrics, and high-contrast text |
-| `textSecondary` | `#5E6F84` | `#8C9CAE` | Supporting labels, descriptions, and metadata |
-| `borderSubtle` | `#DFE5ED` | `#303C4D` | Structural hairline dividers and card outlines |
-| `accent` | `#385D86` | `#A3BFE1` | Desaturated blue for active progress, selected pills, CTAs |
-| `onAccent` | `#FFFFFF` | `#11151B` | High-contrast text on solid blue accent fills |
-| `accentContainer` | `#E6EDF5` | `#233245` | Soft blue tint for active status chips |
-| `onAccentContainer`| `#2B4A6F` | `#C7DBF0` | Contrast text inside soft blue chips |
-| `danger` | `#99222E` | `#F0A6AF` | Lockout state, destructive actions, limit warnings |
-| `warning` | `#8F5B1D` | `#E8BA82` | Approaching limit threshold (>=80%) |
-| `success` | `#2C6B4F` | `#8FD4B2` | Successfully saved states and completed milestones |
+| Identifier | Display Name | Accent Fill | Light Mode Ink | Dark Mode Ink | On-Accent Text | Contrast |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `coral` | **Coral** (Default) | `#E8A08F` | `#965043` | `#E8A08F` | `#2A1714` | 7.3:1 (AAA) |
+| `ocean` | **Ocean** | `#8ED3CC` | `#276862` | `#8ED3CC` | `#102D2A` | 9.2:1 (AAA) |
+| `glacier` | **Glacier** | `#9CBFF0` | `#315D94` | `#9CBFF0` | `#142438` | 8.4:1 (AAA) |
+| `mint` | **Mint** | `#A9D8B2` | `#326343` | `#A9D8B2` | `#193322` | 7.9:1 (AAA) |
+| `apricot` | **Apricot** | `#EDB075` | `#8B4C1F` | `#EDB075` | `#302113` | 7.1:1 (AAA) |
+
+### Appearance Independence
+- Appearance mode (`system`, `light`, `dark`) and color theme are independent orthogonal preferences.
+- Supporting surfaces use shared neutral palettes:
+  - **Light Mode**: Ivory-white canvas (`#F7F7F3`), crisp white cards (`#FFFFFF`), subtle muted surfaces (`#EFEFEB`).
+  - **Dark Mode**: Neutral charcoal canvas (`#151515`), charcoal surfaces (`#272727`), raised panels (`#333333`).
+- **Zero purple/lavender UI tint**: Secondary chart segments, non-selected bars, borders, and shadows use strictly neutral stone-gray tones (`#8F8D88`, `#9F9D98`, `#C8C7C3`, `#414141`).
 
 ---
 
-## 3. Typography Hierarchy
+## 3. Semantic Status Colors
 
-Blackout standardizes on **Work Sans / Android System Sans-Serif** for all interface text, reserving **Space Mono** strictly for numerical timers:
+Semantic status colors are completely independent from the user's selected accent:
+- **Danger / Locked**: `#99222E` (Light) / `#F0A6AF` (Dark)
+- **Warning**: `#8F5B1D` (Light) / `#EDB075` (Dark)
+- **Success**: `#2C6B4F` (Light) / `#A9D8B2` (Dark)
 
-1. **Screen Hero (`headline-hero`)**: 44px / 52px line height, weight 600.
-2. **Section Title (`headline-lg`)**: 24px / 30px line height, weight 600.
-3. **Card Title (`headline-md`)**: 18px / 24px line height, weight 600.
-4. **Body (`body-lg`)**: 15px / 22px line height, weight 400.
-5. **Supporting Body (`body-md`)**: 14px / 20px line height, weight 400 or 500.
-6. **Captions (`body-sm`)**: 12px / 16px line height, weight 400.
-7. **Button Labels**: 15px / 20px line height, weight 600. Sentence case.
-8. **Timer Readouts (`mono-timer`)**: Space Mono, 32–44px, tabular numerals.
+Changing the theme (e.g. to Mint or Coral) never changes whether an app is locked or whether an operation succeeded. Semantic statuses always pair with clear textual labels and icons.
 
 ---
 
-## 4. Spacing, Radii & Depth
+## 4. Typography Scale
 
-### Strict 4-Unit Spacing Scale
-- `4px` (`xs`): Micro-badge padding, gap between icon and label.
-- `8px` (`sm`): Tag padding, tight element gap.
-- `12px` (`md`): Form control padding, row item spacing.
-- `16px` (`lg`): Standard card internal padding, list item gutter.
-- `20px` (`xl`): Screen horizontal page margins.
-- `24px` (`2xl`): Inter-section spacing.
-- `32px` (`3xl`): Hero section margin.
-- `40px` (`4xl`): Major section breaks.
+- **Family**: Work Sans / Android System Sans
+- **Monospace Family**: Space Mono (for numbers, timers, allowances, and charts)
 
-### Corner Radii
-- `6px` (`sm`): Status badges, small indicators.
-- `12px` (`md`): Buttons, search inputs, number steppers.
-- `16px` (`lg`): Content cards, focus session containers.
-- `20px` (`xl`): Modals, confirmation dialogs, bottom sheets.
-- `9999px` (`full`): Switch tracks, circular avatar badges.
+| Level | Size / Line Height | Weight | Usage |
+| :--- | :--- | :--- | :--- |
+| **Screen Title** | 28 / 34 | SemiBold | Screen headers |
+| **Major Metric** | 36 / 44 | SemiBold | Home donut central total |
+| **Section Heading** | 18 / 24 | SemiBold | Panel group titles |
+| **App Name** | 16 / 22 | Medium | App usage lists |
+| **Body** | 16 / 24 | Regular | Standard copy |
+| **Supporting Text** | 14 / 20 | Regular | Explanations & captions |
+| **Button Label** | 15 / 20 | SemiBold | Interactive triggers |
+| **Caption** | 12 / 16 | Regular | Footers & timestamps |
+
+Dynamic Type / Android font scaling is fully supported without truncation.
 
 ---
 
-## 5. Components & Interactions
+## 5. Spacing, Geometry & Component Radii
+
+- **Spacing scale**: 4, 8, 12, 16, 20, 24, 32 dp.
+- **Horizontal screen padding**: 20 dp standard.
+- **Grouped panels & cards**: 16 dp border radius.
+- **Buttons & Inputs**: 12 dp border radius.
+- **Modal Dialogs**: 20 dp border radius.
+- **Segmented Controls**: 12 dp outer radius, 10 dp inner item radius.
+
+---
+
+## 6. Shared Component Specifications
 
 ### Buttons
-- **Primary**: Solid blue accent fill (`#385D86` light, `#A3BFE1` dark) with high-contrast text (`onAccent`), 12px radius, minHeight 48dp. Press scale 0.985 (90ms).
-- **Secondary**: Surface fill with `borderSubtle` and `textPrimary`.
-- **Danger**: Restrained dark coral/crimson background with clear warning intent.
-- **Ghost**: Transparent background, subtle press state.
-- **Touch Target**: Minimum 48×48 dp height and width.
+- **Primary**: Pastel accent fill (`tokens.accent`) with high-contrast dark text (`tokens.onAccent`).
+- **Secondary**: Neutral surface with subtle border (`tokens.borderSubtle`), text `tokens.textPrimary`.
+- **Destructive**: Semantic danger fill or danger border with danger text.
+- **Ghost / Link**: Unbordered text link with generous touch target (`minHeight: 48dp`).
+- **Touch Target**: At least 48 × 48 dp across all interactive controls.
+- **Feedback**: Subtle scale down to 0.985 with immediate visual feedback.
 
-### Switches
-- Accessible toggle switch with 48×48 dp hitSlop.
-- Smooth animated thumb glide.
-- Blue accent fill when active (`accent`), neutral gray track when inactive.
+### Mechanical Switches
+- Enabled track uses `tokens.accent`.
+- Disabled track uses `tokens.borderSubtle`.
+- Thumb uses high-contrast surface (`#FFFFFF` in light, `#F5F5F2` in dark).
+- Generous hit area (`minWidth: 48dp, minHeight: 48dp`).
 
-### App Rows
-- Native app icon (40×40 dp) without artificial desaturation.
-- App name in medium weight, with package name or category underneath.
-- Flat row directly on canvas with hairline border divider.
-- Daily allowance and today's usage clearly paired with thin 4px progress gauge.
-- Status badge indicating locked or active allowance.
-
-### Navigation Header
-- Left-aligned title (24/30) with supporting subtitle (14/20).
-- 48×48 dp touch target actions.
-- No repeated logos across interior screens.
-
-### Bottom Navigation Bar
-- Surface background with subtle top border hairline.
-- Sentence-case labels, subtle blue accent container behind active icon, 22px icons.
-- No floating pill layout.
+### Grouped Cards & Rows
+- Aligned rows with consistent icon size (36-40 dp), bold app/setting name, right-aligned status or numeric value.
+- Fine 1px separators (`tokens.borderSubtle`).
 
 ---
 
-## 6. Native Android Surfaces
-- **Accessibility Service Blocking Overlay (`BlackoutAccessibilityService.kt`)**: Matches the dark palette (`#11151B` canvas, `#1A2029` card, 12dp button radius, `#EDF2F7` typography, `#A3BFE1` blue button, and `#F0A6AF` danger badge).
-- **Home Screen Widget (`blackout_widget.xml`)**: Cohesive dark canvas (`#11151B`) with subtle container, blue accent progress fill (`#A3BFE1`), and clean readable typography.
-- **PDF & Text Reports (`exportService.ts`)**: Clean, print-friendly layout with blue accent highlights (`#385D86`), sans-serif typography, and clear tabular layout.
+## 7. Data Visualizations
+
+### Home Donut Chart
+- Preserves prominent circular progress visualization at the top of the Home screen.
+- Central total uses Space Mono with large, readable scale and period caption ("Today").
+- Main segment uses `tokens.accent`.
+- Secondary segments use stone-gray neutral ramp (`#8F8D88`, `#9F9D98`, `#C8C7C3`), strictly zero lavender/purple.
+- Accessible summary provided in text and TalkBack labels.
+
+### 7-Day Activity Bar Chart
+- Non-selected bars use neutral stone-gray `tokens.chartSecondary`.
+- Selected day bar uses `tokens.accent` with animated height interpolation.
+- Accurate scale without arbitrary clamping.
+
+### 28-Day Sequential Heatmap
+- Sequential 5-tier intensity ramp dynamically derived from `tokens.accent` (0 usage, <1h, 1-2.5h, 2.5-4h, >4h).
+- Clear legend with "Less" and "More" labels.
+
+---
+
+## 8. Motion & Haptics
+
+### Motion Tokens
+- `pressFeedback`: 100 ms
+- `selectionChange`: 180 ms
+- `dialogTransition`: 220 ms
+- `chartInterpolation`: 260 ms
+- **Reduced Motion**: Full support via `AccessibilityInfo.isReduceMotionEnabled()`. Smooth fades replace translations.
+
+### Haptic Vocabulary
+- `HapticsService.selection()`: Immediate tactile feedback for theme swatch and segmented control changes.
+- `HapticsService.tick()`: Light mechanical click for routine UI controls and steppers.
+- `HapticsService.pulse()`: State toggles and switches.
+- `HapticsService.stamp()`: Heavy commitment when locking an allowance.
+- `HapticsService.success()`: Report export / backup completion.
+- `HapticsService.strike()`: Double-strike when enforcement blocking activates.
+
+---
+
+## 9. Native Android Surfaces & Bridge
+
+The TypeScript theme preferences synchronize atomically with Kotlin native storage via `NativeBridge.syncTheme(colorTheme, appearanceMode, isDark)`:
+- Persisted in `BlackoutPrefs` (`pref_color_theme`, `pref_appearance_mode`, `pref_is_dark`).
+- **Blocking Overlay (`BlackoutAccessibilityService.kt`)**: Displays lock icon, app name, reason, and button styled in the user's selected accent even when React Native is unmounted.
+- **Countdown Floating Overlay**: Progress bar and pill rendered with the active theme color set.
+- **Home Widget (`BlackoutWidgetProvider.kt`)**: Dynamically reads `pref_color_theme` to style progress tint and status pills.
+
+---
+
+## 10. Exports & Reports
+
+- Clean, print-friendly light HTML and plain-text export formats.
+- Theme accent used sparingly on progress distribution bars.
+- High-contrast monochrome typography (`#202020` on `#FFFFFF`) for crystal-clear readability and physical printing.

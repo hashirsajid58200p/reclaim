@@ -28,8 +28,7 @@ export const Button: React.FC<ButtonProps> = ({
   hapticFeedback,
   testID,
 }) => {
-  const { effectiveTheme } = useApp();
-  const isDark = effectiveTheme === "dark";
+  const { tokens } = useApp();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const isDisabled = disabled || loading;
@@ -54,7 +53,6 @@ export const Button: React.FC<ButtonProps> = ({
 
   const handlePress = () => {
     if (isDisabled) return;
-    // Semantic haptic feedback based on explicit prop or variant (never string heuristic)
     if (hapticFeedback === "heavy" || variant === "danger") {
       HapticsService.stamp();
     } else if (hapticFeedback !== "none") {
@@ -63,53 +61,43 @@ export const Button: React.FC<ButtonProps> = ({
     onPress();
   };
 
-  let containerStyles = "min-h-[48px] flex-row items-center justify-center px-5 rounded-[12px] ";
-  let textStyles = "font-body-semibold text-[15px] ";
+  let backgroundColor = "transparent";
+  let borderColor = "transparent";
+  let borderWidth = 0;
+  let textColor = tokens.textPrimary;
 
   switch (variant) {
     case "primary":
-      containerStyles += isDark
-        ? "bg-[#A3BFE1]"
-        : "bg-[#385D86]";
-      textStyles += isDark ? "text-[#14283F]" : "text-white";
+      backgroundColor = tokens.accent;
+      textColor = tokens.onAccent;
       break;
 
     case "secondary":
-      containerStyles += isDark
-        ? "bg-[#1A2029] border border-[#303C4D]"
-        : "bg-white border border-[#DFE5ED]";
-      textStyles += isDark ? "text-[#EDF2F8]" : "text-[#17212F]";
+      backgroundColor = tokens.surface;
+      borderColor = tokens.borderSubtle;
+      borderWidth = 1;
+      textColor = tokens.textPrimary;
       break;
 
     case "danger":
-      containerStyles += isDark
-        ? "bg-[#3C252D] border border-[#F0A6AF]/40"
-        : "bg-[#FBECEE] border border-[#A43C46]/30";
-      textStyles += isDark ? "text-[#F0A6AF]" : "text-[#A43C46]";
+      backgroundColor = tokens.dangerContainer;
+      borderColor = tokens.danger;
+      borderWidth = 1;
+      textColor = tokens.danger;
       break;
 
     case "ghost":
-      containerStyles += "bg-transparent";
-      textStyles += isDark ? "text-[#B3BECE]" : "text-[#526174]";
+      backgroundColor = "transparent";
+      textColor = tokens.textSecondary;
       break;
-  }
-
-  if (isDisabled) {
-    containerStyles += " opacity-45";
   }
 
   const spinnerColor =
     variant === "primary"
-      ? isDark
-        ? "#14283F"
-        : "#FFFFFF"
+      ? tokens.onAccent
       : variant === "danger"
-      ? isDark
-        ? "#F0A6AF"
-        : "#A43C46"
-      : isDark
-      ? "#EDF2F8"
-      : "#17212F";
+      ? tokens.danger
+      : tokens.textPrimary;
 
   return (
     <TouchableWithoutFeedback
@@ -122,15 +110,30 @@ export const Button: React.FC<ButtonProps> = ({
       testID={testID}
     >
       <Animated.View
-        style={[{ transform: [{ scale: scaleAnim }] }, fullWidth ? { width: "100%" } : undefined]}
-        className={`${containerStyles} ${fullWidth ? "w-full" : ""}`}
+        style={[
+          {
+            minHeight: 48,
+            borderRadius: 12,
+            backgroundColor,
+            borderColor,
+            borderWidth,
+            opacity: isDisabled ? 0.45 : 1,
+            transform: [{ scale: scaleAnim }],
+          },
+          fullWidth ? { width: "100%" } : undefined,
+        ]}
+        className="flex-row items-center justify-center px-5"
       >
         {loading ? (
           <ActivityIndicator size="small" color={spinnerColor} />
         ) : (
           <>
             {icon && <View className="mr-2">{icon}</View>}
-            <Text numberOfLines={1} className={textStyles}>
+            <Text
+              numberOfLines={1}
+              style={{ color: textColor }}
+              className="font-body-semibold text-[15px]"
+            >
               {label}
             </Text>
           </>

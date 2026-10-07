@@ -2,6 +2,13 @@ import { NativeBridge } from "./nativeBridge";
 
 export const HapticsService = {
   /**
+   * Selection feedback for theme swatches and segmented controls.
+   */
+  selection(): void {
+    NativeBridge.triggerHaptic("tick");
+  },
+
+  /**
    * Light mechanical click for subtle UI feedback (buttons, tab bar, presets, date carousel).
    */
   tick(): void {

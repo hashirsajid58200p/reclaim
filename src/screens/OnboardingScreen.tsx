@@ -7,10 +7,8 @@ import { Button } from "../components/ui/Button";
 import { Clock, Shield, Sparkles } from "lucide-react-native";
 
 export const OnboardingScreen: React.FC = () => {
-  const { setCurrentScreen, refreshPermissions, effectiveTheme, appLogo } = useApp();
+  const { setCurrentScreen, refreshPermissions, effectiveTheme, appLogo, tokens } = useApp();
   const insets = useSafeAreaInsets();
-  const isDark = effectiveTheme === "dark";
-  const accentColor = isDark ? "#A3BFE1" : "#385D86";
   const [slideIndex, setSlideIndex] = useState(0);
 
   const topPadding =
@@ -59,7 +57,13 @@ export const OnboardingScreen: React.FC = () => {
   const IconComponent = slides[slideIndex].icon;
 
   return (
-    <View style={{ paddingTop: topPadding }} className="flex-1 bg-[#F5F7FA] dark:bg-[#11151B] justify-between p-5">
+    <View
+      style={{
+        paddingTop: topPadding,
+        backgroundColor: tokens.background,
+      }}
+      className="flex-1 justify-between p-5"
+    >
       {/* Header with Logo and Skip */}
       <View className="flex-row justify-between items-center pt-2">
         <View className="flex-row items-center gap-2.5">
@@ -68,7 +72,10 @@ export const OnboardingScreen: React.FC = () => {
             style={{ width: 26, height: 26 }}
             resizeMode="contain"
           />
-          <Text className="font-body-semibold text-[18px] text-[#1A2029] dark:text-[#EDF2F7] tracking-tight">
+          <Text
+            className="font-body-semibold text-[18px] tracking-tight"
+            style={{ color: tokens.textPrimary }}
+          >
             Blackout
           </Text>
         </View>
@@ -79,9 +86,12 @@ export const OnboardingScreen: React.FC = () => {
             await StorageService.setOnboardingCompleted(true);
             setCurrentScreen("permissions");
           }}
-          className="min-h-[44px] justify-center px-2"
+          className="min-h-[48px] justify-center px-2"
         >
-          <Text className="font-body text-[13px] text-[#5E6F84] dark:text-[#8C9CAE]">
+          <Text
+            className="font-body text-[13px]"
+            style={{ color: tokens.textSecondary }}
+          >
             Skip
           </Text>
         </TouchableOpacity>
@@ -89,18 +99,30 @@ export const OnboardingScreen: React.FC = () => {
 
       {/* Slide Content */}
       <View className="flex-col gap-6 my-auto">
-        <View className="w-16 h-16 bg-[#E6EDF5] dark:bg-[#233245] justify-center items-center rounded-[16px]">
-          <IconComponent size={28} color={accentColor} strokeWidth={2} />
+        <View
+          className="w-16 h-16 justify-center items-center rounded-[16px]"
+          style={{ backgroundColor: tokens.accentContainer }}
+        >
+          <IconComponent size={28} color={tokens.accentInk} strokeWidth={2} />
         </View>
 
         <View className="flex-col gap-2">
-          <Text className="text-[13px] font-body text-[#5E6F84] dark:text-[#8C9CAE]">
+          <Text
+            className="text-[13px] font-body"
+            style={{ color: tokens.textSecondary }}
+          >
             {slides[slideIndex].subtitle}
           </Text>
-          <Text className="text-[28px] font-body-semibold text-[#1A2029] dark:text-[#EDF2F7] tracking-tight leading-tight">
+          <Text
+            className="text-[28px] font-body-semibold tracking-tight leading-tight"
+            style={{ color: tokens.textPrimary }}
+          >
             {slides[slideIndex].title}
           </Text>
-          <Text className="text-[15px] font-body text-[#5E6F84] dark:text-[#8C9CAE] leading-relaxed pt-1">
+          <Text
+            className="text-[15px] font-body leading-relaxed pt-1"
+            style={{ color: tokens.textSecondary }}
+          >
             {slides[slideIndex].description}
           </Text>
         </View>
@@ -116,11 +138,11 @@ export const OnboardingScreen: React.FC = () => {
           {slides.map((_, idx) => (
             <View
               key={idx}
-              className={`h-2 rounded-full ${
-                idx === slideIndex
-                  ? "w-8 bg-[#385D86] dark:bg-[#A3BFE1]"
-                  : "w-2 bg-[#DFE5ED] dark:bg-[#303C4D]"
-              }`}
+              className="h-2 rounded-full"
+              style={{
+                width: idx === slideIndex ? 32 : 8,
+                backgroundColor: idx === slideIndex ? tokens.accent : tokens.chartTrack,
+              }}
             />
           ))}
         </View>

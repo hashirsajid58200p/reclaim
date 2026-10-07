@@ -18,7 +18,7 @@ export const Switch: React.FC<SwitchProps> = ({
   accessibilityLabel,
   testID,
 }) => {
-  const { effectiveTheme } = useApp();
+  const { tokens, effectiveTheme } = useApp();
   const isDark = effectiveTheme === "dark";
 
   // Track: 48px width, 28px height. Thumb: 24px diameter. Travel distance: 48 - 24 - 4 = 20px
@@ -40,9 +40,9 @@ export const Switch: React.FC<SwitchProps> = ({
     onValueChange(next);
   };
 
-  const trackBgActive = isDark ? "#A3BFE1" : "#385D86";
-  const trackBgInactive = isDark ? "#303C4D" : "#DFE5ED";
-  const thumbBg = isDark ? (value ? "#14283F" : "#EDF2F8") : "#FFFFFF";
+  const trackBgActive = tokens.accent;
+  const trackBgInactive = tokens.borderSubtle;
+  const thumbBg = value ? tokens.onAccent : (isDark ? "#F5F5F2" : "#FFFFFF");
 
   return (
     <TouchableOpacity

@@ -921,4 +921,21 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
             promise.reject("RESTORE_ERROR", e.message)
         }
     }
+
+    @ReactMethod
+    fun syncTheme(colorTheme: String, appearanceMode: String, isDark: Boolean) {
+        try {
+            val validThemes = listOf("coral", "ocean", "glacier", "mint", "apricot")
+            val sanitized = if (validThemes.contains(colorTheme.lowercase())) colorTheme.lowercase() else "coral"
+            val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
+            prefs.edit()
+                .putString("pref_color_theme", sanitized)
+                .putString("pref_appearance_mode", appearanceMode)
+                .putBoolean("pref_is_dark", isDark)
+                .apply()
+            BlackoutWidgetProvider.updateAllWidgets(reactApplicationContext)
+        } catch (e: Exception) {
+            BlackoutLogger.e(reactApplicationContext, TAG, "Failed to syncTheme", e)
+        }
+    }
 }

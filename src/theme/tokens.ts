@@ -1,9 +1,18 @@
+import { ColorTheme } from "../types";
+
 /**
  * Blackout Semantic Design Tokens
  * 
- * Design Idea: "Space for Attention"
- * Restrained charcoal surfaces, balanced negative space, clear alignment,
- * and a single desaturated blue accent (#385D86 / #A3BFE1).
+ * Five-theme personalization system:
+ * - Coral (Default)
+ * - Ocean
+ * - Glacier
+ * - Mint
+ * - Apricot
+ * 
+ * Paired with Shared Neutrals:
+ * - Light Mode: Ivory-white canvas (#F7F7F3), clean white surfaces (#FFFFFF), stone gray charts
+ * - Dark Mode: Charcoal canvas (#151515), refined charcoal surfaces (#272727), stone gray charts
  */
 
 export interface ThemeColors {
@@ -15,65 +24,174 @@ export interface ThemeColors {
   textSecondary: string;
   textTertiary: string;
   borderSubtle: string;
+  borderControl: string;
   accent: string;
+  accentInk: string;
   onAccent: string;
   accentContainer: string;
   onAccentContainer: string;
   danger: string;
   dangerContainer: string;
   warning: string;
+  warningContainer: string;
   success: string;
+  successContainer: string;
   chartNeutral: string;
   chartActive: string;
+  chartSecondary: string;
+  chartTertiary: string;
+  chartTrack: string;
   chartLocked: string;
 }
 
-export const lightTokens: ThemeColors = {
-  background: "#F5F7FA",
-  surface: "#FFFFFF",
-  surfaceRaised: "#FFFFFF",
-  surfaceMuted: "#EAF0F6",
-  textPrimary: "#17212F",
-  textSecondary: "#526174",
-  textTertiary: "#66758A",
-  borderSubtle: "#DFE5ED",
-  accent: "#385D86",
-  onAccent: "#FFFFFF",
-  accentContainer: "#E5EDF7",
-  onAccentContainer: "#27496F",
-  danger: "#A43C46",
-  dangerContainer: "#FBECEE",
-  warning: "#785A21",
-  success: "#35694F",
-  chartNeutral: "#DFE5ED",
-  chartActive: "#385D86",
-  chartLocked: "#A43C46",
+export interface AccentDefinition {
+  id: ColorTheme;
+  displayName: string;
+  accentFill: string;
+  lightModeAccentInk: string;
+  onAccentText: string;
+  darkModeAccentInk: string;
+  containerLight: string;
+  containerDark: string;
+  onContainerLight: string;
+  onContainerDark: string;
+}
+
+export const COLOR_THEMES: Record<ColorTheme, AccentDefinition> = {
+  coral: {
+    id: "coral",
+    displayName: "Coral",
+    accentFill: "#E8A08F",
+    lightModeAccentInk: "#965043",
+    onAccentText: "#2A1714",
+    darkModeAccentInk: "#E8A08F",
+    containerLight: "#FCEEEB",
+    containerDark: "#3B231E",
+    onContainerLight: "#965043",
+    onContainerDark: "#F5CBC1",
+  },
+  ocean: {
+    id: "ocean",
+    displayName: "Ocean",
+    accentFill: "#8ED3CC",
+    lightModeAccentInk: "#276862",
+    onAccentText: "#102D2A",
+    darkModeAccentInk: "#8ED3CC",
+    containerLight: "#E2F6F4",
+    containerDark: "#1A3B37",
+    onContainerLight: "#276862",
+    onContainerDark: "#BBE8E3",
+  },
+  glacier: {
+    id: "glacier",
+    displayName: "Glacier",
+    accentFill: "#9CBFF0",
+    lightModeAccentInk: "#315D94",
+    onAccentText: "#142438",
+    darkModeAccentInk: "#9CBFF0",
+    containerLight: "#E6F0FC",
+    containerDark: "#1F3147",
+    onContainerLight: "#315D94",
+    onContainerDark: "#C7DCF8",
+  },
+  mint: {
+    id: "mint",
+    displayName: "Mint",
+    accentFill: "#A9D8B2",
+    lightModeAccentInk: "#326343",
+    onAccentText: "#193322",
+    darkModeAccentInk: "#A9D8B2",
+    containerLight: "#EBF7EE",
+    containerDark: "#1F3826",
+    onContainerLight: "#326343",
+    onContainerDark: "#CEECD4",
+  },
+  apricot: {
+    id: "apricot",
+    displayName: "Apricot",
+    accentFill: "#EDB075",
+    lightModeAccentInk: "#8B4C1F",
+    onAccentText: "#302113",
+    darkModeAccentInk: "#EDB075",
+    containerLight: "#FCF0E3",
+    containerDark: "#402816",
+    onContainerLight: "#8B4C1F",
+    onContainerDark: "#F5D2AD",
+  },
 };
 
-export const darkTokens: ThemeColors = {
-  background: "#11151B",
-  surface: "#1A2029",
-  surfaceRaised: "#232C38",
-  surfaceMuted: "#202936",
-  textPrimary: "#EDF2F8",
-  textSecondary: "#B3BECE",
-  textTertiary: "#8F9DB0",
-  borderSubtle: "#303C4D",
-  accent: "#A3BFE1",
-  onAccent: "#14283F",
-  accentContainer: "#243A54",
-  onAccentContainer: "#D7E7FC",
-  danger: "#F0A6AF",
-  dangerContainer: "#3C252D",
-  warning: "#DBC48E",
-  success: "#A2CFB3",
-  chartNeutral: "#303C4D",
-  chartActive: "#A3BFE1",
-  chartLocked: "#F0A6AF",
+export const VALID_COLOR_THEMES: ColorTheme[] = ["coral", "ocean", "glacier", "mint", "apricot"];
+
+export const resolveColorTheme = (theme?: string | null): ColorTheme => {
+  if (theme && VALID_COLOR_THEMES.includes(theme as ColorTheme)) {
+    return theme as ColorTheme;
+  }
+  return "coral";
 };
 
-export const getThemeTokens = (isDark: boolean): ThemeColors => {
-  return isDark ? darkTokens : lightTokens;
+export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean = false): ThemeColors => {
+  const resolved = resolveColorTheme(colorTheme);
+  const accentDef = COLOR_THEMES[resolved];
+
+  if (isDark) {
+    return {
+      background: "#151515",
+      surface: "#272727",
+      surfaceRaised: "#333333",
+      surfaceMuted: "#202020",
+      textPrimary: "#F5F5F2",
+      textSecondary: "#B8B8B5",
+      textTertiary: "#999995",
+      borderSubtle: "#3B3B3B",
+      borderControl: "#777773",
+      accent: accentDef.accentFill,
+      accentInk: accentDef.darkModeAccentInk,
+      onAccent: accentDef.onAccentText,
+      accentContainer: accentDef.containerDark,
+      onAccentContainer: accentDef.onContainerDark,
+      danger: "#F0A6AF",
+      dangerContainer: "#3C252D",
+      warning: "#DBC48E",
+      warningContainer: "#3D321A",
+      success: "#A2CFB3",
+      successContainer: "#1E3827",
+      chartNeutral: "#3B3B3B",
+      chartActive: accentDef.accentFill,
+      chartSecondary: "#9F9D98",
+      chartTertiary: "#C8C7C3",
+      chartTrack: "#414141",
+      chartLocked: "#F0A6AF",
+    };
+  }
+
+  return {
+    background: "#F7F7F3",
+    surface: "#FFFFFF",
+    surfaceRaised: "#FFFFFF",
+    surfaceMuted: "#EFEFEB",
+    textPrimary: "#202020",
+    textSecondary: "#626260",
+    textTertiary: "#74746F",
+    borderSubtle: "#E3E3DE",
+    borderControl: "#858580",
+    accent: accentDef.accentFill,
+    accentInk: accentDef.lightModeAccentInk,
+    onAccent: accentDef.onAccentText,
+    accentContainer: accentDef.containerLight,
+    onAccentContainer: accentDef.onContainerLight,
+    danger: "#A43C46",
+    dangerContainer: "#FBECEE",
+    warning: "#785A21",
+    warningContainer: "#FAF2DC",
+    success: "#35694F",
+    successContainer: "#E5F5EB",
+    chartNeutral: "#E3E3DE",
+    chartActive: accentDef.accentFill,
+    chartSecondary: "#8F8D88",
+    chartTertiary: "#C8C7C3",
+    chartTrack: "#E0E0DC",
+    chartLocked: "#A43C46",
+  };
 };
 
 export const spacing = {
@@ -83,11 +201,11 @@ export const spacing = {
   lg: 16,
   xl: 20,
   xxl: 24,
-  section: 32,
-  huge: 40,
+  section: 28,
+  huge: 32,
   pageMargin: 20,
   touchTarget: 48,
-  rowVertical: 16,
+  rowVertical: 14,
 };
 
 export const radii = {
@@ -96,6 +214,7 @@ export const radii = {
   md: 8,
   input: 12,
   button: 12,
+  segmented: 12,
   card: 16,
   dialog: 20,
   full: 9999,
@@ -115,10 +234,15 @@ export const typography = {
     lineHeight: 34,
     fontFamily: "WorkSans_600SemiBold",
   },
+  majorMetric: {
+    fontSize: 36,
+    lineHeight: 44,
+    fontFamily: "WorkSans_600SemiBold",
+  },
   heroUsage: {
-    fontSize: 44,
-    lineHeight: 52,
-    fontFamily: "WorkSans_500Medium",
+    fontSize: 40,
+    lineHeight: 48,
+    fontFamily: "WorkSans_600SemiBold",
   },
   sectionHeading: {
     fontSize: 18,

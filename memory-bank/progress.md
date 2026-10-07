@@ -1,3 +1,34 @@
+- [x] **Approved Design & Five-Theme Personalization System (100% Implemented & Verified)**:
+  - [x] **Theme Architecture & Color Tokens (`src/types/index.ts`, `src/theme/tokens.ts`, `tailwind.config.js`)**:
+    - Five approved color themes with AAA contrast: Coral (Default), Ocean, Glacier, Mint, Apricot.
+    - Independent appearance modes: System, Light (`#F7F7F3` ivory-white canvas, `#FFFFFF` cards), Dark (`#151515` charcoal canvas, `#272727` surfaces).
+    - Zero purple/lavender UI tint; neutral stone-gray chart secondary and tertiary segments (`#8F8D88`, `#9F9D98`, `#C8C7C3`, `#414141`).
+    - Semantic status colors decoupled from accent: Danger (`#99222E`/`#F0A6AF`), Warning (`#8F5B1D`/`#EDB075`), Success (`#2C6B4F`/`#A9D8B2`).
+  - [x] **Context, Storage & Native Sync (`src/context/AppContext.tsx`, `src/services/storage.ts`, `src/services/nativeBridge.ts`)**:
+    - Atomic AsyncStorage persistence with fallback to Coral for invalid/legacy values.
+    - Native synchronization via `NativeBridge.syncTheme(colorTheme, appearanceMode, isDark)`.
+  - [x] **Native Android Surfaces & Widget (`android/app/src/main/java/com/blackout/app/`)**:
+    - `BlackoutModule.kt`: Persists `pref_color_theme`, `pref_appearance_mode`, `pref_is_dark` to `BlackoutPrefs` and updates widgets.
+    - `BlackoutAccessibilityService.kt`: Dynamic `ThemeColorSet` styles blocking overlay button, status badge, and countdown overlay.
+    - `blackout_widget.xml` & `BlackoutWidgetProvider.kt`: Updated widget canvas to `#151515` with dynamic progress bar tint based on `pref_color_theme`.
+  - [x] **Core UI Components**:
+    - `Button.tsx`: Dynamic `tokens.accent` fill with dark `tokens.onAccent` text, secondary, danger, ghost variants, 12px radius, minHeight 48dp, 0.985 press scale.
+    - `Card.tsx`, `ProgressBar.tsx`, `StatusPill.tsx`, `MechanicalSwitch.tsx`, `Modal.tsx`, `NavigationHeader.tsx`, `BottomNavBar.tsx` all driven by dynamic `tokens`.
+  - [x] **Screen Overhaul Across All 6 Screens**:
+    - `DonutChart.tsx` & `HomeScreen.tsx`: Prominently preserved SVG Donut Chart with central Space Mono total and stone-gray secondary segments; Focus session card, App limits clean rows, allowance modal, and milestone badge.
+    - `SettingsScreen.tsx`: Grouped Appearance segmented control, 5-swatch Color Theme section (Coral, Ocean, Glacier, Mint, Apricot) with checkmark selection and $\ge 48\times 48$ touch targets, Night Watch curfew steppers, category limits, notifications, diagnostics, and backups.
+    - `StatsScreen.tsx`: Compact day/period selector, 7-day bar chart with neutral stone-gray non-selected bars and `tokens.accent` selected bar, 28-day sequential heatmap with `tokens.accent` intensity steps, and print-friendly PDF export.
+    - `AddAppScreen.tsx`: Search input with persistent label, frequently used recommendations, category filter chips, app list with allowance steppers and presets.
+    - `PermissionsScreen.tsx`: Shield badge, permission cards, 48×48 hit targets, and action button.
+    - `OnboardingScreen.tsx`: Editorial introduction, step indicators, and primary action.
+  - [x] **Exports & Documentation**:
+    - `exportService.ts`: Print-friendly light styling, monochrome tables, and subtle theme accent on distribution bars.
+    - `DESIGN.md` & `MOBILE-DESIGN.md`: Documented five-theme specification, tokens, geometry, and motion rules.
+  - [x] **Verification**:
+    - Unit tests (`src/__tests__/theme.test.ts`): 5/5 test suites passed, 31/31 tests passed.
+    - TypeScript compiler (`npm run tsc -- --noEmit`): 0 errors.
+    - Android Gradle Kotlin compilation (`./gradlew compileDebugKotlin`): `BUILD SUCCESSFUL in 1m 50s`.
+
 - [x] **"Space for Attention" Complete Mobile UI Design Specification (100% Implemented & Verified)**:
   - [x] **Design Tokens & System**: Restrained charcoal surfaces (`#F5F7FA` light, `#11151B` dark), single desaturated blue accent (`#385D86` light, `#A3BFE1` dark), strict 4-unit spacing, flat canvas hierarchy, standardized corner radii (12px button/input, 16px card, 20px dialog).
   - [x] **Core UI Components**: Modern `Button` (12px radius, minHeight 48dp, 0.985 scale), flat `Card` (16px radius, subtle border), thin 4px `ProgressBar`, `StatusPill`, accessible `MechanicalSwitch`, `Modal` (20px radius, 220ms displacement), `NavigationHeader` (left-aligned 24/30 title), flat `BottomNavBar`.

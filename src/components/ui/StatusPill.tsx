@@ -1,5 +1,6 @@
 import React from "react";
 import { View, Text } from "react-native";
+import { useApp } from "../../context/AppContext";
 
 export type StatusPillState = "locked" | "active" | "idle" | "permitted" | "warning";
 
@@ -11,33 +12,43 @@ interface StatusPillProps {
 }
 
 export const StatusPill: React.FC<StatusPillProps> = ({ isLocked, status, label, icon }) => {
+  const { tokens } = useApp();
   const resolvedStatus: StatusPillState = status || (isLocked ? "locked" : "active");
 
-  let containerStyles = "flex-row items-center px-2 py-0.5 rounded-[6px] border ";
-  let textStyles = "font-body-semibold text-[12px] leading-tight ";
+  let backgroundColor = tokens.surfaceMuted;
+  let borderColor = tokens.borderSubtle;
+  let textColor = tokens.textSecondary;
 
   switch (resolvedStatus) {
     case "locked":
-      // Calm neutral styling with lock context per design spec
-      containerStyles += "bg-[#EAF0F6] dark:bg-[#202936] border-[#DFE5ED] dark:border-[#303C4D]";
-      textStyles += "text-[#526174] dark:text-[#B3BECE]";
+      backgroundColor = tokens.dangerContainer;
+      borderColor = tokens.danger;
+      textColor = tokens.danger;
       break;
 
     case "active":
-      containerStyles += "bg-[#E5EDF7] dark:bg-[#243A54] border-[#385D86]/30 dark:border-[#A3BFE1]/30";
-      textStyles += "text-[#27496F] dark:text-[#D7E7FC]";
+      backgroundColor = tokens.accentContainer;
+      borderColor = tokens.accent;
+      textColor = tokens.onAccentContainer;
       break;
 
     case "warning":
-      containerStyles += "bg-[#FDF6E9] dark:bg-[#332A1C] border-[#785A21]/30 dark:border-[#DBC48E]/30";
-      textStyles += "text-[#785A21] dark:text-[#DBC48E]";
+      backgroundColor = tokens.warningContainer;
+      borderColor = tokens.warning;
+      textColor = tokens.warning;
       break;
 
     case "permitted":
+      backgroundColor = tokens.successContainer;
+      borderColor = tokens.success;
+      textColor = tokens.success;
+      break;
+
     case "idle":
     default:
-      containerStyles += "bg-[#EAF0F6] dark:bg-[#202936] border-[#DFE5ED] dark:border-[#303C4D]";
-      textStyles += "text-[#526174] dark:text-[#B3BECE]";
+      backgroundColor = tokens.surfaceMuted;
+      borderColor = tokens.borderSubtle;
+      textColor = tokens.textSecondary;
       break;
   }
 
@@ -53,9 +64,25 @@ export const StatusPill: React.FC<StatusPillProps> = ({ isLocked, status, label,
       : "Idle";
 
   return (
-    <View className={containerStyles}>
-      {icon && <View className="mr-1">{icon}</View>}
-      <Text className={textStyles}>{label || defaultLabel}</Text>
+    <View
+      style={{
+        backgroundColor,
+        borderColor,
+        borderWidth: 1,
+        borderRadius: 6,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        flexDirection: "row",
+        alignItems: "center",
+      }}
+    >
+      {icon && <View style={{ marginRight: 4 }}>{icon}</View>}
+      <Text
+        style={{ color: textColor }}
+        className="font-body-semibold text-[12px] leading-tight"
+      >
+        {label || defaultLabel}
+      </Text>
     </View>
   );
 };

@@ -37,9 +37,9 @@ interface DialogConfig {
 const CATEGORIES = ["All", "Social", "Games", "Media", "Browsers", "Tools"];
 
 export const AddAppScreen: React.FC = () => {
-  const { trackedApps, addTrackedApp, setCurrentScreen, effectiveTheme } = useApp();
+  const { trackedApps, addTrackedApp, setCurrentScreen, effectiveTheme, tokens } = useApp();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#B3BECE" : "#526174";
+  const iconColor = tokens.textSecondary;
 
   const [appsList, setAppsList] = useState<InstalledAppInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -234,7 +234,7 @@ export const AddAppScreen: React.FC = () => {
   };
 
   return (
-    <View className="flex-1 bg-[#F5F7FA] dark:bg-[#11151B]">
+    <View className="flex-1" style={{ backgroundColor: tokens.background }}>
       <NavigationHeader
         title="Add app"
         subtitle="Choose an app and set its daily allowance."
@@ -250,17 +250,28 @@ export const AddAppScreen: React.FC = () => {
       >
         {/* Full-width Search Input with Persistent Label */}
         <View className="flex-col gap-1.5 mb-4">
-          <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE]">
+          <Text
+            className="font-body text-[13px]"
+            style={{ color: tokens.textSecondary }}
+          >
             Search installed apps
           </Text>
-          <View className="flex-row items-center border border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] rounded-[12px] px-3.5 h-12">
+          <View
+            className="flex-row items-center rounded-[12px] px-3.5 h-12"
+            style={{
+              backgroundColor: tokens.surface,
+              borderColor: tokens.borderSubtle,
+              borderWidth: 1,
+            }}
+          >
             <Search size={18} color={iconColor} strokeWidth={2} />
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
               placeholder="App name or package..."
-              placeholderTextColor={isDark ? "#B3BECE" : "#526174"}
-              className="flex-1 font-body text-[15px] text-[#17212F] dark:text-[#EDF2F8] py-2 px-2.5"
+              placeholderTextColor={tokens.textSecondary}
+              className="flex-1 font-body text-[15px] py-2 px-2.5"
+              style={{ color: tokens.textPrimary }}
             />
           </View>
         </View>
@@ -268,7 +279,10 @@ export const AddAppScreen: React.FC = () => {
         {/* Frequently Used Recommendations */}
         {searchQuery.trim() === "" && frequentlyUsed.length > 0 && (
           <View className="flex-col gap-2 mb-4">
-            <Text className="font-body-semibold text-[14px] text-[#17212F] dark:text-[#EDF2F8]">
+            <Text
+              className="font-body-semibold text-[14px]"
+              style={{ color: tokens.textPrimary }}
+            >
               Frequently used
             </Text>
             <View className="flex-row gap-2.5">
@@ -280,11 +294,12 @@ export const AddAppScreen: React.FC = () => {
                     key={`freq-${app.packageName}`}
                     activeOpacity={0.7}
                     onPress={() => selectApp(app)}
-                    className={`flex-1 p-3 border rounded-[12px] flex-col justify-between ${
-                      isSelected
-                        ? "border-[#385D86] dark:border-[#A3BFE1] bg-[#E5EDF7] dark:bg-[#243A54]"
-                        : "border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029]"
-                    }`}
+                    className="flex-1 p-3 rounded-[12px] flex-col justify-between"
+                    style={{
+                      backgroundColor: isSelected ? tokens.accentContainer : tokens.surface,
+                      borderColor: isSelected ? tokens.accent : tokens.borderSubtle,
+                      borderWidth: 1,
+                    }}
                   >
                     <View className="flex-row items-center gap-2 mb-2">
                       {app.iconUri ? (
@@ -292,21 +307,37 @@ export const AddAppScreen: React.FC = () => {
                       ) : app.iconBase64 ? (
                         <Image source={{ uri: `data:image/png;base64,${app.iconBase64}` }} className="w-6 h-6 rounded-[6px]" resizeMode="contain" />
                       ) : (
-                        <View className="w-6 h-6 bg-[#EAF0F6] dark:bg-[#202936] rounded-[6px] items-center justify-center">
-                          <Text className="font-body-semibold text-[11px] text-[#17212F] dark:text-[#EDF2F8]">
+                        <View
+                          className="w-6 h-6 rounded-[6px] items-center justify-center"
+                          style={{ backgroundColor: tokens.surfaceMuted }}
+                        >
+                          <Text
+                            className="font-body-semibold text-[11px]"
+                            style={{ color: tokens.textPrimary }}
+                          >
                             {app.appName.charAt(0).toUpperCase()}
                           </Text>
                         </View>
                       )}
-                      <Text numberOfLines={1} className="font-body-semibold text-[13px] text-[#17212F] dark:text-[#EDF2F8] flex-1">
+                      <Text
+                        numberOfLines={1}
+                        className="font-body-semibold text-[13px] flex-1"
+                        style={{ color: tokens.textPrimary }}
+                      >
                         {app.appName}
                       </Text>
                     </View>
                     <View>
-                      <Text className="font-body text-[11px] text-[#526174] dark:text-[#B3BECE]">
+                      <Text
+                        className="font-body text-[11px]"
+                        style={{ color: tokens.textSecondary }}
+                      >
                         Used: {Math.round((app.usedTodayMs || 0) / 60000)}m
                       </Text>
-                      <Text className="font-body-semibold text-[12px] text-[#385D86] dark:text-[#A3BFE1] mt-0.5">
+                      <Text
+                        className="font-body-semibold text-[12px] mt-0.5"
+                        style={{ color: tokens.accentInk }}
+                      >
                         Suggested: {sugg.hours > 0 ? `${sugg.hours}h ` : ""}{sugg.minutes}m
                       </Text>
                     </View>
@@ -329,18 +360,20 @@ export const AddAppScreen: React.FC = () => {
                   HapticsService.tick();
                   setSelectedCategory(cat);
                 }}
-                className={`py-1.5 px-3.5 rounded-[10px] border items-center justify-center ${
-                  isSelected
-                    ? "border-[#385D86] dark:border-[#A3BFE1] bg-[#385D86] dark:bg-[#A3BFE1]"
-                    : "border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] active:bg-[#EAF0F6] dark:active:bg-[#202936]"
-                }`}
+                className="py-1.5 px-3.5 rounded-[10px] items-center justify-center"
+                style={{
+                  backgroundColor: isSelected ? tokens.accent : tokens.surface,
+                  borderColor: isSelected ? tokens.accent : tokens.borderSubtle,
+                  borderWidth: 1,
+                  minHeight: 36,
+                }}
               >
                 <Text
-                  className={`text-[13px] ${
-                    isSelected
-                      ? "font-body-semibold text-white dark:text-[#14283F]"
-                      : "font-body text-[#526174] dark:text-[#B3BECE]"
-                  }`}
+                  className="text-[13px]"
+                  style={{
+                    fontFamily: isSelected ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                    color: isSelected ? tokens.onAccent : tokens.textSecondary,
+                  }}
                 >
                   {cat}
                 </Text>
@@ -352,8 +385,11 @@ export const AddAppScreen: React.FC = () => {
         {/* Loading Indicator */}
         {loading ? (
           <View className="py-14 items-center justify-center flex-col gap-3">
-            <ActivityIndicator size="large" color={isDark ? "#A3BFE1" : "#385D86"} />
-            <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE]">
+            <ActivityIndicator size="large" color={tokens.accentInk} />
+            <Text
+              className="font-body text-[13px]"
+              style={{ color: tokens.textSecondary }}
+            >
               Loading installed apps...
             </Text>
           </View>
@@ -372,13 +408,17 @@ export const AddAppScreen: React.FC = () => {
                     activeOpacity={0.7}
                     disabled={isAlreadyTracked}
                     onPress={() => selectApp(app)}
-                    className={`p-3.5 border rounded-[14px] flex-col ${
-                      isAlreadyTracked
-                        ? "border-[#DFE5ED]/60 dark:border-[#303C4D]/60 opacity-50 bg-[#F5F7FA] dark:bg-[#151A1E]"
+                    className="p-3.5 rounded-[14px] flex-col"
+                    style={{
+                      backgroundColor: isAlreadyTracked
+                        ? tokens.surfaceMuted
                         : isSelected
-                        ? "border-[#385D86] dark:border-[#A3BFE1] bg-white dark:bg-[#1A2029] shadow-sm"
-                        : "border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029]"
-                    }`}
+                        ? tokens.surface
+                        : tokens.surface,
+                      borderColor: isSelected ? tokens.accent : tokens.borderSubtle,
+                      borderWidth: isSelected ? 2 : 1,
+                      opacity: isAlreadyTracked ? 0.6 : 1,
+                    }}
                   >
                     {/* App Row */}
                     <View className="flex-row items-center justify-between">
@@ -397,8 +437,14 @@ export const AddAppScreen: React.FC = () => {
                               resizeMode="contain"
                             />
                           ) : (
-                            <View className="w-10 h-10 rounded-[10px] bg-[#EAF0F6] dark:bg-[#202936] items-center justify-center">
-                              <Text className="font-body-semibold text-[16px] text-[#17212F] dark:text-[#EDF2F8]">
+                            <View
+                              className="w-10 h-10 rounded-[10px] items-center justify-center"
+                              style={{ backgroundColor: tokens.surfaceMuted }}
+                            >
+                              <Text
+                                className="font-body-semibold text-[16px]"
+                                style={{ color: tokens.textPrimary }}
+                              >
                                 {app.appName.charAt(0).toUpperCase()}
                               </Text>
                             </View>
@@ -407,11 +453,15 @@ export const AddAppScreen: React.FC = () => {
                         <View className="flex-1">
                           <Text
                             numberOfLines={1}
-                            className="font-body-medium text-[16px] text-[#17212F] dark:text-[#EDF2F8]"
+                            className="font-body-medium text-[16px]"
+                            style={{ color: tokens.textPrimary }}
                           >
                             {app.appName}
                           </Text>
-                          <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mt-0.5">
+                          <Text
+                            className="font-body text-[13px] mt-0.5"
+                            style={{ color: tokens.textSecondary }}
+                          >
                             {(() => {
                               if (!app.usedTodayMs || app.usedTodayMs <= 0) return "No usage today";
                               const totalMinutes = Math.round(app.usedTodayMs / (1000 * 60));
@@ -429,8 +479,11 @@ export const AddAppScreen: React.FC = () => {
                       {isAlreadyTracked && trackedApp ? (
                         <StatusPill isLocked={trackedApp.isLocked} />
                       ) : isSelected ? (
-                        <View className="w-7 h-7 rounded-[8px] bg-[#385D86] dark:bg-[#A3BFE1] items-center justify-center">
-                          <Check size={16} color={isDark ? "#14283F" : "#FFFFFF"} strokeWidth={2.5} />
+                        <View
+                          className="w-7 h-7 rounded-[8px] items-center justify-center"
+                          style={{ backgroundColor: tokens.accent }}
+                        >
+                          <Check size={16} color={tokens.onAccent} strokeWidth={2.5} />
                         </View>
                       ) : null}
                     </View>
@@ -438,19 +491,35 @@ export const AddAppScreen: React.FC = () => {
 
                   {/* Inline Allowance Configuration Panel for Selected App */}
                   {isSelected && (
-                    <View className="flex-col gap-4 mt-2.5 mb-2 border border-[#385D86]/40 dark:border-[#A3BFE1]/30 p-4 bg-[#E5EDF7]/40 dark:bg-[#243A54]/30 rounded-[16px]">
+                    <View
+                      className="flex-col gap-4 mt-2.5 mb-2 p-4 rounded-[16px]"
+                      style={{
+                        backgroundColor: tokens.surfaceMuted,
+                        borderColor: tokens.borderSubtle,
+                        borderWidth: 1,
+                      }}
+                    >
                       <View className="flex-row items-center justify-between">
-                        <Text className="font-body-semibold text-[14px] text-[#27496F] dark:text-[#D7E7FC]">
+                        <Text
+                          className="font-body-semibold text-[14px]"
+                          style={{ color: tokens.textPrimary }}
+                        >
                           Set allowance for {app.appName}
                         </Text>
-                        <Text className="font-mono-bold text-[18px] text-[#385D86] dark:text-[#A3BFE1]">
+                        <Text
+                          className="font-mono-bold text-[18px]"
+                          style={{ color: tokens.accentInk }}
+                        >
                           {hours > 0 ? `${hours}h ` : ""}{minutes}m
                         </Text>
                       </View>
 
                       {/* Quick Presets */}
                       <View className="flex-col gap-1.5">
-                        <Text className="text-[12px] font-body text-[#526174] dark:text-[#B3BECE]">
+                        <Text
+                          className="text-[12px] font-body"
+                          style={{ color: tokens.textSecondary }}
+                        >
                           Presets
                         </Text>
                         <View className="flex-row gap-2 justify-between">
@@ -472,18 +541,19 @@ export const AddAppScreen: React.FC = () => {
                                   setHours(preset.h);
                                   setMinutes(preset.m);
                                 }}
-                                className={`flex-1 py-2 rounded-[10px] border items-center justify-center ${
-                                  isCurrent
-                                    ? "border-[#385D86] dark:border-[#A3BFE1] bg-[#E5EDF7] dark:bg-[#243A54]"
-                                    : "border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029]"
-                                }`}
+                                className="flex-1 py-2 rounded-[10px] items-center justify-center"
+                                style={{
+                                  backgroundColor: isCurrent ? tokens.accent : tokens.surface,
+                                  borderColor: isCurrent ? tokens.accent : tokens.borderSubtle,
+                                  borderWidth: 1,
+                                }}
                               >
                                 <Text
-                                  className={`font-body-semibold text-[13px] ${
-                                    isCurrent
-                                      ? "text-[#27496F] dark:text-[#D7E7FC]"
-                                      : "text-[#17212F] dark:text-[#EDF2F8]"
-                                  }`}
+                                  className="text-[13px]"
+                                  style={{
+                                    fontFamily: isCurrent ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                                    color: isCurrent ? tokens.onAccent : tokens.textPrimary,
+                                  }}
                                 >
                                   {preset.label}
                                 </Text>
@@ -495,10 +565,20 @@ export const AddAppScreen: React.FC = () => {
 
                       {/* Schedule Selector */}
                       <View className="flex-col gap-1.5">
-                        <Text className="text-[12px] font-body text-[#526174] dark:text-[#B3BECE]">
+                        <Text
+                          className="text-[12px] font-body"
+                          style={{ color: tokens.textSecondary }}
+                        >
                           Schedule
                         </Text>
-                        <View className="flex-row border border-[#DFE5ED] dark:border-[#303C4D] rounded-[12px] overflow-hidden bg-white dark:bg-[#1A2029] p-1 gap-1">
+                        <View
+                          className="flex-row rounded-[12px] overflow-hidden p-1 gap-1"
+                          style={{
+                            backgroundColor: tokens.surface,
+                            borderColor: tokens.borderSubtle,
+                            borderWidth: 1,
+                          }}
+                        >
                           {[
                             { type: "everyday" as const, label: "Everyday" },
                             { type: "weekdays" as const, label: "Weekdays" },
@@ -513,18 +593,17 @@ export const AddAppScreen: React.FC = () => {
                                   HapticsService.tick();
                                   setScheduleType(sched.type);
                                 }}
-                                className={`flex-1 py-2 rounded-[10px] items-center justify-center ${
-                                  isSchedSelected
-                                    ? "bg-[#385D86] dark:bg-[#A3BFE1]"
-                                    : "bg-transparent"
-                                }`}
+                                className="flex-1 py-2 rounded-[10px] items-center justify-center"
+                                style={{
+                                  backgroundColor: isSchedSelected ? tokens.accent : "transparent",
+                                }}
                               >
                                 <Text
-                                  className={`text-[12px] ${
-                                    isSchedSelected
-                                      ? "font-body-semibold text-white dark:text-[#14283F]"
-                                      : "font-body text-[#526174] dark:text-[#B3BECE]"
-                                  }`}
+                                  className="text-[12px]"
+                                  style={{
+                                    fontFamily: isSchedSelected ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                                    color: isSchedSelected ? tokens.onAccent : tokens.textSecondary,
+                                  }}
                                 >
                                   {sched.label}
                                 </Text>
@@ -535,10 +614,20 @@ export const AddAppScreen: React.FC = () => {
                       </View>
 
                       {/* Time Steppers */}
-                      <View className="flex-row items-center justify-center gap-4 py-3 px-3 border border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] rounded-[12px]">
+                      <View
+                        className="flex-row items-center justify-center gap-4 py-3 px-3 rounded-[12px]"
+                        style={{
+                          backgroundColor: tokens.surface,
+                          borderColor: tokens.borderSubtle,
+                          borderWidth: 1,
+                        }}
+                      >
                         {/* Hours */}
                         <View className="flex-col items-center flex-1">
-                          <Text className="text-[11px] font-body text-[#526174] dark:text-[#B3BECE] mb-1.5">
+                          <Text
+                            className="text-[11px] font-body mb-1.5"
+                            style={{ color: tokens.textSecondary }}
+                          >
                             Hours
                           </Text>
                           <View className="flex-row items-center justify-center gap-2 w-full">
@@ -549,15 +638,30 @@ export const AddAppScreen: React.FC = () => {
                                 bumpHours();
                                 setHours(Math.max(0, hours - 1));
                               }}
-                              className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-[#F5F7FA] dark:bg-[#202936]"
+                              className="w-10 h-10 rounded-[10px] items-center justify-center"
+                              style={{
+                                backgroundColor: tokens.surfaceMuted,
+                                borderColor: tokens.borderSubtle,
+                                borderWidth: 1,
+                              }}
                             >
-                              <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">−</Text>
+                              <Text
+                                style={{
+                                  fontSize: 18,
+                                  color: tokens.textPrimary,
+                                }}
+                              >
+                                −
+                              </Text>
                             </TouchableOpacity>
                             <Animated.View
                               style={{ transform: [{ scale: hoursBumpAnim }] }}
                               className="w-10 h-10 items-center justify-center"
                             >
-                              <Text className="font-mono-bold text-[18px] text-[#17212F] dark:text-[#EDF2F8] text-center">
+                              <Text
+                                className="font-mono-bold text-[18px] text-center"
+                                style={{ color: tokens.textPrimary }}
+                              >
                                 {hours}
                               </Text>
                             </Animated.View>
@@ -568,18 +672,38 @@ export const AddAppScreen: React.FC = () => {
                                 bumpHours();
                                 setHours(Math.min(12, hours + 1));
                               }}
-                              className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-[#F5F7FA] dark:bg-[#202936]"
+                              className="w-10 h-10 rounded-[10px] items-center justify-center"
+                              style={{
+                                backgroundColor: tokens.surfaceMuted,
+                                borderColor: tokens.borderSubtle,
+                                borderWidth: 1,
+                              }}
                             >
-                              <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">+</Text>
+                              <Text
+                                style={{
+                                  fontSize: 18,
+                                  color: tokens.textPrimary,
+                                }}
+                              >
+                                +
+                              </Text>
                             </TouchableOpacity>
                           </View>
                         </View>
 
-                        <Text className="font-mono text-[18px] text-[#526174] dark:text-[#B3BECE] self-center">:</Text>
+                        <Text
+                          className="font-mono text-[18px] self-center"
+                          style={{ color: tokens.textSecondary }}
+                        >
+                          :
+                        </Text>
 
                         {/* Minutes */}
                         <View className="flex-col items-center flex-1">
-                          <Text className="text-[11px] font-body text-[#526174] dark:text-[#B3BECE] mb-1.5">
+                          <Text
+                            className="text-[11px] font-body mb-1.5"
+                            style={{ color: tokens.textSecondary }}
+                          >
                             Minutes
                           </Text>
                           <View className="flex-row items-center justify-center gap-2 w-full">
@@ -590,15 +714,30 @@ export const AddAppScreen: React.FC = () => {
                                 bumpMinutes();
                                 setMinutes(Math.max(0, minutes - 1));
                               }}
-                              className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-[#F5F7FA] dark:bg-[#202936]"
+                              className="w-10 h-10 rounded-[10px] items-center justify-center"
+                              style={{
+                                backgroundColor: tokens.surfaceMuted,
+                                borderColor: tokens.borderSubtle,
+                                borderWidth: 1,
+                              }}
                             >
-                              <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">−</Text>
+                              <Text
+                                style={{
+                                  fontSize: 18,
+                                  color: tokens.textPrimary,
+                                }}
+                              >
+                                −
+                              </Text>
                             </TouchableOpacity>
                             <Animated.View
                               style={{ transform: [{ scale: minutesBumpAnim }] }}
                               className="w-10 h-10 items-center justify-center"
                             >
-                              <Text className="font-mono-bold text-[18px] text-[#17212F] dark:text-[#EDF2F8] text-center">
+                              <Text
+                                className="font-mono-bold text-[18px] text-center"
+                                style={{ color: tokens.textPrimary }}
+                              >
                                 {String(minutes).padStart(2, "0")}
                               </Text>
                             </Animated.View>
@@ -609,9 +748,21 @@ export const AddAppScreen: React.FC = () => {
                                 bumpMinutes();
                                 setMinutes(Math.min(59, minutes + 1));
                               }}
-                              className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-[#F5F7FA] dark:bg-[#202936]"
+                              className="w-10 h-10 rounded-[10px] items-center justify-center"
+                              style={{
+                                backgroundColor: tokens.surfaceMuted,
+                                borderColor: tokens.borderSubtle,
+                                borderWidth: 1,
+                              }}
                             >
-                              <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">+</Text>
+                              <Text
+                                style={{
+                                  fontSize: 18,
+                                  color: tokens.textPrimary,
+                                }}
+                              >
+                                +
+                              </Text>
                             </TouchableOpacity>
                           </View>
                         </View>
@@ -631,8 +782,18 @@ export const AddAppScreen: React.FC = () => {
 
             {/* Empty search */}
             {filteredApps.length === 0 && searchQuery.trim().length > 0 && (
-              <View className="p-8 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[16px] bg-white dark:bg-[#1A2029] items-center justify-center mt-3">
-                <Text className="font-body text-[14px] text-[#526174] dark:text-[#B3BECE] text-center">
+              <View
+                className="p-8 rounded-[16px] items-center justify-center mt-3"
+                style={{
+                  backgroundColor: tokens.surface,
+                  borderColor: tokens.borderSubtle,
+                  borderWidth: 1,
+                }}
+              >
+                <Text
+                  className="font-body text-[14px] text-center"
+                  style={{ color: tokens.textSecondary }}
+                >
                   No installed apps match "{searchQuery.trim()}"
                 </Text>
               </View>
