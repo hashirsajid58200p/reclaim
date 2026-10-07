@@ -1,12 +1,33 @@
 import React, { useEffect, useState, useRef } from "react";
-import { View, Text, ScrollView, TouchableOpacity, Image, ActivityIndicator, Modal as RNModal, Animated } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  Image,
+  ActivityIndicator,
+  Modal as RNModal,
+  Animated,
+  TouchableWithoutFeedback,
+} from "react-native";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { Card } from "../components/ui/Card";
 import { NativeBridge } from "../services/nativeBridge";
 import { WeeklyStats } from "../types";
-import { BarChart2, ChevronLeft, ChevronRight, Share2, Copy, FileText, CheckCircle2, X, Calendar, Award } from "lucide-react-native";
+import {
+  BarChart2,
+  ChevronLeft,
+  ChevronRight,
+  Share2,
+  Copy,
+  FileText,
+  CheckCircle2,
+  X,
+  Calendar,
+  Award,
+} from "lucide-react-native";
 import { ExportService } from "../services/exportService";
 import { calculateFocusStreak, getAchievedMilestone } from "../utils/streak";
 import { HapticsService } from "../services/haptics";
@@ -30,8 +51,8 @@ interface ActivityBarProps {
   targetHeightPx: number;
   isSelected: boolean;
   dayOffsetForBar: number;
-  barBg: string;
-  barBorder: string;
+  isLocked: boolean;
+  isDark: boolean;
   onSelect: (offset: number) => void;
 }
 
@@ -41,8 +62,8 @@ const ActivityBar: React.FC<ActivityBarProps> = ({
   targetHeightPx,
   isSelected,
   dayOffsetForBar,
-  barBg,
-  barBorder,
+  isLocked,
+  isDark,
   onSelect,
 }) => {
   const heightAnim = useRef(new Animated.Value(6)).current;
@@ -50,11 +71,11 @@ const ActivityBar: React.FC<ActivityBarProps> = ({
 
   useEffect(() => {
     heightAnim.setValue(6);
-    const delay = idx * 30;
+    const delay = idx * 25;
     const timer = setTimeout(() => {
       Animated.timing(heightAnim, {
         toValue: targetHeightPx,
-        duration: 260,
+        duration: 220,
         useNativeDriver: false,
       }).start();
     }, delay);
@@ -63,53 +84,75 @@ const ActivityBar: React.FC<ActivityBarProps> = ({
 
   useEffect(() => {
     if (isSelected) {
-      selectScaleAnim.setValue(0.92);
+      selectScaleAnim.setValue(0.95);
       Animated.spring(selectScaleAnim, {
         toValue: 1,
-        friction: 5,
+        friction: 6,
         tension: 140,
         useNativeDriver: true,
       }).start();
     }
   }, [isSelected]);
 
+  let barBgColor = isDark ? "#242C32" : "#EEF1F4";
+  if (isSelected) {
+    barBgColor = isDark ? "#91C8BE" : "#2F6F68";
+  } else if (isLocked) {
+    barBgColor = isDark ? "#F0ADB3" : "#A33D45";
+  }
+
   return (
     <TouchableOpacity
       activeOpacity={0.7}
       onPress={() => onSelect(dayOffsetForBar)}
+      accessibilityRole="button"
+      accessibilityLabel={`${item.day}: ${formatHoursVal(item.totalUsageMs)}`}
       className="flex-col items-center flex-1"
     >
       <View className="w-full h-36 justify-end items-center px-1">
         <Text
           numberOfLines={1}
-          className={`font-mono-bold text-[10px] sm:text-[11px] text-center mb-1 ${
-            isSelected ? "text-ink dark:text-bone" : "text-ink/80 dark:text-bone/80"
+          className={`font-mono text-[11px] text-center mb-1.5 ${
+            isSelected
+              ? isDark
+                ? "text-[#EDF1F4] font-mono-bold"
+                : "text-[#172027] font-mono-bold"
+              : isDark
+              ? "text-[#B1BDC6]"
+              : "text-[#53616C]"
           }`}
         >
           {formatHoursVal(item.totalUsageMs)}
         </Text>
 
         <Animated.View
-          style={{ height: heightAnim }}
-          className={`w-full rounded-none border ${barBg} ${barBorder}`}
+          style={{
+            height: heightAnim,
+            backgroundColor: barBgColor,
+            borderTopLeftRadius: 6,
+            borderTopRightRadius: 6,
+          }}
+          className="w-full"
         />
       </View>
 
       <Animated.View
         style={{ transform: [{ scale: isSelected ? selectScaleAnim : 1 }] }}
-        className="items-center mt-1.5"
+        className="items-center mt-2"
       >
         <Text
-          className={`text-xs ${
-            isSelected ? "font-body-bold text-ink dark:text-bone" : "font-body text-ink-muted dark:text-bone-muted"
+          className={`text-[12px] ${
+            isSelected
+              ? "font-body-semibold text-[#172027] dark:text-[#EDF1F4]"
+              : "font-body text-[#53616C] dark:text-[#B1BDC6]"
           }`}
         >
           {item.day}
         </Text>
         {isSelected ? (
-          <View className="w-1.5 h-1.5 rounded-none bg-ink dark:bg-bone mt-0.5" />
+          <View className="w-1.5 h-1.5 rounded-full bg-[#2F6F68] dark:bg-[#91C8BE] mt-1" />
         ) : (
-          <View className="w-1.5 h-1.5 mt-0.5" />
+          <View className="w-1.5 h-1.5 mt-1" />
         )}
       </Animated.View>
     </TouchableOpacity>
@@ -126,16 +169,17 @@ export const StatsScreen: React.FC = () => {
     refreshUsageStats,
   } = useApp();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
+  const iconColor = isDark ? "#EDF1F4" : "#172027";
 
-  // dayOffset: 0 = Today, -1 = Yesterday, -2 = 2 days ago, ... up to -6
   const [selectedDayOffset, setSelectedDayOffset] = useState<number>(0);
   const [historicalDayApps, setHistoricalDayApps] = useState<DayAppUsage[]>([]);
   const [isLoadingHistorical, setIsLoadingHistorical] = useState<boolean>(false);
   const [showExportModal, setShowExportModal] = useState<boolean>(false);
   const [exportFeedback, setExportFeedback] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<"weekly" | "monthly">("weekly");
-  const [monthlyStats, setMonthlyStats] = useState<Array<{ day: string; dateStr: string; totalUsageMs: number; dayOfMonth?: number }>>([]);
+  const [monthlyStats, setMonthlyStats] = useState<
+    Array<{ day: string; dateStr: string; totalUsageMs: number; dayOfMonth?: number }>
+  >([]);
   const [selectedMonthlyIndex, setSelectedMonthlyIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -155,7 +199,6 @@ export const StatsScreen: React.FC = () => {
     return () => clearInterval(interval);
   }, [refreshUsageStats]);
 
-  // Fetch specific historical day app breakdown if selectedDayOffset < 0 (ISSUE-07)
   useEffect(() => {
     if (selectedDayOffset === 0) {
       setIsLoadingHistorical(false);
@@ -164,64 +207,65 @@ export const StatsScreen: React.FC = () => {
 
     let isMounted = true;
     setIsLoadingHistorical(true);
-    setHistoricalDayApps([]); // Immediately clear previous day's apps so no stale flash!
+    setHistoricalDayApps([]);
 
-    NativeBridge.getDayUsageStats(selectedDayOffset).then((data) => {
-      if (isMounted) {
-        if (data && data.length > 0) {
-          const sorted = [...data].sort((a, b) => b.usedMs - a.usedMs);
-          setHistoricalDayApps(sorted);
-        } else {
-          setHistoricalDayApps([]);
+    NativeBridge.getDayUsageStats(selectedDayOffset)
+      .then((data) => {
+        if (isMounted) {
+          if (data && data.length > 0) {
+            const sorted = [...data].sort((a, b) => b.usedMs - a.usedMs);
+            setHistoricalDayApps(sorted);
+          } else {
+            setHistoricalDayApps([]);
+          }
+          setIsLoadingHistorical(false);
         }
-        setIsLoadingHistorical(false);
-      }
-    }).catch(() => {
-      if (isMounted) {
-        setHistoricalDayApps([]);
-        setIsLoadingHistorical(false);
-      }
-    });
+      })
+      .catch(() => {
+        if (isMounted) {
+          setHistoricalDayApps([]);
+          setIsLoadingHistorical(false);
+        }
+      });
 
     return () => {
       isMounted = false;
     };
   }, [selectedDayOffset]);
 
-  // If today (0), consume unified state from AppContext
-  const dayApps: DayAppUsage[] = selectedDayOffset === 0
-    ? todayDeviceUsage.map((d) => ({
-        packageName: d.packageName,
-        appName: d.appName,
-        usedMs: d.usedMs,
-        iconUri: d.iconUri,
-        iconBase64: d.iconBase64,
-      }))
-    : historicalDayApps;
+  const dayApps: DayAppUsage[] =
+    selectedDayOffset === 0
+      ? todayDeviceUsage.map((d) => ({
+          packageName: d.packageName,
+          appName: d.appName,
+          usedMs: d.usedMs,
+          iconUri: d.iconUri,
+          iconBase64: d.iconBase64,
+        }))
+      : historicalDayApps;
 
-  // Compute 7 days stats
-  const activeWeeklyStats: WeeklyStats[] = weeklyUsageStats.length === 7
-    ? weeklyUsageStats.map((item, idx) => {
-        // Ensure today's bar (index 6) matches today's exact total
-        if (idx === 6 && todayTotalUsageMs > 0) {
-          return { ...item, totalUsageMs: todayTotalUsageMs };
-        }
-        return item;
-      })
-    : (() => {
-        const dayNames = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-        const fallback: WeeklyStats[] = [];
-        for (let i = 6; i >= 0; i--) {
-          const d = new Date();
-          d.setDate(d.getDate() - i);
-          fallback.push({
-            day: dayNames[d.getDay()],
-            dateStr: `${d.getMonth() + 1}/${d.getDate()}`,
-            totalUsageMs: i === 0 ? todayTotalUsageMs : 0,
-          });
-        }
-        return fallback;
-      })();
+  const activeWeeklyStats: WeeklyStats[] =
+    weeklyUsageStats.length === 7
+      ? weeklyUsageStats.map((item, idx) => {
+          if (idx === 6 && todayTotalUsageMs > 0) {
+            return { ...item, totalUsageMs: todayTotalUsageMs };
+          }
+          return item;
+        })
+      : (() => {
+          const dayNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+          const fallback: WeeklyStats[] = [];
+          for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            fallback.push({
+              day: dayNames[d.getDay()],
+              dateStr: `${d.getMonth() + 1}/${d.getDate()}`,
+              totalUsageMs: i === 0 ? todayTotalUsageMs : 0,
+            });
+          }
+          return fallback;
+        })();
 
   const totalWeeklyMs = activeWeeklyStats.reduce((acc, curr) => acc + curr.totalUsageMs, 0);
   const weeklyAverageMs = totalWeeklyMs / 7;
@@ -229,19 +273,20 @@ export const StatsScreen: React.FC = () => {
   const streakDays = calculateFocusStreak(activeWeeklyStats, trackedApps);
   const milestone = getAchievedMilestone(streakDays);
 
-  // Selected Day Label
   const getSelectedDayLabel = () => {
-    if (selectedDayOffset === 0) return "TODAY";
-    if (selectedDayOffset === -1) return "YESTERDAY";
+    if (selectedDayOffset === 0) return "Today";
+    if (selectedDayOffset === -1) return "Yesterday";
     const d = new Date();
     d.setDate(d.getDate() + selectedDayOffset);
-    return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).toUpperCase();
+    return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
   };
 
   const selectedIndex = 6 + selectedDayOffset;
-  const selectedDayTotalMs = selectedDayOffset === 0
-    ? todayTotalUsageMs
-    : dayApps.reduce((acc, curr) => acc + curr.usedMs, 0) || (activeWeeklyStats[selectedIndex]?.totalUsageMs ?? 0);
+  const selectedDayTotalMs =
+    selectedDayOffset === 0
+      ? todayTotalUsageMs
+      : dayApps.reduce((acc, curr) => acc + curr.usedMs, 0) ||
+        (activeWeeklyStats[selectedIndex]?.totalUsageMs ?? 0);
 
   const formatHours = (ms: number) => {
     const hours = (ms / (1000 * 3600)).toFixed(1);
@@ -265,23 +310,21 @@ export const StatsScreen: React.FC = () => {
 
   const handleCopyClipboard = async () => {
     setShowExportModal(false);
-    const streakDays = calculateFocusStreak(activeWeeklyStats, trackedApps);
     const success = await ExportService.copyLedgerToClipboard({
       trackedApps,
       weeklyUsage: activeWeeklyStats,
       streakDays,
     });
     if (success) {
-      HapticsService.success();
+      HapticsService.tick();
       setExportFeedback("Report copied to clipboard");
       setTimeout(() => setExportFeedback(null), 3500);
     }
   };
 
   const handleSharePdf = async () => {
-    HapticsService.success();
+    HapticsService.tick();
     setShowExportModal(false);
-    const streakDays = calculateFocusStreak(activeWeeklyStats, trackedApps);
     await ExportService.shareLedgerAsPdf(
       {
         trackedApps,
@@ -293,84 +336,78 @@ export const StatsScreen: React.FC = () => {
   };
 
   return (
-    <View className="flex-1 bg-paper dark:bg-espresso">
-      <NavigationHeader title="STATS" showBack />
+    <View className="flex-1 bg-[#F7F8FA] dark:bg-[#121619]">
+      <NavigationHeader
+        title="Usage stats"
+        showBack
+        rightAction={
+          <TouchableOpacity
+            activeOpacity={0.7}
+            onPress={handleExport}
+            accessibilityRole="button"
+            accessibilityLabel="Export usage report"
+            className="w-10 h-10 rounded-[10px] border border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] items-center justify-center"
+          >
+            <Share2 size={16} color={iconColor} strokeWidth={2} />
+          </TouchableOpacity>
+        }
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
-        className="px-margin-page pt-4 flex-1"
+        contentContainerStyle={{ paddingBottom: 110 }}
+        className="px-5 pt-4 flex-1"
       >
-        {/* Title: Serif Display + Export Ledger Button */}
-        <View className="flex-row items-center justify-between mb-3 gap-2">
-          <Text numberOfLines={1} className="font-display text-2xl sm:text-3xl text-ink dark:text-bone tracking-tight flex-1 min-w-0">
-            Screen Time
-          </Text>
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={handleExport}
-            className="flex-row items-center gap-1.5 border border-ink dark:border-bone px-2.5 sm:px-3 py-1.5 bg-ink dark:bg-bone active:opacity-90 rounded-none shrink-0"
-          >
-            <Share2 size={13} color={isDark ? "#121110" : "#F6F4EF"} strokeWidth={1.5} />
-            <Text className="font-mono-bold text-[9px] sm:text-[10px] uppercase text-paper dark:text-espresso tracking-[0.08em] sm:tracking-[0.1em]">
-              EXPORT & SHARE
-            </Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* Feedback Banner (e.g. after clipboard copy) */}
+        {/* Feedback Banner */}
         {exportFeedback && (
-          <View className="flex-row items-center gap-2 border border-amber dark:border-amber-dark bg-amber/10 p-2.5 mb-3">
-            <CheckCircle2 size={14} color={isDark ? "#E0973F" : "#C1752F"} />
-            <Text className="font-mono text-[10px] text-ink dark:text-bone uppercase tracking-wider flex-1">
+          <View className="flex-row items-center gap-2 border border-[#2F6F68]/30 dark:border-[#91C8BE]/30 bg-[#E3EFEC] dark:bg-[#213C37] p-3 mb-4 rounded-[10px]">
+            <CheckCircle2 size={16} color={isDark ? "#91C8BE" : "#2F6F68"} strokeWidth={2} />
+            <Text className="font-body-semibold text-[13px] text-[#244F49] dark:text-[#C4E8DF] flex-1">
               {exportFeedback}
             </Text>
           </View>
         )}
 
-        {/* Streak Milestone Stamp Badge if achieved */}
+        {/* Milestone Banner */}
         {milestone && (
-          <View className="mb-4 p-3.5 border border-brass/60 dark:border-brass-dark/60 bg-brass/10 dark:bg-brass-dark/10 rounded-none flex-row items-center gap-3">
-            <View className="w-9 h-9 border border-brass dark:border-brass-dark items-center justify-center shrink-0">
-              <Award size={18} color={isDark ? "#E0973F" : "#C1752F"} strokeWidth={1.5} />
+          <View className="mb-4 p-3.5 border border-[#91C8BE]/30 dark:border-[#91C8BE]/20 bg-[#E3EFEC] dark:bg-[#213C37] rounded-[12px] flex-row items-center gap-3">
+            <View className="w-9 h-9 rounded-full bg-[#2F6F68] dark:bg-[#91C8BE] items-center justify-center shrink-0">
+              <Award size={18} color={isDark ? "#102A26" : "#FFFFFF"} strokeWidth={2} />
             </View>
             <View className="flex-1">
-              <Text className="font-mono-bold text-[10px] text-brass dark:text-brass-dark uppercase tracking-[0.1em]">
-                ★ {milestone.milestone}-DAY DISCIPLINE STAMP ACHIEVED
+              <Text className="font-body-semibold text-[13px] text-[#244F49] dark:text-[#C4E8DF]">
+                {milestone.milestone}-day milestone achieved
               </Text>
-              <Text className="font-body text-xs text-ink dark:text-bone font-bold mt-0.5">
+              <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5">
                 {milestone.label}
-              </Text>
-              <Text className="font-body text-[11px] text-ink-muted dark:text-bone-muted leading-tight mt-0.5">
-                {milestone.subtext}
               </Text>
             </View>
           </View>
         )}
 
-        {/* View Toggle Dial */}
-        <View className="flex-row border border-hairline dark:border-hairline-dark rounded-none overflow-hidden mb-5">
+        {/* View Toggle (7-Day vs Monthly) */}
+        <View className="flex-row border border-[#DCE2E7] dark:border-[#35424B] rounded-[10px] overflow-hidden mb-5 bg-[#EEF1F4] dark:bg-[#20282E] p-1 gap-1">
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={() => {
               HapticsService.tick();
               setViewMode("weekly");
             }}
-            className={`flex-1 py-2.5 items-center justify-center ${
+            className={`flex-1 py-2 rounded-[8px] items-center justify-center ${
               viewMode === "weekly"
-                ? "bg-ink dark:bg-bone"
-                : "bg-paper-surface dark:bg-espresso-surface"
+                ? "bg-white dark:bg-[#1B2126] shadow-sm"
+                : "bg-transparent"
             }`}
           >
             <Text
-              className={`font-mono text-[10px] uppercase tracking-[0.08em] ${
+              className={`text-[13px] ${
                 viewMode === "weekly"
-                  ? "text-paper dark:text-espresso font-mono-bold"
-                  : "text-ink dark:text-bone"
+                  ? "font-body-semibold text-[#172027] dark:text-[#EDF1F4]"
+                  : "font-body text-[#53616C] dark:text-[#B1BDC6]"
               }`}
             >
-              7-DAY LEDGER
+              7-Day overview
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
@@ -379,43 +416,40 @@ export const StatsScreen: React.FC = () => {
               HapticsService.tick();
               setViewMode("monthly");
             }}
-            className={`flex-1 py-2.5 items-center justify-center border-l border-hairline dark:border-hairline-dark ${
+            className={`flex-1 py-2 rounded-[8px] items-center justify-center ${
               viewMode === "monthly"
-                ? "bg-ink dark:bg-bone"
-                : "bg-paper-surface dark:bg-espresso-surface"
+                ? "bg-white dark:bg-[#1B2126] shadow-sm"
+                : "bg-transparent"
             }`}
           >
             <Text
-              className={`font-mono text-[10px] uppercase tracking-[0.08em] ${
+              className={`text-[13px] ${
                 viewMode === "monthly"
-                  ? "text-paper dark:text-espresso font-mono-bold"
-                  : "text-ink dark:text-bone"
+                  ? "font-body-semibold text-[#172027] dark:text-[#EDF1F4]"
+                  : "font-body text-[#53616C] dark:text-[#B1BDC6]"
               }`}
             >
-              MONTHLY HEATMAP
+              Monthly heatmap
             </Text>
           </TouchableOpacity>
         </View>
 
         {viewMode === "monthly" ? (
-          <Card className="p-4 mb-5 border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none">
+          <Card className="p-4 mb-5 border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] rounded-[12px]">
             <View className="flex-row items-center justify-between mb-3 px-1">
               <View className="flex-row items-center gap-2">
-                <Calendar size={14} color={iconColor} strokeWidth={1.25} />
-                <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-                  28-Day Activity Heatmap
+                <Calendar size={16} color={iconColor} strokeWidth={2} />
+                <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4]">
+                  28-Day activity heatmap
                 </Text>
               </View>
-              <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase">
-                EXPOSURE RAMP
-              </Text>
             </View>
 
             {/* Day of week headers */}
             <View className="flex-row justify-between mb-2 px-1">
               {["S", "M", "T", "W", "T", "F", "S"].map((d, i) => (
                 <View key={`dow-${i}`} className="flex-1 items-center">
-                  <Text className="font-mono text-[9px] text-ink-muted dark:text-bone-muted uppercase">
+                  <Text className="font-body text-[11px] text-[#53616C] dark:text-[#B1BDC6]">
                     {d}
                   </Text>
                 </View>
@@ -423,20 +457,29 @@ export const StatsScreen: React.FC = () => {
             </View>
 
             {/* 28-day grid */}
-            <View className="flex-row flex-wrap justify-between gap-y-1.5">
+            <View className="flex-row flex-wrap justify-between gap-y-2">
               {monthlyStats.map((item, idx) => {
                 const isSelected = selectedMonthlyIndex === idx;
                 const hoursVal = item.totalUsageMs / (1000 * 3600);
-                let heatClass = "border border-hairline dark:border-hairline-dark bg-transparent";
+                let heatClass = "border border-[#DCE2E7] dark:border-[#35424B] bg-[#F7F8FA] dark:bg-[#151A1E]";
+
                 if (item.totalUsageMs > 0) {
                   if (hoursVal < 1.0) {
-                    heatClass = isDark ? "bg-[#332E27] border-[#544E45]" : "bg-[#DAD6CC] border-[#B7B3A8]";
+                    heatClass = isDark
+                      ? "bg-[#213C37] border-[#2F6F68]"
+                      : "bg-[#E3EFEC] border-[#ADCBC5]";
                   } else if (hoursVal < 2.5) {
-                    heatClass = isDark ? "bg-[#746D62] border-[#948D80]" : "bg-[#958F84] border-[#726C60]";
+                    heatClass = isDark
+                      ? "bg-[#356F66] border-[#53988D]"
+                      : "bg-[#91C8BE] border-[#7BB8AD]";
                   } else if (hoursVal < 4.0) {
-                    heatClass = isDark ? "bg-[#B2ACA1] border-[#CFCBC1]" : "bg-[#555148] border-[#38352F]";
+                    heatClass = isDark
+                      ? "bg-[#67A89D] border-[#7BB8AD]"
+                      : "bg-[#3E7D76] border-[#2F6F68]";
                   } else {
-                    heatClass = isDark ? "bg-brass-dark border-brass-dark" : "bg-brass border-brass";
+                    heatClass = isDark
+                      ? "bg-[#91C8BE] border-[#C4E8DF]"
+                      : "bg-[#2F6F68] border-[#102A26]";
                   }
                 }
 
@@ -449,17 +492,17 @@ export const StatsScreen: React.FC = () => {
                       setSelectedMonthlyIndex(idx);
                     }}
                     style={{ width: "13%" }}
-                    className={`aspect-square items-center justify-center rounded-none ${heatClass} ${
-                      isSelected ? "border-2 border-ink dark:border-bone" : ""
+                    className={`aspect-square items-center justify-center rounded-[6px] ${heatClass} ${
+                      isSelected ? "border-2 border-[#172027] dark:border-[#EDF1F4]" : ""
                     }`}
                   >
                     <Text
-                      className={`font-mono text-[10px] ${
+                      className={`text-[11px] ${
                         isSelected
-                          ? "font-mono-bold text-ink dark:text-bone"
+                          ? "font-body-semibold text-[#172027] dark:text-[#EDF1F4]"
                           : hoursVal >= 2.5
-                          ? isDark ? "text-espresso font-mono-bold" : "text-paper font-mono-bold"
-                          : "text-ink dark:text-bone"
+                          ? "font-body-semibold text-white dark:text-[#102A26]"
+                          : "font-body text-[#172027] dark:text-[#EDF1F4]"
                       }`}
                     >
                       {item.dayOfMonth || idx + 1}
@@ -469,22 +512,22 @@ export const StatsScreen: React.FC = () => {
               })}
             </View>
 
-            {/* Detail row */}
+            {/* Selected Month Detail */}
             {selectedMonthlyIndex !== null && monthlyStats[selectedMonthlyIndex] && (
-              <View className="mt-4 pt-3 border-t border-hairline/60 dark:border-hairline-dark/60 flex-row items-center justify-between px-1">
-                <View className="flex-col">
-                  <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase">
-                    RECORD DATE
+              <View className="mt-4 pt-3 border-t border-[#DCE2E7] dark:border-[#35424B] flex-row items-center justify-between px-1">
+                <View>
+                  <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6]">
+                    Selected day
                   </Text>
-                  <Text className="font-body-bold text-xs text-ink dark:text-bone mt-0.5">
+                  <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4] mt-0.5">
                     {monthlyStats[selectedMonthlyIndex].dateStr} ({monthlyStats[selectedMonthlyIndex].day})
                   </Text>
                 </View>
-                <View className="flex-col items-end">
-                  <Text className="font-mono text-[10px] text-ink-muted dark:text-bone-muted uppercase">
-                    TOTAL SCREEN TIME
+                <View className="items-end">
+                  <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6]">
+                    Screen time
                   </Text>
-                  <Text className="font-mono-bold text-sm text-ink dark:text-bone mt-0.5">
+                  <Text className="font-mono-bold text-[16px] text-[#172027] dark:text-[#EDF1F4] mt-0.5">
                     {formatHoursVal(monthlyStats[selectedMonthlyIndex].totalUsageMs)}
                   </Text>
                 </View>
@@ -493,276 +536,264 @@ export const StatsScreen: React.FC = () => {
           </Card>
         ) : (
           <>
-            {/* Date Selector Carousel */}
-        <View className="flex-row items-center justify-between border border-hairline dark:border-hairline-dark p-2 bg-paper-surface dark:bg-espresso-surface rounded-none mb-5 gap-2">
-          <TouchableOpacity
-            activeOpacity={0.7}
-            disabled={selectedDayOffset <= -6}
-            onPress={() => {
-              HapticsService.tick();
-              setSelectedDayOffset((prev) => Math.max(-6, prev - 1));
-            }}
-            className={`w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark items-center justify-center shrink-0 ${
-              selectedDayOffset <= -6 ? "opacity-30" : "active:bg-ink/5 dark:active:bg-bone/5"
-            }`}
-          >
-            <ChevronLeft size={16} color={iconColor} strokeWidth={1.25} />
-          </TouchableOpacity>
+            {/* Date Selector Navigation */}
+            <View className="flex-row items-center justify-between border border-[#DCE2E7] dark:border-[#35424B] p-2 bg-white dark:bg-[#1B2126] rounded-[12px] mb-4 gap-2 shadow-sm">
+              <TouchableOpacity
+                activeOpacity={0.7}
+                disabled={selectedDayOffset <= -6}
+                onPress={() => {
+                  HapticsService.tick();
+                  setSelectedDayOffset((prev) => Math.max(-6, prev - 1));
+                }}
+                className={`w-9 h-9 rounded-[8px] border border-[#DCE2E7] dark:border-[#35424B] items-center justify-center shrink-0 ${
+                  selectedDayOffset <= -6 ? "opacity-30" : "bg-[#F7F8FA] dark:bg-[#20282E]"
+                }`}
+              >
+                <ChevronLeft size={18} color={iconColor} strokeWidth={2} />
+              </TouchableOpacity>
 
-          <View className="flex-col items-center flex-1 min-w-0 px-1">
-            <Text numberOfLines={1} className="font-mono-bold text-[11px] sm:text-xs text-ink dark:text-bone uppercase tracking-[0.08em] sm:tracking-[0.12em] text-center">
-              {getSelectedDayLabel()}
-            </Text>
-            <Text numberOfLines={1} className="font-mono text-[9px] sm:text-[10px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.06em] sm:tracking-[0.08em] mt-0.5 text-center">
-              {selectedDayOffset === 0 ? "TODAY" : "PAST RECORD"}
-            </Text>
-          </View>
-
-          <TouchableOpacity
-            activeOpacity={0.7}
-            disabled={selectedDayOffset >= 0}
-            onPress={() => {
-              HapticsService.tick();
-              setSelectedDayOffset((prev) => Math.min(0, prev + 1));
-            }}
-            className={`w-7 h-7 sm:w-8 sm:h-8 border border-hairline dark:border-hairline-dark items-center justify-center shrink-0 ${
-              selectedDayOffset >= 0 ? "opacity-30" : "active:bg-ink/5 dark:active:bg-bone/5"
-            }`}
-          >
-            <ChevronRight size={16} color={iconColor} strokeWidth={1.25} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Selected Day Summary Card */}
-        <Card className="flex-row justify-around items-center py-4 px-3 mb-5 rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface">
-          <View className="flex-1 items-center justify-center px-1">
-            <Text
-              numberOfLines={1}
-              className="font-body-bold text-[9px] sm:text-[10px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.08em] sm:tracking-[0.12em] text-center"
-            >
-              {getSelectedDayLabel()} TOTAL
-            </Text>
-            <Text className="font-mono-bold text-2xl text-ink dark:text-bone mt-1">
-              {formatHours(selectedDayTotalMs)}
-            </Text>
-          </View>
-
-          <View className="w-px self-stretch my-0.5 bg-hairline dark:bg-hairline-dark" />
-
-          <View className="flex-1 items-center justify-center px-1">
-            <Text
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              className="font-body-bold text-[10px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] text-center"
-            >
-              7-DAY AVERAGE
-            </Text>
-            <Text className="font-mono-bold text-2xl text-ink dark:text-bone mt-1">
-              {formatHours(weeklyAverageMs)}
-            </Text>
-          </View>
-        </Card>
-
-        {/* 7-Day Flat Hairline Bar Chart */}
-        <Card className="pt-3 pb-3 px-4 mb-5 rounded-none border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface flex-col">
-          <View className="flex-row items-center justify-between py-2.5 mb-3 px-2 sm:px-2.5 border-b border-hairline dark:border-hairline-dark">
-            <View className="flex-row items-center gap-2 flex-1 pr-2 min-w-0">
-              <BarChart2 size={15} strokeWidth={1.5} color={iconColor} style={{ marginTop: -1 }} />
-              <Text numberOfLines={1} className="font-body-bold text-xs text-ink dark:text-bone uppercase tracking-[0.12em] leading-tight">
-                7-Day Activity
-              </Text>
-            </View>
-            <Text className="font-mono text-[10px] sm:text-[11px] text-ink-muted dark:text-bone-muted uppercase shrink-0 pl-2">
-              {formatHours(totalWeeklyMs)} TOTAL
-            </Text>
-          </View>
-
-          <View className="flex-row justify-between items-end h-48 pt-2 px-1">
-            {activeWeeklyStats.map((item, idx) => {
-              const targetHeightPx = Math.min(105, Math.max(6, Math.round((item.totalUsageMs / maxUsage) * 105)));
-              const isSelected = idx === selectedIndex;
-              const dayOffsetForBar = idx - 6;
-              const isOverAverage = item.totalUsageMs > weeklyAverageMs;
-              const isToday = dayOffsetForBar === 0;
-              const isHardLockedDay = isToday
-                ? trackedApps.some((app) => app.isLocked)
-                : (isOverAverage && trackedApps.some((app) => app.isLocked));
-
-              // ONLY the tapped/selected bar gets highlighted amber!
-              let barBg = "bg-chart-ink-4 dark:bg-chart-ink-4-dark";
-              let barBorder = "border-chart-ink-4 dark:border-chart-ink-4-dark";
-
-              if (isSelected) {
-                barBg = "bg-amber dark:bg-amber-dark";
-                barBorder = "border-amber dark:border-amber-dark";
-              } else if (isHardLockedDay) {
-                barBg = "bg-locked-red dark:bg-locked-red-dark";
-                barBorder = "border-locked-red dark:border-locked-red-dark";
-              }
-
-              return (
-                <ActivityBar
-                  key={idx}
-                  item={item}
-                  idx={idx}
-                  targetHeightPx={targetHeightPx}
-                  isSelected={isSelected}
-                  dayOffsetForBar={dayOffsetForBar}
-                  barBg={barBg}
-                  barBorder={barBorder}
-                  onSelect={(offset) => {
-                    HapticsService.tick();
-                    setSelectedDayOffset(offset);
-                  }}
-                />
-              );
-            })}
-          </View>
-        </Card>
-
-        {/* Sorted App Usage Breakdown */}
-        <View className="flex-col gap-2.5">
-          <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em] px-1">
-            {getSelectedDayLabel()} APPLICATION BREAKDOWN
-          </Text>
-
-          {isLoadingHistorical ? (
-            <Card className="py-8 items-center justify-center border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none">
-              <ActivityIndicator size="small" color={isDark ? "#EDEAE2" : "#1B1A17"} />
-            </Card>
-          ) : dayApps.length === 0 ? (
-            <Card className="py-6 items-center border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none">
-              <Text className="font-body text-xs text-ink-muted dark:text-bone-muted uppercase">
-                No app usage recorded for this date
-              </Text>
-            </Card>
-          ) : (
-            dayApps.map((app) => {
-              return (
-                <View
-                  key={app.packageName}
-                  className="flex-row justify-between items-center py-3 px-3.5 border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none"
+              <View className="flex-col items-center flex-1 min-w-0 px-2">
+                <Text
+                  numberOfLines={1}
+                  className="font-body-semibold text-[15px] text-[#172027] dark:text-[#EDF1F4] text-center"
                 >
-                  <View className="flex-row items-center gap-2.5 flex-1 pr-2">
-                    {app.iconUri ? (
-                      <Image
-                        source={{ uri: app.iconUri }}
-                        className="w-8 h-8 rounded-none"
-                        resizeMode="contain"
-                      />
-                    ) : app.iconBase64 ? (
-                      <Image
-                        source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
-                        className="w-8 h-8 rounded-none"
-                        resizeMode="contain"
-                      />
-                    ) : (
-                      <View className="w-8 h-8 rounded-none border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso items-center justify-center">
-                        <Text className="font-display text-xs text-ink dark:text-bone font-bold">
-                          {app.appName.charAt(0).toUpperCase()}
-                        </Text>
-                      </View>
-                    )}
-                    <Text numberOfLines={1} className="font-body-bold text-sm text-ink dark:text-bone uppercase tracking-wide flex-1">
-                      {app.appName}
-                    </Text>
-                  </View>
+                  {getSelectedDayLabel()}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  className="font-body text-[11px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5 text-center"
+                >
+                  {selectedDayOffset === 0 ? "Today's log" : "Historical record"}
+                </Text>
+              </View>
 
-                  <Text className="font-mono text-xs text-ink-muted dark:text-bone-muted uppercase">
-                    {formatMs(app.usedMs)}
+              <TouchableOpacity
+                activeOpacity={0.7}
+                disabled={selectedDayOffset >= 0}
+                onPress={() => {
+                  HapticsService.tick();
+                  setSelectedDayOffset((prev) => Math.min(0, prev + 1));
+                }}
+                className={`w-9 h-9 rounded-[8px] border border-[#DCE2E7] dark:border-[#35424B] items-center justify-center shrink-0 ${
+                  selectedDayOffset >= 0 ? "opacity-30" : "bg-[#F7F8FA] dark:bg-[#20282E]"
+                }`}
+              >
+                <ChevronRight size={18} color={iconColor} strokeWidth={2} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Summary Metrics Card */}
+            <Card className="flex-row justify-around items-center py-4 px-3 mb-4 rounded-[12px] border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126]">
+              <View className="flex-1 items-center justify-center px-2">
+                <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] text-center">
+                  {getSelectedDayLabel()}
+                </Text>
+                <Text className="font-mono-bold text-[24px] text-[#172027] dark:text-[#EDF1F4] mt-0.5">
+                  {formatHours(selectedDayTotalMs)}
+                </Text>
+              </View>
+
+              <View className="w-px self-stretch my-1 bg-[#DCE2E7] dark:bg-[#35424B]" />
+
+              <View className="flex-1 items-center justify-center px-2">
+                <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] text-center">
+                  Daily average
+                </Text>
+                <Text className="font-mono-bold text-[24px] text-[#172027] dark:text-[#EDF1F4] mt-0.5">
+                  {formatHours(weeklyAverageMs)}
+                </Text>
+              </View>
+            </Card>
+
+            {/* 7-Day Bar Chart */}
+            <Card className="pt-3 pb-3 px-4 mb-5 rounded-[12px] border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] flex-col">
+              <View className="flex-row items-center justify-between py-2 mb-2 px-1 border-b border-[#DCE2E7] dark:border-[#35424B]">
+                <View className="flex-row items-center gap-2">
+                  <BarChart2 size={16} color={iconColor} strokeWidth={2} />
+                  <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4]">
+                    7-Day activity
                   </Text>
                 </View>
-              );
-            })
-          )}
-          </View>
-        </>
-      )}
+                <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6]">
+                  {formatHours(totalWeeklyMs)} total
+                </Text>
+              </View>
+
+              <View className="flex-row justify-between items-end h-48 pt-2 px-1">
+                {activeWeeklyStats.map((item, idx) => {
+                  const targetHeightPx = Math.min(
+                    110,
+                    Math.max(6, Math.round((item.totalUsageMs / maxUsage) * 110))
+                  );
+                  const isSelected = idx === selectedIndex;
+                  const dayOffsetForBar = idx - 6;
+                  const isHardLockedDay = trackedApps.some((app) => app.isLocked);
+
+                  return (
+                    <ActivityBar
+                      key={idx}
+                      item={item}
+                      idx={idx}
+                      targetHeightPx={targetHeightPx}
+                      isSelected={isSelected}
+                      dayOffsetForBar={dayOffsetForBar}
+                      isLocked={isHardLockedDay && isSelected}
+                      isDark={isDark}
+                      onSelect={(offset) => {
+                        HapticsService.tick();
+                        setSelectedDayOffset(offset);
+                      }}
+                    />
+                  );
+                })}
+              </View>
+            </Card>
+
+            {/* App Breakdown List */}
+            <View className="flex-col gap-2.5">
+              <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4] px-1">
+                {getSelectedDayLabel()} breakdown
+              </Text>
+
+              {isLoadingHistorical ? (
+                <Card className="py-8 items-center justify-center border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] rounded-[12px]">
+                  <ActivityIndicator size="small" color={isDark ? "#91C8BE" : "#2F6F68"} />
+                </Card>
+              ) : dayApps.length === 0 ? (
+                <Card className="py-6 items-center border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] rounded-[12px]">
+                  <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6]">
+                    No app usage recorded for this date
+                  </Text>
+                </Card>
+              ) : (
+                dayApps.map((app) => {
+                  return (
+                    <View
+                      key={app.packageName}
+                      className="flex-row justify-between items-center py-3 px-3.5 border border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] rounded-[10px]"
+                    >
+                      <View className="flex-row items-center gap-3 flex-1 pr-2">
+                        {app.iconUri ? (
+                          <Image
+                            source={{ uri: app.iconUri }}
+                            className="w-8 h-8 rounded-[6px]"
+                            resizeMode="contain"
+                          />
+                        ) : app.iconBase64 ? (
+                          <Image
+                            source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
+                            className="w-8 h-8 rounded-[6px]"
+                            resizeMode="contain"
+                          />
+                        ) : (
+                          <View className="w-8 h-8 rounded-[6px] bg-[#EEF1F4] dark:bg-[#20282E] items-center justify-center">
+                            <Text className="font-body-semibold text-[13px] text-[#172027] dark:text-[#EDF1F4]">
+                              {app.appName.charAt(0).toUpperCase()}
+                            </Text>
+                          </View>
+                        )}
+                        <Text
+                          numberOfLines={1}
+                          className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4] flex-1"
+                        >
+                          {app.appName}
+                        </Text>
+                      </View>
+
+                      <Text className="font-mono text-[13px] text-[#53616C] dark:text-[#B1BDC6]">
+                        {formatMs(app.usedMs)}
+                      </Text>
+                    </View>
+                  );
+                })
+              )}
+            </View>
+          </>
+        )}
       </ScrollView>
 
       <BottomNavBar />
 
-      {/* Export & Share Options Modal */}
+      {/* Export & Share Modal */}
       <RNModal
         transparent
         visible={showExportModal}
         animationType="fade"
         onRequestClose={() => setShowExportModal(false)}
       >
-        <View className="flex-1 bg-black/60 justify-center items-center px-6">
-          <View className="w-full max-w-sm bg-paper-surface dark:bg-espresso-surface border border-hairline dark:border-hairline-dark p-5 rounded-none">
-            {/* Modal Header */}
-            <View className="flex-row items-center justify-between pb-3 mb-4 border-b border-hairline dark:border-hairline-dark">
-              <View className="flex-1">
-                <Text className="font-mono text-[10px] text-amber dark:text-amber-dark uppercase tracking-widest mb-0.5">
-                  EXPORT LEDGER
-                </Text>
-                <Text className="font-display text-xl text-ink dark:text-bone">
-                  Export & Share
-                </Text>
-              </View>
-              <TouchableOpacity
-                onPress={() => setShowExportModal(false)}
-                className="w-7 h-7 items-center justify-center border border-hairline dark:border-hairline-dark active:bg-ink/5 dark:active:bg-bone/5"
-              >
-                <X size={14} color={iconColor} />
-              </TouchableOpacity>
-            </View>
+        <TouchableWithoutFeedback onPress={() => setShowExportModal(false)}>
+          <View className="flex-1 bg-black/60 justify-center items-center px-5">
+            <TouchableWithoutFeedback>
+              <View className="w-full max-w-[360px] bg-white dark:bg-[#1B2126] border border-[#DCE2E7] dark:border-[#35424B] p-6 rounded-[16px] shadow-lg">
+                <View className="flex-row items-center justify-between pb-3 mb-3 border-b border-[#DCE2E7] dark:border-[#35424B]">
+                  <View className="flex-1">
+                    <Text className="font-body-semibold text-[18px] text-[#172027] dark:text-[#EDF1F4]">
+                      Export focus report
+                    </Text>
+                  </View>
+                  <TouchableOpacity
+                    onPress={() => setShowExportModal(false)}
+                    className="w-8 h-8 rounded-full border border-[#DCE2E7] dark:border-[#35424B] items-center justify-center"
+                  >
+                    <X size={16} color={iconColor} />
+                  </TouchableOpacity>
+                </View>
 
-            <Text className="font-body text-xs text-ink-muted dark:text-bone-muted mb-4 leading-relaxed">
-              Export your focus discipline records and screen time history. Select your preferred export format below:
-            </Text>
+                <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6] mb-4 leading-relaxed">
+                  Export your usage statistics and discipline record as plain text or a clean PDF report.
+                </Text>
 
-            {/* Option 1: Copy to Clipboard */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={handleCopyClipboard}
-              className="flex-row items-start gap-3 border border-hairline dark:border-hairline-dark p-3.5 mb-2.5 bg-paper dark:bg-espresso active:bg-ink/5 dark:active:bg-bone/5 rounded-none"
-            >
-              <View className="w-8 h-8 items-center justify-center border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface shrink-0 mt-0.5">
-                <Copy size={16} color={iconColor} strokeWidth={1.5} />
-              </View>
-              <View className="flex-1">
-                <Text className="font-mono-bold text-xs uppercase text-ink dark:text-bone tracking-wide">
-                  Copy to Clipboard
-                </Text>
-                <Text className="font-body text-[11px] text-ink-muted dark:text-bone-muted mt-0.5 leading-snug">
-                  Monospace text ledger ready to paste into notes, documents, or journals.
-                </Text>
-              </View>
-            </TouchableOpacity>
+                {/* Option 1: Copy Text */}
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={handleCopyClipboard}
+                  className="flex-row items-start gap-3 border border-[#DCE2E7] dark:border-[#35424B] p-3.5 mb-3 bg-[#F7F8FA] dark:bg-[#20282E] rounded-[10px]"
+                >
+                  <View className="w-9 h-9 rounded-[8px] items-center justify-center bg-white dark:bg-[#1B2126] shrink-0">
+                    <Copy size={18} color={iconColor} strokeWidth={1.75} />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4]">
+                      Copy to clipboard
+                    </Text>
+                    <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5">
+                      Formatted summary ready to paste into notes or messages.
+                    </Text>
+                  </View>
+                </TouchableOpacity>
 
-            {/* Option 2: Share as PDF */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={handleSharePdf}
-              className="flex-row items-start gap-3 border border-hairline dark:border-hairline-dark p-3.5 mb-4 bg-paper dark:bg-espresso active:bg-ink/5 dark:active:bg-bone/5 rounded-none"
-            >
-              <View className="w-8 h-8 items-center justify-center border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface shrink-0 mt-0.5">
-                <FileText size={16} color={isDark ? "#E0973F" : "#C1752F"} strokeWidth={1.5} />
-              </View>
-              <View className="flex-1">
-                <Text className="font-mono-bold text-xs uppercase text-ink dark:text-bone tracking-wide">
-                  Share as PDF
-                </Text>
-                <Text className="font-body text-[11px] text-ink-muted dark:text-bone-muted mt-0.5 leading-snug">
-                  High-resolution document formatted to match your active {isDark ? "Darkroom" : "Light Table"} theme.
-                </Text>
-              </View>
-            </TouchableOpacity>
+                {/* Option 2: Share PDF */}
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={handleSharePdf}
+                  className="flex-row items-start gap-3 border border-[#DCE2E7] dark:border-[#35424B] p-3.5 mb-4 bg-[#F7F8FA] dark:bg-[#20282E] rounded-[10px]"
+                >
+                  <View className="w-9 h-9 rounded-[8px] items-center justify-center bg-white dark:bg-[#1B2126] shrink-0">
+                    <FileText size={18} color={isDark ? "#91C8BE" : "#2F6F68"} strokeWidth={1.75} />
+                  </View>
+                  <View className="flex-1">
+                    <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4]">
+                      Share as PDF
+                    </Text>
+                    <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5">
+                      Print-friendly document formatted with clean tables and charts.
+                    </Text>
+                  </View>
+                </TouchableOpacity>
 
-            {/* Cancel */}
-            <TouchableOpacity
-              activeOpacity={0.8}
-              onPress={() => setShowExportModal(false)}
-              className="w-full py-2.5 border border-hairline dark:border-hairline-dark items-center justify-center active:bg-ink/5 dark:active:bg-bone/5"
-            >
-              <Text className="font-mono-bold text-xs uppercase text-ink-muted dark:text-bone-muted tracking-wider">
-                CANCEL
-              </Text>
-            </TouchableOpacity>
+                <TouchableOpacity
+                  activeOpacity={0.8}
+                  onPress={() => setShowExportModal(false)}
+                  className="w-full py-2.5 rounded-[10px] border border-[#DCE2E7] dark:border-[#35424B] items-center justify-center"
+                >
+                  <Text className="font-body-semibold text-[13px] text-[#53616C] dark:text-[#B1BDC6]">
+                    Cancel
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            </TouchableWithoutFeedback>
           </View>
-        </View>
+        </TouchableWithoutFeedback>
       </RNModal>
     </View>
   );

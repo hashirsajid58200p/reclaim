@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Modal as RNModal, View, Text, Animated } from "react-native";
+import { Modal as RNModal, View, Text, Animated, TouchableWithoutFeedback } from "react-native";
 import { Button } from "./Button";
 import { AlertTriangle, Info, CheckCircle2 } from "lucide-react-native";
 import { useApp } from "../../context/AppContext";
@@ -30,8 +30,8 @@ export const Modal: React.FC<ModalProps> = ({
   icon,
   calloutText,
   calloutVariant = "danger",
-  confirmLabel = "CONFIRM",
-  cancelLabel = "CANCEL",
+  confirmLabel = "Confirm",
+  cancelLabel = "Cancel",
   confirmVariant,
   singleButton = false,
   onConfirm,
@@ -39,32 +39,24 @@ export const Modal: React.FC<ModalProps> = ({
 }) => {
   const { effectiveTheme } = useApp();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
 
-  const scaleAnim = useRef(new Animated.Value(0.94)).current;
-  const translateYAnim = useRef(new Animated.Value(8)).current;
+  const scaleAnim = useRef(new Animated.Value(0.96)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible) {
-      scaleAnim.setValue(0.94);
-      translateYAnim.setValue(8);
+      scaleAnim.setValue(0.96);
       opacityAnim.setValue(0);
       Animated.parallel([
         Animated.spring(scaleAnim, {
           toValue: 1,
-          friction: 6,
-          tension: 140,
-          useNativeDriver: true,
-        }),
-        Animated.timing(translateYAnim, {
-          toValue: 0,
-          duration: 160,
+          friction: 7,
+          tension: 150,
           useNativeDriver: true,
         }),
         Animated.timing(opacityAnim, {
           toValue: 1,
-          duration: 160,
+          duration: 150,
           useNativeDriver: true,
         }),
       ]).start();
@@ -75,13 +67,14 @@ export const Modal: React.FC<ModalProps> = ({
     if (icon) return icon;
     switch (variant) {
       case "danger":
+        return <AlertTriangle size={20} color={isDark ? "#F0ADB3" : "#A33D45"} strokeWidth={1.75} />;
       case "warning":
-        return <AlertTriangle size={22} color={isDark ? "#B5453A" : "#93332B"} strokeWidth={1.5} />;
+        return <AlertTriangle size={20} color={isDark ? "#F3C078" : "#8A5B20"} strokeWidth={1.75} />;
       case "success":
-        return <CheckCircle2 size={22} color={isDark ? "#E0973F" : "#C1752F"} strokeWidth={1.5} />;
+        return <CheckCircle2 size={20} color={isDark ? "#86D2A3" : "#28704D"} strokeWidth={1.75} />;
       case "info":
       default:
-        return <Info size={22} color={iconColor} strokeWidth={1.5} />;
+        return <Info size={20} color={isDark ? "#91C8BE" : "#2F6F68"} strokeWidth={1.75} />;
     }
   };
 
@@ -95,73 +88,78 @@ export const Modal: React.FC<ModalProps> = ({
       animationType="fade"
       onRequestClose={onCancel}
     >
-      <View className="flex-1 bg-black/75 justify-center items-center px-margin-page">
-        <Animated.View
-          style={{
-            opacity: opacityAnim,
-            transform: [{ scale: scaleAnim }, { translateY: translateYAnim }],
-          }}
-          className="w-full max-w-[360px] bg-paper-surface dark:bg-espresso-surface border border-hairline dark:border-hairline-dark p-6 rounded-none flex-col gap-4"
-        >
-          <View className="flex-row items-center gap-3">
-            {renderIcon()}
-            <Text
-              numberOfLines={2}
-              className="font-display text-xl text-ink dark:text-bone tracking-tight flex-1"
+      <TouchableWithoutFeedback onPress={onCancel}>
+        <View className="flex-1 bg-black/60 justify-center items-center px-5">
+          <TouchableWithoutFeedback>
+            <Animated.View
+              style={{
+                opacity: opacityAnim,
+                transform: [{ scale: scaleAnim }],
+              }}
+              className="w-full max-w-[360px] bg-white dark:bg-[#1B2126] border border-[#DCE2E7] dark:border-[#35424B] p-6 rounded-[16px] flex-col gap-4 shadow-lg"
             >
-              {title}
-            </Text>
-          </View>
+              <View className="flex-row items-center gap-3">
+                <View className="w-9 h-9 rounded-full bg-[#EEF1F4] dark:bg-[#20282E] items-center justify-center shrink-0">
+                  {renderIcon()}
+                </View>
+                <Text
+                  numberOfLines={2}
+                  className="font-body-semibold text-[18px] text-[#172027] dark:text-[#EDF1F4] flex-1"
+                >
+                  {title}
+                </Text>
+              </View>
 
-          <Text className="font-body text-sm text-ink-muted dark:text-bone-muted leading-relaxed">
-            {description}
-          </Text>
-
-          {calloutText ? (
-            <View
-              className={`p-3 border rounded-none ${
-                calloutVariant === "info"
-                  ? "bg-ink/5 dark:bg-bone/5 border-hairline dark:border-hairline-dark"
-                  : "bg-stamp-red/10 border-stamp-red/40"
-              }`}
-            >
-              <Text
-                className={`text-xs font-mono-medium uppercase text-center tracking-[0.1em] ${
-                  calloutVariant === "info"
-                    ? "text-ink-muted dark:text-bone-muted"
-                    : "text-stamp-red"
-                }`}
-              >
-                {calloutText}
+              <Text className="font-body text-[14px] text-[#53616C] dark:text-[#B1BDC6] leading-relaxed">
+                {description}
               </Text>
-            </View>
-          ) : null}
 
-          <View className="flex-col gap-2.5 pt-2">
-            {singleButton ? (
-              <Button
-                label={confirmLabel || "DISMISS"}
-                onPress={onConfirm || onCancel}
-                variant={resolvedConfirmVariant}
-              />
-            ) : (
-              <>
-                <Button
-                  label={confirmLabel}
-                  onPress={onConfirm || onCancel}
-                  variant={resolvedConfirmVariant}
-                />
-                <Button
-                  label={cancelLabel}
-                  onPress={onCancel}
-                  variant="secondary"
-                />
-              </>
-            )}
-          </View>
-        </Animated.View>
-      </View>
+              {calloutText ? (
+                <View
+                  className={`p-3 rounded-[8px] border ${
+                    calloutVariant === "info"
+                      ? "bg-[#E3EFEC] dark:bg-[#213C37] border-[#91C8BE]/30"
+                      : "bg-[#FCECEE] dark:bg-[#3D2024] border-[#A33D45]/30"
+                  }`}
+                >
+                  <Text
+                    className={`text-[13px] font-body-semibold text-center ${
+                      calloutVariant === "info"
+                        ? "text-[#244F49] dark:text-[#C4E8DF]"
+                        : "text-[#A33D45] dark:text-[#F0ADB3]"
+                    }`}
+                  >
+                    {calloutText}
+                  </Text>
+                </View>
+              ) : null}
+
+              <View className="flex-col gap-2.5 pt-2">
+                {singleButton ? (
+                  <Button
+                    label={confirmLabel || "Dismiss"}
+                    onPress={onConfirm || onCancel}
+                    variant={resolvedConfirmVariant}
+                  />
+                ) : (
+                  <>
+                    <Button
+                      label={confirmLabel}
+                      onPress={onConfirm || onCancel}
+                      variant={resolvedConfirmVariant}
+                    />
+                    <Button
+                      label={cancelLabel}
+                      onPress={onCancel}
+                      variant="secondary"
+                    />
+                  </>
+                )}
+              </View>
+            </Animated.View>
+          </TouchableWithoutFeedback>
+        </View>
+      </TouchableWithoutFeedback>
     </RNModal>
   );
 };
-

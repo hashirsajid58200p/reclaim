@@ -4,13 +4,13 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { StorageService } from "../services/storage";
 import { Button } from "../components/ui/Button";
-import { Shield, Lock, Zap } from "lucide-react-native";
+import { Clock, Shield, Sparkles } from "lucide-react-native";
 
 export const OnboardingScreen: React.FC = () => {
   const { setCurrentScreen, refreshPermissions, effectiveTheme, appLogo } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
+  const tealColor = isDark ? "#91C8BE" : "#2F6F68";
   const [slideIndex, setSlideIndex] = useState(0);
 
   const topPadding =
@@ -20,25 +20,25 @@ export const OnboardingScreen: React.FC = () => {
 
   const slides = [
     {
+      icon: Clock,
+      subtitle: "Screen time awareness",
+      title: "Understand your usage",
+      description:
+        "Understand exactly how much time you spend on distracting apps each day with clean, accurate metrics.",
+    },
+    {
+      icon: Sparkles,
+      subtitle: "Intentional boundaries",
+      title: "Protect your attention",
+      description:
+        "Set thoughtful daily allowances. Once your time is used, apps lock until midnight so you can focus on what matters.",
+    },
+    {
       icon: Shield,
-      title: "Monolithic Focus",
-      subtitle: "RECLAIM YOUR TIME",
+      subtitle: "Privacy by design",
+      title: "Completely offline",
       description:
-        "Blackout is an analog-calm, strict digital wellbeing tool. Zero distractions, absolute focus control.",
-    },
-    {
-      icon: Lock,
-      title: "Immutable Limits",
-      subtitle: "NO BYPASSES",
-      description:
-        "Once a daily limit is set, it cannot be edited, paused, or deleted until midnight. Discipline by design.",
-    },
-    {
-      icon: Zap,
-      title: "Instant Blocking",
-      subtitle: "REAL-TIME OVERLAY",
-      description:
-        "Powered by Android Accessibility Service to instantly block locked apps the moment they hit the foreground.",
+        "Blackout operates 100% on your device with zero tracking, zero telemetry, and complete data ownership.",
     },
   ];
 
@@ -59,66 +59,72 @@ export const OnboardingScreen: React.FC = () => {
   const IconComponent = slides[slideIndex].icon;
 
   return (
-    <View style={{ paddingTop: topPadding }} className="flex-1 bg-paper dark:bg-espresso justify-between p-margin-page">
+    <View style={{ paddingTop: topPadding }} className="flex-1 bg-[#F7F8FA] dark:bg-[#121619] justify-between p-5">
+      {/* Header with Logo and Skip */}
       <View className="flex-row justify-between items-center pt-2">
         <View className="flex-row items-center gap-2.5">
           <Image
             source={appLogo}
-            style={{ width: 22, height: 22 }}
+            style={{ width: 26, height: 26 }}
             resizeMode="contain"
           />
-          <Text className="font-display text-lg tracking-wider text-ink dark:text-bone">
+          <Text className="font-body-semibold text-[18px] text-[#172027] dark:text-[#EDF1F4] tracking-tight">
             Blackout
           </Text>
         </View>
         <TouchableOpacity
           activeOpacity={0.7}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           onPress={async () => {
             await StorageService.setOnboardingCompleted(true);
             setCurrentScreen("permissions");
           }}
+          className="min-h-[44px] justify-center px-2"
         >
-          <Text className="font-body-semibold text-xs text-ink-muted dark:text-bone-muted uppercase tracking-widest">
-            SKIP
+          <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6]">
+            Skip
           </Text>
         </TouchableOpacity>
       </View>
 
+      {/* Slide Content */}
       <View className="flex-col gap-6 my-auto">
-        <View className="w-14 h-14 bg-paper-surface dark:bg-espresso-surface justify-center items-center rounded-none border border-hairline dark:border-hairline-dark">
-          <IconComponent size={24} color={iconColor} strokeWidth={1.25} />
+        <View className="w-16 h-16 bg-[#E3EFEC] dark:bg-[#213C37] justify-center items-center rounded-[16px]">
+          <IconComponent size={28} color={tealColor} strokeWidth={2} />
         </View>
 
         <View className="flex-col gap-2">
-          <Text className="text-[11px] font-body-bold text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
+          <Text className="text-[13px] font-body text-[#53616C] dark:text-[#B1BDC6]">
             {slides[slideIndex].subtitle}
           </Text>
-          <Text className="text-3xl font-display text-ink dark:text-bone tracking-tight">
+          <Text className="text-[28px] font-body-semibold text-[#172027] dark:text-[#EDF1F4] tracking-tight leading-tight">
             {slides[slideIndex].title}
           </Text>
-          <Text className="text-base font-body text-ink-muted dark:text-bone-muted leading-relaxed pt-1">
+          <Text className="text-[15px] font-body text-[#53616C] dark:text-[#B1BDC6] leading-relaxed pt-1">
             {slides[slideIndex].description}
           </Text>
         </View>
       </View>
 
+      {/* Footer with Indicators and Action */}
       <View className="flex-col gap-5 pb-4">
-        {/* Step Indicator Rectilinear Tabs */}
+        {/* Step Indicator Pills */}
         <View className="flex-row gap-2 justify-center items-center">
           {slides.map((_, idx) => (
             <View
               key={idx}
-              className={`h-1 rounded-none ${
+              className={`h-2 rounded-full transition-all ${
                 idx === slideIndex
-                  ? "w-8 bg-ink dark:bg-bone"
-                  : "w-4 bg-hairline dark:bg-hairline-dark"
+                  ? "w-8 bg-[#2F6F68] dark:bg-[#91C8BE]"
+                  : "w-2 bg-[#DCE2E7] dark:bg-[#35424B]"
               }`}
             />
           ))}
         </View>
 
         <Button
-          label={slideIndex === slides.length - 1 ? "GET STARTED" : "CONTINUE"}
+          label={slideIndex === slides.length - 1 ? "Get started" : "Continue"}
+          variant="primary"
           onPress={handleNext}
         />
       </View>

@@ -1,8 +1,19 @@
 import React, { useState, useEffect, useRef } from "react";
-import { View, Text, ScrollView, TextInput, TouchableOpacity, ActivityIndicator, Image, Animated } from "react-native";
+import {
+  View,
+  Text,
+  ScrollView,
+  TextInput,
+  TouchableOpacity,
+  ActivityIndicator,
+  Image,
+  Animated,
+} from "react-native";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
 import { Modal } from "../components/ui/Modal";
+import { Button } from "../components/ui/Button";
+import { StatusPill } from "../components/ui/StatusPill";
 import { NativeBridge } from "../services/nativeBridge";
 import { Search, Check } from "lucide-react-native";
 import { InstalledAppInfo } from "../types";
@@ -23,17 +34,17 @@ interface DialogConfig {
   onCancel: () => void;
 }
 
-const CATEGORIES = ["ALL", "SOCIAL", "GAMES", "MEDIA", "BROWSERS", "TOOLS"];
+const CATEGORIES = ["All", "Social", "Games", "Media", "Browsers", "Tools"];
 
 export const AddAppScreen: React.FC = () => {
   const { trackedApps, addTrackedApp, setCurrentScreen, effectiveTheme } = useApp();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
+  const iconColor = isDark ? "#B1BDC6" : "#53616C";
 
   const [appsList, setAppsList] = useState<InstalledAppInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [selectedApp, setSelectedApp] = useState<InstalledAppInfo | null>(null);
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(30);
@@ -54,7 +65,7 @@ export const AddAppScreen: React.FC = () => {
   const minutesBumpAnim = useRef(new Animated.Value(1)).current;
 
   const bumpHours = () => {
-    hoursBumpAnim.setValue(1.15);
+    hoursBumpAnim.setValue(1.1);
     Animated.spring(hoursBumpAnim, {
       toValue: 1,
       friction: 5,
@@ -64,7 +75,7 @@ export const AddAppScreen: React.FC = () => {
   };
 
   const bumpMinutes = () => {
-    minutesBumpAnim.setValue(1.15);
+    minutesBumpAnim.setValue(1.1);
     Animated.spring(minutesBumpAnim, {
       toValue: 1,
       friction: 5,
@@ -72,6 +83,7 @@ export const AddAppScreen: React.FC = () => {
       useNativeDriver: true,
     }).start();
   };
+
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [dialogConfig, setDialogConfig] = useState<DialogConfig>({
     visible: false,
@@ -109,10 +121,10 @@ export const AddAppScreen: React.FC = () => {
       app.appName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       app.packageName.toLowerCase().includes(searchQuery.toLowerCase());
     if (!matchesSearch) return false;
-    if (selectedCategory === "ALL") return true;
+    if (selectedCategory === "All") return true;
 
     const cat = (app.category || "").toUpperCase();
-    if (selectedCategory === "SOCIAL") {
+    if (selectedCategory === "Social") {
       return (
         cat === "SOCIAL" ||
         app.packageName.includes("whatsapp") ||
@@ -124,10 +136,10 @@ export const AddAppScreen: React.FC = () => {
         app.packageName.includes("telegram")
       );
     }
-    if (selectedCategory === "GAMES") {
+    if (selectedCategory === "Games") {
       return cat === "GAMES" || app.packageName.includes("game");
     }
-    if (selectedCategory === "MEDIA") {
+    if (selectedCategory === "Media") {
       return (
         cat === "MEDIA" ||
         app.packageName.includes("youtube") ||
@@ -135,7 +147,7 @@ export const AddAppScreen: React.FC = () => {
         app.packageName.includes("spotify")
       );
     }
-    if (selectedCategory === "BROWSERS") {
+    if (selectedCategory === "Browsers") {
       return (
         cat === "BROWSERS" ||
         app.packageName.includes("chrome") ||
@@ -143,7 +155,7 @@ export const AddAppScreen: React.FC = () => {
         app.packageName.includes("browser")
       );
     }
-    if (selectedCategory === "TOOLS") {
+    if (selectedCategory === "Tools") {
       return (
         cat === "TOOLS" ||
         cat === "GENERAL" ||
@@ -157,7 +169,7 @@ export const AddAppScreen: React.FC = () => {
         app.packageName.includes("gmail")
       );
     }
-    return cat === selectedCategory;
+    return cat === selectedCategory.toUpperCase();
   });
 
   const handleSetTimer = () => {
@@ -165,11 +177,11 @@ export const AddAppScreen: React.FC = () => {
     if (!selectedApp) {
       setDialogConfig({
         visible: true,
-        title: "SELECT AN APP",
+        title: "Select an app",
         description: "Please select an installed application to set a daily limit.",
         variant: "warning",
         singleButton: true,
-        confirmLabel: "ACKNOWLEDGE",
+        confirmLabel: "Acknowledge",
         onCancel: closeDialog,
       });
       return;
@@ -178,11 +190,11 @@ export const AddAppScreen: React.FC = () => {
     if (totalMs < 60000) {
       setDialogConfig({
         visible: true,
-        title: "INVALID LIMIT",
+        title: "Invalid limit",
         description: "Daily limit must be at least 1 minute.",
         variant: "warning",
         singleButton: true,
-        confirmLabel: "ACKNOWLEDGE",
+        confirmLabel: "Acknowledge",
         onCancel: closeDialog,
       });
       return;
@@ -192,7 +204,7 @@ export const AddAppScreen: React.FC = () => {
 
   const confirmLock = async () => {
     if (!selectedApp) return;
-    HapticsService.stamp();
+    HapticsService.tick();
     const totalMs = (hours * 3600 + minutes * 60) * 1000;
     const res = await addTrackedApp(
       selectedApp.packageName,
@@ -211,40 +223,37 @@ export const AddAppScreen: React.FC = () => {
     } else {
       setDialogConfig({
         visible: true,
-        title: "ERROR",
+        title: "Error",
         description: res.error || "Could not set lock.",
         variant: "danger",
         singleButton: true,
-        confirmLabel: "DISMISS",
+        confirmLabel: "Dismiss",
         onCancel: closeDialog,
       });
     }
   };
 
   return (
-    <View className="flex-1 bg-paper dark:bg-espresso">
-      <NavigationHeader title="SET TIMER" showBack />
+    <View className="flex-1 bg-[#F7F8FA] dark:bg-[#121619]">
+      <NavigationHeader title="Add app limit" showBack />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ paddingBottom: 60 }}
-        className="px-margin-page pt-4 flex-1"
+        className="px-5 pt-4 flex-1"
       >
-        {/* Step 1: Search & Pick App */}
-        <View className="flex-col gap-2 mb-3">
-          <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-            STEP 1 — SELECT TARGET APPLICATION
-          </Text>
-          <View className="flex-row items-center border border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface rounded-none px-3 h-11">
-            <Search size={16} color={iconColor} strokeWidth={1.25} />
+        {/* Search Input */}
+        <View className="flex-col gap-2 mb-4">
+          <View className="flex-row items-center border border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] rounded-[10px] px-3.5 h-12 shadow-sm">
+            <Search size={18} color={iconColor} strokeWidth={2} />
             <TextInput
               value={searchQuery}
               onChangeText={setSearchQuery}
-              placeholder="SEARCH INSTALLED APPS..."
-              placeholderTextColor={isDark ? "#948D80" : "#726C60"}
-              className="flex-1 font-mono text-xs text-ink dark:text-bone py-2 px-2"
+              placeholder="Search installed apps..."
+              placeholderTextColor={isDark ? "#B1BDC6" : "#53616C"}
+              className="flex-1 font-body text-[15px] text-[#172027] dark:text-[#EDF1F4] py-2 px-2.5"
             />
           </View>
         </View>
@@ -252,10 +261,10 @@ export const AddAppScreen: React.FC = () => {
         {/* Frequently Used Recommendations */}
         {searchQuery.trim() === "" && frequentlyUsed.length > 0 && (
           <View className="flex-col gap-2 mb-4">
-            <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-              FREQUENTLY USED // SUGGESTED TARGETS
+            <Text className="font-body-semibold text-[13px] text-[#53616C] dark:text-[#B1BDC6]">
+              Suggested from recent usage
             </Text>
-            <View className="flex-row gap-2">
+            <View className="flex-row gap-2.5">
               {frequentlyUsed.map((app) => {
                 const sugg = suggestDailyLimit(app.usedTodayMs);
                 const isSelected = selectedApp?.packageName === app.packageName;
@@ -264,34 +273,34 @@ export const AddAppScreen: React.FC = () => {
                     key={`freq-${app.packageName}`}
                     activeOpacity={0.7}
                     onPress={() => selectApp(app)}
-                    className={`flex-1 p-2.5 border rounded-none flex-col justify-between ${
+                    className={`flex-1 p-3 border rounded-[12px] flex-col justify-between ${
                       isSelected
-                        ? "border-ink dark:border-bone bg-ink/5 dark:bg-bone/5"
-                        : "border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface"
+                        ? "border-[#2F6F68] dark:border-[#91C8BE] bg-[#E3EFEC] dark:bg-[#213C37]"
+                        : "border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126]"
                     }`}
                   >
-                    <View className="flex-row items-center gap-1.5 mb-1.5">
+                    <View className="flex-row items-center gap-2 mb-2">
                       {app.iconUri ? (
-                        <Image source={{ uri: app.iconUri }} className="w-5 h-5" resizeMode="contain" />
+                        <Image source={{ uri: app.iconUri }} className="w-6 h-6 rounded-[6px]" resizeMode="contain" />
                       ) : app.iconBase64 ? (
-                        <Image source={{ uri: `data:image/png;base64,${app.iconBase64}` }} className="w-5 h-5" resizeMode="contain" />
+                        <Image source={{ uri: `data:image/png;base64,${app.iconBase64}` }} className="w-6 h-6 rounded-[6px]" resizeMode="contain" />
                       ) : (
-                        <View className="w-5 h-5 bg-paper dark:bg-espresso border border-hairline dark:border-hairline-dark items-center justify-center">
-                          <Text className="font-display text-[10px] font-bold text-ink dark:text-bone">
+                        <View className="w-6 h-6 bg-[#EEF1F4] dark:bg-[#20282E] rounded-[6px] items-center justify-center">
+                          <Text className="font-body-semibold text-[11px] text-[#172027] dark:text-[#EDF1F4]">
                             {app.appName.charAt(0).toUpperCase()}
                           </Text>
                         </View>
                       )}
-                      <Text numberOfLines={1} className="font-body-bold text-[11px] text-ink dark:text-bone flex-1">
+                      <Text numberOfLines={1} className="font-body-semibold text-[13px] text-[#172027] dark:text-[#EDF1F4] flex-1">
                         {app.appName}
                       </Text>
                     </View>
                     <View>
-                      <Text className="font-mono text-[9px] text-ink-muted dark:text-bone-muted">
+                      <Text className="font-body text-[11px] text-[#53616C] dark:text-[#B1BDC6]">
                         Used: {Math.round((app.usedTodayMs || 0) / 60000)}m
                       </Text>
-                      <Text className="font-mono-bold text-[10px] text-brass dark:text-brass-dark mt-0.5">
-                        LIMIT: {sugg.hours > 0 ? `${sugg.hours}h ` : ""}{sugg.minutes}m
+                      <Text className="font-body-semibold text-[12px] text-[#2F6F68] dark:text-[#91C8BE] mt-0.5">
+                        Suggested: {sugg.hours > 0 ? `${sugg.hours}h ` : ""}{sugg.minutes}m
                       </Text>
                     </View>
                   </TouchableOpacity>
@@ -302,7 +311,7 @@ export const AddAppScreen: React.FC = () => {
         )}
 
         {/* Category Filter Chips */}
-        <View className="flex-row flex-wrap gap-1.5 mb-4">
+        <View className="flex-row flex-wrap gap-2 mb-4">
           {CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat;
             return (
@@ -313,17 +322,17 @@ export const AddAppScreen: React.FC = () => {
                   HapticsService.tick();
                   setSelectedCategory(cat);
                 }}
-                className={`py-1.5 px-2.5 sm:px-3 border rounded-none items-center justify-center ${
+                className={`py-1.5 px-3.5 rounded-full border items-center justify-center ${
                   isSelected
-                    ? "border-ink dark:border-bone bg-ink dark:bg-bone"
-                    : "border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface active:bg-ink/5 dark:active:bg-bone/5"
+                    ? "border-[#2F6F68] dark:border-[#91C8BE] bg-[#2F6F68] dark:bg-[#91C8BE]"
+                    : "border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] active:bg-[#EEF1F4] dark:active:bg-[#242C32]"
                 }`}
               >
                 <Text
-                  className={`font-mono text-[9px] sm:text-[10px] uppercase tracking-[0.06em] sm:tracking-[0.08em] ${
+                  className={`text-[13px] ${
                     isSelected
-                      ? "text-paper dark:text-espresso font-mono-bold"
-                      : "text-ink dark:text-bone"
+                      ? "font-body-semibold text-white dark:text-[#102A26]"
+                      : "font-body text-[#53616C] dark:text-[#B1BDC6]"
                   }`}
                 >
                   {cat}
@@ -335,14 +344,14 @@ export const AddAppScreen: React.FC = () => {
 
         {/* Loading Indicator */}
         {loading ? (
-          <View className="py-12 items-center justify-center flex-col gap-3">
-            <ActivityIndicator size="large" color={isDark ? "#EDEAE2" : "#1B1A17"} />
-            <Text className="font-body-bold text-xs text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-              SCANNING INSTALLED APPS...
+          <View className="py-14 items-center justify-center flex-col gap-3">
+            <ActivityIndicator size="large" color={isDark ? "#91C8BE" : "#2F6F68"} />
+            <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6]">
+              Loading installed apps...
             </Text>
           </View>
         ) : (
-          <View className="flex-col gap-2 mb-8">
+          <View className="flex-col gap-2.5 mb-8">
             {filteredApps.map((app) => {
               const trackedApp = trackedApps.find(
                 (ta) => ta.packageName === app.packageName
@@ -356,33 +365,33 @@ export const AddAppScreen: React.FC = () => {
                     activeOpacity={0.7}
                     disabled={isAlreadyTracked}
                     onPress={() => selectApp(app)}
-                    className={`p-3.5 border rounded-none flex-col gap-1 ${
+                    className={`p-3.5 border rounded-[12px] flex-col ${
                       isAlreadyTracked
-                        ? "border-hairline/50 dark:border-hairline-dark/50 opacity-40 bg-paper-surface/50 dark:bg-espresso-surface/50"
+                        ? "border-[#DCE2E7]/60 dark:border-[#35424B]/60 opacity-50 bg-[#F7F8FA] dark:bg-[#151A1E]"
                         : isSelected
-                        ? "border-ink dark:border-bone bg-paper-surface dark:bg-espresso-surface"
-                        : "border-hairline dark:border-hairline-dark bg-paper-surface dark:bg-espresso-surface"
+                        ? "border-[#2F6F68] dark:border-[#91C8BE] bg-white dark:bg-[#1B2126] shadow-sm"
+                        : "border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126]"
                     }`}
                   >
-                    {/* App Row: Icon + Column (Title & Subtitle) + Selection/Lock Status */}
+                    {/* App Row */}
                     <View className="flex-row items-center justify-between">
                       <View className="flex-row items-center gap-3 flex-1 pr-2">
-                        <View className="w-9 h-9 items-center justify-center">
+                        <View className="w-10 h-10 items-center justify-center">
                           {app.iconUri ? (
                             <Image
                               source={{ uri: app.iconUri }}
-                              className="w-9 h-9 rounded-none"
+                              className="w-10 h-10 rounded-[8px]"
                               resizeMode="contain"
                             />
                           ) : app.iconBase64 ? (
                             <Image
                               source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
-                              className="w-9 h-9 rounded-none"
+                              className="w-10 h-10 rounded-[8px]"
                               resizeMode="contain"
                             />
                           ) : (
-                            <View className="w-9 h-9 rounded-none bg-paper dark:bg-espresso border border-hairline dark:border-hairline-dark items-center justify-center">
-                              <Text className="font-display text-sm font-bold text-ink dark:text-bone">
+                            <View className="w-10 h-10 rounded-[8px] bg-[#EEF1F4] dark:bg-[#20282E] border border-[#DCE2E7] dark:border-[#35424B] items-center justify-center">
+                              <Text className="font-body-semibold text-[16px] text-[#172027] dark:text-[#EDF1F4]">
                                 {app.appName.charAt(0).toUpperCase()}
                               </Text>
                             </View>
@@ -391,59 +400,53 @@ export const AddAppScreen: React.FC = () => {
                         <View className="flex-1">
                           <Text
                             numberOfLines={1}
-                            className="font-body-bold text-sm text-ink dark:text-bone leading-5"
+                            className="font-body-semibold text-[15px] text-[#172027] dark:text-[#EDF1F4]"
                           >
                             {app.appName}
                           </Text>
-                          <Text className="font-mono text-xs text-ink-muted dark:text-bone-muted mt-0.5">
+                          <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5">
                             {(() => {
                               if (!app.usedTodayMs || app.usedTodayMs <= 0) return "No usage today";
                               const totalMinutes = Math.round(app.usedTodayMs / (1000 * 60));
-                              const hours = Math.floor(totalMinutes / 60);
-                              const minsRem = totalMinutes % 60;
-                              if (hours > 0) {
-                                return `Used for ${hours}h ${minsRem}m today`;
+                              const h = Math.floor(totalMinutes / 60);
+                              const m = totalMinutes % 60;
+                              if (h > 0) {
+                                return `${h}h ${m}m used today`;
                               }
-                              return `Used for ${minsRem}m today`;
+                              return `${m}m used today`;
                             })()}
                           </Text>
                         </View>
                       </View>
 
                       {isAlreadyTracked && trackedApp ? (
-                        <Text
-                          className={`text-[10px] font-mono-bold uppercase tracking-[0.1em] ${
-                            trackedApp.isLocked ? "text-stamp-red dark:text-stamp-red-dark" : "text-brass dark:text-brass-dark"
-                          }`}
-                        >
-                          {trackedApp.isLocked ? "LOCKED TODAY" : "TRACKED TODAY"}
-                        </Text>
+                        <StatusPill isLocked={trackedApp.isLocked} />
                       ) : isSelected ? (
-                        <View className="w-5 h-5 rounded-none bg-ink dark:bg-bone items-center justify-center">
-                          <Check size={11} color={isDark ? "#121110" : "#F6F4EF"} strokeWidth={1.5} />
+                        <View className="w-6 h-6 rounded-full bg-[#2F6F68] dark:bg-[#91C8BE] items-center justify-center">
+                          <Check size={14} color={isDark ? "#102A26" : "#FFFFFF"} strokeWidth={2.5} />
                         </View>
                       ) : null}
                     </View>
                   </TouchableOpacity>
 
-                  {/* Step 2: Time Selector directly beneath the selected app */}
+                  {/* Inline Time Selector for Selected App */}
                   {isSelected && (
-                    <View className="flex-col gap-4 mt-2 mb-2 border border-hairline dark:border-hairline-dark p-4 bg-paper-surface dark:bg-espresso-surface rounded-none">
-                      <Text className="font-body-bold text-[11px] text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-                        STEP 2 — SET DAILY ALLOWANCE
+                    <View className="flex-col gap-4 mt-2 mb-2 border border-[#91C8BE]/40 dark:border-[#91C8BE]/30 p-4 bg-[#E3EFEC]/30 dark:bg-[#213C37]/30 rounded-[12px]">
+                      <Text className="font-body-semibold text-[13px] text-[#244F49] dark:text-[#C4E8DF]">
+                        Set allowance for {app.appName}
                       </Text>
 
-                      {/* Quick Presets: Responsive 3-column grid */}
+                      {/* Quick Presets */}
                       <View className="flex-col gap-1.5">
-                        <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-                          QUICK PRESETS
+                        <Text className="text-[12px] font-body text-[#53616C] dark:text-[#B1BDC6]">
+                          Quick presets
                         </Text>
                         <View className="flex-row gap-2 justify-between">
                           {[
-                            { label: "15M", h: 0, m: 15 },
-                            { label: "30M", h: 0, m: 30 },
-                            { label: "1H", h: 1, m: 0 },
-                            { label: "2H", h: 2, m: 0 },
+                            { label: "15m", h: 0, m: 15 },
+                            { label: "30m", h: 0, m: 30 },
+                            { label: "1h", h: 1, m: 0 },
+                            { label: "2h", h: 2, m: 0 },
                           ].map((preset) => {
                             const isCurrent = hours === preset.h && minutes === preset.m;
                             return (
@@ -457,17 +460,17 @@ export const AddAppScreen: React.FC = () => {
                                   setHours(preset.h);
                                   setMinutes(preset.m);
                                 }}
-                                className={`flex-1 py-2 border rounded-none items-center justify-center ${
+                                className={`flex-1 py-2 rounded-[8px] border items-center justify-center ${
                                   isCurrent
-                                    ? "border-ink dark:border-bone bg-ink dark:bg-bone"
-                                    : "border-hairline dark:border-hairline-dark bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                                    ? "border-[#2F6F68] dark:border-[#91C8BE] bg-[#E3EFEC] dark:bg-[#213C37]"
+                                    : "border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126]"
                                 }`}
                               >
                                 <Text
-                                  className={`font-mono text-xs uppercase ${
+                                  className={`font-body-semibold text-[13px] ${
                                     isCurrent
-                                      ? "text-paper dark:text-espresso font-mono-bold"
-                                      : "text-ink dark:text-bone"
+                                      ? "text-[#244F49] dark:text-[#C4E8DF]"
+                                      : "text-[#172027] dark:text-[#EDF1F4]"
                                   }`}
                                 >
                                   {preset.label}
@@ -480,15 +483,15 @@ export const AddAppScreen: React.FC = () => {
 
                       {/* Schedule Selector */}
                       <View className="flex-col gap-1.5">
-                        <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase tracking-[0.12em]">
-                          ACTIVE SCHEDULE
+                        <Text className="text-[12px] font-body text-[#53616C] dark:text-[#B1BDC6]">
+                          Active schedule
                         </Text>
-                        <View className="flex-row border border-hairline dark:border-hairline-dark rounded-none overflow-hidden">
+                        <View className="flex-row border border-[#DCE2E7] dark:border-[#35424B] rounded-[10px] overflow-hidden bg-white dark:bg-[#1B2126] p-1 gap-1">
                           {[
-                            { type: "everyday" as const, label: "EVERYDAY" },
-                            { type: "weekdays" as const, label: "WEEKDAYS" },
-                            { type: "weekends" as const, label: "WEEKENDS" },
-                          ].map((sched, idx) => {
+                            { type: "everyday" as const, label: "Everyday" },
+                            { type: "weekdays" as const, label: "Weekdays" },
+                            { type: "weekends" as const, label: "Weekends" },
+                          ].map((sched) => {
                             const isSchedSelected = scheduleType === sched.type;
                             return (
                               <TouchableOpacity
@@ -498,17 +501,17 @@ export const AddAppScreen: React.FC = () => {
                                   HapticsService.tick();
                                   setScheduleType(sched.type);
                                 }}
-                                className={`flex-1 py-2.5 items-center justify-center ${
+                                className={`flex-1 py-2 rounded-[8px] items-center justify-center ${
                                   isSchedSelected
-                                    ? "bg-ink dark:bg-bone"
-                                    : "bg-paper-surface dark:bg-espresso-surface"
-                                } ${idx > 0 ? "border-l border-hairline dark:border-hairline-dark" : ""}`}
+                                    ? "bg-[#2F6F68] dark:bg-[#91C8BE]"
+                                    : "bg-transparent"
+                                }`}
                               >
                                 <Text
-                                  className={`font-mono text-[10px] uppercase tracking-[0.08em] ${
+                                  className={`text-[12px] ${
                                     isSchedSelected
-                                      ? "text-paper dark:text-espresso font-mono-bold"
-                                      : "text-ink dark:text-bone"
+                                      ? "font-body-semibold text-white dark:text-[#102A26]"
+                                      : "font-body text-[#53616C] dark:text-[#B1BDC6]"
                                   }`}
                                 >
                                   {sched.label}
@@ -519,110 +522,106 @@ export const AddAppScreen: React.FC = () => {
                         </View>
                       </View>
 
-                      {/* Responsive Time Pickers Row: Data Inputs & Shutter Dials Stepper */}
-                      <View className="flex-row items-center justify-center gap-3 sm:gap-4 py-3 px-2 border border-hairline dark:border-hairline-dark bg-paper dark:bg-espresso">
-                        {/* Hours Picker Column */}
-                        <View className="flex-col items-center flex-1 min-w-0">
-                          <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-2 tracking-[0.12em]">
-                            HOURS
+                      {/* Time Steppers */}
+                      <View className="flex-row items-center justify-center gap-4 py-3 px-3 border border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] rounded-[10px]">
+                        {/* Hours */}
+                        <View className="flex-col items-center flex-1">
+                          <Text className="text-[11px] font-body text-[#53616C] dark:text-[#B1BDC6] mb-1.5">
+                            Hours
                           </Text>
-                          <View className="flex-row items-center justify-center gap-1.5 w-full">
+                          <View className="flex-row items-center justify-center gap-2 w-full">
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
-                                HapticsService.pulse();
+                                HapticsService.tick();
                                 bumpHours();
                                 setHours(Math.max(0, hours - 1));
                               }}
-                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                              className="w-10 h-10 border border-[#DCE2E7] dark:border-[#35424B] rounded-[8px] items-center justify-center bg-[#F7F8FA] dark:bg-[#20282E]"
                             >
-                              <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
+                              <Text className="font-body text-[18px] text-[#172027] dark:text-[#EDF1F4]">−</Text>
                             </TouchableOpacity>
                             <Animated.View
                               style={{ transform: [{ scale: hoursBumpAnim }] }}
-                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface"
+                              className="w-10 h-10 items-center justify-center"
                             >
-                              <Text className="font-mono-bold text-lg text-ink dark:text-bone text-center">
+                              <Text className="font-mono-bold text-[18px] text-[#172027] dark:text-[#EDF1F4] text-center">
                                 {hours}
                               </Text>
                             </Animated.View>
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
-                                HapticsService.pulse();
+                                HapticsService.tick();
                                 bumpHours();
                                 setHours(Math.min(12, hours + 1));
                               }}
-                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                              className="w-10 h-10 border border-[#DCE2E7] dark:border-[#35424B] rounded-[8px] items-center justify-center bg-[#F7F8FA] dark:bg-[#20282E]"
                             >
-                              <Text className="font-mono text-lg text-ink dark:text-bone">+</Text>
+                              <Text className="font-body text-[18px] text-[#172027] dark:text-[#EDF1F4]">+</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
 
-                        <Text className="font-mono text-lg text-ink dark:text-bone self-center shrink-0">:</Text>
+                        <Text className="font-mono text-[18px] text-[#53616C] dark:text-[#B1BDC6] self-center">:</Text>
 
-                        {/* Minutes Picker Column */}
-                        <View className="flex-col items-center flex-1 min-w-0">
-                          <Text className="text-[10px] font-body-bold text-ink-muted dark:text-bone-muted uppercase mb-2 tracking-[0.12em]">
-                            MINUTES
+                        {/* Minutes */}
+                        <View className="flex-col items-center flex-1">
+                          <Text className="text-[11px] font-body text-[#53616C] dark:text-[#B1BDC6] mb-1.5">
+                            Minutes
                           </Text>
-                          <View className="flex-row items-center justify-center gap-1.5 w-full">
+                          <View className="flex-row items-center justify-center gap-2 w-full">
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
-                                HapticsService.pulse();
+                                HapticsService.tick();
                                 bumpMinutes();
                                 setMinutes(Math.max(0, minutes - 1));
                               }}
-                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                              className="w-10 h-10 border border-[#DCE2E7] dark:border-[#35424B] rounded-[8px] items-center justify-center bg-[#F7F8FA] dark:bg-[#20282E]"
                             >
-                              <Text className="font-mono text-lg text-ink dark:text-bone">−</Text>
+                              <Text className="font-body text-[18px] text-[#172027] dark:text-[#EDF1F4]">−</Text>
                             </TouchableOpacity>
                             <Animated.View
                               style={{ transform: [{ scale: minutesBumpAnim }] }}
-                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center bg-paper-surface dark:bg-espresso-surface"
+                              className="w-10 h-10 items-center justify-center"
                             >
-                              <Text className="font-mono-bold text-lg text-ink dark:text-bone text-center">
+                              <Text className="font-mono-bold text-[18px] text-[#172027] dark:text-[#EDF1F4] text-center">
                                 {String(minutes).padStart(2, "0")}
                               </Text>
                             </Animated.View>
                             <TouchableOpacity
                               activeOpacity={0.7}
                               onPress={() => {
-                                HapticsService.pulse();
+                                HapticsService.tick();
                                 bumpMinutes();
                                 setMinutes(Math.min(59, minutes + 1));
                               }}
-                              className="w-10 h-10 border border-hairline dark:border-hairline-dark rounded-none items-center justify-center shrink-0 bg-transparent active:bg-ink/5 dark:active:bg-bone/5"
+                              className="w-10 h-10 border border-[#DCE2E7] dark:border-[#35424B] rounded-[8px] items-center justify-center bg-[#F7F8FA] dark:bg-[#20282E]"
                             >
-                              <Text className="font-mono text-lg text-ink dark:text-bone">+</Text>
+                              <Text className="font-body text-[18px] text-[#172027] dark:text-[#EDF1F4]">+</Text>
                             </TouchableOpacity>
                           </View>
                         </View>
                       </View>
 
-                      {/* Confirm Action Button */}
-                      <TouchableOpacity
-                        activeOpacity={0.8}
+                      {/* Action Button */}
+                      <Button
+                        label={`Set limit for ${app.appName}`}
+                        variant="primary"
                         onPress={handleSetTimer}
-                        className="bg-ink dark:bg-bone border border-ink dark:border-bone py-3 px-3 sm:px-4 rounded-none items-center justify-center mt-2 active:opacity-90"
-                      >
-                        <Text numberOfLines={1} className="font-body-bold text-[11px] sm:text-xs text-paper dark:text-espresso uppercase tracking-[0.06em] sm:tracking-[0.1em]">
-                          LOCK IT IN — {app.appName.toUpperCase()}
-                        </Text>
-                      </TouchableOpacity>
+                      />
                     </View>
                   )}
                 </View>
               );
             })}
 
-            {/* Empty search fallback */}
+            {/* Empty search */}
             {filteredApps.length === 0 && searchQuery.trim().length > 0 && (
-              <View className="p-6 border border-hairline dark:border-hairline-dark rounded-none bg-paper-surface dark:bg-espresso-surface items-center justify-center mt-4">
-                <Text className="font-body text-xs text-ink-muted dark:text-bone-muted text-center uppercase tracking-[0.06em]">
-                  No installed application matches "{searchQuery.trim()}"
+              <View className="p-8 border border-[#DCE2E7] dark:border-[#35424B] rounded-[12px] bg-white dark:bg-[#1B2126] items-center justify-center mt-3">
+                <Text className="font-body text-[14px] text-[#53616C] dark:text-[#B1BDC6] text-center">
+                  No installed apps match "{searchQuery.trim()}"
                 </Text>
               </View>
             )}
@@ -632,13 +631,13 @@ export const AddAppScreen: React.FC = () => {
 
       <Modal
         visible={showConfirmModal}
-        title="CONFIRM LOCK"
-        description={`Set a daily limit of ${hours}h ${minutes}m (${scheduleType.toUpperCase()}) for ${selectedApp?.appName}?`}
+        title="Confirm daily limit"
+        description={`Set a daily allowance of ${hours}h ${minutes}m (${scheduleType}) for ${selectedApp?.appName}?`}
         variant="warning"
-        calloutText="This lock cannot be edited, paused, or undone today."
-        calloutVariant="danger"
-        confirmLabel="LOCK APPLICATION"
-        cancelLabel="CANCEL"
+        calloutText="This application will lock automatically once your allowance is reached."
+        calloutVariant="info"
+        confirmLabel="Set limit"
+        cancelLabel="Cancel"
         onConfirm={confirmLock}
         onCancel={() => setShowConfirmModal(false)}
       />

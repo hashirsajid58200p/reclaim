@@ -4,14 +4,16 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { NativeBridge } from "../services/nativeBridge";
 import { Button } from "../components/ui/Button";
-import { Shield, CheckCircle2, CircleAlert, AppWindow, Eye, Lock, Bell, Zap } from "lucide-react-native";
+import { Card } from "../components/ui/Card";
+import { Shield, Check, AppWindow, Eye, Lock, Bell, Zap, CircleAlert } from "lucide-react-native";
 import { HapticsService } from "../services/haptics";
 
 export const PermissionsScreen: React.FC = () => {
   const { permissions, refreshPermissions, setCurrentScreen, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDEAE2" : "#1B1A17";
+  const iconColor = isDark ? "#EDF1F4" : "#172027";
+  const tealColor = isDark ? "#91C8BE" : "#2F6F68";
 
   const topPadding =
     Platform.OS === "android"
@@ -75,142 +77,154 @@ export const PermissionsScreen: React.FC = () => {
   const permissionItems = [
     {
       id: "usageStats",
-      title: "USAGE ACCESS",
-      description: "Reads daily app usage duration",
+      title: "Usage access",
+      description: "Allows Blackout to measure your daily screen time across applications.",
       icon: Eye,
       isGranted: isUsageStatsGranted,
       onGrant: handleGrantUsageStats,
+      isRequired: true,
     },
     {
       id: "overlay",
-      title: "DRAW OVER APPS",
-      description: "Displays full-screen Blackout lock overlay",
+      title: "Display over other apps",
+      description: "Presents the calm lockout screen when an allowance is reached.",
       icon: AppWindow,
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
+      isRequired: true,
     },
     {
       id: "accessibility",
-      title: "ACCESSIBILITY SERVICE",
-      description: "Detects locked foreground app instantly",
+      title: "Accessibility service",
+      description: "Detects active applications in real time to enforce daily limits.",
       icon: CircleAlert,
       isGranted: isAccessibilityGranted,
       onGrant: handleGrantAccessibility,
+      isRequired: true,
     },
     {
       id: "deviceAdmin",
-      title: "DEVICE ADMINISTRATOR",
-      description: "Prevents unauthorized uninstallation of Blackout",
+      title: "Device administrator",
+      description: "Prevents accidental uninstallation while daily limits are active.",
       icon: Lock,
       isGranted: isDeviceAdminGranted,
       onGrant: handleGrantDeviceAdmin,
+      isRequired: true,
     },
     {
       id: "notifications",
-      title: "ALERT NOTIFICATIONS",
-      description: "5-minute warnings and lockout status",
+      title: "Notifications",
+      description: "Sends 5-minute warnings before an app reaches its daily limit.",
       icon: Bell,
       isGranted: isNotificationsGranted,
       onGrant: handleGrantNotifications,
+      isRequired: false,
     },
     {
       id: "batteryOptimization",
-      title: "BACKGROUND RELIABILITY",
-      description: "Prevents OS from killing midnight reset & service",
+      title: "Background battery exemption",
+      description: "Guarantees reliable midnight resets and continuous tracking.",
       icon: Zap,
       isGranted: isBatteryOptimizationGranted,
       onGrant: handleGrantBatteryOptimization,
+      isRequired: false,
     },
   ];
 
   return (
-    <View style={{ paddingTop: topPadding }} className="flex-1 bg-paper dark:bg-espresso">
+    <View style={{ paddingTop: topPadding }} className="flex-1 bg-[#F7F8FA] dark:bg-[#121619]">
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 30 }}
-        className="flex-1 px-margin-page pt-6"
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 36 }}
+        className="flex-1 px-5 pt-4"
       >
         <View className="items-center justify-center my-auto py-2">
-          {/* Top Logo */}
-          <View className="mb-4 border border-hairline dark:border-hairline-dark rounded-none w-14 h-14 bg-paper-surface dark:bg-espresso-surface justify-center items-center">
-            <Shield size={26} color={iconColor} strokeWidth={1.25} />
+          {/* Top Icon */}
+          <View className="mb-4 rounded-full w-14 h-14 bg-[#E3EFEC] dark:bg-[#213C37] justify-center items-center">
+            <Shield size={28} color={tealColor} strokeWidth={2} />
           </View>
 
           {/* Heading */}
-          <Text className="font-display text-2xl text-ink dark:text-bone tracking-tight text-center mb-1.5">
-            Required Permissions
+          <Text className="font-body-semibold text-[24px] text-[#172027] dark:text-[#EDF1F4] text-center mb-1">
+            System permissions
           </Text>
 
-          {/* Paragraph */}
-          <Text className="font-body text-xs text-ink-muted dark:text-bone-muted text-center mb-5 max-w-[290px] leading-5">
-            To detect locked apps in real-time and block them instantly, Blackout requires system privileges.
+          {/* Description */}
+          <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6] text-center mb-6 max-w-[320px] leading-relaxed">
+            Blackout is local-first with zero telemetry. Permissions are required to measure usage and enforce active limits.
           </Text>
 
           {/* Permission Cards */}
-          <View className="w-full flex-col gap-2.5 mb-5">
+          <View className="w-full flex-col gap-3 mb-6">
             {permissionItems.map((item) => {
               const IconComponent = item.icon;
-              const amberColor = isDark ? "#E0973F" : "#C1752F";
+
               return (
-                <View
+                <Card
                   key={item.id}
-                  className="border border-hairline dark:border-hairline-dark p-3.5 rounded-none flex-col bg-paper-surface dark:bg-espresso-surface"
+                  className="p-4 rounded-[12px] flex-col bg-white dark:bg-[#1B2126] border-[#DCE2E7] dark:border-[#35424B]"
                 >
-                  {/* Content Row: Icon aligned with Title + Description column */}
-                  <View className="flex-row items-start gap-2.5 mb-2">
-                    <View className="w-5 h-5 items-center justify-center mt-0.5 shrink-0">
+                  <View className="flex-row items-start gap-3">
+                    <View className="w-9 h-9 rounded-[8px] bg-[#EEF1F4] dark:bg-[#20282E] items-center justify-center shrink-0 mt-0.5">
                       <IconComponent
                         size={18}
-                        color={item.isGranted ? amberColor : iconColor}
-                        strokeWidth={1.25}
+                        color={item.isGranted ? tealColor : iconColor}
+                        strokeWidth={2}
                       />
                     </View>
-                    <View className="flex-1 min-w-0 pr-1">
-                      <Text
-                        numberOfLines={1}
-                        className="font-body-bold text-xs uppercase tracking-[0.08em] sm:tracking-[0.12em] text-ink dark:text-bone leading-5"
-                      >
-                        {item.title}
-                      </Text>
-                      <Text className="font-body text-xs text-ink-muted dark:text-bone-muted leading-4 mt-0.5">
+
+                    <View className="flex-1 pr-1">
+                      <View className="flex-row items-center justify-between">
+                        <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4]">
+                          {item.title}
+                        </Text>
+                        {item.isRequired ? (
+                          <Text className="text-[11px] font-body text-[#53616C] dark:text-[#B1BDC6]">
+                            Required
+                          </Text>
+                        ) : null}
+                      </View>
+
+                      <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5 leading-relaxed">
                         {item.description}
                       </Text>
+
+                      <View className="flex-row justify-end mt-3">
+                        {item.isGranted ? (
+                          <View className="bg-[#E3EFEC] dark:bg-[#213C37] border border-[#2F6F68]/30 dark:border-[#91C8BE]/30 px-3 py-1.5 rounded-[6px] flex-row items-center gap-1.5">
+                            <Check size={13} color={tealColor} strokeWidth={2.5} />
+                            <Text className="text-[12px] font-body-semibold text-[#244F49] dark:text-[#C4E8DF]">
+                              Granted
+                            </Text>
+                          </View>
+                        ) : (
+                          <TouchableOpacity
+                            activeOpacity={0.7}
+                            onPress={item.onGrant}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            className="bg-[#2F6F68] dark:bg-[#91C8BE] px-4 py-1.5 rounded-[6px] items-center justify-center min-h-[36px]"
+                          >
+                            <Text className="text-[12px] font-body-semibold text-white dark:text-[#102A26]">
+                              Grant
+                            </Text>
+                          </TouchableOpacity>
+                        )}
+                      </View>
                     </View>
                   </View>
-
-                  {/* 3. Action Button: Aligned on the Right Side */}
-                  <View className="flex-row justify-end">
-                    {item.isGranted ? (
-                      <View className="bg-amber/10 border border-amber/50 dark:border-amber/50 px-2.5 py-1 rounded-none flex-row items-center justify-center gap-1.5 min-w-[76px]">
-                        <CheckCircle2 size={11} color={amberColor} strokeWidth={1.25} />
-                        <Text className="text-[10px] font-mono-bold text-amber dark:text-amber-dark uppercase tracking-[0.1em]">
-                          GRANTED
-                        </Text>
-                      </View>
-                    ) : (
-                      <TouchableOpacity
-                        activeOpacity={0.7}
-                        onPress={item.onGrant}
-                        className="bg-transparent border border-hairline dark:border-hairline-dark px-2.5 py-1 rounded-none items-center justify-center min-w-[76px] active:bg-ink/5 dark:active:bg-bone/5"
-                      >
-                        <Text className="text-[10px] font-body-bold text-ink dark:text-bone uppercase tracking-[0.1em]">
-                          GRANT
-                        </Text>
-                      </TouchableOpacity>
-                    )}
-                  </View>
-                </View>
+                </Card>
               );
             })}
           </View>
 
           {/* Main Action Button */}
           <Button
-            label={allGranted ? "CONTINUE TO APP" : "GRANT PERMISSIONS"}
+            label={allGranted ? "Continue to Blackout" : "Grant required permissions"}
+            variant="primary"
             onPress={() => {
               if (allGranted) {
-                HapticsService.stamp();
+                HapticsService.tick();
                 setCurrentScreen("home");
               } else {
                 HapticsService.tick();
@@ -224,12 +238,11 @@ export const PermissionsScreen: React.FC = () => {
             }}
           />
 
-          <Text className="font-body text-xs text-ink-muted dark:text-bone-muted max-w-[270px] text-center pt-3 leading-4">
-            Blackout operates completely offline. No usage data ever leaves your device.
+          <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] max-w-[280px] text-center pt-3 leading-relaxed">
+            All usage metrics are stored privately on your device with zero cloud tracking.
           </Text>
         </View>
       </ScrollView>
     </View>
   );
 };
-

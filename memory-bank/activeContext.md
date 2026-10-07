@@ -1,6 +1,41 @@
 # Active Context
 
-## Current Status: Blackout Branding Restored & Comprehensive App Audit Complete
+## Current Status: Redesign Blackout into a Restrained, Professional Android App (Quiet Focus Utility) — 100% Implemented
+
+### Phase: Visual & Interaction Redesign Across Blackout (Completed)
+- **Visual Identity & Design Tokens (`src/theme/tokens.ts`, `tailwind.config.js`)**:
+  - Replaced warm brown/espresso, bone, amber, and editorial serif styling with the **Quiet Focus Utility** system.
+  - Paired semantic light/dark palette: neutral gray canvas (`#F7F8FA` / `#121619`), clean surfaces (`#FFFFFF` / `#1B2126`), subtle borders (`#DCE2E7` / `#35424B`), and a single calming muted teal accent (`#2F6F68` / `#91C8BE`) with danger accents (`#A33D45` / `#F0ADB3`).
+  - Standardized modern corner radii scale: 6px indicators, 10px buttons/inputs, 12px cards, 16px modals/sheets, 9999px pill/avatar.
+  - Centralized typed tokens in `src/theme/tokens.ts` and extended Tailwind theme with backward-compatible legacy token aliases.
+  - System UI status bar synced to `#121619` (dark) and `#F7F8FA` (light).
+- **Core Component System Overhaul (`src/components/ui/`, `src/components/`)**:
+  - `Button.tsx`: Restrained variants (primary, secondary, danger, ghost), 48dp minimum touch targets, loading state, explicit semantic haptic calls.
+  - `Card.tsx`: Standard 12px rounded cards with clean borders and optional section headers.
+  - `MechanicalSwitch.tsx`: Replaced physical shutter switch with modern, accessible Android toggle (48dp hitSlop, 24dp thumb, smooth animation, teal active fill).
+  - `Modal.tsx`: 16px rounded dialogs with dark scrim, clean typography, accessible dismissal and affirmative actions.
+  - `ProgressBar.tsx`: 6px rounded track with muted teal progress and danger overflow states.
+  - `StatusPill.tsx`: Refined status badge (6px radius, clear paired colors for Locked, Active, Warning, Permitted).
+  - `NavigationHeader.tsx`: 48dp back touch target, modern typography, safe-area aware.
+  - `BottomNavBar.tsx`: Sentence-case labels, subtle pill indicator with teal accent, clean icons.
+- **Screen Implementations Across All 6 Screens**:
+  - `HomeScreen.tsx`: Today's usage overview with teal circular ring, 12px cards, focus session toggle, tracked app list, 48dp FAB, modern allowance modal.
+  - `AddAppScreen.tsx`: Clean search bar, pill category filters, 12px app cards, inline stepper controls with 44dp hit targets, clean confirmation dialog.
+  - `StatsScreen.tsx`: 7-day bar chart with teal selected day, 28-day monthly heatmap with 4-level teal ramp, date carousel, export options.
+  - `SettingsScreen.tsx`: Grouped settings rows, modern `Switch` controls, clean diagnostics badges, backup/restore buttons.
+  - `PermissionsScreen.tsx`: Friendly plain-language explanation cards, clear "Granted" and "Grant" actions, 12px radii.
+  - `OnboardingScreen.tsx`: Calm, intentional copy ("Understand your usage", "Protect your attention", "Completely offline"), pill step indicators, modern buttons.
+- **Native Android Surfaces & Exports**:
+  - `BlackoutAccessibilityService.kt`: Updated overlay view to `#121619` background, 8dp/10dp/12dp corner radii, bold sans-serif typefaces, `#91C8BE` accent / `#F0ADB3` danger colors, and clean countdown overlay.
+  - `blackout_widget.xml`: Updated to `#121619` background, `#EDF1F4` primary text, `#B1BDC6` secondary text, and `#91C8BE` accent tint.
+  - `exportService.ts`: Updated PDF HTML template to light print-friendly layout with `#2F6F68` teal accent, sans-serif typography, and clean text report.
+  - `DESIGN.md` & `MOBILE-DESIGN.md`: Documented Quiet Focus Utility design system with complete token tables and component rules.
+- **Scroll Indicators & Accessibility**:
+  - `showsVerticalScrollIndicator={false}` and `showsHorizontalScrollIndicator={false}` verified on all scroll containers.
+  - 48×48 dp minimum touch targets verified across all touchable controls.
+  - Reduced-motion support respected across animations.
+
+## Previous Milestone: Blackout Branding Restored & Comprehensive App Audit Complete
 
 ### Phase: Restoration & Audit (Completed)
 - **Official Branding Restored to Blackout**:

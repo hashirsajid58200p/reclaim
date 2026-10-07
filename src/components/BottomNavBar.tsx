@@ -1,9 +1,8 @@
-import React, { useEffect, useRef } from "react";
-import { View, TouchableOpacity, Text, Animated } from "react-native";
+import React from "react";
+import { View, TouchableOpacity, Text } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { LayoutGrid, BarChart2, Settings as SettingsIcon } from "lucide-react-native";
-
 import { HapticsService } from "../services/haptics";
 
 interface NavButtonProps {
@@ -15,51 +14,41 @@ interface NavButtonProps {
 
 const NavButton: React.FC<NavButtonProps> = ({ item, isActive, isDark, onPress }) => {
   const IconComponent = item.icon;
-  const scaleAnim = useRef(new Animated.Value(1)).current;
 
-  useEffect(() => {
-    if (isActive) {
-      scaleAnim.setValue(0.88);
-      Animated.spring(scaleAnim, {
-        toValue: 1,
-        friction: 5,
-        tension: 140,
-        useNativeDriver: true,
-      }).start();
-    }
-  }, [isActive]);
-
-  const iconColor = isActive
-    ? isDark
-      ? "#EDEAE2"
-      : "#1B1A17"
-    : isDark
-    ? "#948D80"
-    : "#726C60";
+  const activeColor = isDark ? "#91C8BE" : "#2F6F68";
+  const inactiveColor = isDark ? "#B1BDC6" : "#53616C";
+  const color = isActive ? activeColor : inactiveColor;
 
   return (
     <TouchableOpacity
       activeOpacity={0.7}
       onPress={onPress}
-      className="flex-1 items-center justify-center py-1 relative"
+      accessibilityRole="tab"
+      accessibilityState={{ selected: isActive }}
+      accessibilityLabel={item.label}
+      className="flex-1 items-center justify-center py-2 min-h-[52px]"
     >
-      {isActive && (
-        <View className="absolute -top-2 w-8 h-[2px] bg-ink dark:bg-bone" />
-      )}
-      <Animated.View style={{ transform: [{ scale: scaleAnim }] }}>
-        <IconComponent size={19} color={iconColor} strokeWidth={isActive ? 1.75 : 1.25} />
-      </Animated.View>
-      <View className="mt-1">
-        <Text
-          className={`text-[11px] uppercase tracking-[0.12em] ${
-            isActive
-              ? "font-body-semibold text-ink dark:text-bone"
-              : "font-body text-ink-muted dark:text-bone-muted"
-          }`}
-        >
-          {item.label}
-        </Text>
+      <View
+        className={`px-3 py-1 rounded-full items-center justify-center ${
+          isActive
+            ? isDark
+              ? "bg-[#213C37]"
+              : "bg-[#E3EFEC]"
+            : "bg-transparent"
+        }`}
+      >
+        <IconComponent size={20} color={color} strokeWidth={isActive ? 2.2 : 1.75} />
       </View>
+      <Text
+        className={`text-[12px] mt-1 ${
+          isActive
+            ? "font-body-semibold"
+            : "font-body"
+        }`}
+        style={{ color }}
+      >
+        {item.label}
+      </Text>
     </TouchableOpacity>
   );
 };
@@ -77,8 +66,8 @@ export const BottomNavBar: React.FC = () => {
 
   return (
     <View
-      style={{ paddingBottom: Math.max(insets.bottom, 10) }}
-      className="absolute bottom-0 left-0 right-0 bg-paper dark:bg-espresso border-t border-hairline dark:border-hairline-dark flex-row justify-around items-center pt-2 z-50"
+      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
+      className="absolute bottom-0 left-0 right-0 bg-white dark:bg-[#1B2126] border-t border-[#DCE2E7] dark:border-[#35424B] flex-row justify-around items-center pt-1 z-50 shadow-sm"
     >
       {navItems.map((item) => (
         <NavButton
