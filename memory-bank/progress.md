@@ -1,3 +1,42 @@
+- [x] **Approved Blackout Home Screen Redesign (100% Implemented & Verified on Device)**:
+  - [x] **Compact Brand Header**:
+    - Approved Balanced eclipse logo on the left (`<BlackoutLogo size={24} />`).
+    - "Blackout" calm semibold Work Sans lockup.
+    - Removed tagline ("Your attention, your choice.") from Home.
+    - Safe-area aligned, no extraneous settings/profile/notifications icons.
+  - [x] **Screen-Time Hero (Horizontal layout)**:
+    - Left: "Today" subtle label, large readable total metric (e.g. "29m" / "5h 56m", truthful empty states, no redundant "0h"), "Screen time" supporting label.
+    - Right: Interactive Donut chart (~136dp diameter, generous central opening, clean theme-shade segments, no duplicate total in center hole).
+    - Bottom helper: "Tap a segment for app usage" (no negative comparison).
+  - [x] **Theme Shade Families (`src/theme/tokens.ts`)**:
+    - 4-shade progression for all 5 personalization themes (Coral, Ocean, Glacier, Mint, Apricot) in both dark and light modes.
+    - Shade 1 (base accent), Shade 2 (modestly lighter), Shade 3 (lighter again), Shade 4 (lightest version for remaining-app aggregate).
+    - Exposed via `getThemeShades(colorTheme, isDark)` and integrated into `tokens.shades`.
+  - [x] **Interactive Donut & Tooltip (`src/components/DonutChart.tsx`)**:
+    - Polar coordinate hit-testing on the ring (`Math.atan2`). Central hole and outside taps safely dismiss selection.
+    - Floating anchored tooltip displaying app name and formatted time (e.g. "Instagram 12m", "Remaining apps 6m"), with automatic viewport boundary clamping and pointer caret.
+    - Selected segment outline separation and linked activity row highlight.
+  - [x] **App Activity Section**:
+    - Header: "App activity" on left, "View more apps >" on right with one single chevron navigating to Stats screen (`navigation.navigate('Stats')`).
+    - Exactly top 3 most-used apps from real foreground device usage (`todayDeviceUsage`).
+    - Each row: real app icon (36dp), app name, right-aligned usage time, thin usage bar normalized to the top app, filled with matching `tokens.shades[idx]`.
+    - No individual row arrows. No 4th aggregate row.
+    - Row tap selects matching donut segment and displays anchored tooltip.
+  - [x] **Compact Focus Session Controls**:
+    - Inactive state: "Choose a duration", unified segmented control (15m | 25m | 45m | 60m), compact "Start" button with play icon.
+    - Active state: "Focus active • Non-essential apps locked", live countdown (`MM:SS`), and compact "End focus session" button with confirmation modal.
+  - [x] **App Limits Section**:
+    - Header: "App limits" with single circular theme-accent plus action button.
+    - Empty state: compact horizontal grouped row with stacked outline icon (`Layers`), "No limits set", "Add a daily allowance", and plus action.
+    - Populated state: compact list preserving allowance, used/remaining time, lock pill, edit modal, delete confirmation, and header plus button.
+    - Removed bottom floating action button (FAB) to preserve single obvious add action.
+  - [x] **Daily Insights Removal**:
+    - Completely removed Daily Insights section, streak milestone card, and delta text from Home.
+  - [x] **Testing & Verification**:
+    - TypeScript compiler (`npx tsc --noEmit`): 0 errors.
+    - Jest test suite (`npm test -- --runInBand`): 7 test suites passed, 43 tests passed.
+    - Android physical device (`10275333B5001336`): Tested and verified all interactions and states with adb screencap.
+
 - [x] **Approved "Balanced Eclipse" Logo Kit Integration (100% Implemented & Verified)**:
   - [x] **Artwork Authority & Concept B Geometry**:
     - Integrated the approved "Balanced eclipse" Concept B logo from `blackout-logo-kit/`.

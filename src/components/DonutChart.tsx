@@ -1,7 +1,8 @@
 import React from "react";
-import { View, Text } from "react-native";
+import { View, Text, GestureResponderEvent } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
 import { ThemeColors } from "../theme/tokens";
+import { HapticsService } from "../services/haptics";
 
 export interface DonutChartSlice {
   key: string;
@@ -10,12 +11,17 @@ export interface DonutChartSlice {
   color: string;
 }
 
-interface DonutChartProps {
+export interface DonutChartProps {
   totalMs: number;
   slices: DonutChartSlice[];
   tokens: ThemeColors;
   size?: number;
   strokeWidth?: number;
+  showCenterText?: boolean;
+  showLegend?: boolean;
+  selectedSliceKey?: string | null;
+  onSelectSlice?: (slice: DonutChartSlice | null) => void;
+  interactive?: boolean;
 }
 
 const formatMs = (ms: number): string => {
@@ -34,6 +40,11 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   tokens,
   size = 200,
   strokeWidth = 22,
+  showCenterText = true,
+  showLegend = true,
+  selectedSliceKey = null,
+  onSelectSlice,
+  interactive = true,
 }) => {
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
@@ -44,22 +55,130 @@ export const DonutChart: React.FC<DonutChartProps> = ({
 
   const accessibleSummary = hasData
     ? `Today's screen time: ${formatMs(totalMs)}. Top apps: ${slices
-        .map((s) => `${s.name} ${formatMs(s.value)}`)
+        .map((s) => `${s.name} ${formatMs(s.value)}${s.key === selectedSliceKey ? " (selected)" : ""}`)
         .join(", ")}`
     : `Today's screen time: 0 minutes. No app usage recorded.`;
 
   let cumulativeOffset = 0;
-  const gap = slices.length > 1 ? 3 : 0;
+  const gap = slices.length > 1 ? 3.5 : 0;
+
+  // Track slice angles to position tooltip accurately
+  let selectedMidAngle: number | null = null;
+  let selectedSlice: DonutChartSlice | null = null;
+
+  const sliceCalculations = slices.map((slice) => {
+    const fraction = slice.value / totalSliceValue;
+    const segmentLength = fraction * circumference;
+    const dashLength = Math.max(1, segmentLength - gap);
+    const offset = cumulativeOffset;
+
+    const startAngle = (offset / circumference) * 2 * Math.PI;
+    const endAngle = ((offset + segmentLength) / circumference) * 2 * Math.PI;
+    const midAngle = (startAngle + endAngle) / 2;
+
+    if (slice.key === selectedSliceKey) {
+      selectedMidAngle = midAngle;
+      selectedSlice = slice;
+    }
+
+    cumulativeOffset += segmentLength;
+
+    return {
+      slice,
+      dashLength,
+      offset,
+      startAngle,
+      endAngle,
+      midAngle,
+    };
+  });
+
+  const handleTouchEnd = (event: GestureResponderEvent) => {
+    if (!interactive || !hasData) return;
+    const { locationX, locationY } = event.nativeEvent;
+    const dx = locationX - center;
+    const dy = locationY - center;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    // Hit-testing ring boundaries:
+    // Inner hole radius: radius - strokeWidth / 2
+    // Outer edge radius: radius + strokeWidth / 2
+    const innerBound = radius - strokeWidth / 2 - 5;
+    const outerBound = radius + strokeWidth / 2 + 10;
+
+    if (dist < innerBound || dist > outerBound) {
+      // Tap in the central hole or outside the donut ring -> dismiss tooltip
+      if (selectedSliceKey) {
+        HapticsService.tick();
+        onSelectSlice?.(null);
+      }
+      return;
+    }
+
+    // Angle clockwise from 12 o'clock in radians [0, 2*PI)
+    let angle = Math.atan2(dy, dx) + Math.PI / 2;
+    if (angle < 0) angle += 2 * Math.PI;
+
+    // Match slice by angle
+    const match = sliceCalculations.find(
+      (calc) => angle >= calc.startAngle && angle < calc.endAngle
+    );
+
+    HapticsService.tick();
+    if (match) {
+      if (match.slice.key === selectedSliceKey) {
+        // Toggle dismissal on re-tapping selected segment
+        onSelectSlice?.(null);
+      } else {
+        onSelectSlice?.(match.slice);
+      }
+    } else {
+      onSelectSlice?.(null);
+    }
+  };
+
+  // Tooltip coordinates calculation
+  let tooltipTop = -46;
+  let tooltipLeft = center - 40;
+  let caretAtBottom = true;
+
+  if (selectedMidAngle !== null) {
+    const xMid = center + radius * Math.sin(selectedMidAngle);
+    const yMid = center - radius * Math.cos(selectedMidAngle);
+
+    if (yMid <= center) {
+      // Upper half -> tooltip floats above segment with bottom caret
+      tooltipTop = Math.max(-46, yMid - strokeWidth / 2 - 44);
+      caretAtBottom = true;
+    } else {
+      // Lower half -> tooltip floats below segment with top caret
+      tooltipTop = Math.min(size - 2, yMid + strokeWidth / 2 + 4);
+      caretAtBottom = false;
+    }
+
+    // Keep tooltip horizontally aligned and clamped within container bounds
+    tooltipLeft = Math.max(-14, Math.min(size - 68, xMid - 40));
+  }
 
   return (
     <View
       accessible={true}
       accessibilityRole="image"
       accessibilityLabel={accessibleSummary}
-      className="items-center justify-center my-3"
+      style={{ alignItems: "center", justifyContent: "center" }}
     >
-      <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
-        <Svg width={size} height={size}>
+      <View
+        onStartShouldSetResponder={() => interactive && hasData}
+        onResponderRelease={handleTouchEnd}
+        style={{
+          width: size,
+          height: size,
+          alignItems: "center",
+          justifyContent: "center",
+          overflow: "visible",
+        }}
+      >
+        <Svg width={size} height={size} style={{ overflow: "visible" }}>
           <G rotation="-90" origin={`${center}, ${center}`}>
             {/* Background Base Track */}
             <Circle
@@ -73,65 +192,164 @@ export const DonutChart: React.FC<DonutChartProps> = ({
 
             {/* Slices */}
             {hasData &&
-              slices.map((slice) => {
-                const fraction = slice.value / totalSliceValue;
-                const segmentLength = fraction * circumference;
-                const dashLength = Math.max(1, segmentLength - gap);
-                const offset = cumulativeOffset;
-                cumulativeOffset += segmentLength;
+              sliceCalculations.map(({ slice, dashLength, offset }) => {
+                const isSelected = slice.key === selectedSliceKey;
 
                 return (
-                  <Circle
-                    key={slice.key}
-                    cx={center}
-                    cy={center}
-                    r={radius}
-                    stroke={slice.color}
-                    strokeWidth={strokeWidth}
-                    strokeDasharray={`${dashLength} ${circumference}`}
-                    strokeDashoffset={-offset}
-                    strokeLinecap="butt"
-                    fill="none"
-                  />
+                  <React.Fragment key={slice.key}>
+                    {/* Outline separation for selected slice */}
+                    {isSelected && (
+                      <Circle
+                        cx={center}
+                        cy={center}
+                        r={radius}
+                        stroke={tokens.background}
+                        strokeWidth={strokeWidth + 4}
+                        strokeDasharray={`${dashLength + 1} ${circumference}`}
+                        strokeDashoffset={-(offset - 0.5)}
+                        strokeLinecap="butt"
+                        fill="none"
+                      />
+                    )}
+
+                    {/* Segment Arc */}
+                    <Circle
+                      cx={center}
+                      cy={center}
+                      r={radius}
+                      stroke={slice.color}
+                      strokeWidth={isSelected ? strokeWidth + 2 : strokeWidth}
+                      strokeDasharray={`${dashLength} ${circumference}`}
+                      strokeDashoffset={-offset}
+                      strokeLinecap="butt"
+                      fill="none"
+                    />
+                  </React.Fragment>
                 );
               })}
           </G>
         </Svg>
 
-        {/* Central Total Metric */}
-        <View
-          pointerEvents="none"
-          style={{ position: "absolute", alignItems: "center", justifyContent: "center" }}
-        >
-          <Text
-            numberOfLines={1}
+        {/* Central Total Metric (Optional, omitted on redesigned Home) */}
+        {showCenterText && (
+          <View
+            pointerEvents="none"
+            style={{ position: "absolute", alignItems: "center", justifyContent: "center" }}
+          >
+            <Text
+              numberOfLines={1}
+              style={{
+                color: tokens.textPrimary,
+                fontSize: 30,
+                lineHeight: 36,
+                fontFamily: "WorkSans_600SemiBold",
+                textAlign: "center",
+              }}
+            >
+              {formatMs(totalMs)}
+            </Text>
+            <Text
+              style={{
+                color: tokens.textSecondary,
+                fontSize: 13,
+                lineHeight: 18,
+                fontFamily: "WorkSans_400Regular",
+                textAlign: "center",
+                marginTop: 1,
+              }}
+            >
+              Today
+            </Text>
+          </View>
+        )}
+
+        {/* Anchored Tooltip */}
+        {selectedSlice && (
+          <View
+            pointerEvents="none"
             style={{
-              color: tokens.textPrimary,
-              fontSize: 30,
-              lineHeight: 36,
-              fontFamily: "WorkSans_600SemiBold",
-              textAlign: "center",
+              position: "absolute",
+              top: tooltipTop,
+              left: tooltipLeft,
+              zIndex: 60,
+              alignItems: "center",
             }}
           >
-            {formatMs(totalMs)}
-          </Text>
-          <Text
-            style={{
-              color: tokens.textSecondary,
-              fontSize: 13,
-              lineHeight: 18,
-              fontFamily: "WorkSans_400Regular",
-              textAlign: "center",
-              marginTop: 1,
-            }}
-          >
-            Today
-          </Text>
-        </View>
+            {!caretAtBottom && (
+              <View
+                style={{
+                  width: 0,
+                  height: 0,
+                  borderLeftWidth: 5,
+                  borderRightWidth: 5,
+                  borderBottomWidth: 5,
+                  borderLeftColor: "transparent",
+                  borderRightColor: "transparent",
+                  borderBottomColor: tokens.surface,
+                  alignSelf: "center",
+                }}
+              />
+            )}
+            <View
+              style={{
+                backgroundColor: tokens.surface,
+                borderColor: tokens.borderSubtle,
+                borderWidth: 1,
+                borderRadius: 8,
+                paddingHorizontal: 10,
+                paddingVertical: 5,
+                shadowColor: "#000",
+                shadowOffset: { width: 0, height: 2 },
+                shadowOpacity: 0.18,
+                shadowRadius: 4,
+                elevation: 5,
+                minWidth: 72,
+              }}
+            >
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: tokens.textPrimary,
+                  fontSize: 13,
+                  fontFamily: "WorkSans_600SemiBold",
+                  textAlign: "center",
+                }}
+              >
+                {(selectedSlice as DonutChartSlice).name}
+              </Text>
+              <Text
+                style={{
+                  color: tokens.textSecondary,
+                  fontSize: 12,
+                  fontFamily: "WorkSans_400Regular",
+                  textAlign: "center",
+                  marginTop: 1,
+                }}
+              >
+                {formatMs((selectedSlice as DonutChartSlice).value)}
+              </Text>
+            </View>
+            {caretAtBottom && (
+              <View
+                style={{
+                  width: 0,
+                  height: 0,
+                  borderLeftWidth: 5,
+                  borderRightWidth: 5,
+                  borderTopWidth: 5,
+                  borderLeftColor: "transparent",
+                  borderRightColor: "transparent",
+                  borderTopColor: tokens.surface,
+                  alignSelf: "center",
+                }}
+              />
+            )}
+          </View>
+        )}
       </View>
 
-      {/* Compact Legend */}
-      {hasData && (
+      {/* Compact Legend (Optional, omitted on redesigned Home) */}
+      {showLegend && hasData && (
         <View className="flex-row flex-wrap items-center justify-center gap-x-4 gap-y-2 mt-4 px-2">
           {slices.map((slice) => (
             <View key={slice.key} className="flex-row items-center gap-1.5">

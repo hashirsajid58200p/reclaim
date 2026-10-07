@@ -88,4 +88,29 @@ describe("Theme System & Tokens", () => {
       expect.stringContaining('"colorTheme":"mint"')
     );
   });
+
+  test("contains coherent 4-shade ramps for all five themes", () => {
+    THEME_KEYS.forEach((theme) => {
+      const darkShades = getThemeTokens(theme, true).shades;
+      const lightShades = getThemeTokens(theme, false).shades;
+
+      expect(darkShades).toHaveLength(4);
+      expect(lightShades).toHaveLength(4);
+
+      darkShades.forEach((shade) => {
+        expect(shade).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      });
+      lightShades.forEach((shade) => {
+        expect(shade).toMatch(/^#[0-9A-Fa-f]{6}$/);
+      });
+
+      // Apricot matches approved shade family
+      if (theme === "apricot") {
+        expect(darkShades[0]).toBe("#EDB075");
+        expect(darkShades[1]).toBe("#F2C397");
+        expect(darkShades[2]).toBe("#F6D5B7");
+        expect(darkShades[3]).toBe("#FAE7D4");
+      }
+    });
+  });
 });

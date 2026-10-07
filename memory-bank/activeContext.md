@@ -1,14 +1,49 @@
 # Active Context
 
-## Current Status: Approved "Balanced Eclipse" Logo Kit Integration (100% Completed)
+## Current Status: Approved Blackout Home Screen Redesign (100% Completed & Verified on Device)
 
-### Phase: Brand Identity & Logo Kit Integration (Concept B — Balanced Eclipse)
-- **Approved Artwork Authority**:
-  - Implemented the approved Concept B "Balanced eclipse" logo directly from `blackout-logo-kit/`.
-  - Master vector paths (256x256 construction grid):
-    - Outer crescent: `M128 28C73 28 28 73 28 128C28 183 73 228 128 228C150 228 172 221 189 208C126 211 81 177 81 128C81 79 126 45 189 48C172 35 150 28 128 28Z`
-    - Centered circular core: `M227 128A62 62 0 1 1 103 128A62 62 0 1 1 227 128Z`
-    - Open gap between crescent and core preserved with mathematical precision.
+### Phase: Approved Home Screen Redesign
+- **Design Alignment & Scope**:
+  - Implemented the approved Home screen design from the latest preview specification.
+  - Structure (top to bottom):
+    1. **Compact Brand Header**: Approved Balanced eclipse logo on left (`<BlackoutLogo size={24} />`), "Blackout" calm semibold Work Sans lockup. Removed tagline ("Your attention, your choice."). Safe-area aligned, no extraneous action icons.
+    2. **Screen-Time Hero (Horizontal layout)**:
+       - Left: "Today" subtle label, large readable total metric (e.g. "29m" / "5h 56m", truthful empty states, no redundant "0h"), "Screen time" supporting label.
+       - Right: Interactive Donut chart (~136dp diameter, generous central opening, clean theme-shade segments, no duplicate total in center hole).
+       - Bottom helper: "Tap a segment for app usage" (no negative comparison).
+    3. **Theme Shade Families (`src/theme/tokens.ts`)**:
+       - 4-shade progression for all 5 personalization themes (Coral, Ocean, Glacier, Mint, Apricot) in both dark and light modes.
+       - Shade 1 (base accent), Shade 2 (modestly lighter), Shade 3 (lighter again), Shade 4 (lightest version for remaining-app aggregate).
+       - Exposed via `getThemeShades(colorTheme, isDark)` and integrated into `tokens.shades`.
+    4. **Interactive Donut & Tooltip (`src/components/DonutChart.tsx`)**:
+       - Polar coordinate hit-testing on the ring (`Math.atan2`). Central hole and outside taps safely dismiss selection.
+       - Floating anchored tooltip displaying app name and formatted time (e.g. "Instagram 12m", "Remaining apps 6m"), with automatic viewport boundary clamping and pointer caret.
+       - Selected segment outline separation and linked activity row highlight.
+    5. **App Activity Section**:
+       - Header: "App activity" on left, "View more apps >" on right with one single chevron navigating to Stats screen (`navigation.navigate('Stats')`).
+       - Exactly top 3 most-used apps from real foreground device usage (`todayDeviceUsage`).
+       - Each row: real app icon (36dp), app name, right-aligned usage time, thin usage bar normalized to the top app, filled with matching `tokens.shades[idx]`.
+       - No individual row arrows. No 4th aggregate row.
+       - Row tap selects matching donut segment and displays anchored tooltip.
+    6. **Compact Focus Session Controls**:
+       - Inactive state: "Choose a duration", unified segmented control (15m | 25m | 45m | 60m), compact "Start" button with play icon.
+       - Active state: "Focus active • Non-essential apps locked", live countdown (`MM:SS`), and compact "End focus session" button with confirmation modal.
+    7. **App Limits Section**:
+       - Header: "App limits" with single circular theme-accent plus action button.
+       - Empty state: compact horizontal grouped row with stacked outline icon (`Layers`), "No limits set", "Add a daily allowance", and plus action.
+       - Populated state: compact list preserving allowance, used/remaining time, lock pill, edit modal, delete confirmation, and header plus button.
+       - Removed bottom floating action button (FAB) to preserve single obvious add action.
+    8. **Daily Insights Removal**:
+       - Completely removed Daily Insights section, streak milestone card, and delta text from Home.
+- **Verification & Testing**:
+  - TypeScript compilation: clean (`npx tsc --noEmit` exited 0).
+  - Test suites: 7 passed, 43 passed (`npm test -- --runInBand`), including `src/__tests__/homeRedesign.test.ts` and `src/__tests__/theme.test.ts`.
+  - Physical Android device (`10275333B5001336`): Built debug APK, installed via `adb install -r -d`, tested on screen:
+    - Inactive home screen verified.
+    - Donut slice taps and anchored tooltips verified.
+    - Central hole tap dismiss verified.
+    - "View more apps >" navigation to Stats verified.
+    - Focus session start, live countdown, and end session confirmation dialog verified.
   - Outlined Work Sans SemiBold wordmark path integrated for horizontal lockup.
 - **In-App Vector Component (`src/components/ui/BlackoutLogo.tsx`)**:
   - Zero-raster SVG component using `react-native-svg` (`Svg`, `Path`, `G`).

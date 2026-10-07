@@ -42,7 +42,31 @@ export interface ThemeColors {
   chartTertiary: string;
   chartTrack: string;
   chartLocked: string;
+  shades: ThemeShadeRamp;
 }
+
+export type ThemeShadeRamp = [string, string, string, string];
+
+export const THEME_SHADES_DARK: Record<ColorTheme, ThemeShadeRamp> = {
+  coral: ["#E8A08F", "#EFAFA0", "#F5BFB3", "#FAD3CB"],
+  ocean: ["#8ED3CC", "#A3DDD7", "#BBE7E2", "#D3F0ED"],
+  glacier: ["#9CBFF0", "#B0CEF4", "#C5DCF7", "#DCE9FA"],
+  mint: ["#A9D8B2", "#BCE2C3", "#CFEBD4", "#E2F4E6"],
+  apricot: ["#EDB075", "#F2C397", "#F6D5B7", "#FAE7D4"],
+};
+
+export const THEME_SHADES_LIGHT: Record<ColorTheme, ThemeShadeRamp> = {
+  coral: ["#DF8C78", "#E8A08F", "#F0B5A7", "#F7CCC3"],
+  ocean: ["#71C5BD", "#8ED3CC", "#ADE1DB", "#CEEEEA"],
+  glacier: ["#7EA9E8", "#9CBFF0", "#BDD5F6", "#DDEBFC"],
+  mint: ["#8FC999", "#A9D8B2", "#C4E6CB", "#DFF3E4"],
+  apricot: ["#E09B58", "#EDB075", "#F5C799", "#FADEC0"],
+};
+
+export const getThemeShades = (colorTheme: ColorTheme = "coral", isDark: boolean = true): ThemeShadeRamp => {
+  const resolved = resolveColorTheme(colorTheme);
+  return isDark ? THEME_SHADES_DARK[resolved] : THEME_SHADES_LIGHT[resolved];
+};
 
 export interface AccentDefinition {
   id: ColorTheme;
@@ -161,6 +185,7 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
       chartTertiary: "#C8C7C3",
       chartTrack: "#414141",
       chartLocked: "#F0A6AF",
+      shades: THEME_SHADES_DARK[resolved],
     };
   }
 
@@ -191,6 +216,7 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
     chartTertiary: "#C8C7C3",
     chartTrack: "#E0E0DC",
     chartLocked: "#A43C46",
+    shades: THEME_SHADES_LIGHT[resolved],
   };
 };
 
