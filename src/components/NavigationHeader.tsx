@@ -6,13 +6,15 @@ import { ChevronLeft } from "lucide-react-native";
 
 interface NavigationHeaderProps {
   title?: string;
+  subtitle?: string;
   showBack?: boolean;
   onBackPress?: () => void;
   rightAction?: React.ReactNode;
 }
 
 export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
-  title = "Today",
+  title = "Blackout",
+  subtitle,
   showBack = false,
   onBackPress,
   rightAction,
@@ -20,13 +22,12 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
   const { setCurrentScreen, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDF1F4" : "#172027";
+  const iconColor = isDark ? "#EDF2F8" : "#17212F";
 
-  // Calculate safe top padding for all Android notches/camera punch-holes and iOS status bars
   const topPadding =
     Platform.OS === "android"
-      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 10
-      : Math.max(insets.top, 14);
+      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 8
+      : Math.max(insets.top, 12);
 
   const handleBack = () => {
     if (onBackPress) {
@@ -39,37 +40,46 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
   return (
     <View
       style={{ paddingTop: topPadding }}
-      className="bg-[#F7F8FA] dark:bg-[#121619] border-b border-[#DCE2E7] dark:border-[#35424B] z-40"
+      className="bg-[#F5F7FA] dark:bg-[#11151B] border-b border-[#DFE5ED] dark:border-[#303C4D] z-40"
     >
-      <View className="py-2 flex-row justify-between items-center px-4 min-h-[52px]">
-        {showBack ? (
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={handleBack}
-            accessibilityRole="button"
-            accessibilityLabel="Go back"
-            className="w-11 h-11 items-center justify-center rounded-[10px] border border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] active:bg-[#EEF1F4] dark:active:bg-[#242C32]"
-          >
-            <ChevronLeft size={20} color={iconColor} strokeWidth={2} />
-          </TouchableOpacity>
-        ) : (
-          <View className="w-11 h-11" />
-        )}
+      <View className="px-5 pb-3 pt-1 flex-row items-center justify-between">
+        <View className="flex-row items-center flex-1 pr-3">
+          {showBack && (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={handleBack}
+              accessibilityRole="button"
+              accessibilityLabel="Go back"
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="w-12 h-12 -ml-2 mr-2 items-center justify-center rounded-[12px] active:bg-[#EAF0F6] dark:active:bg-[#202936]"
+            >
+              <ChevronLeft size={24} color={iconColor} strokeWidth={2} />
+            </TouchableOpacity>
+          )}
 
-        <Text
-          numberOfLines={1}
-          className="font-body-semibold text-[17px] text-[#172027] dark:text-[#EDF1F4] tracking-tight"
-        >
-          {title}
-        </Text>
+          <View className="flex-1">
+            <Text
+              numberOfLines={1}
+              className="font-body-semibold text-[24px] leading-[30px] text-[#17212F] dark:text-[#EDF2F8] tracking-tight"
+            >
+              {title}
+            </Text>
+            {subtitle ? (
+              <Text
+                numberOfLines={1}
+                className="font-body text-[14px] leading-[20px] text-[#526174] dark:text-[#B3BECE] mt-0.5"
+              >
+                {subtitle}
+              </Text>
+            ) : null}
+          </View>
+        </View>
 
         {rightAction ? (
-          <View className="min-w-[44px] items-center justify-center">
+          <View className="items-center justify-center min-w-[48px] min-h-[48px]">
             {rightAction}
           </View>
-        ) : (
-          <View className="w-11 h-11" />
-        )}
+        ) : null}
       </View>
     </View>
   );

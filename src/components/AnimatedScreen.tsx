@@ -1,21 +1,45 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, StyleSheet } from "react-native";
+import { Animated, StyleSheet, AccessibilityInfo } from "react-native";
+import { motion } from "../theme/tokens";
 
 interface AnimatedScreenProps {
   children: React.ReactNode;
 }
 
 export const AnimatedScreen: React.FC<AnimatedScreenProps> = ({ children }) => {
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const opacityAnim = useRef(new Animated.Value(0.9)).current;
+  const reduceMotionRef = useRef(false);
 
   useEffect(() => {
-    opacityAnim.setValue(0);
-    Animated.timing(opacityAnim, {
-      toValue: 1,
-      duration: 120,
-      useNativeDriver: true,
-    }).start();
-  }, []);
+    let isMounted = true;
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (!isMounted) return;
+        reduceMotionRef.current = enabled;
+        if (enabled) {
+          opacityAnim.setValue(1);
+        } else {
+          Animated.timing(opacityAnim, {
+            toValue: 1,
+            duration: motion.screenTransitionMs,
+            useNativeDriver: true,
+          }).start();
+        }
+      })
+      .catch(() => {
+        if (isMounted) {
+          Animated.timing(opacityAnim, {
+            toValue: 1,
+            duration: motion.screenTransitionMs,
+            useNativeDriver: true,
+          }).start();
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [opacityAnim]);
 
   return (
     <Animated.View

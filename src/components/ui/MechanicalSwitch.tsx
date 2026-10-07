@@ -27,8 +27,8 @@ export const Switch: React.FC<SwitchProps> = ({
   useEffect(() => {
     Animated.spring(translateX, {
       toValue: value ? 20 : 0,
-      friction: 7,
-      tension: 140,
+      friction: 8,
+      tension: 160,
       useNativeDriver: true,
     }).start();
   }, [value]);
@@ -40,9 +40,9 @@ export const Switch: React.FC<SwitchProps> = ({
     onValueChange(next);
   };
 
-  const trackBgActive = isDark ? "#91C8BE" : "#2F6F68";
-  const trackBgInactive = isDark ? "#35424B" : "#DCE2E7";
-  const thumbBg = isDark ? (value ? "#102A26" : "#EDF1F4") : "#FFFFFF";
+  const trackBgActive = isDark ? "#A3BFE1" : "#385D86";
+  const trackBgInactive = isDark ? "#303C4D" : "#DFE5ED";
+  const thumbBg = isDark ? (value ? "#14283F" : "#EDF2F8") : "#FFFFFF";
 
   return (
     <TouchableOpacity
@@ -75,9 +75,9 @@ export const Switch: React.FC<SwitchProps> = ({
             transform: [{ translateX }],
             shadowColor: "#000",
             shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.15,
-            shadowRadius: 2,
-            elevation: 2,
+            shadowOpacity: 0.12,
+            shadowRadius: 1.5,
+            elevation: 1,
           }}
         />
       </View>

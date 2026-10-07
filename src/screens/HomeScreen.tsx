@@ -9,7 +9,6 @@ import {
   Image,
   Modal as RNModal,
 } from "react-native";
-import Svg, { Circle } from "react-native-svg";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
 import { BottomNavBar } from "../components/BottomNavBar";
@@ -18,7 +17,16 @@ import { ProgressBar } from "../components/ui/ProgressBar";
 import { StatusPill } from "../components/ui/StatusPill";
 import { Modal } from "../components/ui/Modal";
 import { Button } from "../components/ui/Button";
-import { Plus, ShieldAlert, Lock, Trash2, Sliders, Zap, Award } from "lucide-react-native";
+import {
+  Plus,
+  ShieldAlert,
+  Lock,
+  Trash2,
+  Sliders,
+  Zap,
+  Award,
+  Layers,
+} from "lucide-react-native";
 import { TrackedApp } from "../types";
 import { StorageService } from "../services/storage";
 import { HapticsService } from "../services/haptics";
@@ -32,6 +40,11 @@ const formatMs = (ms: number): string => {
     return `${hours}h ${minsRem}m`;
   }
   return `${minsRem}m`;
+};
+
+const formatRemaining = (limitMs: number, usedMs: number): string => {
+  const rem = Math.max(0, limitMs - usedMs);
+  return `${formatMs(rem)} left`;
 };
 
 interface DialogConfig {
@@ -67,12 +80,17 @@ export const HomeScreen: React.FC = () => {
     dailyMotivation,
     activeStreak,
   } = useApp();
-  const [selectedAppPackage, setSelectedAppPackage] = useState<string | null>(null);
+
   const [editingApp, setEditingApp] = useState<TrackedApp | null>(null);
   const [editHours, setEditHours] = useState(0);
   const [editMinutes, setEditMinutes] = useState(30);
   const [editScheduleType, setEditScheduleType] = useState<"everyday" | "weekdays" | "weekends">("everyday");
+  const [selectedFocusDuration, setSelectedFocusDuration] = useState<number>(25);
   const [focusRemainingSeconds, setFocusRemainingSeconds] = useState(0);
+
+  const isDark = effectiveTheme === "dark";
+  const iconColor = isDark ? "#EDF2F8" : "#17212F";
+  const secondaryIconColor = isDark ? "#B3BECE" : "#526174";
 
   useEffect(() => {
     refreshFocusSession();
@@ -101,18 +119,8 @@ export const HomeScreen: React.FC = () => {
     return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
   };
 
-  const ringAnim = useRef(new Animated.Value(0)).current;
-  const fabScaleAnim = useRef(new Animated.Value(1)).current;
   const hoursBumpAnim = useRef(new Animated.Value(1)).current;
   const minutesBumpAnim = useRef(new Animated.Value(1)).current;
-
-  useEffect(() => {
-    Animated.timing(ringAnim, {
-      toValue: 1,
-      duration: 300,
-      useNativeDriver: true,
-    }).start();
-  }, []);
 
   const bumpHours = () => {
     hoursBumpAnim.setValue(1.1);
@@ -243,6 +251,10 @@ export const HomeScreen: React.FC = () => {
     });
   };
 
+  const handleRemovePress = (app: TrackedApp) => {
+    promptRemoveApp(app);
+  };
+
   const handleUnlockPress = (app: TrackedApp) => {
     const now = Date.now();
     const expiration = app.lockExpirationTimestamp || StorageService.getNextMidnightTimestamp();
@@ -299,130 +311,27 @@ export const HomeScreen: React.FC = () => {
     }
   };
 
-  const handleRemovePress = (app: TrackedApp) => {
-    promptRemoveApp(app);
-  };
-
-  const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDF1F4" : "#172027";
-  const secondaryIconColor = isDark ? "#B1BDC6" : "#53616C";
-
   useEffect(() => {
     refreshUsageStats();
     const interval = setInterval(refreshUsageStats, 4000);
     return () => clearInterval(interval);
   }, [refreshUsageStats]);
 
-  const getTodayFormatted = () => {
-    const options: Intl.DateTimeFormatOptions = {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-    };
-    return new Date().toLocaleDateString("en-US", options);
-  };
+  // Aggregate total screen time
+  const totalUsedTodayMs =
+    todayTotalUsageMs > 0
+      ? todayTotalUsageMs
+      : todayDeviceUsage.reduce((acc, curr) => acc + curr.usedMs, 0);
 
-  // Build unified chart apps list merging device usage with tracked limits
-  const chartApps = todayDeviceUsage.map((d) => {
-    const tracked = trackedApps.find((ta) => ta.packageName === d.packageName);
-    return {
-      packageName: d.packageName,
-      appName: d.appName,
-      usedTodayMs: d.usedMs,
-      openCount: d.openCount,
-      dailyLimitMs: tracked?.dailyLimitMs || 0,
-      isLocked: tracked?.isLocked || false,
-    };
-  });
-
-  // Include any tracked apps not in device usage yet
-  trackedApps.forEach((ta) => {
-    if (!chartApps.some((ca) => ca.packageName === ta.packageName)) {
-      chartApps.push({
-        packageName: ta.packageName,
-        appName: ta.appName,
-        usedTodayMs: ta.usedTodayMs || 0,
-        openCount: 0,
-        dailyLimitMs: ta.dailyLimitMs,
-        isLocked: ta.isLocked,
-      });
-    }
-  });
-
-  const totalUsedTodayMs = todayTotalUsageMs > 0
-    ? todayTotalUsageMs
-    : chartApps.reduce((acc, curr) => acc + curr.usedTodayMs, 0);
-
-  const circleCircumference = 408.4;
-
-  const getDynamicTonalShade = (index: number, isLockedApp: boolean, isDarkTheme: boolean): string => {
-    if (isLockedApp) {
-      return isDarkTheme ? "#F0ADB3" : "#A33D45";
-    }
-    // Restrained quiet teal and neutral slate progression
-    const rampLight = [
-      "#2F6F68", // Rank 1: Primary Teal Accent
-      "#3E7D76", // Rank 2
-      "#518E87", // Rank 3
-      "#6BA39C", // Rank 4
-      "#8DBFB7", // Rank 5
-      "#ADCBC5", // Rank 6
-      "#DCE2E7", // Rank 7: Remainder Neutral Slate
-    ];
-    const rampDark = [
-      "#91C8BE", // Rank 1: Soft Luminous Teal
-      "#7BB8AD", // Rank 2
-      "#67A89D", // Rank 3
-      "#53988D", // Rank 4
-      "#42857B", // Rank 5
-      "#356F66", // Rank 6
-      "#35424B", // Rank 7: Remainder Dark Slate
-    ];
-    const ramp = isDarkTheme ? rampDark : rampLight;
-    return ramp[index] ?? ramp[6];
-  };
-
-  const sortedApps = [...chartApps].filter((a) => a.usedTodayMs > 0).sort((a, b) => b.usedTodayMs - a.usedTodayMs);
-
-  const rawSegments = sortedApps.map((app) => {
-    const fraction = totalUsedTodayMs > 0 ? app.usedTodayMs / totalUsedTodayMs : 0;
-    return {
-      app,
-      fraction,
-      targetDash: Math.max(4, fraction * circleCircumference),
-    };
-  });
-
-  const totalTargetDash = rawSegments.reduce((sum, seg) => sum + seg.targetDash, 0);
-  const scaleRatio = totalTargetDash > circleCircumference ? circleCircumference / totalTargetDash : 1;
-
-  let currentAngle = -90;
-  const appSegments = rawSegments.map((item, index) => {
-    const normalizedDash = item.targetDash * scaleRatio;
-    const segmentAngle = (normalizedDash / circleCircumference) * 360;
-    const startAngle = currentAngle;
-    currentAngle += segmentAngle;
-    const shadeColor = getDynamicTonalShade(index, item.app.isLocked, isDark);
-
-    return {
-      packageName: item.app.packageName,
-      appName: item.app.appName,
-      usedTodayMs: item.app.usedTodayMs,
-      dailyLimitMs: item.app.dailyLimitMs,
-      openCount: item.app.openCount,
-      usageFraction: item.fraction,
-      strokeDash: normalizedDash,
-      startAngle,
-      shadeColor,
-    };
-  });
-
-  const activeFocusApp = appSegments.find((a) => a.packageName === selectedAppPackage);
   const milestone = getAchievedMilestone(activeStreak);
 
   return (
-    <View className="flex-1 bg-[#F7F8FA] dark:bg-[#121619]">
-      <NavigationHeader title="Blackout" />
+    <View className="flex-1 bg-[#F5F7FA] dark:bg-[#11151B]">
+      {/* Header with compact title & supporting text */}
+      <NavigationHeader
+        title="Blackout"
+        subtitle="Make room for what matters."
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -430,19 +339,7 @@ export const HomeScreen: React.FC = () => {
         contentContainerStyle={{ paddingBottom: 120 }}
         className="px-5 pt-4 flex-1"
       >
-        {/* Date & Subtitle Header */}
-        <View className="flex-row items-baseline justify-between mb-4">
-          <View>
-            <Text className="font-body-semibold text-[26px] text-[#172027] dark:text-[#EDF1F4] tracking-tight">
-              Today
-            </Text>
-            <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5">
-              {getTodayFormatted()}
-            </Text>
-          </View>
-        </View>
-
-        {/* Permission Notice if missing */}
+        {/* Permission Required Banner */}
         {isInitialized &&
           (!permissions.usageStats ||
             !permissions.overlay ||
@@ -451,365 +348,312 @@ export const HomeScreen: React.FC = () => {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setCurrentScreen("permissions")}
-              className="border border-[#A33D45]/30 dark:border-[#F0ADB3]/30 bg-[#FCECEE] dark:bg-[#3D2024] p-3.5 mb-5 rounded-[12px] flex-col"
+              className="border border-[#A43C46]/30 dark:border-[#F0A6AF]/30 bg-[#FBECEE] dark:bg-[#3C252D] p-3.5 mb-5 rounded-[12px] flex-col"
             >
               <View className="flex-row items-center gap-2 mb-1">
-                <ShieldAlert size={18} color={isDark ? "#F0ADB3" : "#A33D45"} strokeWidth={2} />
-                <Text className="font-body-semibold text-[14px] text-[#A33D45] dark:text-[#F0ADB3] flex-1">
+                <ShieldAlert size={18} color={isDark ? "#F0A6AF" : "#A43C46"} strokeWidth={2} />
+                <Text className="font-body-semibold text-[14px] text-[#A43C46] dark:text-[#F0A6AF] flex-1">
                   Permissions required
                 </Text>
               </View>
-              <Text className="font-body text-[13px] text-[#A33D45]/90 dark:text-[#F0ADB3]/90 leading-relaxed">
+              <Text className="font-body text-[13px] text-[#A43C46]/90 dark:text-[#F0A6AF]/90 leading-relaxed">
                 Tap to grant necessary permissions so Blackout can track and enforce daily limits.
               </Text>
             </TouchableOpacity>
           )}
 
-        {/* Focus Session Trigger / Active Banner */}
-        {focusSession?.active && focusRemainingSeconds > 0 ? (
-          <Card className="p-4 mb-5 border-[#91C8BE]/40 dark:border-[#91C8BE]/30 bg-[#E3EFEC]/60 dark:bg-[#213C37]/50 rounded-[12px]">
-            <View className="flex-row items-center justify-between mb-1.5">
-              <View className="flex-row items-center gap-2">
-                <View className="w-2.5 h-2.5 rounded-full bg-[#2F6F68] dark:bg-[#91C8BE]" />
-                <Text className="font-body-semibold text-[13px] text-[#244F49] dark:text-[#C4E8DF]">
-                  Focus session active
-                </Text>
-              </View>
-              <Text className="font-mono-bold text-[16px] text-[#244F49] dark:text-[#C4E8DF]">
-                {formatSeconds(focusRemainingSeconds)}
-              </Text>
-            </View>
-            <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6] leading-relaxed">
-              Quiet focus engaged. Non-essential apps remain locked until the timer ends.
-            </Text>
-          </Card>
-        ) : (
-          <Card className="p-4 mb-5 border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] rounded-[12px]">
-            <View className="flex-row items-center justify-between mb-3">
-              <View className="flex-row items-center gap-2">
-                <Zap size={16} color={isDark ? "#91C8BE" : "#2F6F68"} strokeWidth={2} />
-                <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4]">
-                  Quick focus session
-                </Text>
-              </View>
-              <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6]">
-                Lock non-essentials
-              </Text>
-            </View>
-            <View className="flex-row gap-2.5">
-              {[
-                { label: "25 min", mins: 25 },
-                { label: "45 min", mins: 45 },
-                { label: "60 min", mins: 60 },
-              ].map((preset) => (
-                <TouchableOpacity
-                  key={preset.label}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    HapticsService.tick();
-                    startFocusSession(preset.mins);
-                  }}
-                  className="flex-1 py-2.5 border border-[#DCE2E7] dark:border-[#35424B] bg-[#F7F8FA] dark:bg-[#20282E] rounded-[10px] items-center justify-center active:bg-[#EEF1F4] dark:active:bg-[#242C32]"
-                >
-                  <Text className="font-body-semibold text-[13px] text-[#172027] dark:text-[#EDF1F4]">
-                    {preset.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
-            </View>
-          </Card>
-        )}
+        {/* TODAY'S USAGE: Flat prominent summary without large decorative ring */}
+        <View className="py-2 mb-6">
+          <Text className="font-body text-[14px] text-[#526174] dark:text-[#B3BECE]">
+            Today's screen time
+          </Text>
+          <Text className="font-body-medium text-[44px] leading-[52px] text-[#17212F] dark:text-[#EDF2F8] tracking-tight mt-1">
+            {formatMs(totalUsedTodayMs)}
+          </Text>
 
-        {/* Circular Usage Metric & Chart */}
-        <Card className="p-5 mb-5 items-center justify-center flex-col bg-white dark:bg-[#1B2126] border-[#DCE2E7] dark:border-[#35424B] rounded-[12px]">
-          <View className="w-full flex-row items-center justify-between mb-4">
-            <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4]">
-              Screen time
+          {/* Subordinate delta/comparison sentence */}
+          {dailyMotivation?.deltaText ? (
+            <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mt-1.5">
+              {dailyMotivation.deltaText} • {dailyMotivation.headline}
             </Text>
-            {activeFocusApp ? (
-              <TouchableOpacity
-                onPress={() => setSelectedAppPackage(null)}
-                className="px-2 py-0.5 rounded-[6px] bg-[#EEF1F4] dark:bg-[#20282E]"
-              >
-                <Text className="font-body text-[11px] text-[#53616C] dark:text-[#B1BDC6]">
-                  Show total
+          ) : (
+            <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mt-1.5">
+              Across installed applications today
+            </Text>
+          )}
+        </View>
+
+        {/* FOCUS SESSION CARD */}
+        <Card className="p-4 mb-6 border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] rounded-[16px]">
+          <View className="flex-row items-center justify-between mb-2">
+            <View className="flex-row items-center gap-2">
+              <Zap size={18} color={isDark ? "#A3BFE1" : "#385D86"} strokeWidth={2} />
+              <Text className="font-body-semibold text-[16px] text-[#17212F] dark:text-[#EDF2F8]">
+                Focus session
+              </Text>
+            </View>
+            {focusSession?.active && (
+              <View className="px-2.5 py-0.5 rounded-[6px] bg-[#E5EDF7] dark:bg-[#243A54]">
+                <Text className="font-body-semibold text-[12px] text-[#27496F] dark:text-[#D7E7FC]">
+                  Active
                 </Text>
-              </TouchableOpacity>
-            ) : null}
+              </View>
+            )}
           </View>
 
-          {/* Circular SVG Chart */}
-          <Animated.View
-            style={{
-              opacity: ringAnim,
-              transform: [{ scale: ringAnim }],
-            }}
-            className="relative w-48 h-48 items-center justify-center mb-3"
-          >
-            <Svg width={192} height={192} viewBox="0 0 160 160">
-              <Circle
-                cx="80"
-                cy="80"
-                r="65"
-                stroke={isDark ? "#242C32" : "#EEF1F4"}
-                strokeWidth="11"
-                fill="none"
-              />
-
-              {totalUsedTodayMs > 0 ? (
-                appSegments.map((seg, idx) => {
-                  if (seg.usedTodayMs <= 0) return null;
-                  const isSelected = selectedAppPackage === seg.packageName;
-                  return (
-                    <Circle
-                      key={idx}
-                      cx="80"
-                      cy="80"
-                      r="65"
-                      stroke={seg.shadeColor}
-                      strokeWidth={isSelected ? "14" : "11"}
-                      fill="none"
-                      strokeDasharray={`${seg.strokeDash} ${Math.max(0, circleCircumference - seg.strokeDash)}`}
-                      strokeLinecap="round"
-                      transform={`rotate(${seg.startAngle} 80 80)`}
-                    />
-                  );
-                })
-              ) : (
-                <Circle
-                  cx="80"
-                  cy="80"
-                  r="65"
-                  stroke={isDark ? "#91C8BE" : "#2F6F68"}
-                  strokeWidth="11"
-                  fill="none"
-                  strokeDasharray="408.4"
-                  strokeLinecap="round"
-                  transform="rotate(-90 80 80)"
-                />
-              )}
-            </Svg>
-
-            <View className="absolute items-center justify-center pointer-events-none px-3 text-center">
-              <Text numberOfLines={1} className="font-mono-bold text-[28px] text-[#172027] dark:text-[#EDF1F4] tracking-tight">
-                {activeFocusApp ? formatMs(activeFocusApp.usedTodayMs) : formatMs(totalUsedTodayMs)}
+          {focusSession?.active && focusRemainingSeconds > 0 ? (
+            <View className="mt-1">
+              <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mb-2 leading-relaxed">
+                Quiet focus engaged. Non-essential apps remain locked until the timer ends.
               </Text>
-              <Text numberOfLines={1} className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5 max-w-[120px] text-center">
-                {activeFocusApp ? activeFocusApp.appName : "Total today"}
-              </Text>
+              <View className="flex-row items-baseline gap-2 py-2">
+                <Text className="font-mono-bold text-[32px] text-[#385D86] dark:text-[#A3BFE1]">
+                  {formatSeconds(focusRemainingSeconds)}
+                </Text>
+                <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE]">
+                  remaining
+                </Text>
+              </View>
             </View>
-          </Animated.View>
-
-          {/* App Usage Segment Breakdown */}
-          {appSegments.length > 0 && (
-            <View className="w-full flex-col gap-1 pt-3 border-t border-[#DCE2E7] dark:border-[#35424B]">
-              <Text className="text-[12px] font-body text-[#53616C] dark:text-[#B1BDC6] mb-1.5">
-                Top apps today
+          ) : (
+            <View className="mt-1">
+              <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mb-3 leading-relaxed">
+                Silence distractions and lock non-essential apps for a set period.
               </Text>
-              {appSegments.slice(0, 6).map((seg) => {
-                const percentOfTotal = totalUsedTodayMs > 0
-                  ? Math.round((seg.usedTodayMs / totalUsedTodayMs) * 100)
-                  : 0;
-                const isSelected = selectedAppPackage === seg.packageName;
 
-                return (
-                  <TouchableOpacity
-                    key={seg.packageName}
-                    activeOpacity={0.7}
-                    onPress={() => setSelectedAppPackage(isSelected ? null : seg.packageName)}
-                    className={`flex-row justify-between items-center py-2 px-2.5 rounded-[8px] ${
-                      isSelected
-                        ? "bg-[#E3EFEC] dark:bg-[#213C37]"
-                        : "bg-transparent active:bg-[#EEF1F4] dark:active:bg-[#20282E]"
-                    }`}
-                  >
-                    <View className="flex-row items-center gap-2.5 flex-1 pr-2">
-                      <View style={{ backgroundColor: seg.shadeColor }} className="w-2.5 h-2.5 rounded-full shrink-0" />
-                      <Text numberOfLines={1} className="font-body text-[13px] text-[#172027] dark:text-[#EDF1F4] flex-1">
-                        {seg.appName}
+              {/* Segmented duration choices */}
+              <View className="flex-row border border-[#DFE5ED] dark:border-[#303C4D] bg-[#F5F7FA] dark:bg-[#202936] rounded-[12px] p-1 gap-1 mb-3.5">
+                {[
+                  { label: "15m", value: 15 },
+                  { label: "25m", value: 25 },
+                  { label: "45m", value: 45 },
+                  { label: "60m", value: 60 },
+                ].map((choice) => {
+                  const isSelected = selectedFocusDuration === choice.value;
+                  return (
+                    <TouchableOpacity
+                      key={choice.value}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        HapticsService.tick();
+                        setSelectedFocusDuration(choice.value);
+                      }}
+                      className={`flex-1 py-2 items-center justify-center rounded-[10px] ${
+                        isSelected
+                          ? "bg-white dark:bg-[#1A2029] shadow-sm"
+                          : "bg-transparent"
+                      }`}
+                    >
+                      <Text
+                        className={`text-[13px] ${
+                          isSelected
+                            ? "font-body-semibold text-[#17212F] dark:text-[#EDF2F8]"
+                            : "font-body text-[#526174] dark:text-[#B3BECE]"
+                        }`}
+                      >
+                        {choice.label}
                       </Text>
-                    </View>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
 
-                    <Text numberOfLines={1} className="font-mono text-[12px] text-[#53616C] dark:text-[#B1BDC6] shrink-0">
-                      {formatMs(seg.usedTodayMs)} ({percentOfTotal}%)
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
+              <Button
+                label="Start focus"
+                variant="primary"
+                onPress={() => {
+                  HapticsService.stamp();
+                  startFocusSession(selectedFocusDuration);
+                }}
+              />
             </View>
           )}
         </Card>
 
-        {/* Streak Milestone Badge */}
+        {/* Streak Milestone Badge if achieved */}
         {milestone && (
-          <View className="mb-5 p-3.5 border border-[#91C8BE]/30 dark:border-[#91C8BE]/20 bg-[#E3EFEC] dark:bg-[#213C37] rounded-[12px] flex-row items-center gap-3">
-            <View className="w-9 h-9 rounded-full bg-[#2F6F68] dark:bg-[#91C8BE] items-center justify-center shrink-0">
-              <Award size={18} color={isDark ? "#102A26" : "#FFFFFF"} strokeWidth={2} />
+          <View className="mb-6 p-3.5 border border-[#385D86]/20 dark:border-[#A3BFE1]/20 bg-[#E5EDF7]/70 dark:bg-[#243A54]/50 rounded-[12px] flex-row items-center gap-3">
+            <View className="w-9 h-9 rounded-[10px] bg-[#385D86] dark:bg-[#A3BFE1] items-center justify-center shrink-0">
+              <Award size={18} color={isDark ? "#14283F" : "#FFFFFF"} strokeWidth={2} />
             </View>
             <View className="flex-1">
-              <Text className="font-body-semibold text-[13px] text-[#244F49] dark:text-[#C4E8DF]">
-                {milestone.milestone}-day milestone achieved
+              <Text className="font-body-semibold text-[13px] text-[#27496F] dark:text-[#D7E7FC]">
+                {milestone.milestone}-day milestone reached
               </Text>
-              <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5">
+              <Text className="font-body text-[12px] text-[#526174] dark:text-[#B3BECE] mt-0.5">
                 {milestone.label} • {milestone.subtext}
               </Text>
             </View>
           </View>
         )}
 
-        {/* Discipline Insight Card */}
-        {dailyMotivation && (
-          <Card className="p-4 mb-5 border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] rounded-[12px]">
-            <View className="flex-row items-center justify-between mb-1.5">
-              <Text className="font-body-semibold text-[12px] text-[#53616C] dark:text-[#B1BDC6]">
-                Insight • {dailyMotivation.category}
-              </Text>
-              {dailyMotivation.deltaText ? (
-                <View className="px-2 py-0.5 rounded-[6px] bg-[#E3EFEC] dark:bg-[#213C37]">
-                  <Text className="font-body-semibold text-[11px] text-[#244F49] dark:text-[#C4E8DF]">
-                    {dailyMotivation.deltaText}
-                  </Text>
-                </View>
-              ) : null}
-            </View>
-            <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4] mb-1">
-              {dailyMotivation.headline}
-            </Text>
-            <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6] leading-relaxed">
-              {dailyMotivation.message}
-            </Text>
-          </Card>
-        )}
-
-        {/* Tracked Apps List Section */}
-        <View className="mb-2">
+        {/* APP LIMITS SECTION */}
+        <View className="mb-4">
           <View className="flex-row items-center justify-between mb-3 px-0.5">
-            <Text className="font-body-semibold text-[15px] text-[#172027] dark:text-[#EDF1F4]">
-              Monitored apps
+            <Text className="font-body-semibold text-[18px] text-[#17212F] dark:text-[#EDF2F8]">
+              App limits
             </Text>
-            <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6]">
-              {trackedApps.length} {trackedApps.length === 1 ? "app" : "apps"}
-            </Text>
-          </View>
-
-          {trackedApps.length === 0 ? (
             <TouchableOpacity
               activeOpacity={0.7}
-              onPress={() => setCurrentScreen("add_app")}
-              className="w-full"
+              onPress={() => {
+                HapticsService.tick();
+                setCurrentScreen("add_app");
+              }}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="py-1 px-2.5 rounded-[8px] bg-[#E5EDF7] dark:bg-[#243A54]"
             >
-              <Card className="py-10 items-center justify-center text-center border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] rounded-[12px]">
-                <View className="w-12 h-12 rounded-full border border-[#DCE2E7] dark:border-[#35424B] items-center justify-center mb-3 bg-[#EEF1F4] dark:bg-[#20282E]">
-                  <Plus size={20} color={iconColor} strokeWidth={2} />
-                </View>
-                <Text className="font-body-semibold text-[16px] text-[#172027] dark:text-[#EDF1F4] mb-1">
-                  No app limits active
-                </Text>
-                <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6] text-center max-w-[260px] leading-relaxed">
-                  Choose apps from your device and set daily allowances to protect your focus.
-                </Text>
-              </Card>
+              <Text className="font-body-semibold text-[13px] text-[#385D86] dark:text-[#A3BFE1]">
+                Add app
+              </Text>
             </TouchableOpacity>
+          </View>
+
+          {/* EMPTY STATE */}
+          {trackedApps.length === 0 ? (
+            <View className="py-10 px-4 items-center justify-center border border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] rounded-[16px] text-center">
+              <View className="w-12 h-12 rounded-[12px] bg-[#E5EDF7] dark:bg-[#243A54] items-center justify-center mb-3">
+                <Layers size={22} color={isDark ? "#A3BFE1" : "#385D86"} strokeWidth={1.8} />
+              </View>
+              <Text className="font-body-semibold text-[16px] text-[#17212F] dark:text-[#EDF2F8] mb-1">
+                Choose your first app limit
+              </Text>
+              <Text className="font-body text-[14px] text-[#526174] dark:text-[#B3BECE] text-center max-w-[260px] leading-relaxed mb-4">
+                Select an app from your device and set a daily allowance to protect your attention.
+              </Text>
+              <Button
+                label="Add app"
+                variant="primary"
+                onPress={() => setCurrentScreen("add_app")}
+                fullWidth={false}
+              />
+            </View>
           ) : (
-            <View className="flex-col gap-3">
-              {trackedApps.map((app) => {
-                const percent = app.dailyLimitMs > 0
-                  ? Math.min(100, Math.max(0, Math.round((app.usedTodayMs / app.dailyLimitMs) * 100)))
-                  : 0;
+            /* Clean Flat App Rows (Not one raised card per app) */
+            <View className="border border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] rounded-[16px] overflow-hidden">
+              {trackedApps.map((app, index) => {
+                const percent =
+                  app.dailyLimitMs > 0
+                    ? Math.min(100, Math.max(0, Math.round((app.usedTodayMs / app.dailyLimitMs) * 100)))
+                    : 0;
+                const isLast = index === trackedApps.length - 1;
 
                 return (
-                  <Card
+                  <View
                     key={app.packageName}
-                    variant={app.isLocked ? "locked" : "default"}
-                    className="flex-col gap-3 p-4 rounded-[12px]"
+                    className={`p-4 flex-col gap-2.5 ${
+                      !isLast ? "border-b border-[#DFE5ED] dark:border-[#303C4D]" : ""
+                    }`}
                   >
+                    {/* Top Row: App Icon + Name + Used/Limit + Right Status */}
                     <View className="flex-row items-center justify-between">
                       <View className="flex-row items-center gap-3 flex-1 pr-2">
-                        <View className="relative">
-                          {app.iconUri ? (
-                            <Image
-                              source={{ uri: app.iconUri }}
-                              className="w-10 h-10 rounded-[8px]"
-                              resizeMode="contain"
-                            />
-                          ) : app.iconBase64 ? (
-                            <Image
-                              source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
-                              className="w-10 h-10 rounded-[8px]"
-                              resizeMode="contain"
-                            />
-                          ) : (
-                            <View className="w-10 h-10 rounded-[8px] bg-[#EEF1F4] dark:bg-[#20282E] border border-[#DCE2E7] dark:border-[#35424B] items-center justify-center">
-                              <Text className="font-body-semibold text-[16px] text-[#172027] dark:text-[#EDF1F4]">
-                                {app.appName.charAt(0).toUpperCase()}
-                              </Text>
-                            </View>
-                          )}
-                        </View>
+                        {app.iconUri ? (
+                          <Image
+                            source={{ uri: app.iconUri }}
+                            className="w-10 h-10 rounded-[10px]"
+                            resizeMode="contain"
+                          />
+                        ) : app.iconBase64 ? (
+                          <Image
+                            source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
+                            className="w-10 h-10 rounded-[10px]"
+                            resizeMode="contain"
+                          />
+                        ) : (
+                          <View className="w-10 h-10 rounded-[10px] bg-[#EAF0F6] dark:bg-[#202936] items-center justify-center">
+                            <Text className="font-body-semibold text-[16px] text-[#17212F] dark:text-[#EDF2F8]">
+                              {app.appName.charAt(0).toUpperCase()}
+                            </Text>
+                          </View>
+                        )}
+
                         <View className="flex-1">
                           <Text
                             numberOfLines={1}
-                            className="font-body-semibold text-[15px] text-[#172027] dark:text-[#EDF1F4]"
+                            className="font-body-medium text-[16px] text-[#17212F] dark:text-[#EDF2F8]"
                           >
                             {app.appName}
                           </Text>
-                          <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5">
-                            {formatMs(app.usedTodayMs)} of {formatMs(app.dailyLimitMs)}
+                          <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] mt-0.5">
+                            {app.isLocked
+                              ? "Daily limit reached"
+                              : `${formatMs(app.usedTodayMs)} used · ${formatMs(app.dailyLimitMs)} daily limit`}
                           </Text>
                         </View>
                       </View>
 
-                      <View className="flex-row items-center gap-2 shrink-0">
-                        <StatusPill isLocked={app.isLocked} />
-                        {!app.isLocked && (
-                          <View className="flex-row items-center gap-1">
-                            <TouchableOpacity
-                              activeOpacity={0.7}
-                              onPress={() => openEditAllowance(app)}
-                              accessibilityLabel={`Adjust limit for ${app.appName}`}
-                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                              className="w-9 h-9 rounded-[8px] border border-[#DCE2E7] dark:border-[#35424B] bg-[#F7F8FA] dark:bg-[#20282E] active:bg-[#EEF1F4] dark:active:bg-[#242C32] items-center justify-center"
-                            >
-                              <Sliders size={15} color={secondaryIconColor} strokeWidth={1.75} />
-                            </TouchableOpacity>
-                            <TouchableOpacity
-                              activeOpacity={0.7}
-                              onPress={() => handleRemovePress(app)}
-                              accessibilityLabel={`Remove ${app.appName}`}
-                              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                              className="w-9 h-9 rounded-[8px] border border-[#DCE2E7] dark:border-[#35424B] bg-[#F7F8FA] dark:bg-[#20282E] active:bg-[#EEF1F4] dark:active:bg-[#242C32] items-center justify-center"
-                            >
-                              <Trash2 size={15} color={secondaryIconColor} strokeWidth={1.75} />
-                            </TouchableOpacity>
-                          </View>
+                      {/* Right: Remaining time or Locked status */}
+                      <View className="items-end shrink-0 pl-1">
+                        {app.isLocked ? (
+                          <StatusPill isLocked={true} label="Locked" />
+                        ) : (
+                          <Text className="font-body-semibold text-[13px] text-[#385D86] dark:text-[#A3BFE1]">
+                            {formatRemaining(app.dailyLimitMs, app.usedTodayMs)}
+                          </Text>
                         )}
                       </View>
                     </View>
 
-                    <View className="flex-col gap-1.5 w-full">
-                      <ProgressBar progressPercent={percent} isLocked={app.isLocked} />
+                    {/* Progress track */}
+                    <ProgressBar progressPercent={percent} isLocked={app.isLocked} />
 
+                    {/* Row footer actions */}
+                    <View className="flex-row items-center justify-end gap-2 pt-0.5">
                       {app.isLocked ? (
                         <TouchableOpacity
                           activeOpacity={0.7}
                           onPress={() => handleUnlockPress(app)}
-                          className="mt-1 py-2 px-3 border border-[#A33D45]/30 dark:border-[#F0ADB3]/30 bg-[#FCECEE] dark:bg-[#3D2024] rounded-[8px] flex-row items-center justify-center gap-2"
+                          className="py-1 px-2.5 rounded-[8px] bg-[#F5F7FA] dark:bg-[#202936] border border-[#DFE5ED] dark:border-[#303C4D] flex-row items-center gap-1.5"
                         >
-                          <Lock size={14} color={isDark ? "#F0ADB3" : "#A33D45"} strokeWidth={1.75} />
-                          <Text className="font-body-semibold text-[12px] text-[#A33D45] dark:text-[#F0ADB3]">
-                            {Date.now() < (app.lockExpirationTimestamp || StorageService.getNextMidnightTimestamp())
-                              ? "Locked until midnight"
-                              : "Unlock application"}
+                          <Lock size={12} color={secondaryIconColor} strokeWidth={1.8} />
+                          <Text className="font-body text-[12px] text-[#526174] dark:text-[#B3BECE]">
+                            Lock details
                           </Text>
                         </TouchableOpacity>
-                      ) : null}
+                      ) : (
+                        <>
+                          <TouchableOpacity
+                            activeOpacity={0.7}
+                            onPress={() => openEditAllowance(app)}
+                            accessibilityLabel={`Adjust limit for ${app.appName}`}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            className="py-1 px-2.5 rounded-[8px] bg-[#F5F7FA] dark:bg-[#202936] border border-[#DFE5ED] dark:border-[#303C4D] flex-row items-center gap-1"
+                          >
+                            <Sliders size={13} color={secondaryIconColor} strokeWidth={1.8} />
+                            <Text className="font-body text-[12px] text-[#526174] dark:text-[#B3BECE]">
+                              Adjust
+                            </Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity
+                            activeOpacity={0.7}
+                            onPress={() => handleRemovePress(app)}
+                            accessibilityLabel={`Remove ${app.appName}`}
+                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            className="py-1 px-2.5 rounded-[8px] bg-[#F5F7FA] dark:bg-[#202936] border border-[#DFE5ED] dark:border-[#303C4D] flex-row items-center gap-1"
+                          >
+                            <Trash2 size={13} color={secondaryIconColor} strokeWidth={1.8} />
+                            <Text className="font-body text-[12px] text-[#526174] dark:text-[#B3BECE]">
+                              Remove
+                            </Text>
+                          </TouchableOpacity>
+                        </>
+                      )}
                     </View>
-                  </Card>
+                  </View>
                 );
               })}
             </View>
           )}
         </View>
+
+        {/* OPTIONAL INSIGHT: One quiet sentence or compact inline block */}
+        {dailyMotivation?.message ? (
+          <View className="mt-2 mb-6 p-3.5 bg-[#EAF0F6] dark:bg-[#202936] rounded-[12px] border border-[#DFE5ED] dark:border-[#303C4D]">
+            <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE] leading-relaxed">
+              {dailyMotivation.message}
+            </Text>
+          </View>
+        ) : null}
       </ScrollView>
 
       {/* Edit Allowance Modal */}
@@ -823,13 +667,16 @@ export const HomeScreen: React.FC = () => {
           <View className="flex-1 bg-black/60 justify-center items-center px-5">
             <TouchableWithoutFeedback>
               {editingApp ? (
-                <View className="w-full max-w-[360px] border border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] p-6 flex-col gap-4 rounded-[16px] shadow-lg">
+                <View className="w-full max-w-[360px] border border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] p-6 flex-col gap-4 rounded-[20px] shadow-lg">
                   <View className="flex-row justify-between items-start">
                     <View className="flex-1 pr-2">
-                      <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6]">
+                      <Text className="font-body text-[13px] text-[#526174] dark:text-[#B3BECE]">
                         Adjust daily allowance
                       </Text>
-                      <Text numberOfLines={1} className="font-body-semibold text-[18px] text-[#172027] dark:text-[#EDF1F4] mt-0.5">
+                      <Text
+                        numberOfLines={1}
+                        className="font-body-semibold text-[18px] text-[#17212F] dark:text-[#EDF2F8] mt-0.5"
+                      >
                         {editingApp.appName}
                       </Text>
                     </View>
@@ -839,16 +686,16 @@ export const HomeScreen: React.FC = () => {
                         HapticsService.tick();
                         setEditingApp(null);
                       }}
-                      className="w-8 h-8 rounded-full border border-[#DCE2E7] dark:border-[#35424B] items-center justify-center"
+                      className="w-8 h-8 rounded-full border border-[#DFE5ED] dark:border-[#303C4D] items-center justify-center"
                     >
-                      <Text className="font-body text-[14px] text-[#53616C] dark:text-[#B1BDC6]">✕</Text>
+                      <Text className="font-body text-[14px] text-[#526174] dark:text-[#B3BECE]">✕</Text>
                     </TouchableOpacity>
                   </View>
 
                   {/* Quick Presets */}
                   <View className="flex-col gap-1.5">
-                    <Text className="text-[12px] font-body text-[#53616C] dark:text-[#B1BDC6]">
-                      Quick presets
+                    <Text className="text-[12px] font-body text-[#526174] dark:text-[#B3BECE]">
+                      Presets
                     </Text>
                     <View className="flex-row gap-2 justify-between">
                       {[
@@ -867,17 +714,17 @@ export const HomeScreen: React.FC = () => {
                               setEditHours(preset.h);
                               setEditMinutes(preset.m);
                             }}
-                            className={`flex-1 py-2 rounded-[8px] border items-center justify-center ${
+                            className={`flex-1 py-2 rounded-[10px] border items-center justify-center ${
                               isCurrent
-                                ? "border-[#2F6F68] dark:border-[#91C8BE] bg-[#E3EFEC] dark:bg-[#213C37]"
-                                : "border-[#DCE2E7] dark:border-[#35424B] bg-[#F7F8FA] dark:bg-[#20282E]"
+                                ? "border-[#385D86] dark:border-[#A3BFE1] bg-[#E5EDF7] dark:bg-[#243A54]"
+                                : "border-[#DFE5ED] dark:border-[#303C4D] bg-[#F5F7FA] dark:bg-[#202936]"
                             }`}
                           >
                             <Text
                               className={`font-body-semibold text-[13px] ${
                                 isCurrent
-                                  ? "text-[#244F49] dark:text-[#C4E8DF]"
-                                  : "text-[#172027] dark:text-[#EDF1F4]"
+                                  ? "text-[#27496F] dark:text-[#D7E7FC]"
+                                  : "text-[#17212F] dark:text-[#EDF2F8]"
                               }`}
                             >
                               {preset.label}
@@ -890,10 +737,10 @@ export const HomeScreen: React.FC = () => {
 
                   {/* Schedule Selector */}
                   <View className="flex-col gap-1.5">
-                    <Text className="text-[12px] font-body text-[#53616C] dark:text-[#B1BDC6]">
+                    <Text className="text-[12px] font-body text-[#526174] dark:text-[#B3BECE]">
                       Schedule
                     </Text>
-                    <View className="flex-row border border-[#DCE2E7] dark:border-[#35424B] rounded-[10px] overflow-hidden bg-[#F7F8FA] dark:bg-[#20282E] p-1 gap-1">
+                    <View className="flex-row border border-[#DFE5ED] dark:border-[#303C4D] rounded-[12px] overflow-hidden bg-[#F5F7FA] dark:bg-[#202936] p-1 gap-1">
                       {[
                         { type: "everyday" as const, label: "Everyday" },
                         { type: "weekdays" as const, label: "Weekdays" },
@@ -908,17 +755,17 @@ export const HomeScreen: React.FC = () => {
                               HapticsService.tick();
                               setEditScheduleType(sched.type);
                             }}
-                            className={`flex-1 py-1.5 rounded-[8px] items-center justify-center ${
+                            className={`flex-1 py-1.5 rounded-[10px] items-center justify-center ${
                               isSchedSelected
-                                ? "bg-white dark:bg-[#1B2126] shadow-sm"
+                                ? "bg-white dark:bg-[#1A2029] shadow-sm"
                                 : "bg-transparent"
                             }`}
                           >
                             <Text
                               className={`text-[12px] ${
                                 isSchedSelected
-                                  ? "font-body-semibold text-[#172027] dark:text-[#EDF1F4]"
-                                  : "font-body text-[#53616C] dark:text-[#B1BDC6]"
+                                  ? "font-body-semibold text-[#17212F] dark:text-[#EDF2F8]"
+                                  : "font-body text-[#526174] dark:text-[#B3BECE]"
                               }`}
                             >
                               {sched.label}
@@ -930,10 +777,10 @@ export const HomeScreen: React.FC = () => {
                   </View>
 
                   {/* Steppers */}
-                  <View className="flex-row items-center justify-center gap-4 py-3 px-3 border border-[#DCE2E7] dark:border-[#35424B] bg-[#F7F8FA] dark:bg-[#20282E] rounded-[10px]">
+                  <View className="flex-row items-center justify-center gap-4 py-3 px-3 border border-[#DFE5ED] dark:border-[#303C4D] bg-[#F5F7FA] dark:bg-[#202936] rounded-[12px]">
                     {/* Hours */}
                     <View className="flex-col items-center flex-1">
-                      <Text className="text-[11px] font-body text-[#53616C] dark:text-[#B1BDC6] mb-1.5">
+                      <Text className="text-[11px] font-body text-[#526174] dark:text-[#B3BECE] mb-1.5">
                         Hours
                       </Text>
                       <View className="flex-row items-center justify-center gap-2 w-full">
@@ -944,15 +791,15 @@ export const HomeScreen: React.FC = () => {
                             bumpHours();
                             setEditHours(Math.max(0, editHours - 1));
                           }}
-                          className="w-10 h-10 border border-[#DCE2E7] dark:border-[#35424B] rounded-[8px] items-center justify-center bg-white dark:bg-[#1B2126]"
+                          className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-white dark:bg-[#1A2029]"
                         >
-                          <Text className="font-body text-[18px] text-[#172027] dark:text-[#EDF1F4]">−</Text>
+                          <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">−</Text>
                         </TouchableOpacity>
                         <Animated.View
                           style={{ transform: [{ scale: hoursBumpAnim }] }}
                           className="w-10 h-10 items-center justify-center"
                         >
-                          <Text className="font-mono-bold text-[18px] text-[#172027] dark:text-[#EDF1F4] text-center">
+                          <Text className="font-mono-bold text-[18px] text-[#17212F] dark:text-[#EDF2F8] text-center">
                             {editHours}
                           </Text>
                         </Animated.View>
@@ -963,18 +810,18 @@ export const HomeScreen: React.FC = () => {
                             bumpHours();
                             setEditHours(Math.min(12, editHours + 1));
                           }}
-                          className="w-10 h-10 border border-[#DCE2E7] dark:border-[#35424B] rounded-[8px] items-center justify-center bg-white dark:bg-[#1B2126]"
+                          className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-white dark:bg-[#1A2029]"
                         >
-                          <Text className="font-body text-[18px] text-[#172027] dark:text-[#EDF1F4]">+</Text>
+                          <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">+</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
 
-                    <Text className="font-mono text-[18px] text-[#53616C] dark:text-[#B1BDC6] self-center">:</Text>
+                    <Text className="font-mono text-[18px] text-[#526174] dark:text-[#B3BECE] self-center">:</Text>
 
                     {/* Minutes */}
                     <View className="flex-col items-center flex-1">
-                      <Text className="text-[11px] font-body text-[#53616C] dark:text-[#B1BDC6] mb-1.5">
+                      <Text className="text-[11px] font-body text-[#526174] dark:text-[#B3BECE] mb-1.5">
                         Minutes
                       </Text>
                       <View className="flex-row items-center justify-center gap-2 w-full">
@@ -985,15 +832,15 @@ export const HomeScreen: React.FC = () => {
                             bumpMinutes();
                             setEditMinutes(Math.max(0, editMinutes - 1));
                           }}
-                          className="w-10 h-10 border border-[#DCE2E7] dark:border-[#35424B] rounded-[8px] items-center justify-center bg-white dark:bg-[#1B2126]"
+                          className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-white dark:bg-[#1A2029]"
                         >
-                          <Text className="font-body text-[18px] text-[#172027] dark:text-[#EDF1F4]">−</Text>
+                          <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">−</Text>
                         </TouchableOpacity>
                         <Animated.View
                           style={{ transform: [{ scale: minutesBumpAnim }] }}
                           className="w-10 h-10 items-center justify-center"
                         >
-                          <Text className="font-mono-bold text-[18px] text-[#172027] dark:text-[#EDF1F4] text-center">
+                          <Text className="font-mono-bold text-[18px] text-[#17212F] dark:text-[#EDF2F8] text-center">
                             {String(editMinutes).padStart(2, "0")}
                           </Text>
                         </Animated.View>
@@ -1004,9 +851,9 @@ export const HomeScreen: React.FC = () => {
                             bumpMinutes();
                             setEditMinutes(Math.min(59, editMinutes + 1));
                           }}
-                          className="w-10 h-10 border border-[#DCE2E7] dark:border-[#35424B] rounded-[8px] items-center justify-center bg-white dark:bg-[#1B2126]"
+                          className="w-10 h-10 border border-[#DFE5ED] dark:border-[#303C4D] rounded-[10px] items-center justify-center bg-white dark:bg-[#1A2029]"
                         >
-                          <Text className="font-body text-[18px] text-[#172027] dark:text-[#EDF1F4]">+</Text>
+                          <Text className="font-body text-[18px] text-[#17212F] dark:text-[#EDF2F8]">+</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -1035,37 +882,20 @@ export const HomeScreen: React.FC = () => {
         </TouchableWithoutFeedback>
       </RNModal>
 
-      {/* Floating Action Button (FAB) */}
-      <TouchableWithoutFeedback
-        onPressIn={() => {
-          Animated.timing(fabScaleAnim, {
-            toValue: 0.94,
-            duration: 90,
-            useNativeDriver: true,
-          }).start();
-        }}
-        onPressOut={() => {
-          Animated.spring(fabScaleAnim, {
-            toValue: 1,
-            friction: 5,
-            tension: 140,
-            useNativeDriver: true,
-          }).start();
-        }}
+      {/* Floating Action Button */}
+      <TouchableOpacity
+        activeOpacity={0.85}
         onPress={() => {
           HapticsService.tick();
           setCurrentScreen("add_app");
         }}
+        accessibilityRole="button"
+        accessibilityLabel="Add new app limit"
+        style={{ elevation: 25, zIndex: 60 }}
+        className="absolute bottom-[80px] right-5 w-14 h-14 bg-[#385D86] dark:bg-[#A3BFE1] rounded-[16px] items-center justify-center shadow-md"
       >
-        <Animated.View
-          style={{ zIndex: 60, transform: [{ scale: fabScaleAnim }] }}
-          accessibilityRole="button"
-          accessibilityLabel="Add new app limit"
-          className="absolute bottom-[80px] right-5 w-14 h-14 bg-[#2F6F68] dark:bg-[#91C8BE] rounded-full items-center justify-center shadow-lg"
-        >
-          <Plus size={26} color={isDark ? "#102A26" : "#FFFFFF"} strokeWidth={2.2} />
-        </Animated.View>
-      </TouchableWithoutFeedback>
+        <Plus size={24} color={isDark ? "#14283F" : "#FFFFFF"} strokeWidth={2.2} />
+      </TouchableOpacity>
 
       <BottomNavBar />
 

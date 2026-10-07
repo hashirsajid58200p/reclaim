@@ -10,7 +10,7 @@ export const OnboardingScreen: React.FC = () => {
   const { setCurrentScreen, refreshPermissions, effectiveTheme, appLogo } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
-  const tealColor = isDark ? "#91C8BE" : "#2F6F68";
+  const accentColor = isDark ? "#A3BFE1" : "#385D86";
   const [slideIndex, setSlideIndex] = useState(0);
 
   const topPadding =
@@ -59,7 +59,7 @@ export const OnboardingScreen: React.FC = () => {
   const IconComponent = slides[slideIndex].icon;
 
   return (
-    <View style={{ paddingTop: topPadding }} className="flex-1 bg-[#F7F8FA] dark:bg-[#121619] justify-between p-5">
+    <View style={{ paddingTop: topPadding }} className="flex-1 bg-[#F5F7FA] dark:bg-[#11151B] justify-between p-5">
       {/* Header with Logo and Skip */}
       <View className="flex-row justify-between items-center pt-2">
         <View className="flex-row items-center gap-2.5">
@@ -68,7 +68,7 @@ export const OnboardingScreen: React.FC = () => {
             style={{ width: 26, height: 26 }}
             resizeMode="contain"
           />
-          <Text className="font-body-semibold text-[18px] text-[#172027] dark:text-[#EDF1F4] tracking-tight">
+          <Text className="font-body-semibold text-[18px] text-[#1A2029] dark:text-[#EDF2F7] tracking-tight">
             Blackout
           </Text>
         </View>
@@ -81,7 +81,7 @@ export const OnboardingScreen: React.FC = () => {
           }}
           className="min-h-[44px] justify-center px-2"
         >
-          <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6]">
+          <Text className="font-body text-[13px] text-[#5E6F84] dark:text-[#8C9CAE]">
             Skip
           </Text>
         </TouchableOpacity>
@@ -89,18 +89,18 @@ export const OnboardingScreen: React.FC = () => {
 
       {/* Slide Content */}
       <View className="flex-col gap-6 my-auto">
-        <View className="w-16 h-16 bg-[#E3EFEC] dark:bg-[#213C37] justify-center items-center rounded-[16px]">
-          <IconComponent size={28} color={tealColor} strokeWidth={2} />
+        <View className="w-16 h-16 bg-[#E6EDF5] dark:bg-[#233245] justify-center items-center rounded-[16px]">
+          <IconComponent size={28} color={accentColor} strokeWidth={2} />
         </View>
 
         <View className="flex-col gap-2">
-          <Text className="text-[13px] font-body text-[#53616C] dark:text-[#B1BDC6]">
+          <Text className="text-[13px] font-body text-[#5E6F84] dark:text-[#8C9CAE]">
             {slides[slideIndex].subtitle}
           </Text>
-          <Text className="text-[28px] font-body-semibold text-[#172027] dark:text-[#EDF1F4] tracking-tight leading-tight">
+          <Text className="text-[28px] font-body-semibold text-[#1A2029] dark:text-[#EDF2F7] tracking-tight leading-tight">
             {slides[slideIndex].title}
           </Text>
-          <Text className="text-[15px] font-body text-[#53616C] dark:text-[#B1BDC6] leading-relaxed pt-1">
+          <Text className="text-[15px] font-body text-[#5E6F84] dark:text-[#8C9CAE] leading-relaxed pt-1">
             {slides[slideIndex].description}
           </Text>
         </View>
@@ -118,8 +118,8 @@ export const OnboardingScreen: React.FC = () => {
               key={idx}
               className={`h-2 rounded-full ${
                 idx === slideIndex
-                  ? "w-8 bg-[#2F6F68] dark:bg-[#91C8BE]"
-                  : "w-2 bg-[#DCE2E7] dark:bg-[#35424B]"
+                  ? "w-8 bg-[#385D86] dark:bg-[#A3BFE1]"
+                  : "w-2 bg-[#DFE5ED] dark:bg-[#303C4D]"
               }`}
             />
           ))}

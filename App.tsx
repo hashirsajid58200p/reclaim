@@ -50,7 +50,7 @@ const MainContent: React.FC = () => {
   const isDark = effectiveTheme === "dark";
 
   useEffect(() => {
-    const canvasColor = isDark ? "#121619" : "#F7F8FA";
+    const canvasColor = isDark ? "#11151B" : "#F5F7FA";
     SystemUI.setBackgroundColorAsync(canvasColor).catch(() => {});
   }, [isDark]);
 
@@ -91,14 +91,14 @@ const MainContent: React.FC = () => {
   if (!isInitialized) {
     return (
       <View
-        className="flex-1 bg-background dark:bg-background-dark"
-        style={{ backgroundColor: isDark ? "#121619" : "#F7F8FA" }}
+        className="flex-1 bg-[#F5F7FA] dark:bg-[#11151B]"
+        style={{ backgroundColor: isDark ? "#11151B" : "#F5F7FA" }}
       />
     );
   }
 
   return (
-    <View className="flex-1 bg-background dark:bg-background-dark">
+    <View className="flex-1 bg-[#F5F7FA] dark:bg-[#11151B]">
       <StatusBar
         translucent
         backgroundColor="transparent"

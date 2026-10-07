@@ -20,7 +20,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
   useEffect(() => {
     Animated.timing(animatedWidth, {
       toValue: clamped,
-      duration: 250,
+      duration: 240,
       useNativeDriver: false,
     }).start();
   }, [clamped]);
@@ -32,14 +32,14 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
 
   const fillColor = isLocked
     ? isDark
-      ? "#F0ADB3"
-      : "#A33D45"
+      ? "#F0A6AF"
+      : "#A43C46"
     : isDark
-    ? "#91C8BE"
-    : "#2F6F68";
+    ? "#A3BFE1"
+    : "#385D86";
 
   return (
-    <View className="w-full h-[6px] bg-[#EEF1F4] dark:bg-[#20282E] rounded-full overflow-hidden">
+    <View className="w-full h-[4px] bg-[#EAF0F6] dark:bg-[#202936] rounded-full overflow-hidden">
       <Animated.View
         style={{
           height: "100%",

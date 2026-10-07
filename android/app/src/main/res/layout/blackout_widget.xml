@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#121619"
+    android:background="#11151B"
     android:padding="16dp">
 
     <!-- Top Label Header -->
@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="BLACKOUT"
-            android:textColor="#B1BDC6"
+            android:textColor="#8C9CAE"
             android:textSize="10sp"
             android:fontFamily="sans-serif-medium"
             android:letterSpacing="0.05" />
@@ -29,7 +29,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="ACTIVE"
-            android:textColor="#91C8BE"
+            android:textColor="#A3BFE1"
             android:textSize="10sp"
             android:fontFamily="sans-serif-medium"
             android:textStyle="bold" />
@@ -50,7 +50,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="All Clear"
-            android:textColor="#EDF1F4"
+            android:textColor="#EDF2F7"
             android:textSize="16sp"
             android:fontFamily="sans-serif-medium"
             android:textStyle="bold"
@@ -63,7 +63,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
             android:text="Limits respected today"
-            android:textColor="#B1BDC6"
+            android:textColor="#8C9CAE"
             android:textSize="12sp"
             android:fontFamily="sans-serif" />
     </LinearLayout>
@@ -76,6 +76,6 @@
         android:layout_height="4dp"
         android:max="100"
         android:progress="0"
-        android:progressTint="#91C8BE" />
+        android:progressTint="#A3BFE1" />
 
 </LinearLayout>

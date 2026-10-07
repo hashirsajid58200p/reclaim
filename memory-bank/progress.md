@@ -1,3 +1,20 @@
+- [x] **"Space for Attention" Complete Mobile UI Design Specification (100% Implemented & Verified)**:
+  - [x] **Design Tokens & System**: Restrained charcoal surfaces (`#F5F7FA` light, `#11151B` dark), single desaturated blue accent (`#385D86` light, `#A3BFE1` dark), strict 4-unit spacing, flat canvas hierarchy, standardized corner radii (12px button/input, 16px card, 20px dialog).
+  - [x] **Core UI Components**: Modern `Button` (12px radius, minHeight 48dp, 0.985 scale), flat `Card` (16px radius, subtle border), thin 4px `ProgressBar`, `StatusPill`, accessible `MechanicalSwitch`, `Modal` (20px radius, 220ms displacement), `NavigationHeader` (left-aligned 24/30 title), flat `BottomNavBar`.
+  - [x] **Screen Overhaul**:
+    - `HomeScreen`: Flat 44/52 hero usage number, Focus session card with segmented duration (15m, 25m, 45m, 60m), App limits clean rows directly on canvas (not individual cards), thin progress gauges, locked state with lock icon, truthful insight.
+    - `AddAppScreen`: Persistent search label, frequently used group, clean list rows, allowance dialog with 12px steppers and schedule selection.
+    - `StatsScreen`: "Your activity" header, compact period selector, neutral bar chart with blue accent selected bar, 28-day blue heatmap with explicit legend, secondary export actions.
+    - `SettingsScreen`: Grouped list sections, segmented appearance picker, no cards per individual row, clean switch alignment, danger-styled clear logs.
+    - `PermissionsScreen`: 16px cards, plain-language copy, 12px buttons.
+    - `OnboardingScreen`: Clean editorial layout, comfortable body copy, 12px buttons, pill step indicators with blue accent.
+  - [x] **Native Android Surfaces & Exports**:
+    - `BlackoutAccessibilityService.kt`: Updated overlay to `#11151B` canvas, `#1A2029` card, 12dp button with `#A3BFE1`, danger badge `#F0A6AF`.
+    - `blackout_widget.xml`: Updated to `#11151B` background, `#EDF2F7` primary text, `#8C9CAE` secondary text, `#A3BFE1` progress tint.
+    - `exportService.ts`: Updated PDF HTML styling to Space for Attention tokens.
+    - `DESIGN.md` & `MOBILE-DESIGN.md`: Documented Space for Attention specification.
+  - [x] **Verification**: TypeScript 0 errors (`npx tsc --noEmit`), Jest 26/26 tests passing (`npm test -- --runInBand`).
+
 - [x] **Real-Device Dev Server Reconnection, Bottom Inset Polish & Test Suite Resolution (100% Completed & Hardware-Verified)**:
   - [x] **Dev Server Connection**: Resolved RedBox error by establishing ADB reverse socket forwarding (`tcp:8081`) and starting Metro bundler.
   - [x] **LogBox Banner Suppression**: Added `LogBox.ignoreLogs` for legacy architecture deprecation notice in `App.tsx`.

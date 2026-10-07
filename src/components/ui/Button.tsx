@@ -37,7 +37,7 @@ export const Button: React.FC<ButtonProps> = ({
   const handlePressIn = () => {
     if (isDisabled) return;
     Animated.timing(scaleAnim, {
-      toValue: 0.98,
+      toValue: 0.985,
       duration: 90,
       useNativeDriver: true,
     }).start();
@@ -45,10 +45,9 @@ export const Button: React.FC<ButtonProps> = ({
 
   const handlePressOut = () => {
     if (isDisabled) return;
-    Animated.spring(scaleAnim, {
+    Animated.timing(scaleAnim, {
       toValue: 1,
-      friction: 6,
-      tension: 140,
+      duration: 120,
       useNativeDriver: true,
     }).start();
   };
@@ -64,34 +63,34 @@ export const Button: React.FC<ButtonProps> = ({
     onPress();
   };
 
-  let containerStyles = "min-h-[48px] flex-row items-center justify-center px-5 rounded-[10px] ";
+  let containerStyles = "min-h-[48px] flex-row items-center justify-center px-5 rounded-[12px] ";
   let textStyles = "font-body-semibold text-[15px] ";
 
   switch (variant) {
     case "primary":
       containerStyles += isDark
-        ? "bg-[#91C8BE]"
-        : "bg-[#2F6F68]";
-      textStyles += isDark ? "text-[#102A26]" : "text-white";
+        ? "bg-[#A3BFE1]"
+        : "bg-[#385D86]";
+      textStyles += isDark ? "text-[#14283F]" : "text-white";
       break;
 
     case "secondary":
       containerStyles += isDark
-        ? "bg-[#1B2126] border border-[#35424B]"
-        : "bg-white border border-[#DCE2E7]";
-      textStyles += isDark ? "text-[#EDF1F4]" : "text-[#172027]";
+        ? "bg-[#1A2029] border border-[#303C4D]"
+        : "bg-white border border-[#DFE5ED]";
+      textStyles += isDark ? "text-[#EDF2F8]" : "text-[#17212F]";
       break;
 
     case "danger":
       containerStyles += isDark
-        ? "bg-[#3D2024] border border-[#F0ADB3]/40"
-        : "bg-[#FCECEE] border border-[#A33D45]/30";
-      textStyles += isDark ? "text-[#F0ADB3]" : "text-[#A33D45]";
+        ? "bg-[#3C252D] border border-[#F0A6AF]/40"
+        : "bg-[#FBECEE] border border-[#A43C46]/30";
+      textStyles += isDark ? "text-[#F0A6AF]" : "text-[#A43C46]";
       break;
 
     case "ghost":
       containerStyles += "bg-transparent";
-      textStyles += isDark ? "text-[#B1BDC6]" : "text-[#53616C]";
+      textStyles += isDark ? "text-[#B3BECE]" : "text-[#526174]";
       break;
   }
 
@@ -102,15 +101,15 @@ export const Button: React.FC<ButtonProps> = ({
   const spinnerColor =
     variant === "primary"
       ? isDark
-        ? "#102A26"
+        ? "#14283F"
         : "#FFFFFF"
       : variant === "danger"
       ? isDark
-        ? "#F0ADB3"
-        : "#A33D45"
+        ? "#F0A6AF"
+        : "#A43C46"
       : isDark
-      ? "#EDF1F4"
-      : "#172027";
+      ? "#EDF2F8"
+      : "#17212F";
 
   return (
     <TouchableWithoutFeedback

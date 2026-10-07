@@ -18,25 +18,26 @@ export const StatusPill: React.FC<StatusPillProps> = ({ isLocked, status, label,
 
   switch (resolvedStatus) {
     case "locked":
-      containerStyles += "bg-[#FCECEE] dark:bg-[#3D2024] border-[#A33D45]/30 dark:border-[#F0ADB3]/30";
-      textStyles += "text-[#A33D45] dark:text-[#F0ADB3]";
+      // Calm neutral styling with lock context per design spec
+      containerStyles += "bg-[#EAF0F6] dark:bg-[#202936] border-[#DFE5ED] dark:border-[#303C4D]";
+      textStyles += "text-[#526174] dark:text-[#B3BECE]";
       break;
 
     case "active":
-      containerStyles += "bg-[#E3EFEC] dark:bg-[#213C37] border-[#2F6F68]/30 dark:border-[#91C8BE]/30";
-      textStyles += "text-[#244F49] dark:text-[#C4E8DF]";
+      containerStyles += "bg-[#E5EDF7] dark:bg-[#243A54] border-[#385D86]/30 dark:border-[#A3BFE1]/30";
+      textStyles += "text-[#27496F] dark:text-[#D7E7FC]";
       break;
 
     case "warning":
-      containerStyles += "bg-[#FAF0E3] dark:bg-[#3D2E1A] border-[#8A5B20]/30 dark:border-[#F3C078]/30";
-      textStyles += "text-[#8A5B20] dark:text-[#F3C078]";
+      containerStyles += "bg-[#FDF6E9] dark:bg-[#332A1C] border-[#785A21]/30 dark:border-[#DBC48E]/30";
+      textStyles += "text-[#785A21] dark:text-[#DBC48E]";
       break;
 
     case "permitted":
     case "idle":
     default:
-      containerStyles += "bg-[#EEF1F4] dark:bg-[#20282E] border-[#DCE2E7] dark:border-[#35424B]";
-      textStyles += "text-[#53616C] dark:text-[#B1BDC6]";
+      containerStyles += "bg-[#EAF0F6] dark:bg-[#202936] border-[#DFE5ED] dark:border-[#303C4D]";
+      textStyles += "text-[#526174] dark:text-[#B3BECE]";
       break;
   }
 

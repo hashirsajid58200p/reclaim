@@ -15,8 +15,8 @@ interface NavButtonProps {
 const NavButton: React.FC<NavButtonProps> = ({ item, isActive, isDark, onPress }) => {
   const IconComponent = item.icon;
 
-  const activeColor = isDark ? "#91C8BE" : "#2F6F68";
-  const inactiveColor = isDark ? "#B1BDC6" : "#53616C";
+  const activeColor = isDark ? "#A3BFE1" : "#385D86";
+  const inactiveColor = isDark ? "#B3BECE" : "#526174";
   const color = isActive ? activeColor : inactiveColor;
 
   return (
@@ -26,24 +26,22 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, isDark, onPress }
       accessibilityRole="tab"
       accessibilityState={{ selected: isActive }}
       accessibilityLabel={item.label}
-      className="flex-1 items-center justify-center py-2 min-h-[52px]"
+      className="flex-1 items-center justify-center py-1.5 min-h-[52px]"
     >
       <View
-        className={`px-3 py-1 rounded-full items-center justify-center ${
+        className={`px-3 py-1 rounded-[12px] items-center justify-center ${
           isActive
             ? isDark
-              ? "bg-[#213C37]"
-              : "bg-[#E3EFEC]"
+              ? "bg-[#243A54]"
+              : "bg-[#E5EDF7]"
             : "bg-transparent"
         }`}
       >
-        <IconComponent size={20} color={color} strokeWidth={isActive ? 2.2 : 1.75} />
+        <IconComponent size={22} color={color} strokeWidth={isActive ? 2.2 : 1.75} />
       </View>
       <Text
-        className={`text-[12px] mt-1 ${
-          isActive
-            ? "font-body-semibold"
-            : "font-body"
+        className={`text-[12px] mt-0.5 ${
+          isActive ? "font-body-semibold" : "font-body"
         }`}
         style={{ color }}
       >
@@ -66,8 +64,8 @@ export const BottomNavBar: React.FC = () => {
 
   return (
     <View
-      style={{ paddingBottom: Math.max(insets.bottom, 8) }}
-      className="absolute bottom-0 left-0 right-0 bg-white dark:bg-[#1B2126] border-t border-[#DCE2E7] dark:border-[#35424B] flex-row justify-around items-center pt-1 z-50 shadow-sm"
+      style={{ paddingBottom: Math.max(insets.bottom, 8), elevation: 20 }}
+      className="absolute bottom-0 left-0 right-0 bg-white dark:bg-[#1A2029] border-t border-[#DFE5ED] dark:border-[#303C4D] flex-row justify-around items-center pt-1 z-50"
     >
       {navItems.map((item) => (
         <NavButton

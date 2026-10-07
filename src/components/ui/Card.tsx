@@ -16,26 +16,26 @@ export const Card: React.FC<CardProps> = ({
   ...props
 }) => {
   let baseStyle =
-    "border rounded-[12px] overflow-hidden ";
+    "border rounded-[16px] overflow-hidden ";
 
   switch (variant) {
     case "locked":
-      baseStyle += "border-[#A33D45]/30 dark:border-[#F0ADB3]/30 bg-[#FCECEE]/50 dark:bg-[#3D2024]/40 ";
+      baseStyle += "border-[#DFE5ED] dark:border-[#303C4D] bg-[#F5F7FA] dark:bg-[#161C24] ";
       break;
     case "muted":
-      baseStyle += "border-[#DCE2E7] dark:border-[#35424B] bg-[#EEF1F4] dark:bg-[#20282E] ";
+      baseStyle += "border-[#DFE5ED] dark:border-[#303C4D] bg-[#EAF0F6] dark:bg-[#202936] ";
       break;
     case "default":
     default:
-      baseStyle += "border-[#DCE2E7] dark:border-[#35424B] bg-white dark:bg-[#1B2126] ";
+      baseStyle += "border-[#DFE5ED] dark:border-[#303C4D] bg-white dark:bg-[#1A2029] ";
       break;
   }
 
   return (
     <View className={`${baseStyle}${className}`} {...props}>
       {frameHeader ? (
-        <View className="px-4 py-2.5 border-b border-[#DCE2E7] dark:border-[#35424B] bg-[#F7F8FA] dark:bg-[#151A1E]">
-          <Text className="font-body-semibold text-[13px] text-[#53616C] dark:text-[#B1BDC6]">
+        <View className="px-4 py-2.5 border-b border-[#DFE5ED] dark:border-[#303C4D] bg-[#F5F7FA] dark:bg-[#11151B]">
+          <Text className="font-body-semibold text-[13px] text-[#526174] dark:text-[#B3BECE]">
             {frameHeader}
           </Text>
         </View>

@@ -12,8 +12,8 @@ export const PermissionsScreen: React.FC = () => {
   const { permissions, refreshPermissions, setCurrentScreen, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
-  const iconColor = isDark ? "#EDF1F4" : "#172027";
-  const tealColor = isDark ? "#91C8BE" : "#2F6F68";
+  const iconColor = isDark ? "#8C9CAE" : "#5E6F84";
+  const accentColor = isDark ? "#A3BFE1" : "#385D86";
 
   const topPadding =
     Platform.OS === "android"
@@ -132,7 +132,7 @@ export const PermissionsScreen: React.FC = () => {
   ];
 
   return (
-    <View style={{ paddingTop: topPadding }} className="flex-1 bg-[#F7F8FA] dark:bg-[#121619]">
+    <View style={{ paddingTop: topPadding }} className="flex-1 bg-[#F5F7FA] dark:bg-[#11151B]">
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
@@ -141,17 +141,17 @@ export const PermissionsScreen: React.FC = () => {
       >
         <View className="items-center justify-center my-auto py-2">
           {/* Top Icon */}
-          <View className="mb-4 rounded-full w-14 h-14 bg-[#E3EFEC] dark:bg-[#213C37] justify-center items-center">
-            <Shield size={28} color={tealColor} strokeWidth={2} />
+          <View className="mb-4 rounded-full w-14 h-14 bg-[#E6EDF5] dark:bg-[#233245] justify-center items-center">
+            <Shield size={28} color={accentColor} strokeWidth={2} />
           </View>
 
           {/* Heading */}
-          <Text className="font-body-semibold text-[24px] text-[#172027] dark:text-[#EDF1F4] text-center mb-1">
+          <Text className="font-body-semibold text-[24px] text-[#1A2029] dark:text-[#EDF2F7] text-center mb-1">
             System permissions
           </Text>
 
           {/* Description */}
-          <Text className="font-body text-[13px] text-[#53616C] dark:text-[#B1BDC6] text-center mb-6 max-w-[320px] leading-relaxed">
+          <Text className="font-body text-[13px] text-[#5E6F84] dark:text-[#8C9CAE] text-center mb-6 max-w-[320px] leading-relaxed">
             Blackout is local-first with zero telemetry. Permissions are required to measure usage and enforce active limits.
           </Text>
 
@@ -163,38 +163,38 @@ export const PermissionsScreen: React.FC = () => {
               return (
                 <Card
                   key={item.id}
-                  className="p-4 rounded-[12px] flex-col bg-white dark:bg-[#1B2126] border-[#DCE2E7] dark:border-[#35424B]"
+                  className="p-4 rounded-[16px] flex-col bg-white dark:bg-[#1A2029] border-[#DFE5ED] dark:border-[#303C4D]"
                 >
                   <View className="flex-row items-start gap-3">
-                    <View className="w-9 h-9 rounded-[8px] bg-[#EEF1F4] dark:bg-[#20282E] items-center justify-center shrink-0 mt-0.5">
+                    <View className="w-9 h-9 rounded-[8px] bg-[#EEF2F6] dark:bg-[#222B37] items-center justify-center shrink-0 mt-0.5">
                       <IconComponent
                         size={18}
-                        color={item.isGranted ? tealColor : iconColor}
+                        color={item.isGranted ? accentColor : iconColor}
                         strokeWidth={2}
                       />
                     </View>
 
                     <View className="flex-1 pr-1">
                       <View className="flex-row items-center justify-between">
-                        <Text className="font-body-semibold text-[14px] text-[#172027] dark:text-[#EDF1F4]">
+                        <Text className="font-body-semibold text-[14px] text-[#1A2029] dark:text-[#EDF2F7]">
                           {item.title}
                         </Text>
                         {item.isRequired ? (
-                          <Text className="text-[11px] font-body text-[#53616C] dark:text-[#B1BDC6]">
+                          <Text className="text-[11px] font-body text-[#5E6F84] dark:text-[#8C9CAE]">
                             Required
                           </Text>
                         ) : null}
                       </View>
 
-                      <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] mt-0.5 leading-relaxed">
+                      <Text className="font-body text-[12px] text-[#5E6F84] dark:text-[#8C9CAE] mt-0.5 leading-relaxed">
                         {item.description}
                       </Text>
 
                       <View className="flex-row justify-end mt-3">
                         {item.isGranted ? (
-                          <View className="bg-[#E3EFEC] dark:bg-[#213C37] border border-[#2F6F68]/30 dark:border-[#91C8BE]/30 px-3 py-1.5 rounded-[6px] flex-row items-center gap-1.5">
-                            <Check size={13} color={tealColor} strokeWidth={2.5} />
-                            <Text className="text-[12px] font-body-semibold text-[#244F49] dark:text-[#C4E8DF]">
+                          <View className="bg-[#E6EDF5] dark:bg-[#233245] border border-[#385D86]/20 dark:border-[#A3BFE1]/20 px-3 py-1.5 rounded-[6px] flex-row items-center gap-1.5">
+                            <Check size={13} color={accentColor} strokeWidth={2.5} />
+                            <Text className="text-[12px] font-body-semibold text-[#2B4A6F] dark:text-[#C7DBF0]">
                               Granted
                             </Text>
                           </View>
@@ -203,9 +203,9 @@ export const PermissionsScreen: React.FC = () => {
                             activeOpacity={0.7}
                             onPress={item.onGrant}
                             hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            className="bg-[#2F6F68] dark:bg-[#91C8BE] px-4 py-1.5 rounded-[6px] items-center justify-center min-h-[36px]"
+                            className="bg-[#385D86] dark:bg-[#A3BFE1] px-4 py-2 rounded-[12px] items-center justify-center min-h-[36px]"
                           >
-                            <Text className="text-[12px] font-body-semibold text-white dark:text-[#102A26]">
+                            <Text className="text-[12px] font-body-semibold text-white dark:text-[#11151B]">
                               Grant
                             </Text>
                           </TouchableOpacity>
@@ -238,7 +238,7 @@ export const PermissionsScreen: React.FC = () => {
             }}
           />
 
-          <Text className="font-body text-[12px] text-[#53616C] dark:text-[#B1BDC6] max-w-[280px] text-center pt-3 leading-relaxed">
+          <Text className="font-body text-[12px] text-[#5E6F84] dark:text-[#8C9CAE] max-w-[280px] text-center pt-3 leading-relaxed">
             All usage metrics are stored privately on your device with zero cloud tracking.
           </Text>
         </View>

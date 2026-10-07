@@ -1,25 +1,39 @@
 # Active Context
 
-## Current Status: Real-Device Dev Server Reconnection, Bottom Inset Polish & Test Suite Resolution (Completed)
+## Current Status: "Space for Attention" Complete Mobile UI Design Specification Implemented (Completed)
 
-### Phase: Live Device Connection & Runtime Fixes (Completed)
-- **Dev Server & Connection Error Resolution**:
-  - Captured live device screen showing RedBox error (`Could not connect to development server at localhost:8081`).
-  - Configured ADB port reverse tunnel (`adb reverse tcp:8081 tcp:8081`) and started local Expo/Metro bundler.
-  - Successfully bundled JavaScript bundle (2503 modules) onto Infinix device (`10275333B5001336`).
-- **LogBox & Warning Banner Cleanup (`App.tsx`)**:
-  - Added `LogBox.ignoreLogs` for the legacy architecture deprecation notice, eliminating the persistent development warning banner at the bottom of the screen.
-- **Safe Area Bottom Inset Hardening (`src/screens/OnboardingScreen.tsx`)**:
-  - Padded onboarding footer container with `paddingBottom: Math.max(insets.bottom, 16)`, preventing the "Continue" / "Get started" button from clipping under the Android gesture navigation pill.
-- **Unit Test Suite & Mocking (`jest.config.js`, `jest.setup.js`, `src/__tests__/exportService.test.ts`)**:
-  - Created `jest.setup.js` with standard React Native / Expo NativeModules and AsyncStorage mocks to resolve ESM module import failures.
-  - Updated `exportService.test.ts` assertions to match the new Quiet Focus Utility report formatting and copy.
-  - Verified 100% passing test suite: 4/4 suites, 26/26 tests passing, 0 TypeScript errors.
-- **Hardware-Verified Live Across All Screens**:
-  - Verified Home Screen (usage ring, top apps breakdown, active focus session timer).
-  - Verified Stats Screen (7-day activity bar chart and daily totals).
-  - Verified Settings Screen (Light/Dark appearance, haptics, notification toggles).
-  - Verified Add App Screen (search bar, category filters, installed apps list).
+### Phase: Visual & Interaction Specification Overhaul across Blackout
+- **Design System & Semantic Tokens (`src/theme/tokens.ts`, `tailwind.config.js`)**:
+  - Implemented the "Space for Attention" design language across the full app.
+  - Charcoal canvas surfaces (`#F5F7FA` light, `#11151B` dark), single desaturated blue accent (`#385D86` light, `#A3BFE1` dark), calm danger/warning/success states.
+  - Strict 4-unit spacing system (4, 8, 12, 16, 20, 24, 32, 40) and standard corner radii scale (12px button/input, 16px card, 20px dialog/sheet, 6px pill/badge).
+  - Standardized typography with Work Sans / Android System Sans: Hero 44/52, Title 24/30, Subtitle 16/22, Body 14/20, Caption 12/16.
+  - System UI canvas background synced to `#11151B` (dark) and `#F5F7FA` (light).
+- **Core Components (`src/components/ui/`, `src/components/`)**:
+  - `Button.tsx`: 12px radius, minHeight 48dp, 0.985 press scale (90ms), blue primary fill, surface secondary with hairline border.
+  - `Card.tsx`: 16px radius, flat surface (`#FFFFFF`/`#1A2029`), hairline border (`#DFE5ED`/`#303C4D`).
+  - `ProgressBar.tsx`: Thin 4px track with blue accent fill.
+  - `StatusPill.tsx`: Calm neutral locked state with lock icon, blue active container.
+  - `MechanicalSwitch.tsx`: Accessible Android toggle, 48×48 hitSlop, blue active track.
+  - `Modal.tsx`: 20px radius, 220ms vertical displacement, Space for Attention tokens.
+  - `NavigationHeader.tsx`: Left-aligned title (24/30), supporting subtitle (14/20), 48×48 touch targets, no repeated logos.
+  - `BottomNavBar.tsx`: Sentence-case labels, subtle blue accent container behind active icon, surface background, flat top hairline divider.
+- **Screen Implementations Across All Screens**:
+  - `HomeScreen.tsx`: Prominent flat hero 44/52 usage number, Focus session card with segmented duration (15m, 25m, 45m, 60m), App limits clean rows directly on canvas (not raised cards per app), thin progress tracks, time left / locked state, truthful insight, clean empty state.
+  - `AddAppScreen.tsx`: Search field with persistent label, frequently used group, clean list rows, allowance dialog with 12px steppers and schedule selection, blue accent tokens.
+  - `StatsScreen.tsx`: "Your activity" header, compact period selector, neutral bar chart with blue accent selected bar, Home app-row alignment for breakdown, 28-day 4-step blue heatmap with explicit legend, secondary export actions.
+  - `SettingsScreen.tsx`: Grouped list sections (Appearance with segmented picker, Focus and limits, Notifications, Feedback, Permissions and diagnostics, Backup and maintenance, About), no cards per individual row, no chevron beside switches, destructive clear logs styled with danger.
+  - `PermissionsScreen.tsx`: 16px cards, plain-language explanations, 12px grant buttons, calm granted checks.
+  - `OnboardingScreen.tsx`: Clean editorial flow, comfortable body copy, 12px buttons, pill step indicators with blue accent.
+- **Native Android Surfaces & Documentation**:
+  - `BlackoutAccessibilityService.kt`: Updated overlay to `#11151B` canvas, `#1A2029` card, 12dp button with `#A3BFE1` fill, `#F0A6AF` danger badge, and countdown overlay.
+  - `blackout_widget.xml`: Updated to `#11151B` background, `#EDF2F7` primary text, `#8C9CAE` secondary text, and `#A3BFE1` progress tint.
+  - `exportService.ts`: Updated PDF HTML styling to Space for Attention tokens.
+  - `DESIGN.md` & `MOBILE-DESIGN.md`: Fully documented the Space for Attention design system.
+- **Verification**:
+  - All Jest test suites passing (4/4 suites, 26/26 tests).
+  - TypeScript check: 0 errors (`npx tsc --noEmit`).
+
 
 ## Previous Status: Redesign Blackout into a Restrained, Professional Android App (Quiet Focus Utility) — 100% Implemented
 
