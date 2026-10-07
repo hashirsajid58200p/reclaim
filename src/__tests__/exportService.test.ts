@@ -48,13 +48,13 @@ describe("Export Service - generateTextReport", () => {
 
     const report = generateTextReport(data);
 
-    expect(report).toContain("BLACKOUT // DISCIPLINE LEDGER & USAGE REPORT");
-    expect(report).toContain("Focus Streak        : 14 DAYS UNBROKEN");
+    expect(report).toContain("BLACKOUT — FOCUS & USAGE REPORT");
+    expect(report).toContain("Focus Streak        : 14 days");
     expect(report).toContain("Instagram");
     expect(report).toContain("X");
-    expect(report).toContain("LOCKED");
-    expect(report).toContain("ACTIVE");
-    expect(report).toContain("Blackout — Analog-Calm Digital Wellbeing & Intentional Restraint");
+    expect(report).toContain("Locked");
+    expect(report).toContain("Active");
+    expect(report).toContain("Blackout — Digital Wellbeing & Intentional Screen Limits");
   });
 
   it("handles empty tracked apps cleanly", () => {
@@ -65,6 +65,6 @@ describe("Export Service - generateTextReport", () => {
     };
 
     const report = generateTextReport(data);
-    expect(report).toContain("No applications currently monitored under daily allowance.");
+    expect(report).toContain("No applications currently monitored.");
   });
 });

@@ -70,29 +70,27 @@ export const Button: React.FC<ButtonProps> = ({
   switch (variant) {
     case "primary":
       containerStyles += isDark
-        ? "bg-[#91C8BE] active:bg-[#7FB8AE]"
-        : "bg-[#2F6F68] active:bg-[#265B55]";
+        ? "bg-[#91C8BE]"
+        : "bg-[#2F6F68]";
       textStyles += isDark ? "text-[#102A26]" : "text-white";
       break;
 
     case "secondary":
       containerStyles += isDark
-        ? "bg-[#1B2126] border border-[#35424B] active:bg-[#242C32]"
-        : "bg-white border border-[#DCE2E7] active:bg-[#EEF1F4]";
+        ? "bg-[#1B2126] border border-[#35424B]"
+        : "bg-white border border-[#DCE2E7]";
       textStyles += isDark ? "text-[#EDF1F4]" : "text-[#172027]";
       break;
 
     case "danger":
       containerStyles += isDark
-        ? "bg-[#3D2024] border border-[#F0ADB3]/40 active:bg-[#4D282D]"
-        : "bg-[#FCECEE] border border-[#A33D45]/30 active:bg-[#F7D8DC]";
+        ? "bg-[#3D2024] border border-[#F0ADB3]/40"
+        : "bg-[#FCECEE] border border-[#A33D45]/30";
       textStyles += isDark ? "text-[#F0ADB3]" : "text-[#A33D45]";
       break;
 
     case "ghost":
-      containerStyles += isDark
-        ? "bg-transparent active:bg-[#20282E]"
-        : "bg-transparent active:bg-[#EEF1F4]";
+      containerStyles += "bg-transparent";
       textStyles += isDark ? "text-[#B1BDC6]" : "text-[#53616C]";
       break;
   }

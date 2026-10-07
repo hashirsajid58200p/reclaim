@@ -1,3 +1,10 @@
+- [x] **Real-Device Dev Server Reconnection, Bottom Inset Polish & Test Suite Resolution (100% Completed & Hardware-Verified)**:
+  - [x] **Dev Server Connection**: Resolved RedBox error by establishing ADB reverse socket forwarding (`tcp:8081`) and starting Metro bundler.
+  - [x] **LogBox Banner Suppression**: Added `LogBox.ignoreLogs` for legacy architecture deprecation notice in `App.tsx`.
+  - [x] **Safe Area Bottom Insets**: Hardened `OnboardingScreen.tsx` footer with `insets.bottom` to prevent button clipping on gesture navigation devices.
+  - [x] **Test Suite & Jest Config**: Added `jest.setup.js` for React Native / Expo mocking; synchronized `exportService.test.ts` assertions. All 26/26 unit tests passing.
+  - [x] **Full Device Verification**: Verified live on Infinix X6833B across Home, Stats, Settings, and Add App screens.
+
 - [x] **Redesign Blackout into a Restrained, Professional Android App (Quiet Focus Utility — 100% Implemented)**:
   - [x] **Visual Identity & Design System**: Replaced legacy espresso, bone, amber, and editorial serif aesthetics with Quiet Focus Utility. Defined paired semantic light/dark palette (`#F7F8FA`/`#121619` canvas, `#FFFFFF`/`#1B2126` surface, `#2F6F68`/`#91C8BE` muted teal accent, `#A33D45`/`#F0ADB3` danger) in `src/theme/tokens.ts` and `tailwind.config.js`.
   - [x] **Typography & Hierarchy**: Unified all UI screens under Work Sans / Android System Sans-Serif; reserved Space Mono strictly for numerical countdown timers and clocks.

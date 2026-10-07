@@ -107,13 +107,16 @@ export const OnboardingScreen: React.FC = () => {
       </View>
 
       {/* Footer with Indicators and Action */}
-      <View className="flex-col gap-5 pb-4">
+      <View
+        className="flex-col gap-5"
+        style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+      >
         {/* Step Indicator Pills */}
         <View className="flex-row gap-2 justify-center items-center">
           {slides.map((_, idx) => (
             <View
               key={idx}
-              className={`h-2 rounded-full transition-all ${
+              className={`h-2 rounded-full ${
                 idx === slideIndex
                   ? "w-8 bg-[#2F6F68] dark:bg-[#91C8BE]"
                   : "w-2 bg-[#DCE2E7] dark:bg-[#35424B]"

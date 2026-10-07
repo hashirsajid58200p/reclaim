@@ -1,7 +1,11 @@
 import "./global.css";
 import React, { useEffect } from "react";
-import { View, StatusBar, BackHandler } from "react-native";
+import { View, StatusBar, BackHandler, LogBox } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
+
+LogBox.ignoreLogs([
+  "The app is running using the Legacy Architecture",
+]);
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
 import {

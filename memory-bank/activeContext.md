@@ -1,6 +1,27 @@
 # Active Context
 
-## Current Status: Redesign Blackout into a Restrained, Professional Android App (Quiet Focus Utility) — 100% Implemented
+## Current Status: Real-Device Dev Server Reconnection, Bottom Inset Polish & Test Suite Resolution (Completed)
+
+### Phase: Live Device Connection & Runtime Fixes (Completed)
+- **Dev Server & Connection Error Resolution**:
+  - Captured live device screen showing RedBox error (`Could not connect to development server at localhost:8081`).
+  - Configured ADB port reverse tunnel (`adb reverse tcp:8081 tcp:8081`) and started local Expo/Metro bundler.
+  - Successfully bundled JavaScript bundle (2503 modules) onto Infinix device (`10275333B5001336`).
+- **LogBox & Warning Banner Cleanup (`App.tsx`)**:
+  - Added `LogBox.ignoreLogs` for the legacy architecture deprecation notice, eliminating the persistent development warning banner at the bottom of the screen.
+- **Safe Area Bottom Inset Hardening (`src/screens/OnboardingScreen.tsx`)**:
+  - Padded onboarding footer container with `paddingBottom: Math.max(insets.bottom, 16)`, preventing the "Continue" / "Get started" button from clipping under the Android gesture navigation pill.
+- **Unit Test Suite & Mocking (`jest.config.js`, `jest.setup.js`, `src/__tests__/exportService.test.ts`)**:
+  - Created `jest.setup.js` with standard React Native / Expo NativeModules and AsyncStorage mocks to resolve ESM module import failures.
+  - Updated `exportService.test.ts` assertions to match the new Quiet Focus Utility report formatting and copy.
+  - Verified 100% passing test suite: 4/4 suites, 26/26 tests passing, 0 TypeScript errors.
+- **Hardware-Verified Live Across All Screens**:
+  - Verified Home Screen (usage ring, top apps breakdown, active focus session timer).
+  - Verified Stats Screen (7-day activity bar chart and daily totals).
+  - Verified Settings Screen (Light/Dark appearance, haptics, notification toggles).
+  - Verified Add App Screen (search bar, category filters, installed apps list).
+
+## Previous Status: Redesign Blackout into a Restrained, Professional Android App (Quiet Focus Utility) — 100% Implemented
 
 ### Phase: Visual & Interaction Redesign Across Blackout (Completed)
 - **Visual Identity & Design Tokens (`src/theme/tokens.ts`, `tailwind.config.js`)**:
