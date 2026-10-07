@@ -1,13 +1,14 @@
 import React, { useState } from "react";
-import { View, Text, TouchableOpacity, StatusBar, Platform, Image } from "react-native";
+import { View, Text, TouchableOpacity, StatusBar, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { StorageService } from "../services/storage";
 import { Button } from "../components/ui/Button";
+import { BlackoutLogo } from "../components/ui/BlackoutLogo";
 import { Clock, Shield, Sparkles } from "lucide-react-native";
 
 export const OnboardingScreen: React.FC = () => {
-  const { setCurrentScreen, refreshPermissions, effectiveTheme, appLogo, tokens } = useApp();
+  const { setCurrentScreen, refreshPermissions, tokens } = useApp();
   const insets = useSafeAreaInsets();
   const [slideIndex, setSlideIndex] = useState(0);
 
@@ -67,11 +68,7 @@ export const OnboardingScreen: React.FC = () => {
       {/* Header with Logo and Skip */}
       <View className="flex-row justify-between items-center pt-2">
         <View className="flex-row items-center gap-2.5">
-          <Image
-            source={appLogo}
-            style={{ width: 26, height: 26 }}
-            resizeMode="contain"
-          />
+          <BlackoutLogo size={26} accessible={false} />
           <Text
             className="font-body-semibold text-[18px] tracking-tight"
             style={{ color: tokens.textPrimary }}

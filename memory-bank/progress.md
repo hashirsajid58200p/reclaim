@@ -1,3 +1,30 @@
+- [x] **Approved "Balanced Eclipse" Logo Kit Integration (100% Implemented & Verified)**:
+  - [x] **Artwork Authority & Concept B Geometry**:
+    - Integrated the approved "Balanced eclipse" Concept B logo from `blackout-logo-kit/`.
+    - Crescent path: `M128 28C73 28 28 73 28 128C28 183 73 228 128 228C150 228 172 221 189 208C126 211 81 177 81 128C81 79 126 45 189 48C172 35 150 28 128 28Z`.
+    - Inner core path: `M227 128A62 62 0 1 1 103 128A62 62 0 1 1 227 128Z`.
+    - Open gap between crescent and core preserved.
+    - Outlined Work Sans SemiBold wordmark path integrated for horizontal lockup variant.
+  - [x] **In-App Reusable Logo Component (`src/components/ui/BlackoutLogo.tsx`)**:
+    - Vector SVG rendering using `react-native-svg` (`Svg`, `Path`, `G`).
+    - Configurable `size`, `color`, `variant` ('symbol' | 'horizontal'), and accessibility props.
+    - Automatic theme-aware color: `tokens.accent` on dark surfaces, `tokens.accentInk` on light surfaces.
+    - Used in `OnboardingScreen.tsx` (header) and `SettingsScreen.tsx` (About section).
+  - [x] **Asset Generation Pipeline (`scripts/sync_logos.py`)**:
+    - Updated script to source exclusively from `blackout-logo-kit/`.
+    - Generates 1024x1024 opaque Coral app icon (`assets/icon.png`), 432x432 adaptive foreground (`assets/adaptive-icon.png`), 432x432 monochrome silhouette (`assets/blackout-monochrome.png`), 512x512 splash icon (`assets/splash-icon.png`), and 512x512 favicon (`assets/favicon.png`).
+    - Completely purged obsolete `time_cell_*` and `blackout_master_logo*` files.
+  - [x] **Android Native Drawables & XML Descriptors (`android/app/src/main/res/`)**:
+    - Vector drawables: `blackout_background.xml`, `blackout_foreground.xml`, `blackout_monochrome.xml`, `blackout_notification.xml` (24dp `#FFFFFF`).
+    - API 26+ and API 33+ adaptive icon descriptors in `mipmap-anydpi-v26/` and `mipmap-anydpi-v33/` (`ic_blackout`, `ic_launcher`, `ic_launcher_round`, `ic_launcher_dark`, `ic_launcher_round_dark`).
+    - Legacy mipmap and density notification bitmaps generated from `mdpi` through `xxxhdpi`.
+    - Updated `colors.xml`: `splashscreen_background` to `#151515`, `iconBackground` to `#E8A08F`.
+    - Updated `BlackoutTileService`, `BlackoutNotificationManager.kt`, and `BlackoutAccessibilityService.kt` to reference `blackout_notification`.
+  - [x] **Testing & Verification**:
+    - TypeScript compiler (`npx tsc --noEmit`): 0 errors.
+    - Jest test suite (`npm test -- --runInBand`): 6 test suites passed, 37 tests passed.
+    - Android Gradle Debug build (`./gradlew assembleDebug`): `BUILD SUCCESSFUL in 1m 10s`.
+
 - [x] **Approved Design & Five-Theme Personalization System (100% Implemented & Verified)**:
   - [x] **Theme Architecture & Color Tokens (`src/types/index.ts`, `src/theme/tokens.ts`, `tailwind.config.js`)**:
     - Five approved color themes with AAA contrast: Coral (Default), Ocean, Glacier, Mint, Apricot.

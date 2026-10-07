@@ -6,6 +6,7 @@ import { BottomNavBar } from "../components/BottomNavBar";
 import { Card } from "../components/ui/Card";
 import { Switch } from "../components/ui/MechanicalSwitch";
 import { Button } from "../components/ui/Button";
+import { BlackoutLogo } from "../components/ui/BlackoutLogo";
 import { NativeBridge } from "../services/nativeBridge";
 import {
   Moon,
@@ -39,7 +40,6 @@ export const SettingsScreen: React.FC = () => {
     colorTheme,
     updateColorTheme,
     tokens,
-    foregroundLogo,
     updateAutoCleanSetting,
     updateNotificationSetting,
     updateHapticSetting,
@@ -1344,11 +1344,7 @@ export const SettingsScreen: React.FC = () => {
           >
             <View className="flex-row items-center justify-between mb-1.5">
               <View className="flex-row items-center gap-2.5">
-                <Image
-                  source={foregroundLogo}
-                  style={{ width: 24, height: 24 }}
-                  resizeMode="contain"
-                />
+                <BlackoutLogo size={24} accessible={false} />
                 <Text
                   className="font-body-semibold text-[15px]"
                   style={{ color: tokens.textPrimary }}

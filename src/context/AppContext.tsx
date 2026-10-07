@@ -167,10 +167,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     ? require("../../assets/adaptive_icon_dark.png")
     : require("../../assets/adaptive_icon_light.png");
 
-  // Sync Android launcher icon with active theme
-  useEffect(() => {
-    NativeBridge.setAppIcon(effectiveTheme === "dark" ? "light" : "dark").catch(() => {});
-  }, [effectiveTheme]);
 
   // ── Real-time system theme change handling ──────────────────────────────────
   useEffect(() => {
@@ -344,7 +340,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setSettings(loadedSettings);
         const initialScheme = loadedSettings.themeMode === "system" ? sysScheme : loadedSettings.themeMode;
         setColorSchemeRef.current(initialScheme);
-        NativeBridge.setAppIcon(initialScheme === "dark" ? "light" : "dark").catch(() => {});
         const initialColor = resolveColorTheme(loadedSettings.colorTheme);
         NativeBridge.syncTheme(initialColor, loadedSettings.themeMode, initialScheme === "dark");
 

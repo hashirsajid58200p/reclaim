@@ -1,6 +1,42 @@
 # Active Context
 
-## Current Status: Five-Theme Personalization & Apple-Inspired Design Upgrade (100% Completed)
+## Current Status: Approved "Balanced Eclipse" Logo Kit Integration (100% Completed)
+
+### Phase: Brand Identity & Logo Kit Integration (Concept B — Balanced Eclipse)
+- **Approved Artwork Authority**:
+  - Implemented the approved Concept B "Balanced eclipse" logo directly from `blackout-logo-kit/`.
+  - Master vector paths (256x256 construction grid):
+    - Outer crescent: `M128 28C73 28 28 73 28 128C28 183 73 228 128 228C150 228 172 221 189 208C126 211 81 177 81 128C81 79 126 45 189 48C172 35 150 28 128 28Z`
+    - Centered circular core: `M227 128A62 62 0 1 1 103 128A62 62 0 1 1 227 128Z`
+    - Open gap between crescent and core preserved with mathematical precision.
+  - Outlined Work Sans SemiBold wordmark path integrated for horizontal lockup.
+- **In-App Vector Component (`src/components/ui/BlackoutLogo.tsx`)**:
+  - Zero-raster SVG component using `react-native-svg` (`Svg`, `Path`, `G`).
+  - Supports configurable `size`, `color`, `variant` ('symbol' | 'horizontal'), and accessibility props (`accessible={false}` when decorative alongside text, `accessibilityLabel="Blackout"` when standalone).
+  - Automatically resolves theme-aware colors: `tokens.accent` on dark surfaces, `tokens.accentInk` on light surfaces.
+  - Deployed in `OnboardingScreen.tsx` header and `SettingsScreen.tsx` About card.
+- **Asset Generation Pipeline (`scripts/sync_logos.py`)**:
+  - Sourced exclusively from `blackout-logo-kit/` (fails if missing; completely detached from deprecated `Logos/`).
+  - Generated `assets/icon.png` (1024x1024 opaque Coral `#E8A08F` background with `#2A1714` symbol).
+  - Generated `assets/adaptive-icon.png` (432x432 transparent foreground) and `assets/blackout-monochrome.png` (432x432 monochrome silhouette for Android 13+ themed icons).
+  - Generated `assets/splash-icon.png` (512x512 with centered Coral symbol) and `assets/favicon.png` (512x512 transparent).
+  - Completely erased obsolete `time_cell_*` and `blackout_master_logo*` legacy files.
+- **Android Native Resources (`android/app/src/main/res/`)**:
+  - Merged vector drawables into `drawable/`: `blackout_background.xml`, `blackout_foreground.xml`, `blackout_monochrome.xml`, `blackout_notification.xml` (24dp `#FFFFFF`).
+  - Generated density drawables (`mdpi` through `xxxhdpi`) for `blackout_notification.png`, `ic_notification.png`, and `splashscreen_logo.png`.
+  - Generated legacy and density mipmaps (`mdpi` through `xxxhdpi`) for `ic_blackout.png`, `ic_launcher.png`, and circular-masked `ic_launcher_round.png`.
+  - Configured adaptive XML descriptors in `mipmap-anydpi-v26/` and `mipmap-anydpi-v33/` (`ic_blackout`, `ic_launcher`, `ic_launcher_round`, `ic_launcher_dark`, `ic_launcher_round_dark`).
+  - Updated `colors.xml`: `splashscreen_background` to `#151515`, `iconBackground` to `#E8A08F`.
+  - Updated `BlackoutTileService`, `BlackoutNotificationManager.kt`, and `BlackoutAccessibilityService.kt` to reference `blackout_notification`.
+- **Expo Configuration (`app.json`)**:
+  - Primary icon: `./assets/icon.png`.
+  - Adaptive icon: `backgroundColor` `#E8A08F`, `foregroundImage` `./assets/adaptive-icon.png`, `monochromeImage` `./assets/blackout-monochrome.png`.
+  - Splash: `backgroundColor` `#151515`, `image` `./assets/splash-icon.png`.
+  - Favicon: `./assets/favicon.png`.
+- **Verification**:
+  - `npm test -- --runInBand`: 6 test suites passed, 37 tests passed.
+  - `npx tsc --noEmit`: 0 errors.
+  - `./gradlew assembleDebug`: `BUILD SUCCESSFUL in 1m 10s`.
 
 ### Phase: Approved Design Implementation & Five-Theme System
 - **Theme Foundation & Architecture (`src/types/index.ts`, `src/theme/tokens.ts`, `tailwind.config.js`)**:

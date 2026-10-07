@@ -104,7 +104,7 @@ object BlackoutNotificationManager {
 
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(R.drawable.blackout_notification)
                 .setContentTitle("$appName: 5 minutes remaining")
                 .setContentText("$remainingMins minutes remaining today before this app locks until midnight.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -131,7 +131,7 @@ object BlackoutNotificationManager {
 
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(R.drawable.blackout_notification)
                 .setContentTitle("$appName is locked")
                 .setContentText("You've reached your daily limit for $appName. Locked until midnight.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -165,7 +165,7 @@ object BlackoutNotificationManager {
             }
 
             val builder = NotificationCompat.Builder(context, CHANNEL_DAILY)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(R.drawable.blackout_notification)
                 .setContentTitle("Daily limits reset")
                 .setContentText(textContent)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
@@ -197,7 +197,7 @@ object BlackoutNotificationManager {
             val contentText = summaryText ?: "Blackout active • Discipline mode running"
 
             val builder = NotificationCompat.Builder(context, CHANNEL_STATUS)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(R.drawable.blackout_notification)
                 .setContentTitle("Blackout Active")
                 .setContentText(contentText)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
@@ -215,7 +215,7 @@ object BlackoutNotificationManager {
             initChannels(context)
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(R.drawable.blackout_notification)
                 .setContentTitle("Protection Paused by System")
                 .setContentText("Accessibility service was disabled in the background. Tap to re-enable enforcement.")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -241,7 +241,7 @@ object BlackoutNotificationManager {
                 String.format(java.util.Locale.US, "Weekly screen time: %.1fh. Steady rhythm preserved.", totalUsageHours)
             }
             val builder = NotificationCompat.Builder(context, CHANNEL_DAILY)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(R.drawable.blackout_notification)
                 .setContentTitle("Weekly Discipline Summary")
                 .setContentText(text)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)

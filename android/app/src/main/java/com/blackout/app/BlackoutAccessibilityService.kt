@@ -801,7 +801,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
             }
 
             val builder = NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_notification)
+                .setSmallIcon(R.drawable.blackout_notification)
                 .setContentTitle("$appName Locked")
                 .setContentText(textContent)
                 .setProgress(100, progress, false)

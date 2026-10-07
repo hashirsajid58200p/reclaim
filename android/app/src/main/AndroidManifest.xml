@@ -54,7 +54,7 @@
       </intent-filter>
       <meta-data android:name="android.appwidget.provider" android:resource="@xml/blackout_widget_info"/>
     </receiver>
-    <service android:name=".BlackoutTileService" android:label="Focus Session" android:icon="@drawable/ic_notification" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+    <service android:name=".BlackoutTileService" android:label="Focus Session" android:icon="@drawable/blackout_notification" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
       <intent-filter>
         <action android:name="android.service.quicksettings.action.QS_TILE"/>
       </intent-filter>
