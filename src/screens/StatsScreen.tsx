@@ -118,6 +118,7 @@ export const StatsScreen: React.FC = () => {
   });
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
   const [datePickerTarget, setDatePickerTarget] = useState<"from" | "to" | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   // Load monthly 30-day stats
   const fetchMonthlyData = () => {
@@ -131,7 +132,6 @@ export const StatsScreen: React.FC = () => {
           return item;
         });
         setMonthlyStats(synced);
-        setSelectedCalendarIndex(synced.length - 1);
       }
     });
   };
@@ -182,14 +182,18 @@ export const StatsScreen: React.FC = () => {
     };
   }, [selectedDayOffset]);
 
-  // Load apps for Last 30 Days tab when selected calendar day changes
+  // Reset expanded state only when selected calendar day changes (Finding 24)
   useEffect(() => {
     setIsCalendarAppsExpanded(false);
+  }, [selectedCalendarIndex]);
+
+  // Load apps for Last 30 Days tab
+  useEffect(() => {
     if (monthlyStats.length === 0) return;
 
     const offset = selectedCalendarIndex - (monthlyStats.length - 1);
     if (offset === 0) {
-      // Today
+      // Today: live sync without resetting expanded state
       setCalendarDayApps(
         todayDeviceUsage.map((d) => ({
           packageName: d.packageName,
@@ -387,6 +391,12 @@ export const StatsScreen: React.FC = () => {
       });
     });
 
+    // Complete trailing disabled placeholders to fill out the 7-column row (Finding 25)
+    const trailingEmptyCount = (7 - (cells.length % 7)) % 7;
+    for (let i = 0; i < trailingEmptyCount; i++) {
+      cells.push({ type: "empty" });
+    }
+
     return cells;
   }, [monthlyStats]);
 
@@ -463,6 +473,7 @@ export const StatsScreen: React.FC = () => {
     } else {
       handleSelectPreset("today");
     }
+    setExportError(null);
     setShowExportSheet(true);
   };
 
@@ -553,7 +564,7 @@ export const StatsScreen: React.FC = () => {
         currentDate.setDate(currentDate.getDate() + 1);
       }
 
-      await ExportService.shareRangePdf(
+      const success = await ExportService.shareRangePdf(
         {
           fromDate: exportFrom,
           toDate: exportTo,
@@ -563,9 +574,14 @@ export const StatsScreen: React.FC = () => {
         tokens.accent
       );
 
-      setShowExportSheet(false);
+      if (success) {
+        setShowExportSheet(false);
+      } else {
+        setExportError("Could not generate or share PDF report. Please try again.");
+      }
     } catch (err) {
       console.error("Failed to generate PDF report", err);
+      setExportError("An unexpected error occurred while exporting PDF.");
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -622,9 +638,7 @@ export const StatsScreen: React.FC = () => {
               justifyContent: "center",
               backgroundColor:
                 activeTab === "overview"
-                  ? isDark
-                    ? "#3A2B24" // Subtle warm theme-tinted surface
-                    : tokens.accentContainer
+                  ? tokens.accentContainer
                   : "transparent",
             }}
           >
@@ -632,7 +646,7 @@ export const StatsScreen: React.FC = () => {
               style={{
                 fontFamily: activeTab === "overview" ? "WorkSans-SemiBold" : "WorkSans-Medium",
                 fontSize: 14,
-                color: activeTab === "overview" ? (isDark ? "#FFFFFF" : tokens.onAccentContainer) : tokens.textSecondary,
+                color: activeTab === "overview" ? tokens.onAccentContainer : tokens.textSecondary,
               }}
             >
               Overview
@@ -656,9 +670,7 @@ export const StatsScreen: React.FC = () => {
               justifyContent: "center",
               backgroundColor:
                 activeTab === "month"
-                  ? isDark
-                    ? "#3A2B24"
-                    : tokens.accentContainer
+                  ? tokens.accentContainer
                   : "transparent",
             }}
           >
@@ -666,7 +678,7 @@ export const StatsScreen: React.FC = () => {
               style={{
                 fontFamily: activeTab === "month" ? "WorkSans-SemiBold" : "WorkSans-Medium",
                 fontSize: 14,
-                color: activeTab === "month" ? (isDark ? "#FFFFFF" : tokens.onAccentContainer) : tokens.textSecondary,
+                color: activeTab === "month" ? tokens.onAccentContainer : tokens.textSecondary,
               }}
             >
               Last 30 days
@@ -919,7 +931,7 @@ export const StatsScreen: React.FC = () => {
                           justifyContent: "flex-end",
                         }}
                       >
-                        {/* Time Label Above Bar */}
+                        {/* Time Label Above Bar (only when barHeightPx < 44) */}
                         <Text
                           numberOfLines={1}
                           adjustsFontSizeToFit
@@ -931,9 +943,10 @@ export const StatsScreen: React.FC = () => {
                             marginBottom: 4,
                             textAlign: "center",
                             paddingHorizontal: 1,
+                            opacity: barHeightPx >= 44 ? 0 : 1,
                           }}
                         >
-                          {item.totalUsageMs > 0 ? formatDuration(item.totalUsageMs) : ""}
+                          {item.totalUsageMs > 0 && barHeightPx < 44 ? formatDuration(item.totalUsageMs) : ""}
                         </Text>
 
                         {/* Bar Body */}
@@ -946,8 +959,28 @@ export const StatsScreen: React.FC = () => {
                             borderRadius: 4,
                             borderWidth: isSelected ? 1.5 : 0,
                             borderColor: isSelected ? (isDark ? "#FFFFFF" : tokens.textPrimary) : "transparent",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            overflow: "hidden",
                           }}
-                        />
+                        >
+                          {barHeightPx >= 44 && item.totalUsageMs > 0 && (
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.7}
+                              style={{
+                                fontSize: 9,
+                                fontFamily: "WorkSans-SemiBold",
+                                color: isSelected ? tokens.onAccent : tokens.textPrimary,
+                                textAlign: "center",
+                                transform: [{ rotate: "-90deg" }],
+                              }}
+                            >
+                              {formatDuration(item.totalUsageMs)}
+                            </Text>
+                          )}
+                        </View>
 
                         {/* Weekday Label */}
                         <Text
@@ -1735,6 +1768,27 @@ export const StatsScreen: React.FC = () => {
             >
               Choose a date range for your screen-time report.
             </Text>
+
+            {exportError && (
+              <View
+                style={{
+                  backgroundColor: tokens.dangerContainer,
+                  padding: 10,
+                  borderRadius: 10,
+                  marginBottom: 12,
+                }}
+              >
+                <Text
+                  style={{
+                    color: tokens.danger,
+                    fontFamily: "WorkSans-Medium",
+                    fontSize: 13,
+                  }}
+                >
+                  {exportError}
+                </Text>
+              </View>
+            )}
 
             {/* From & To Fields */}
             <View style={{ flexDirection: "row", gap: 10, marginBottom: 10 }}>

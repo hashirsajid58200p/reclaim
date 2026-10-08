@@ -190,6 +190,18 @@ object SecurityHelper {
         }
     }
 
+    fun restoreLockedApps(context: Context) {
+        try {
+            val jsonStr = getAppPrefs(context).getString("locked_apps_json", null)
+                ?: getPreferences(context).getString(KEY_LOCKED_APPS_JSON, null)
+            if (jsonStr != null) {
+                saveLockedApps(context, jsonStr)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to restore locked apps in SecurityHelper", e)
+        }
+    }
+
     /**
      * Schedules an exact AlarmManager alarm to trigger MidnightResetReceiver at 12:00 AM daily.
      */
@@ -296,6 +308,7 @@ object SecurityHelper {
 
             BlackoutAccessibilityService.lockedPackages.clear()
             BlackoutAccessibilityService.instance?.resetDailyUsage()
+            BlackoutNotificationManager.resetDailyWarnings()
             Log.d(TAG, "Midnight reset successfully completed: lock flags cleared.")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to reset midnight locks", e)
@@ -400,8 +413,8 @@ object SecurityHelper {
             set(Calendar.MILLISECOND, 0)
         }
         val todayMidnight = calendar.timeInMillis
-        // Bound lookback to start of today to guarantee midnight boundary
-        val queryStart = todayMidnight - (60 * 1000L)
+        // Look back up to 4 hours before midnight to reconstruct sessions active across midnight
+        val queryStart = todayMidnight - (4 * 3600 * 1000L)
         val endTime = System.currentTimeMillis()
 
         val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
@@ -871,6 +884,28 @@ object SecurityHelper {
             true
         } catch (e: Exception) {
             BlackoutLogger.e(context, TAG, "Failed restoring native prefs snapshot", e)
+            false
+        }
+    }
+
+    /**
+     * Checks if a package is explicitly excluded from blocking enforcement (e.g., sensitive banking apps).
+     */
+    fun isPackageExcludedFromEnforcement(context: Context, packageName: String): Boolean {
+        return try {
+            val prefs = getAppPrefs(context)
+            if (prefs.getBoolean("enforcement_paused", false)) {
+                return true
+            }
+            val jsonString = prefs.getString("excluded_banking_packages", null) ?: return false
+            val array = JSONArray(jsonString)
+            for (i in 0 until array.length()) {
+                if (array.optString(i) == packageName) {
+                    return true
+                }
+            }
+            false
+        } catch (e: Exception) {
             false
         }
     }

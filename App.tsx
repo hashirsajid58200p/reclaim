@@ -14,7 +14,9 @@ import {
 } from "@expo-google-fonts/newsreader";
 import {
   WorkSans_400Regular,
+  WorkSans_500Medium,
   WorkSans_600SemiBold,
+  WorkSans_700Bold,
 } from "@expo-google-fonts/work-sans";
 import {
   SpaceMono_400Regular,
@@ -116,8 +118,14 @@ export default function App() {
     Newsreader_400Regular,
     Newsreader_500Medium,
     WorkSans_400Regular,
+    WorkSans_500Medium,
     WorkSans_600SemiBold,
+    WorkSans_700Bold,
     SpaceMono_400Regular,
+    "WorkSans-Regular": WorkSans_400Regular,
+    "WorkSans-Medium": WorkSans_500Medium,
+    "WorkSans-SemiBold": WorkSans_600SemiBold,
+    "WorkSans-Bold": WorkSans_700Bold,
   });
 
   if (!fontsLoaded && !fontError) {

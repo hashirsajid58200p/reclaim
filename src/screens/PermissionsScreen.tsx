@@ -5,13 +5,12 @@ import { useApp } from "../context/AppContext";
 import { NativeBridge } from "../services/nativeBridge";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
-import { Shield, Check, AppWindow, Eye, Lock, Bell, Zap, CircleAlert } from "lucide-react-native";
+import { Check, AppWindow, Eye, Bell, Zap, CircleAlert } from "lucide-react-native";
 import { HapticsService } from "../services/haptics";
 
 export const PermissionsScreen: React.FC = () => {
   const { permissions, refreshPermissions, setCurrentScreen, effectiveTheme, tokens } = useApp();
   const insets = useSafeAreaInsets();
-  const isDark = effectiveTheme === "dark";
   const iconColor = tokens.textSecondary;
   const accentColor = tokens.accentInk;
 
@@ -33,7 +32,7 @@ export const PermissionsScreen: React.FC = () => {
       if (AppState.currentState === "active") {
         refreshPermissions();
       }
-    }, 3000);
+    }, 2500);
 
     return () => {
       subscription.remove();
@@ -44,45 +43,63 @@ export const PermissionsScreen: React.FC = () => {
   const isUsageStatsGranted = permissions.usageStats;
   const isOverlayGranted = permissions.overlay;
   const isAccessibilityGranted = permissions.accessibility;
-  const isDeviceAdminGranted = permissions.deviceAdmin;
   const isNotificationsGranted = permissions.notifications;
   const isBatteryOptimizationGranted = permissions.batteryOptimization;
 
-  const allGranted = isUsageStatsGranted && isOverlayGranted && isAccessibilityGranted && isDeviceAdminGranted;
+  const requiredGrantedCount = [isUsageStatsGranted, isOverlayGranted, isAccessibilityGranted].filter(Boolean).length;
+  const allRequiredGranted = requiredGrantedCount === 3;
 
   const handleGrantUsageStats = () => {
+    HapticsService.tick();
     NativeBridge.openUsageStatsSettings();
   };
 
   const handleGrantOverlay = () => {
+    HapticsService.tick();
     NativeBridge.openOverlaySettings();
   };
 
   const handleGrantAccessibility = () => {
+    HapticsService.tick();
     NativeBridge.openAccessibilitySettings();
   };
 
-  const handleGrantDeviceAdmin = () => {
-    NativeBridge.requestDeviceAdmin();
-  };
-
   const handleGrantNotifications = () => {
+    HapticsService.tick();
     NativeBridge.requestNotificationPermission();
   };
 
   const handleGrantBatteryOptimization = () => {
+    HapticsService.tick();
     NativeBridge.requestIgnoreBatteryOptimization();
   };
 
-  const permissionItems = [
+  // Contextual primary button configuration (Screenshot 3)
+  let buttonLabel = "Continue";
+  let buttonAction = () => {
+    HapticsService.tick();
+    setCurrentScreen("home");
+  };
+
+  if (!isUsageStatsGranted) {
+    buttonLabel = "Enable usage access";
+    buttonAction = handleGrantUsageStats;
+  } else if (!isOverlayGranted) {
+    buttonLabel = "Enable display over apps";
+    buttonAction = handleGrantOverlay;
+  } else if (!isAccessibilityGranted) {
+    buttonLabel = "Enable accessibility";
+    buttonAction = handleGrantAccessibility;
+  }
+
+  const requiredItems = [
     {
       id: "usageStats",
       title: "Usage access",
-      description: "Allows Blackout to measure your daily screen time across applications.",
+      description: "Measures your daily screen time across applications.",
       icon: Eye,
       isGranted: isUsageStatsGranted,
       onGrant: handleGrantUsageStats,
-      isRequired: true,
     },
     {
       id: "overlay",
@@ -91,7 +108,6 @@ export const PermissionsScreen: React.FC = () => {
       icon: AppWindow,
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
-      isRequired: true,
     },
     {
       id: "accessibility",
@@ -100,17 +116,10 @@ export const PermissionsScreen: React.FC = () => {
       icon: CircleAlert,
       isGranted: isAccessibilityGranted,
       onGrant: handleGrantAccessibility,
-      isRequired: true,
     },
-    {
-      id: "deviceAdmin",
-      title: "Device administrator",
-      description: "Prevents accidental uninstallation while daily limits are active.",
-      icon: Lock,
-      isGranted: isDeviceAdminGranted,
-      onGrant: handleGrantDeviceAdmin,
-      isRequired: true,
-    },
+  ];
+
+  const optionalItems = [
     {
       id: "notifications",
       title: "Notifications",
@@ -118,16 +127,14 @@ export const PermissionsScreen: React.FC = () => {
       icon: Bell,
       isGranted: isNotificationsGranted,
       onGrant: handleGrantNotifications,
-      isRequired: false,
     },
     {
       id: "batteryOptimization",
-      title: "Background battery exemption",
-      description: "Guarantees reliable midnight resets and continuous tracking.",
+      title: "Battery settings",
+      description: "Ensures reliable midnight resets and continuous tracking.",
       icon: Zap,
       isGranted: isBatteryOptimizationGranted,
       onGrant: handleGrantBatteryOptimization,
-      isRequired: false,
     },
   ];
 
@@ -139,39 +146,37 @@ export const PermissionsScreen: React.FC = () => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 36 }}
-        className="flex-1 px-5 pt-4"
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 40 }}
+        className="flex-1 px-5 pt-3"
       >
-        <View className="items-center justify-center my-auto py-2">
-          {/* Top Icon */}
-          <View
-            className="mb-4 rounded-full w-14 h-14 justify-center items-center"
-            style={{ backgroundColor: tokens.accentContainer }}
-          >
-            <Shield size={28} color={accentColor} strokeWidth={2} />
-          </View>
-
-          {/* Heading */}
+        {/* Header */}
+        <View className="mb-6">
           <Text
-            className="font-body-semibold text-[24px] text-center mb-1"
+            className="font-body-bold text-[26px]"
             style={{ color: tokens.textPrimary }}
           >
-            System permissions
+            Permissions
           </Text>
-
-          {/* Description */}
           <Text
-            className="font-body text-[13px] text-center mb-6 max-w-[320px] leading-relaxed"
+            className="font-body text-[14px] mt-1 leading-relaxed"
             style={{ color: tokens.textSecondary }}
           >
-            Blackout is local-first with zero telemetry. Permissions are required to measure usage and enforce active limits.
+            Blackout runs entirely on your device with zero telemetry.
+          </Text>
+        </View>
+
+        {/* Section 1: Required for tracking and blocking */}
+        <View className="mb-6">
+          <Text
+            className="font-body-semibold text-[14px] mb-3"
+            style={{ color: tokens.textPrimary }}
+          >
+            Required for tracking and blocking ({requiredGrantedCount} of 3 enabled)
           </Text>
 
-          {/* Permission Cards */}
-          <View className="w-full flex-col gap-3 mb-6">
-            {permissionItems.map((item) => {
+          <View className="flex-col gap-3">
+            {requiredItems.map((item) => {
               const IconComponent = item.icon;
-
               return (
                 <Card
                   key={item.id}
@@ -181,117 +186,186 @@ export const PermissionsScreen: React.FC = () => {
                     borderColor: tokens.borderSubtle,
                   }}
                 >
-                  <View className="flex-row items-start gap-3">
-                    <View
-                      className="w-9 h-9 rounded-[8px] items-center justify-center shrink-0 mt-0.5"
-                      style={{ backgroundColor: tokens.surfaceMuted }}
-                    >
-                      <IconComponent
-                        size={18}
-                        color={item.isGranted ? accentColor : iconColor}
-                        strokeWidth={2}
-                      />
-                    </View>
-
-                    <View className="flex-1 pr-1">
-                      <View className="flex-row items-center justify-between">
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center gap-3 flex-1 pr-3">
+                      <View
+                        className="w-9 h-9 rounded-[10px] items-center justify-center shrink-0"
+                        style={{ backgroundColor: tokens.surfaceMuted }}
+                      >
+                        <IconComponent
+                          size={18}
+                          color={item.isGranted ? accentColor : iconColor}
+                          strokeWidth={2}
+                        />
+                      </View>
+                      <View className="flex-1">
                         <Text
-                          className="font-body-semibold text-[14px]"
+                          className="font-body-semibold text-[15px]"
                           style={{ color: tokens.textPrimary }}
                         >
                           {item.title}
                         </Text>
-                        {item.isRequired ? (
-                          <Text
-                            className="text-[11px] font-body"
-                            style={{ color: tokens.textTertiary }}
-                          >
-                            Required
-                          </Text>
-                        ) : null}
-                      </View>
-
-                      <Text
-                        className="font-body text-[12px] mt-0.5 leading-relaxed"
-                        style={{ color: tokens.textSecondary }}
-                      >
-                        {item.description}
-                      </Text>
-
-                      <View className="flex-row justify-end mt-3">
-                        {item.isGranted ? (
-                          <View
-                            className="px-3 py-1.5 rounded-[6px] flex-row items-center gap-1.5"
-                            style={{
-                              backgroundColor: tokens.accentContainer,
-                              borderColor: tokens.borderSubtle,
-                              borderWidth: 1,
-                            }}
-                          >
-                            <Check size={13} color={accentColor} strokeWidth={2.5} />
-                            <Text
-                              className="text-[12px] font-body-semibold"
-                              style={{ color: tokens.onAccentContainer }}
-                            >
-                              Granted
-                            </Text>
-                          </View>
-                        ) : (
-                          <TouchableOpacity
-                            activeOpacity={0.7}
-                            onPress={item.onGrant}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                            className="px-4 py-2 rounded-[12px] items-center justify-center"
-                            style={{
-                              backgroundColor: tokens.accent,
-                              minHeight: 48,
-                              minWidth: 72,
-                            }}
-                          >
-                            <Text
-                              className="text-[13px]"
-                              style={{
-                                color: tokens.onAccent,
-                                fontFamily: "WorkSans-SemiBold",
-                              }}
-                            >
-                              Grant
-                            </Text>
-                          </TouchableOpacity>
-                        )}
+                        <Text
+                          className="font-body text-[12px] mt-0.5 leading-relaxed"
+                          style={{ color: tokens.textSecondary }}
+                        >
+                          {item.description}
+                        </Text>
                       </View>
                     </View>
+
+                    {item.isGranted ? (
+                      <View
+                        className="px-3 py-1.5 rounded-[8px] flex-row items-center gap-1.5"
+                        style={{
+                          backgroundColor: tokens.accentContainer,
+                        }}
+                      >
+                        <Check size={13} color={accentColor} strokeWidth={2.5} />
+                        <Text
+                          className="text-[12px] font-body-semibold"
+                          style={{ color: tokens.onAccentContainer }}
+                        >
+                          Enabled
+                        </Text>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={item.onGrant}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        className="px-3.5 py-1.5 rounded-[10px] items-center justify-center"
+                        style={{
+                          backgroundColor: tokens.accent,
+                          minHeight: 36,
+                        }}
+                      >
+                        <Text
+                          className="text-[13px]"
+                          style={{
+                            color: tokens.onAccent,
+                            fontFamily: "WorkSans-SemiBold",
+                          }}
+                        >
+                          Enable
+                        </Text>
+                      </TouchableOpacity>
+                    )}
                   </View>
                 </Card>
               );
             })}
           </View>
+        </View>
 
-          {/* Main Action Button */}
+        {/* Section 2: Optional access */}
+        <View className="mb-6">
+          <Text
+            className="font-body-semibold text-[14px] mb-3"
+            style={{ color: tokens.textSecondary }}
+          >
+            Optional access
+          </Text>
+
+          <View className="flex-col gap-3">
+            {optionalItems.map((item) => {
+              const IconComponent = item.icon;
+              return (
+                <Card
+                  key={item.id}
+                  className="p-4 rounded-[16px] flex-col"
+                  style={{
+                    backgroundColor: tokens.surface,
+                    borderColor: tokens.borderSubtle,
+                  }}
+                >
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center gap-3 flex-1 pr-3">
+                      <View
+                        className="w-9 h-9 rounded-[10px] items-center justify-center shrink-0"
+                        style={{ backgroundColor: tokens.surfaceMuted }}
+                      >
+                        <IconComponent
+                          size={18}
+                          color={item.isGranted ? accentColor : iconColor}
+                          strokeWidth={2}
+                        />
+                      </View>
+                      <View className="flex-1">
+                        <Text
+                          className="font-body-semibold text-[15px]"
+                          style={{ color: tokens.textPrimary }}
+                        >
+                          {item.title}
+                        </Text>
+                        <Text
+                          className="font-body text-[12px] mt-0.5 leading-relaxed"
+                          style={{ color: tokens.textSecondary }}
+                        >
+                          {item.description}
+                        </Text>
+                      </View>
+                    </View>
+
+                    {item.isGranted ? (
+                      <View
+                        className="px-3 py-1.5 rounded-[8px] flex-row items-center gap-1.5"
+                        style={{
+                          backgroundColor: tokens.accentContainer,
+                        }}
+                      >
+                        <Check size={13} color={accentColor} strokeWidth={2.5} />
+                        <Text
+                          className="text-[12px] font-body-semibold"
+                          style={{ color: tokens.onAccentContainer }}
+                        >
+                          Enabled
+                        </Text>
+                      </View>
+                    ) : (
+                      <TouchableOpacity
+                        activeOpacity={0.7}
+                        onPress={item.onGrant}
+                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                        className="px-3.5 py-1.5 rounded-[10px] items-center justify-center"
+                        style={{
+                          backgroundColor: tokens.surfaceMuted,
+                          borderColor: tokens.borderSubtle,
+                          borderWidth: 1,
+                          minHeight: 36,
+                        }}
+                      >
+                        <Text
+                          className="text-[13px]"
+                          style={{
+                            color: tokens.textPrimary,
+                            fontFamily: "WorkSans-SemiBold",
+                          }}
+                        >
+                          Enable
+                        </Text>
+                      </TouchableOpacity>
+                    )}
+                  </View>
+                </Card>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Bottom Button & Note */}
+        <View className="mt-auto pt-2">
           <Button
-            label={allGranted ? "Continue to Blackout" : "Grant required permissions"}
+            label={buttonLabel}
             variant="primary"
-            onPress={() => {
-              if (allGranted) {
-                HapticsService.tick();
-                setCurrentScreen("home");
-              } else {
-                HapticsService.tick();
-                if (!isUsageStatsGranted) handleGrantUsageStats();
-                else if (!isOverlayGranted) handleGrantOverlay();
-                else if (!isAccessibilityGranted) handleGrantAccessibility();
-                else if (!isDeviceAdminGranted) handleGrantDeviceAdmin();
-                else if (!isNotificationsGranted) handleGrantNotifications();
-                else if (!isBatteryOptimizationGranted) handleGrantBatteryOptimization();
-              }
-            }}
+            onPress={buttonAction}
           />
 
           <Text
-            className="font-body text-[12px] max-w-[280px] text-center pt-3 leading-relaxed"
+            className="font-body text-[12px] text-center pt-2.5"
             style={{ color: tokens.textTertiary }}
           >
-            All usage metrics are stored privately on your device with zero cloud tracking.
+            Notification access is optional.
           </Text>
         </View>
       </ScrollView>

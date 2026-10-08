@@ -6,6 +6,9 @@ import {
   TouchableOpacity,
   Modal as RNModal,
   TouchableWithoutFeedback,
+  TextInput,
+  Image,
+  FlatList,
 } from "react-native";
 import { useApp } from "../context/AppContext";
 import { BottomNavBar } from "../components/BottomNavBar";
@@ -31,8 +34,11 @@ import {
   Smartphone,
   Lock,
   Battery,
+  CreditCard,
+  Search,
+  ShieldAlert,
 } from "lucide-react-native";
-import { ColorTheme } from "../types";
+import { ColorTheme, InstalledAppInfo } from "../types";
 import { COLOR_THEMES } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
@@ -116,6 +122,11 @@ export const SettingsScreen: React.FC = () => {
     refreshPermissions,
     setCurrentScreen,
     effectiveTheme,
+    bankingExclusions,
+    toggleBankingExclusion,
+    isEnforcementPaused,
+    pauseEnforcement,
+    resumeEnforcement,
   } = useApp();
 
   const isDark = effectiveTheme === "dark";
@@ -134,6 +145,28 @@ export const SettingsScreen: React.FC = () => {
 
   // Vibration Test State
   const [vibrationNotice, setVibrationNotice] = useState<string | null>(null);
+
+  // Banking & Sensitive Apps Exclusions State
+  const [showBankingModal, setShowBankingModal] = useState<boolean>(false);
+  const [installedApps, setInstalledApps] = useState<InstalledAppInfo[]>([]);
+  const [bankingSearch, setBankingSearch] = useState<string>("");
+  const [deviceAdminNotice, setDeviceAdminNotice] = useState<string | null>(null);
+
+  const handleOpenBankingModal = () => {
+    if (isHapticEnabled) HapticsService.tick();
+    NativeBridge.getInstalledAppsResult().then((res) => {
+      setInstalledApps(res.apps);
+    });
+    setShowBankingModal(true);
+  };
+
+  const handleDeactivateDeviceAdmin = async () => {
+    if (isHapticEnabled) HapticsService.stamp();
+    await NativeBridge.removeDeviceAdmin();
+    await refreshPermissions();
+    setDeviceAdminNotice("Device administrator deactivated ✓");
+    setTimeout(() => setDeviceAdminNotice(null), 3000);
+  };
 
   // Safe migration check: permanently deactivate legacy Night Watch if ever set
   useEffect(() => {
@@ -848,6 +881,159 @@ export const SettingsScreen: React.FC = () => {
 
               <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
             </TouchableOpacity>
+
+            {/* Banking & Sensitive Apps Exclusions */}
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={handleOpenBankingModal}
+              className="flex-row items-center justify-between p-4"
+              style={{
+                borderTopWidth: 1,
+                borderTopColor: tokens.borderSubtle,
+              }}
+            >
+              <View className="flex-row items-center gap-3.5 flex-1 pr-2">
+                <CreditCard size={20} color={tokens.textPrimary} strokeWidth={2} />
+                <View className="flex-1">
+                  <Text
+                    className="text-[15px]"
+                    style={{
+                      fontFamily: "WorkSans-Medium",
+                      color: tokens.textPrimary,
+                    }}
+                  >
+                    Banking & sensitive apps
+                  </Text>
+                  <Text
+                    className="text-[12px] mt-0.5"
+                    style={{
+                      fontFamily: "WorkSans-Regular",
+                      color: tokens.textSecondary,
+                    }}
+                  >
+                    Exclude apps from enforcement & overlays
+                  </Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-center gap-2">
+                <Text
+                  className="text-[13px]"
+                  style={{
+                    fontFamily: "WorkSans-Regular",
+                    color: tokens.textSecondary,
+                  }}
+                >
+                  {bankingExclusions.length > 0 ? `${bankingExclusions.length} excluded` : "None"}
+                </Text>
+                <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
+              </View>
+            </TouchableOpacity>
+
+            {/* Pause Enforcement Switch */}
+            <View
+              className="flex-row items-center justify-between p-4"
+              style={{
+                borderTopWidth: 1,
+                borderTopColor: tokens.borderSubtle,
+              }}
+            >
+              <View className="flex-row items-center gap-3.5 flex-1 pr-2">
+                <ShieldAlert size={20} color={isEnforcementPaused ? tokens.warning : tokens.textPrimary} strokeWidth={2} />
+                <View className="flex-1">
+                  <Text
+                    className="text-[15px]"
+                    style={{
+                      fontFamily: "WorkSans-Medium",
+                      color: tokens.textPrimary,
+                    }}
+                  >
+                    Pause enforcement
+                  </Text>
+                  <Text
+                    className="text-[12px] mt-0.5"
+                    style={{
+                      fontFamily: "WorkSans-Regular",
+                      color: isEnforcementPaused ? tokens.warning : tokens.textSecondary,
+                    }}
+                  >
+                    {isEnforcementPaused ? "Blocking paused for banking" : "Temporarily suspend lockouts"}
+                  </Text>
+                </View>
+              </View>
+
+              <Switch
+                value={isEnforcementPaused}
+                onValueChange={(val) => {
+                  if (isHapticEnabled) HapticsService.tick();
+                  if (val) pauseEnforcement();
+                  else resumeEnforcement();
+                }}
+                accessibilityLabel="Toggle pause enforcement"
+              />
+            </View>
+
+            {/* Legacy Device Administrator (Finding 11) */}
+            {permissions.deviceAdmin && (
+              <View
+                className="flex-row items-center justify-between p-4"
+                style={{
+                  borderTopWidth: 1,
+                  borderTopColor: tokens.borderSubtle,
+                  backgroundColor: tokens.surfaceMuted,
+                }}
+              >
+                <View className="flex-1 pr-2">
+                  <Text
+                    className="text-[14px]"
+                    style={{
+                      fontFamily: "WorkSans-Medium",
+                      color: tokens.textPrimary,
+                    }}
+                  >
+                    Device administrator
+                  </Text>
+                  <Text
+                    className="text-[11px] mt-0.5 leading-relaxed"
+                    style={{
+                      fontFamily: "WorkSans-Regular",
+                      color: tokens.textSecondary,
+                    }}
+                  >
+                    No longer required by Blackout. Safe to deactivate.
+                  </Text>
+                  {deviceAdminNotice && (
+                    <Text
+                      className="text-[11px] mt-1 font-body-medium"
+                      style={{ color: tokens.accentInk }}
+                    >
+                      {deviceAdminNotice}
+                    </Text>
+                  )}
+                </View>
+
+                <TouchableOpacity
+                  activeOpacity={0.7}
+                  onPress={handleDeactivateDeviceAdmin}
+                  className="px-3 py-1.5 rounded-[8px]"
+                  style={{
+                    backgroundColor: tokens.dangerContainer,
+                    borderColor: tokens.borderSubtle,
+                    borderWidth: 1,
+                  }}
+                >
+                  <Text
+                    className="text-[12px]"
+                    style={{
+                      fontFamily: "WorkSans-SemiBold",
+                      color: tokens.danger,
+                    }}
+                  >
+                    Deactivate
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
           </Card>
         </View>
 
@@ -1054,6 +1240,158 @@ export const SettingsScreen: React.FC = () => {
             </TouchableWithoutFeedback>
           </View>
         </TouchableWithoutFeedback>
+      </RNModal>
+
+      {/* Banking & Sensitive Apps Exclusions Modal */}
+      <RNModal
+        visible={showBankingModal}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShowBankingModal(false)}
+      >
+        <View className="flex-1 justify-end bg-black/60">
+          <View
+            className="rounded-t-[28px] p-6 flex-col gap-4 max-h-[85%]"
+            style={{
+              backgroundColor: tokens.surface,
+              borderColor: tokens.borderSubtle,
+              borderTopWidth: 1,
+            }}
+          >
+            {/* Header */}
+            <View className="flex-row items-center justify-between">
+              <View className="flex-1 pr-2">
+                <Text
+                  className="font-body-bold text-[18px]"
+                  style={{ color: tokens.textPrimary }}
+                >
+                  Banking & sensitive apps
+                </Text>
+                <Text
+                  className="font-body text-[12px] mt-0.5"
+                  style={{ color: tokens.textSecondary }}
+                >
+                  Excluded apps are never locked or intercepted.
+                </Text>
+              </View>
+
+              <TouchableOpacity
+                onPress={() => setShowBankingModal(false)}
+                className="w-8 h-8 rounded-full items-center justify-center"
+                style={{ backgroundColor: tokens.surfaceMuted }}
+              >
+                <X size={18} color={tokens.textSecondary} />
+              </TouchableOpacity>
+            </View>
+
+            {/* Search */}
+            <View
+              className="flex-row items-center rounded-[12px] px-3.5 h-11"
+              style={{
+                backgroundColor: tokens.background,
+                borderColor: tokens.borderSubtle,
+                borderWidth: 1,
+              }}
+            >
+              <Search size={18} color={tokens.textSecondary} />
+              <TextInput
+                value={bankingSearch}
+                onChangeText={setBankingSearch}
+                placeholder="Search banking or 2FA apps..."
+                placeholderTextColor={tokens.textSecondary}
+                className="flex-1 font-body text-[14px] py-2 px-2.5"
+                style={{ color: tokens.textPrimary }}
+              />
+            </View>
+
+            {/* Apps List */}
+            <FlatList
+              data={installedApps.filter(
+                (a) =>
+                  a.appName.toLowerCase().includes(bankingSearch.toLowerCase()) ||
+                  a.packageName.toLowerCase().includes(bankingSearch.toLowerCase())
+              )}
+              keyExtractor={(item) => item.packageName}
+              initialNumToRender={15}
+              maxToRenderPerBatch={10}
+              windowSize={5}
+              showsVerticalScrollIndicator={false}
+              renderItem={({ item }) => {
+                const isExcluded = bankingExclusions.includes(item.packageName);
+                return (
+                  <TouchableOpacity
+                    activeOpacity={0.7}
+                    onPress={() => {
+                      if (isHapticEnabled) HapticsService.tick();
+                      toggleBankingExclusion(item.packageName);
+                    }}
+                    className="flex-row items-center justify-between py-3 border-b"
+                    style={{ borderBottomColor: tokens.borderSubtle }}
+                  >
+                    <View className="flex-row items-center gap-3 flex-1 pr-3">
+                      {item.iconUri ? (
+                        <Image
+                          source={{ uri: item.iconUri }}
+                          className="w-9 h-9 rounded-[10px]"
+                          resizeMode="contain"
+                        />
+                      ) : item.iconBase64 ? (
+                        <Image
+                          source={{ uri: `data:image/png;base64,${item.iconBase64}` }}
+                          className="w-9 h-9 rounded-[10px]"
+                          resizeMode="contain"
+                        />
+                      ) : (
+                        <View
+                          className="w-9 h-9 rounded-[10px] items-center justify-center"
+                          style={{ backgroundColor: tokens.surfaceMuted }}
+                        >
+                          <Text
+                            className="font-body-semibold text-[14px]"
+                            style={{ color: tokens.textPrimary }}
+                          >
+                            {item.appName.charAt(0).toUpperCase()}
+                          </Text>
+                        </View>
+                      )}
+                      <View className="flex-1">
+                        <Text
+                          numberOfLines={1}
+                          className="font-body-medium text-[15px]"
+                          style={{ color: tokens.textPrimary }}
+                        >
+                          {item.appName}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          className="font-body text-[11px]"
+                          style={{ color: tokens.textSecondary }}
+                        >
+                          {item.packageName}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Switch
+                      value={isExcluded}
+                      onValueChange={() => {
+                        if (isHapticEnabled) HapticsService.tick();
+                        toggleBankingExclusion(item.packageName);
+                      }}
+                      accessibilityLabel={`Exclude ${item.appName}`}
+                    />
+                  </TouchableOpacity>
+                );
+              }}
+            />
+
+            <Button
+              label="Done"
+              variant="primary"
+              onPress={() => setShowBankingModal(false)}
+            />
+          </View>
+        </View>
       </RNModal>
 
       <BottomNavBar />

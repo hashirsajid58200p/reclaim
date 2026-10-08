@@ -68,6 +68,28 @@ export const getThemeShades = (colorTheme: ColorTheme = "coral", isDark: boolean
   return isDark ? THEME_SHADES_DARK[resolved] : THEME_SHADES_LIGHT[resolved];
 };
 
+export const THEME_DONUT_SHADES_DARK: Record<ColorTheme, string[]> = {
+  coral: ["#E8A08F", "#D9826F", "#F2B8AC", "#C66854", "#F7CCC3", "#AD5240", "#FADBD3", "#943D2D", "#FDEBE7", "#7D3022"],
+  ocean: ["#8ED3CC", "#6FBDB5", "#AEE3DE", "#55A69D", "#C8EFEA", "#3D8E85", "#DEF7F4", "#2A756C", "#EEFAF8", "#1A5C54"],
+  glacier: ["#9CBFF0", "#7FA6E0", "#B9D4F6", "#648DCF", "#D2E4FA", "#4C75BE", "#E4EFFC", "#365EAC", "#F2F7FD", "#23499A"],
+  mint: ["#A9D8B2", "#8FC299", "#C3E5CB", "#73AB7E", "#D8EFE0", "#599464", "#EAF7EF", "#427D4D", "#F4FBF6", "#2D6638"],
+  apricot: ["#EDB075", "#D99757", "#F5C799", "#C27E3B", "#FADDBE", "#AA6624", "#FCEEE0", "#915012", "#FFF7F0", "#783D06"],
+};
+
+export const THEME_DONUT_SHADES_LIGHT: Record<ColorTheme, string[]> = {
+  coral: ["#C66854", "#E8A08F", "#AD5240", "#F0B5A7", "#943D2D", "#F7CCC3", "#7D3022", "#FADBD3", "#632419", "#FDEBE7"],
+  ocean: ["#489990", "#8ED3CC", "#358178", "#ADE1DB", "#246A61", "#CEEEEA", "#17524A", "#DEF7F4", "#0C3C35", "#EEFAF8"],
+  glacier: ["#5883C6", "#9CBFF0", "#426DAE", "#BDD5F6", "#2F5796", "#DDEBFC", "#1E417D", "#E4EFFC", "#102D65", "#F2F7FD"],
+  mint: ["#659F71", "#A9D8B2", "#4F875B", "#C4E6CB", "#3B6E45", "#DFF3E4", "#285631", "#EAF7EF", "#183F20", "#F4FBF6"],
+  apricot: ["#C27E3B", "#EDB075", "#A86524", "#F5C799", "#8E4C10", "#FADEC0", "#743603", "#FCEEE0", "#5B2400", "#FFF7F0"],
+};
+
+export const getDonutSegmentColors = (colorTheme: ColorTheme = "coral", count: number = 10, isDark: boolean = true): string[] => {
+  const resolved = resolveColorTheme(colorTheme);
+  const ramp = isDark ? THEME_DONUT_SHADES_DARK[resolved] : THEME_DONUT_SHADES_LIGHT[resolved];
+  return ramp.slice(0, count);
+};
+
 export interface AccentDefinition {
   id: ColorTheme;
   displayName: string;

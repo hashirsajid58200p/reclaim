@@ -664,51 +664,6 @@ export const ExportService = {
   },
 
   /**
-   * Legacy method for weekly ledger share
-   */
-  async shareLedgerAsPdf(
-    data: LedgerExportData,
-    _theme?: "light" | "dark",
-    accentHex?: string
-  ): Promise<boolean> {
-    try {
-      const fromDate = new Date();
-      fromDate.setDate(fromDate.getDate() - 6);
-      const toDate = new Date();
-
-      const days: RangeDayRecord[] = data.weeklyUsage.map((w, idx) => {
-        const d = new Date();
-        d.setDate(d.getDate() - (6 - idx));
-        return {
-          date: d,
-          dateStr: `${w.day}, ${w.dateStr}`,
-          shortDateStr: w.dateStr,
-          dayName: w.day,
-          totalUsageMs: w.totalUsageMs,
-          apps: data.trackedApps.map((a) => ({
-            packageName: a.packageName,
-            appName: a.appName,
-            usedMs: a.usedTodayMs,
-          })),
-        };
-      });
-
-      return await this.shareRangePdf(
-        {
-          fromDate,
-          toDate,
-          days,
-          accentColor: accentHex,
-        },
-        accentHex
-      );
-    } catch (e) {
-      console.error("ExportService.shareLedgerAsPdf error", e);
-      return false;
-    }
-  },
-
-  /**
    * Generates a clean, formatted text report and launches native Share sheet.
    */
   async shareLedger(data: LedgerExportData): Promise<boolean> {

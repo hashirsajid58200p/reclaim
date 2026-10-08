@@ -90,6 +90,12 @@ interface AppContextType {
   updateCategoryLimit: (category: string, limitMs: number) => Promise<void>;
   dailyMotivation: DailyMotivationState | null;
   activeStreak: number;
+  bankingExclusions: string[];
+  setBankingExclusions: (exclusions: string[]) => Promise<void>;
+  toggleBankingExclusion: (packageName: string) => Promise<void>;
+  isEnforcementPaused: boolean;
+  pauseEnforcement: () => Promise<void>;
+  resumeEnforcement: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -128,6 +134,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [dailyMotivation, setDailyMotivation] = useState<DailyMotivationState | null>(null);
   const [streakRecord, setStreakRecord] = useState<FocusStreakRecord | null>(null);
+  const [bankingExclusions, setBankingExclusionsState] = useState<string[]>([]);
+  const [isEnforcementPaused, setIsEnforcementPaused] = useState<boolean>(false);
+
+  // Serialized update lock / mutex for async state updates (Finding 40)
+  const mutationLockRef = useRef<Promise<any>>(Promise.resolve());
+  const withMutationLock = useCallback(<T,>(fn: () => Promise<T>): Promise<T> => {
+    const next = mutationLockRef.current.then(fn, fn);
+    mutationLockRef.current = next.catch(() => {});
+    return next;
+  }, []);
 
   // ── Compute effective theme and auto-inverted logo ──────────────────────────
   // Rule: Dark theme uses Light logo, Light theme uses Dark logo for maximum contrast
@@ -227,7 +243,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newPerms = { usageStats, overlay, accessibility, deviceAdmin, notifications, batteryOptimization };
     setPermissions(newPerms);
 
-    return usageStats && overlay && accessibility && deviceAdmin;
+    // Monitoring requires usageStats. Blocking requires accessibility. Overlay is optional alert fallback.
+    // Device admin is NO LONGER required (Finding 11).
+    return usageStats && overlay && accessibility;
   }, []);
 
   // ── Synchronized usage stats query (UsageStatsManager) ───────────────────────
@@ -261,13 +279,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const refreshData = useCallback(async () => {
     const loadedSettings = await StorageService.getSettings();
     setSettings(loadedSettings);
+    setBankingExclusionsState(loadedSettings.bankingExclusions || []);
+    setIsEnforcementPaused(loadedSettings.enforcementPaused || false);
 
     let loadedApps = await StorageService.getTrackedApps();
-    const installedApps = await NativeBridge.getInstalledApps();
+    const installedResult = await NativeBridge.getInstalledAppsResult();
+    const installedApps = installedResult.apps;
     const installedMap = new Map(installedApps.map((a) => [a.packageName, a]));
 
     // Auto-clean uninstalled apps if enabled (default true)
-    if (loadedSettings.autoCleanUninstalled !== false) {
+    // Finding 01 safeguard: ONLY perform clean if query succeeded and installedApps.length > 0!
+    if (loadedSettings.autoCleanUninstalled !== false && installedResult.status === "success" && installedApps.length > 0) {
       const validApps = loadedApps.filter(
         (app) => app.packageName.startsWith("custom.") || installedMap.has(app.packageName)
       );
@@ -487,16 +509,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     scheduleType?: "everyday" | "weekdays" | "weekends",
     weekendLimitMs?: number
   ) => {
-    const result = await StorageService.updateTrackedAppAllowance(
-      packageName,
-      newDailyLimitMs,
-      scheduleType,
-      weekendLimitMs
-    );
-    if (result.success) {
-      await refreshData();
-    }
-    return result;
+    return withMutationLock(async () => {
+      const result = await StorageService.updateTrackedAppAllowance(
+        packageName,
+        newDailyLimitMs,
+        scheduleType,
+        weekendLimitMs
+      );
+      if (result.success) {
+        await refreshData();
+      }
+      return result;
+    });
   };
 
   const addTrackedApp = async (
@@ -510,37 +534,43 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     scheduleType?: "everyday" | "weekdays" | "weekends",
     weekendLimitMs?: number
   ) => {
-    const result = await StorageService.addTrackedApp(
-      packageName,
-      appName,
-      dailyLimitMs,
-      category,
-      iconName,
-      iconBase64,
-      iconUri,
-      scheduleType,
-      weekendLimitMs
-    );
-    if (result.success) {
-      await refreshData();
-    }
-    return result;
+    return withMutationLock(async () => {
+      const result = await StorageService.addTrackedApp(
+        packageName,
+        appName,
+        dailyLimitMs,
+        category,
+        iconName,
+        iconBase64,
+        iconUri,
+        scheduleType,
+        weekendLimitMs
+      );
+      if (result.success) {
+        await refreshData();
+      }
+      return result;
+    });
   };
 
   const unlockTrackedApp = async (packageName: string) => {
-    const result = await StorageService.unlockTrackedApp(packageName);
-    if (result.success) {
-      await refreshData();
-    }
-    return result;
+    return withMutationLock(async () => {
+      const result = await StorageService.unlockTrackedApp(packageName);
+      if (result.success) {
+        await refreshData();
+      }
+      return result;
+    });
   };
 
   const removeTrackedApp = async (packageName: string) => {
-    const result = await StorageService.removeTrackedApp(packageName);
-    if (result.success) {
-      await refreshData();
-    }
-    return result;
+    return withMutationLock(async () => {
+      const result = await StorageService.removeTrackedApp(packageName);
+      if (result.success) {
+        await refreshData();
+      }
+      return result;
+    });
   };
 
   const refreshFocusSession = useCallback(async () => {
@@ -559,12 +589,58 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateCategoryLimit = async (category: string, limitMs: number) => {
-    const prevLimits = settings.categoryLimits || {};
-    const newLimits = { ...prevLimits, [category.toUpperCase()]: limitMs };
-    const newSettings: Settings = { ...settings, categoryLimits: newLimits };
-    setSettings(newSettings);
-    await StorageService.saveSettings(newSettings);
-    NativeBridge.syncCategoryLimits(newLimits);
+    return withMutationLock(async () => {
+      const prevLimits = settings.categoryLimits || {};
+      const newLimits = { ...prevLimits, [category.toUpperCase()]: limitMs };
+      const newSettings: Settings = { ...settings, categoryLimits: newLimits };
+      setSettings(newSettings);
+      await StorageService.saveSettings(newSettings);
+      NativeBridge.syncCategoryLimits(newLimits);
+    });
+  };
+
+  const setBankingExclusions = async (exclusions: string[]) => {
+    return withMutationLock(async () => {
+      setBankingExclusionsState(exclusions);
+      const newSettings = { ...settings, bankingExclusions: exclusions };
+      setSettings(newSettings);
+      await StorageService.saveSettings(newSettings);
+      NativeBridge.syncBankingExclusions(exclusions);
+    });
+  };
+
+  const toggleBankingExclusion = async (packageName: string) => {
+    return withMutationLock(async () => {
+      const current = settings.bankingExclusions || [];
+      const updated = current.includes(packageName)
+        ? current.filter((p) => p !== packageName)
+        : [...current, packageName];
+      setBankingExclusionsState(updated);
+      const newSettings = { ...settings, bankingExclusions: updated };
+      setSettings(newSettings);
+      await StorageService.saveSettings(newSettings);
+      NativeBridge.syncBankingExclusions(updated);
+    });
+  };
+
+  const pauseEnforcement = async () => {
+    return withMutationLock(async () => {
+      setIsEnforcementPaused(true);
+      const newSettings = { ...settings, enforcementPaused: true };
+      setSettings(newSettings);
+      await StorageService.saveSettings(newSettings);
+      NativeBridge.pauseEnforcement();
+    });
+  };
+
+  const resumeEnforcement = async () => {
+    return withMutationLock(async () => {
+      setIsEnforcementPaused(false);
+      const newSettings = { ...settings, enforcementPaused: false };
+      setSettings(newSettings);
+      await StorageService.saveSettings(newSettings);
+      NativeBridge.resumeEnforcement();
+    });
   };
 
   const activeStreak = streakRecord
@@ -668,6 +744,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         updateCategoryLimit,
         dailyMotivation,
         activeStreak,
+        bankingExclusions,
+        setBankingExclusions,
+        toggleBankingExclusion,
+        isEnforcementPaused,
+        pauseEnforcement,
+        resumeEnforcement,
       }}
     >
       {children}

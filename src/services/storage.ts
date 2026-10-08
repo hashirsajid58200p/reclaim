@@ -77,6 +77,8 @@ export const StorageService = {
           logoVersion: "light",
           hapticFeedback: true,
           statusBarNotification: true,
+          bankingExclusions: [],
+          enforcementPaused: false,
           ...parsed,
           downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
           colorTheme: sanitizedTheme,
@@ -91,6 +93,8 @@ export const StorageService = {
       logoVersion: "light",
       hapticFeedback: true,
       statusBarNotification: true,
+      bankingExclusions: [],
+      enforcementPaused: false,
       downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
     };
   },
@@ -112,6 +116,16 @@ export const StorageService = {
     );
     NativeBridge.syncDowntimeSettings({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
     NativeBridge.syncHapticSetting(settings.hapticFeedback !== false);
+    if (settings.bankingExclusions) {
+      NativeBridge.syncBankingExclusions(settings.bankingExclusions);
+    }
+    if (settings.enforcementPaused !== undefined) {
+      if (settings.enforcementPaused) {
+        NativeBridge.pauseEnforcement();
+      } else {
+        NativeBridge.resumeEnforcement();
+      }
+    }
   },
 
   async getFocusStreakRecord(): Promise<FocusStreakRecord> {
@@ -214,8 +228,9 @@ export const StorageService = {
       NativeBridge.syncLockedAppsToNative(JSON.stringify(updatedApps));
       const lockedPkgs = updatedApps.filter((a) => a.isLocked).map((a) => a.packageName);
       NativeBridge.syncLockedPackages(lockedPkgs);
+      return updatedApps;
     }
-    return updatedApps;
+    return apps;
   },
 
   /**
@@ -223,6 +238,9 @@ export const StorageService = {
    * If a locked app is no longer installed, removes it from AsyncStorage.
    */
   async cleanUninstalledTrackedApps(installedPackageNames: string[]): Promise<TrackedApp[]> {
+    if (!installedPackageNames || installedPackageNames.length === 0) {
+      return StorageService.getTrackedApps();
+    }
     const settings = await StorageService.getSettings();
     if (settings.autoCleanUninstalled === false) {
       return StorageService.getTrackedApps();

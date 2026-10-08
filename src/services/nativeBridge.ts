@@ -13,6 +13,12 @@ export interface NativePermissionsStatus {
   batteryOptimization: boolean;
 }
 
+export interface InstalledAppsResult {
+  status: "success" | "failure" | "permission_denied";
+  apps: Array<{ packageName: string; appName: string; category?: string; iconBase64?: string; iconUri?: string; usedTodayMs?: number }>;
+  errorMessage?: string;
+}
+
 export const NativeBridge = {
   async isDeviceAdminActive(): Promise<boolean> {
     if (Platform.OS === "android" && NativeBlackout?.isDeviceAdminActive) {
@@ -192,31 +198,104 @@ export const NativeBridge = {
     return true;
   },
 
-  async getInstalledApps(): Promise<Array<{ packageName: string; appName: string; category?: string; iconBase64?: string; iconUri?: string; usedTodayMs?: number }>> {
-    if (Platform.OS === "android" && NativeBlackout?.getInstalledApps) {
+  async getInstalledAppsResult(): Promise<InstalledAppsResult> {
+    if (Platform.OS === "android") {
+      if (!NativeBlackout?.getInstalledApps) {
+        return { status: "failure", apps: [], errorMessage: "NativeBlackout.getInstalledApps unavailable" };
+      }
       try {
         const apps = await NativeBlackout.getInstalledApps();
-        if (Array.isArray(apps) && apps.length > 0) {
-          return apps.sort((a, b) => a.appName.localeCompare(b.appName));
+        if (Array.isArray(apps)) {
+          const sorted = apps.sort((a, b) => a.appName.localeCompare(b.appName));
+          return { status: "success", apps: sorted };
         }
-        console.error("NativeBlackout.getInstalledApps returned empty or invalid data");
-        return [];
-      } catch (error) {
-        console.error("Failed to fetch installed apps from native module:", error);
-        return [];
+        return { status: "failure", apps: [], errorMessage: "Invalid installed apps payload from native" };
+      } catch (error: any) {
+        console.error("NativeBridge.getInstalledAppsResult error:", error);
+        return { status: "failure", apps: [], errorMessage: error?.message || "Installed apps query rejected" };
       }
     }
-    if (Platform.OS !== "android") {
-      return [
+
+    // Preview mock for non-Android
+    return {
+      status: "success",
+      apps: [
         { packageName: "com.whatsapp", appName: "WhatsApp", usedTodayMs: 3600000 },
         { packageName: "com.instagram.android", appName: "Instagram", usedTodayMs: 5400000 },
         { packageName: "com.google.android.youtube", appName: "YouTube", usedTodayMs: 7200000 },
         { packageName: "com.twitter.android", appName: "X", usedTodayMs: 1800000 },
         { packageName: "com.android.chrome", appName: "Chrome", usedTodayMs: 2400000 },
-      ];
+      ],
+    };
+  },
+
+  async getInstalledApps(): Promise<Array<{ packageName: string; appName: string; category?: string; iconBase64?: string; iconUri?: string; usedTodayMs?: number }>> {
+    const result = await this.getInstalledAppsResult();
+    return result.apps;
+  },
+
+  async syncBankingExclusions(packageNames: string[]): Promise<boolean> {
+    if (Platform.OS === "android" && NativeBlackout?.syncBankingExclusions) {
+      try {
+        NativeBlackout.syncBankingExclusions(JSON.stringify(packageNames));
+        return true;
+      } catch (e) {
+        console.error("NativeBridge.syncBankingExclusions error:", e);
+        return false;
+      }
     }
-    console.error("NativeBlackout.getInstalledApps is not available on this platform");
-    return [];
+    return true;
+  },
+
+  async pauseEnforcement(): Promise<boolean> {
+    if (Platform.OS === "android" && NativeBlackout?.pauseEnforcement) {
+      try {
+        return await NativeBlackout.pauseEnforcement();
+      } catch (e) {
+        console.error("NativeBridge.pauseEnforcement error:", e);
+        return false;
+      }
+    }
+    return true;
+  },
+
+  async resumeEnforcement(): Promise<boolean> {
+    if (Platform.OS === "android" && NativeBlackout?.resumeEnforcement) {
+      try {
+        await NativeBlackout.resumeEnforcement();
+        if (NativeBlackout.openAccessibilitySettings) {
+          NativeBlackout.openAccessibilitySettings();
+        }
+        return true;
+      } catch (e) {
+        console.error("NativeBridge.resumeEnforcement error:", e);
+        return false;
+      }
+    }
+    return true;
+  },
+
+  async isEnforcementPaused(): Promise<boolean> {
+    if (Platform.OS === "android" && NativeBlackout?.isEnforcementPaused) {
+      try {
+        return await NativeBlackout.isEnforcementPaused();
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  },
+
+  async removeDeviceAdmin(): Promise<boolean> {
+    if (Platform.OS === "android" && NativeBlackout?.removeDeviceAdmin) {
+      try {
+        return await NativeBlackout.removeDeviceAdmin();
+      } catch (e) {
+        console.error("NativeBridge.removeDeviceAdmin error:", e);
+        return false;
+      }
+    }
+    return true;
   },
 
   async hasNotificationPermission(): Promise<boolean> {

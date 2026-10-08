@@ -332,7 +332,10 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 }
                 val dayName = dayNames[dayCal.get(Calendar.DAY_OF_WEEK) - 1]
                 val dayStart = dayCal.timeInMillis
-                val dayEnd = if (i == 6) System.currentTimeMillis() else (dayStart + (24 * 3600 * 1000) - 1)
+                val nextMidnightCal = (dayCal.clone() as Calendar).apply {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }
+                val dayEnd = if (i == 6) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
 
                 var dayTotalMs = 0L
                 if (i == 6) {
@@ -345,11 +348,7 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                             continue
                         }
                         if (timeMs <= 0) continue
-                        try {
-                            if (pm.getLaunchIntentForPackage(pkg) != null) {
-                                dayTotalMs += timeMs
-                            }
-                        } catch (e: Exception) {}
+                        dayTotalMs += timeMs
                     }
                 } else {
                     val stats = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)
@@ -371,12 +370,8 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                                 packageUsageMap[pkg] = validTime
                             }
                         }
-                        for ((pkg, timeMs) in packageUsageMap) {
-                            try {
-                                if (pm.getLaunchIntentForPackage(pkg) != null) {
-                                    dayTotalMs += timeMs
-                                }
-                            } catch (e: Exception) {}
+                        for ((_, timeMs) in packageUsageMap) {
+                            dayTotalMs += timeMs
                         }
                     }
                 }
@@ -412,7 +407,10 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 set(Calendar.MILLISECOND, 0)
             }
             val startTime = calendar.timeInMillis
-            val endTime = if (dayOffset == 0) System.currentTimeMillis() else (startTime + (24 * 3600 * 1000) - 1)
+            val nextMidnightCal = (calendar.clone() as Calendar).apply {
+                add(Calendar.DAY_OF_YEAR, 1)
+            }
+            val endTime = if (dayOffset == 0) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
 
             val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
             val homeApps = pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
@@ -450,10 +448,7 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                     continue
                 }
                 if (timeMs <= 0) continue
-                try {
-                    if (pm.getLaunchIntentForPackage(pkg) == null) continue
-                    filteredList.add(Triple(pkg, timeMs, openCountMap[pkg] ?: 0))
-                } catch (e: Exception) {}
+                filteredList.add(Triple(pkg, timeMs, openCountMap[pkg] ?: 0))
             }
             filteredList.sortByDescending { it.second }
 
@@ -462,7 +457,9 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 try {
                     val appInfo = pm.getApplicationInfo(pkg, 0)
                     appName = pm.getApplicationLabel(appInfo).toString()
-                } catch (e: Exception) {}
+                } catch (e: Exception) {
+                    appName = pkg.substringAfterLast(".").replaceFirstChar { it.uppercase() }
+                }
 
                 val iconUri = getAppIconUriByPackage(pm, pkg)
 
@@ -485,16 +482,89 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
 
     @ReactMethod
     fun hasNotificationPermission(promise: Promise) {
+        val areEnabled = NotificationManagerCompat.from(reactApplicationContext).areNotificationsEnabled()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val granted = ContextCompat.checkSelfPermission(
+            val runtimeGranted = ContextCompat.checkSelfPermission(
                 reactApplicationContext,
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
-            promise.resolve(granted)
+            promise.resolve(areEnabled && runtimeGranted)
         } else {
-            val granted = NotificationManagerCompat.from(reactApplicationContext).areNotificationsEnabled()
-            promise.resolve(granted)
+            promise.resolve(areEnabled)
         }
+    }
+
+    @ReactMethod
+    fun requestNotificationPermission(promise: Promise) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val activity = reactApplicationContext.currentActivity
+            if (activity != null) {
+                val permissionAware = activity as? com.facebook.react.modules.core.PermissionAwareActivity
+                if (permissionAware != null) {
+                    permissionAware.requestPermissions(
+                        arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                        1011,
+                        object : com.facebook.react.modules.core.PermissionListener {
+                            override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray): Boolean {
+                                val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+                                val areEnabled = NotificationManagerCompat.from(reactApplicationContext).areNotificationsEnabled()
+                                promise.resolve(granted && areEnabled)
+                                return true
+                            }
+                        }
+                    )
+                    return
+                }
+            }
+        }
+        val areEnabled = NotificationManagerCompat.from(reactApplicationContext).areNotificationsEnabled()
+        promise.resolve(areEnabled)
+    }
+
+    @ReactMethod
+    fun syncBankingExclusions(packagesJson: String) {
+        try {
+            val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
+            prefs.edit().putString("excluded_banking_packages", packagesJson).apply()
+            Log.d(TAG, "Synced banking exclusions: $packagesJson")
+            BlackoutAccessibilityService.instance?.handleBankingExclusionsUpdated()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error saving banking exclusions", e)
+        }
+    }
+
+    @ReactMethod
+    fun pauseEnforcement(promise: Promise) {
+        try {
+            val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
+            prefs.edit().putBoolean("enforcement_paused", true).apply()
+            BlackoutAccessibilityService.instance?.pauseAndDisable()
+            BlackoutNotificationManager.updateStatusBarNotification(reactApplicationContext, true)
+            Log.d(TAG, "Enforcement paused by user for banking compatibility")
+            promise.resolve(true)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error pausing enforcement", e)
+            promise.resolve(false)
+        }
+    }
+
+    @ReactMethod
+    fun resumeEnforcement(promise: Promise) {
+        try {
+            val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
+            prefs.edit().putBoolean("enforcement_paused", false).apply()
+            Log.d(TAG, "Enforcement resumed by user")
+            promise.resolve(true)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error resuming enforcement", e)
+            promise.resolve(false)
+        }
+    }
+
+    @ReactMethod
+    fun isEnforcementPaused(promise: Promise) {
+        val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
+        promise.resolve(prefs.getBoolean("enforcement_paused", false))
     }
 
     @ReactMethod
@@ -836,7 +906,10 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 }
                 val dayName = dayNames[dayCal.get(Calendar.DAY_OF_WEEK) - 1]
                 val dayStart = dayCal.timeInMillis
-                val dayEnd = if (i == 29) System.currentTimeMillis() else (dayStart + (24 * 3600 * 1000) - 1)
+                val nextMidnightCal = (dayCal.clone() as Calendar).apply {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }
+                val dayEnd = if (i == 29) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
 
                 var dayTotalMs = 0L
                 if (i == 29) {
@@ -849,11 +922,7 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                             continue
                         }
                         if (timeMs <= 0) continue
-                        try {
-                            if (pm.getLaunchIntentForPackage(pkg) != null) {
-                                dayTotalMs += timeMs
-                            }
-                        } catch (e: Exception) {}
+                        dayTotalMs += timeMs
                     }
                 } else {
                     val stats = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)
@@ -875,12 +944,8 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                                 packageUsageMap[pkg] = validTime
                             }
                         }
-                        for ((pkg, timeMs) in packageUsageMap) {
-                            try {
-                                if (pm.getLaunchIntentForPackage(pkg) != null) {
-                                    dayTotalMs += timeMs
-                                }
-                            } catch (e: Exception) {}
+                        for ((_, timeMs) in packageUsageMap) {
+                            dayTotalMs += timeMs
                         }
                     }
                 }

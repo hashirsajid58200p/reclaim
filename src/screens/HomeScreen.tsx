@@ -20,6 +20,7 @@ import { StatusPill } from "../components/ui/StatusPill";
 import { Modal } from "../components/ui/Modal";
 import { Button } from "../components/ui/Button";
 import { DonutChart, DonutChartSlice } from "../components/DonutChart";
+import { getDonutSegmentColors } from "../theme/tokens";
 import {
   Play,
   Plus,
@@ -78,6 +79,7 @@ export const HomeScreen: React.FC = () => {
     setCurrentScreen,
     permissions,
     effectiveTheme,
+    colorTheme,
     tokens,
     todayDeviceUsage,
     todayTotalUsageMs,
@@ -237,27 +239,12 @@ export const HomeScreen: React.FC = () => {
       setDialogConfig({
         visible: true,
         title: "App is locked today",
-        description: `${app.appName} reached its limit and is locked for the remainder of today. For genuine digital wellbeing, limits cannot be bypassed.`,
-        variant: "danger",
-        calloutText: "Unlocks at midnight",
-        calloutVariant: "danger",
-        confirmLabel: "Emergency unlock",
-        cancelLabel: "Respect limit",
-        onConfirm: async () => {
-          closeDialog();
-          const res = await unlockTrackedApp(app.packageName);
-          if (!res.success) {
-            setDialogConfig({
-              visible: true,
-              title: "Cannot unlock",
-              description: res.error || "This app cannot be unlocked.",
-              variant: "danger",
-              singleButton: true,
-              confirmLabel: "Dismiss",
-              onCancel: closeDialog,
-            });
-          }
-        },
+        description: `${app.appName} reached its limit and is locked for the remainder of today. For genuine digital wellbeing, daily allowances unlock automatically at midnight.`,
+        variant: "warning",
+        calloutText: "Unlocks at midnight 12:00 AM",
+        calloutVariant: "info",
+        singleButton: true,
+        confirmLabel: "Understood",
         onCancel: closeDialog,
       });
     } else {
@@ -284,7 +271,7 @@ export const HomeScreen: React.FC = () => {
       .sort((a, b) => b.usedMs - a.usedMs);
   }, [todayDeviceUsage]);
 
-  // Exactly top 3 most-used apps for activity section and donut
+  // Exactly top 3 most-used apps for activity section
   const top3Apps = useMemo(() => {
     return validDeviceApps.slice(0, 3);
   }, [validDeviceApps]);
@@ -294,7 +281,7 @@ export const HomeScreen: React.FC = () => {
     return Math.max(...top3Apps.map((a) => a.usedMs), 1);
   }, [top3Apps]);
 
-  // Donut chart slices using theme shade family
+  // Donut chart slices using theme shade family (up to 10 segments, Finding 30)
   const donutSlices: DonutChartSlice[] = useMemo(() => {
     if (validDeviceApps.length === 0) {
       if (totalUsedTodayMs > 60000) {
@@ -303,28 +290,30 @@ export const HomeScreen: React.FC = () => {
       return [];
     }
 
-    const result: DonutChartSlice[] = top3Apps.map((app, idx) => ({
+    const topApps = validDeviceApps.slice(0, 9);
+    const topSum = topApps.reduce((acc, curr) => acc + curr.usedMs, 0);
+    const remainder = Math.max(0, totalUsedTodayMs - topSum);
+    const totalSlicesCount = remainder > 60000 ? topApps.length + 1 : topApps.length;
+    const palette = getDonutSegmentColors(colorTheme, totalSlicesCount, isDark);
+
+    const result: DonutChartSlice[] = topApps.map((app, idx) => ({
       key: app.packageName,
       name: app.appName.length > 14 ? app.appName.substring(0, 13) + "…" : app.appName,
       value: app.usedMs,
-      color: tokens.shades[idx],
+      color: palette[idx] || tokens.shades[idx % tokens.shades.length],
     }));
-
-    // Aggregate remaining usage if present (> 1m)
-    const top3Sum = top3Apps.reduce((acc, curr) => acc + curr.usedMs, 0);
-    const remainder = Math.max(0, totalUsedTodayMs - top3Sum);
 
     if (remainder > 60000) {
       result.push({
         key: "remaining",
         name: "Remaining apps",
         value: remainder,
-        color: tokens.shades[3],
+        color: palette[topApps.length] || tokens.chartTrack,
       });
     }
 
     return result;
-  }, [validDeviceApps, top3Apps, totalUsedTodayMs, tokens.shades]);
+  }, [validDeviceApps, totalUsedTodayMs, colorTheme, isDark, tokens.shades, tokens.chartTrack]);
 
   // Clear slice selection if selected app disappears from data
   useEffect(() => {
@@ -480,19 +469,6 @@ export const HomeScreen: React.FC = () => {
               />
             </View>
           </View>
-
-          {/* Subtle Helper below Hero */}
-          <Text
-            style={{
-              color: tokens.textTertiary,
-              fontFamily: "WorkSans_400Regular",
-              fontSize: 13,
-              marginTop: 4,
-              marginBottom: 16,
-            }}
-          >
-            Tap a segment for app usage
-          </Text>
         </View>
 
         {/* 3. App Activity Section */}

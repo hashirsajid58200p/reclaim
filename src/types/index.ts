@@ -54,6 +54,8 @@ export interface Settings {
   hapticFeedback?: boolean; // default: true (tactile mechanical clicks & stamp thuds)
   downtime?: DowntimeConfig; // Scheduled Downtime ("Night Watch")
   categoryLimits?: Record<string, number>; // e.g. { SOCIAL: 7200000, GAMES: 3600000 }
+  bankingExclusions?: string[]; // Package names excluded from blocking enforcement
+  enforcementPaused?: boolean; // Whether user intentionally paused accessibility enforcement for banking
   lastCelebratedMilestone?: number; // 7, 30, 100
   focusSession?: FocusSessionState;
   dailyMotivation?: DailyMotivationState;

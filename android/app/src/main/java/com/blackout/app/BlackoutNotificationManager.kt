@@ -8,6 +8,9 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 object BlackoutNotificationManager {
     private const val TAG = "BlackoutNotification"
@@ -22,11 +25,28 @@ object BlackoutNotificationManager {
     private const val KEY_NOTIF_LOCKS = "notif_locks_enabled"
     private const val KEY_NOTIF_RESET = "notif_reset_enabled"
     private const val KEY_NOTIF_STATUS = "notif_status_enabled"
+    private const val KEY_ENFORCEMENT_PAUSED = "enforcement_paused"
 
     private const val STATUS_BAR_NOTIFICATION_ID = 9005
 
-    // Deduplication map so warnings are not spammed continuously in the same session
+    // Deduplication map scoped to current date
     private val warnedPackagesToday = mutableSetOf<String>()
+    private var lastWarningDate: String = ""
+
+    private fun ensureWarningDate() {
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        if (today != lastWarningDate) {
+            warnedPackagesToday.clear()
+            lastWarningDate = today
+        }
+    }
+
+    fun resetDailyWarnings() {
+        warnedPackagesToday.clear()
+        val today = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        lastWarningDate = today
+        Log.d(TAG, "Cleared warnedPackagesToday for new day ($today)")
+    }
 
     fun initChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -94,11 +114,12 @@ object BlackoutNotificationManager {
                 return
             }
 
-            // Deduplicate: Send warning only once per package per session
+            ensureWarningDate()
+
+            // Deduplicate: Send warning only once per package per date
             if (warnedPackagesToday.contains(packageName)) {
                 return
             }
-            warnedPackagesToday.add(packageName)
 
             initChannels(context)
 
@@ -114,8 +135,12 @@ object BlackoutNotificationManager {
 
             val manager = context.getSystemService(NotificationManager::class.java)
             val notifId = (packageName.hashCode() and 0x7FFFFFFF) % 10000 + 1000
-            manager?.notify(notifId, builder.build())
-            Log.d(TAG, "Sent 5m warning notification for $appName (ID: $notifId)")
+            if (manager != null) {
+                manager.notify(notifId, builder.build())
+                // Only record successful delivery after notify() succeeds
+                warnedPackagesToday.add(packageName)
+                Log.d(TAG, "Sent 5m warning notification for $appName (ID: $notifId)")
+            }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send warning notification", e)
         }
@@ -150,11 +175,13 @@ object BlackoutNotificationManager {
 
     fun sendMidnightResetNotification(context: Context, unlockedCount: Int) {
         try {
+            // Bookkeeping reset happens unconditionally
+            resetDailyWarnings()
+
             if (!getPrefBoolean(context, KEY_NOTIF_RESET, true)) {
                 return
             }
 
-            warnedPackagesToday.clear()
             initChannels(context)
 
             val pendingIntent = getLaunchPendingIntent(context)
@@ -187,14 +214,20 @@ object BlackoutNotificationManager {
     fun updateStatusBarNotification(context: Context, isEnabled: Boolean, summaryText: String? = null) {
         try {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            if (!isEnabled) {
+            if (!isEnabled || !getPrefBoolean(context, KEY_NOTIF_STATUS, true)) {
                 manager.cancel(STATUS_BAR_NOTIFICATION_ID)
                 return
             }
 
             initChannels(context)
             val pendingIntent = getLaunchPendingIntent(context)
-            val contentText = summaryText ?: "Blackout active • Discipline mode running"
+
+            val isPaused = getPrefBoolean(context, KEY_ENFORCEMENT_PAUSED, false)
+            val contentText = summaryText ?: if (isPaused) {
+                "Blackout • Monitoring mode (enforcement paused)"
+            } else {
+                "Blackout active • Discipline mode running"
+            }
 
             val builder = NotificationCompat.Builder(context, CHANNEL_STATUS)
                 .setSmallIcon(R.drawable.blackout_notification)
@@ -212,6 +245,12 @@ object BlackoutNotificationManager {
 
     fun sendWatchdogAlert(context: Context) {
         try {
+            // Do NOT alert or fight intentional user pause for banking apps
+            if (getPrefBoolean(context, KEY_ENFORCEMENT_PAUSED, false)) {
+                Log.d(TAG, "Enforcement intentionally paused by user. Suppressing watchdog notification.")
+                return
+            }
+
             initChannels(context)
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)

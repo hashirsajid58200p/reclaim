@@ -1,4 +1,4 @@
-package com.timecell.app
+package com.blackout.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
