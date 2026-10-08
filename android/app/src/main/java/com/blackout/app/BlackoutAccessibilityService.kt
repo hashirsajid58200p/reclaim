@@ -283,9 +283,6 @@ class BlackoutAccessibilityService : AccessibilityService() {
                                 removeCountdownOverlay()
                                 cancelLockedAppNotification()
                             }
-                        } else if (SecurityHelper.isDowntimeActive(this@BlackoutAccessibilityService) && isPackageTracked(activePkg)) {
-                            Log.w(TAG, "Safety net detected active Night Watch package: $activePkg")
-                            enforceBlock(activePkg, isDowntime = true)
                         } else if (isAppBlocked(activePkg)) {
                             Log.w(TAG, "Safety net detected active blocked package: $activePkg")
                             enforceBlock(activePkg, isDowntime = false)
@@ -393,12 +390,6 @@ class BlackoutAccessibilityService : AccessibilityService() {
             }
         }
 
-        // 6. Check if Night Watch scheduled downtime is active
-        if (SecurityHelper.isDowntimeActive(this) && isPackageTracked(pkg)) {
-            Log.i(TAG, "Night Watch scheduled downtime active for $pkg, triggering enforceBlock")
-            enforceBlock(pkg, BlockMode.DOWNTIME)
-            return
-        }
 
         // 7. Check Category Bundle Limit
         val appCategory = getPackageCategory(pkg)

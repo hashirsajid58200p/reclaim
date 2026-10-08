@@ -63,12 +63,22 @@ export const StorageService = {
         const parsed = JSON.parse(data);
         const validThemes = ["coral", "ocean", "glacier", "mint", "apricot"];
         const sanitizedTheme = validThemes.includes(parsed.colorTheme) ? parsed.colorTheme : "coral";
+        // Night Watch migration: safely disable legacy scheduled downtime
+        if (parsed.downtime?.enabled) {
+          parsed.downtime = { ...parsed.downtime, enabled: false };
+          NativeBridge.syncDowntimeSettings({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
+          try {
+            await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...parsed, downtime: { ...parsed.downtime, enabled: false } }));
+          } catch {}
+        }
+
         return {
           themeMode: "system",
           logoVersion: "light",
           hapticFeedback: true,
           statusBarNotification: true,
           ...parsed,
+          downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
           colorTheme: sanitizedTheme,
         };
       }
@@ -81,6 +91,7 @@ export const StorageService = {
       logoVersion: "light",
       hapticFeedback: true,
       statusBarNotification: true,
+      downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
     };
   },
 
@@ -89,6 +100,7 @@ export const StorageService = {
     const sanitizedTheme = validThemes.includes(settings.colorTheme as any) ? settings.colorTheme : "coral";
     const sanitizedSettings: Settings = {
       ...settings,
+      downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
       colorTheme: sanitizedTheme,
     };
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitizedSettings));
@@ -98,7 +110,7 @@ export const StorageService = {
       settings.midnightResetNotifications !== false,
       settings.statusBarNotification !== false
     );
-    NativeBridge.syncDowntimeSettings(settings.downtime);
+    NativeBridge.syncDowntimeSettings({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
     NativeBridge.syncHapticSetting(settings.hapticFeedback !== false);
   },
 

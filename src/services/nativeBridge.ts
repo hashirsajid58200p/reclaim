@@ -311,7 +311,7 @@ export const NativeBridge = {
     }
   },
 
-  triggerHaptic(type: "tick" | "pulse" | "stamp" | "strike" | "heavy" | "success"): void {
+  triggerHaptic(type: "tick" | "pulse" | "stamp" | "strike" | "heavy" | "success" | "test" | "selection"): void {
     if (Platform.OS === "android" && NativeBlackout?.triggerHaptic) {
       try {
         NativeBlackout.triggerHaptic(type);
@@ -411,7 +411,7 @@ export const NativeBridge = {
     return { active: false, endTimestamp: 0, durationMinutes: 25 };
   },
 
-  async getMonthlyUsageStats(): Promise<Array<{ day: string; dateStr: string; totalUsageMs: number; dayOfMonth?: number }>> {
+  async getMonthlyUsageStats(): Promise<Array<{ day: string; dateStr: string; totalUsageMs: number; dayOfMonth?: number; month?: number; year?: number; timestamp?: number }>> {
     if (Platform.OS === "android" && NativeBlackout?.getMonthlyUsageStats) {
       try {
         const stats = await NativeBlackout.getMonthlyUsageStats();
@@ -422,10 +422,10 @@ export const NativeBridge = {
         console.warn("Failed getMonthlyUsageStats", e);
       }
     }
-    // Fallback: 28 days
+    // Fallback: 30 consecutive calendar days (today is last)
     const dayNames = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
     const fallback = [];
-    for (let i = 27; i >= 0; i--) {
+    for (let i = 29; i >= 0; i--) {
       const d = new Date();
       d.setDate(d.getDate() - i);
       fallback.push({
@@ -433,6 +433,9 @@ export const NativeBridge = {
         dateStr: `${d.getMonth() + 1}/${d.getDate()}`,
         totalUsageMs: 0,
         dayOfMonth: d.getDate(),
+        month: d.getMonth() + 1,
+        year: d.getFullYear(),
+        timestamp: d.getTime(),
       });
     }
     return fallback;

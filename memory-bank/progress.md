@@ -1,3 +1,39 @@
+- [x] **Approved Blackout Stats Screen Redesign & Complete Date-Range PDF Export (100% Implemented & Hardware Verified)**:
+  - [x] **Overview Tab**:
+    - Compact Date Navigation: `< Today, 8 Oct >` (and selected historical days), disabled forward button for future dates, local calendar boundaries.
+    - Screen-Time Summary Card: "Screen time" (selected-day total) & "Daily average" (rolling 7-day average) in `Xh YYm` format, subtle vertical divider, raw foreground usage accounting (hidden apps never subtracted).
+    - 7-Day Activity Chart: "This week" header with total duration, 7 bars with Title Case weekday labels ("Fri", "Sat", "Sun", "Mon", "Tue", "Wed", "Thu"), stable vertical Y scale (`18h`, `9h`, `0`), theme-shade data fills, white outline on selected day, touch bar selection with auto-fit duration label and dynamic breakdown update.
+    - App Breakdown Section: Sorted descending foreground usage, real installed-app icons, titles, right-aligned formatted times, thin proportional theme-accent usage bars, 0 row arrows.
+    - Strict Display Visibility Filter: Only apps with raw usage $> 60,000$ ms are shown. All valid usage preserved for overall totals, chart metrics, and exports. Empty state: "No apps used for more than a minute."
+    - Expandable List: Initially top 6 apps, "Show remaining apps" button with downward chevron expands all qualifying apps in place, changes to "Show fewer apps" with upward chevron to collapse.
+    - Export Action Placement: Theme-colored outline button "Export activity report" with download icon at bottom of scroll content.
+  - [x] **Last 30 Days Tab**:
+    - Header: `< 9 Sep – 8 Oct 2026 >` (exact 30 consecutive local calendar dates).
+    - Native 30-Day Query: Updated `getMonthlyUsageStats` in `BlackoutModule.kt` to query 30 consecutive days (`-29..0`) returning `year`, `month`, `dayOfMonth`, and `timestamp` metadata.
+    - Calendar Heatmap: 7 weekday columns (`S, M, T, W, T, F, S`), leading empty cells aligned to start weekday, 30 numbered interactive date cells, relative intensity fills using active theme shades, high-contrast selection outline.
+    - Coordinated Legend: Restrained `Less [5 swatches] More` without "No data" badge.
+    - Selected-Day Details: Selected date (e.g. `Sat, 3 Oct`) and formatted total duration (`12h 19m`), "App usage" list initially showing top 3 apps, expandable via "Show remaining apps".
+    - Export Action: Bottom "Export activity report" outline button.
+  - [x] **Export Bottom Sheet**:
+    - Accessible drag handle, title "Export report", close button, subtitle "Choose a date range for your screen-time report."
+    - Independently selectable From and To date fields with calendar icons, formatted with full years.
+    - Selected day count (`{count} day/days selected`), calculated accurately across calendar days.
+    - Quick-range preset pills: "Today", "Last 7 days", "Last 30 days" with active theme fill.
+    - "Report includes" checklist with checkmark badges for Screen-time summary, Daily totals, Complete app breakdown, and Activity charts.
+    - Exact PDF filename preview: `Screen Time (DATE_FROM-DATE_TO).pdf` (e.g., `Screen Time (7 Oct-7 Oct).pdf`, `Screen Time (9 Sep-8 Oct).pdf`).
+    - Dismissable via close button or Android hardware back press.
+  - [x] **Printable PDF Generation & Native Sharing (`src/services/exportService.ts`)**:
+    - Generates complete local printable HTML via `expo-print`: Blackout branding, approved Concept B eclipse logo, metadata, summary card, chronological daily usage table, CSS activity bar chart, complete aggregated app breakdown (including sub-minute apps formatted in seconds, e.g. `42s`), and per-day breakdowns.
+    - Copies generated cache PDF via `expo-file-system/legacy` to preserve the exact required filename (`Screen Time (DATE_FROM-DATE_TO).pdf`).
+    - Invokes `expo-sharing` native share sheet, allowing saving to device, Bluetooth, email, messaging, or cloud apps.
+  - [x] **Theme Harmony**:
+    - Seamlessly supports Coral, Ocean, Glacier, Mint, and Apricot across both Light and Dark modes.
+  - [x] **Testing & Verification**:
+    - Full Jest test suite: 9 passed, 66 passed (`npm test -- --runInBand`), including comprehensive unit tests in `src/__tests__/statsRedesign.test.ts`.
+    - Clean TypeScript compilation: `npx tsc --noEmit` exited 0.
+    - `./gradlew assembleDebug` passed (`BUILD SUCCESSFUL in 1m 31s`).
+    - Installed on test device (`Infinix X6833B` / `10275333B5001336`): Hardware verified Overview tab, interactive bar selection, Last 30 days heatmap, day selection, app breakdown expansion, export bottom sheet, and native PDF sharing flow.
+
 - [x] **Approved Blackout Home Screen Redesign (100% Implemented & Verified on Device)**:
   - [x] **Compact Brand Header**:
     - Approved Balanced eclipse logo on the left (`<BlackoutLogo size={24} />`).

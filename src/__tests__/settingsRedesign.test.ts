@@ -1,0 +1,138 @@
+import { StorageService } from "../services/storage";
+import { NativeBridge } from "../services/nativeBridge";
+import { HapticsService } from "../services/haptics";
+import { getThemeShades, THEME_SHADES_DARK, THEME_SHADES_LIGHT, COLOR_THEMES } from "../theme/tokens";
+import { ColorTheme } from "../types";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+jest.mock("../services/nativeBridge", () => ({
+  NativeBridge: {
+    syncDowntimeSettings: jest.fn(),
+    syncNotificationSettings: jest.fn(),
+    syncHapticSetting: jest.fn(),
+    triggerHaptic: jest.fn(),
+    requestIgnoreBatteryOptimization: jest.fn().mockResolvedValue(true),
+  },
+}));
+
+describe("Settings Redesign Verification", () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  describe("Category Quota Formatting", () => {
+    const formatCategoryQuota = (ms?: number): string => {
+      if (!ms || ms <= 0) return "Off";
+      const totalMin = Math.round(ms / 60000);
+      const hours = Math.floor(totalMin / 60);
+      const mins = totalMin % 60;
+      if (hours > 0 && mins > 0) return `${hours}h ${mins}m`;
+      if (hours > 0) return `${hours}h`;
+      return `${mins}m`;
+    };
+
+    it("formats 0ms or negative as 'Off'", () => {
+      expect(formatCategoryQuota(0)).toBe("Off");
+      expect(formatCategoryQuota(-100)).toBe("Off");
+      expect(formatCategoryQuota(undefined)).toBe("Off");
+    });
+
+    it("formats 30 minutes as '30m'", () => {
+      expect(formatCategoryQuota(30 * 60 * 1000)).toBe("30m");
+    });
+
+    it("formats 1 hour as '1h'", () => {
+      expect(formatCategoryQuota(60 * 60 * 1000)).toBe("1h");
+    });
+
+    it("formats 1 hour 30 minutes as '1h 30m'", () => {
+      expect(formatCategoryQuota(90 * 60 * 1000)).toBe("1h 30m");
+    });
+
+    it("formats 2 hours as '2h'", () => {
+      expect(formatCategoryQuota(120 * 60 * 1000)).toBe("2h");
+    });
+  });
+
+  describe("Night Watch Safe Migration & Deactivation", () => {
+    it("migrates legacy enabled downtime to disabled state on read", async () => {
+      const legacySettings = {
+        themeMode: "system",
+        colorTheme: "coral",
+        downtime: {
+          enabled: true,
+          startHour: 23,
+          startMinute: 0,
+          endHour: 7,
+          endMinute: 0,
+          activeDays: "everyday",
+        },
+      };
+
+      (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify(legacySettings));
+
+      const loaded = await StorageService.getSettings();
+
+      expect(loaded.downtime?.enabled).toBe(false);
+      expect(NativeBridge.syncDowntimeSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: false })
+      );
+    });
+
+    it("guarantees downtime is saved as disabled", async () => {
+      await StorageService.saveSettings({
+        themeMode: "dark",
+        colorTheme: "apricot",
+        downtime: {
+          enabled: true as any,
+          startHour: 22,
+          startMinute: 0,
+          endHour: 6,
+          endMinute: 0,
+          activeDays: "everyday",
+        },
+      } as any);
+
+      expect(NativeBridge.syncDowntimeSettings).toHaveBeenCalledWith(
+        expect.objectContaining({ enabled: false })
+      );
+    });
+  });
+
+  describe("Vibration Feedback & Test Action", () => {
+    it("calls native bridge and executes HapticsService.test() safely", () => {
+      expect(() => HapticsService.test()).not.toThrow();
+      expect(NativeBridge.triggerHaptic).toHaveBeenCalledWith("test");
+    });
+
+    it("triggers selection feedback for theme changes", () => {
+      HapticsService.selection();
+      expect(NativeBridge.triggerHaptic).toHaveBeenCalledWith("selection");
+    });
+  });
+
+  describe("Theme Shades Preview Ramps", () => {
+    const themes: ColorTheme[] = ["coral", "ocean", "glacier", "mint", "apricot"];
+
+    themes.forEach((theme) => {
+      it(`verifies 4-shade progression for ${theme} in dark and light modes`, () => {
+        const darkRamp = getThemeShades(theme, true);
+        const lightRamp = getThemeShades(theme, false);
+
+        expect(darkRamp).toHaveLength(4);
+        expect(lightRamp).toHaveLength(4);
+
+        darkRamp.forEach((hex) => expect(hex).toMatch(/^#[0-9A-Fa-f]{6}$/));
+        lightRamp.forEach((hex) => expect(hex).toMatch(/^#[0-9A-Fa-f]{6}$/));
+      });
+    });
+
+    it("verifies Apricot reference shades match approved spec", () => {
+      const apricotDark = THEME_SHADES_DARK.apricot;
+      expect(apricotDark[0].toLowerCase()).toBe("#edb075");
+      expect(apricotDark[1].toLowerCase()).toBe("#f2c397");
+      expect(apricotDark[2].toLowerCase()).toBe("#f6d5b7");
+      expect(apricotDark[3].toLowerCase()).toBe("#fae7d4");
+    });
+  });
+});

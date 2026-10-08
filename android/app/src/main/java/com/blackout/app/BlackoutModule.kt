@@ -669,25 +669,50 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val effect = when (type) {
-                    "tick" -> VibrationEffect.createOneShot(12L, 140)
-                    "pulse", "toggle" -> VibrationEffect.createOneShot(24L, 200)
-                    "stamp", "heavy" -> VibrationEffect.createOneShot(45L, 255)
+                    "tick", "selection" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            try {
+                                VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
+                            } catch (e: Exception) {
+                                VibrationEffect.createOneShot(35L, 190)
+                            }
+                        } else {
+                            VibrationEffect.createOneShot(35L, 190)
+                        }
+                    }
+                    "pulse", "toggle" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                            try {
+                                VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
+                            } catch (e: Exception) {
+                                VibrationEffect.createOneShot(50L, 230)
+                            }
+                        } else {
+                            VibrationEffect.createOneShot(50L, 230)
+                        }
+                    }
+                    "stamp", "heavy" -> VibrationEffect.createOneShot(70L, 255)
+                    "test" -> {
+                        val timings = longArrayOf(0, 50, 60, 50)
+                        val amplitudes = intArrayOf(0, 220, 0, 255)
+                        VibrationEffect.createWaveform(timings, amplitudes, -1)
+                    }
                     "success" -> {
-                        val timings = longArrayOf(0, 18, 40, 28)
-                        val amplitudes = intArrayOf(0, 160, 0, 240)
+                        val timings = longArrayOf(0, 35, 45, 45)
+                        val amplitudes = intArrayOf(0, 180, 0, 240)
                         VibrationEffect.createWaveform(timings, amplitudes, -1)
                     }
                     "strike" -> {
-                        val timings = longArrayOf(0, 35, 45, 60)
-                        val amplitudes = intArrayOf(0, 200, 0, 255)
+                        val timings = longArrayOf(0, 50, 50, 80)
+                        val amplitudes = intArrayOf(0, 220, 0, 255)
                         VibrationEffect.createWaveform(timings, amplitudes, -1)
                     }
-                    else -> VibrationEffect.createOneShot(12L, 140)
+                    else -> VibrationEffect.createOneShot(35L, 190)
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                     val attrs = VibrationAttributes.Builder()
-                        .setUsage(VibrationAttributes.USAGE_HARDWARE_FEEDBACK)
+                        .setUsage(VibrationAttributes.USAGE_TOUCH)
                         .build()
                     vibrator.vibrate(effect, attrs)
                 } else {
@@ -696,12 +721,13 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
             } else {
                 @Suppress("DEPRECATION")
                 val duration = when (type) {
-                    "tick" -> 12L
-                    "pulse", "toggle" -> 25L
-                    "stamp", "heavy" -> 45L
-                    "success" -> 50L
-                    "strike" -> 100L
-                    else -> 12L
+                    "tick", "selection" -> 35L
+                    "pulse", "toggle" -> 50L
+                    "stamp", "heavy" -> 70L
+                    "test" -> 110L
+                    "success" -> 80L
+                    "strike" -> 130L
+                    else -> 35L
                 }
                 @Suppress("DEPRECATION")
                 vibrator.vibrate(duration)
@@ -800,9 +826,9 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
             val homePackages = homeApps.mapNotNull { it.activityInfo?.packageName }.toMutableSet()
             homePackages.addAll(listOf("com.transsion.XOSLauncher", "com.android.launcher", "com.android.launcher3", "com.google.android.apps.nexuslauncher", "com.sec.android.app.launcher"))
 
-            for (i in 0..27) {
+            for (i in 0..29) {
                 val dayCal = Calendar.getInstance(TimeZone.getDefault()).apply {
-                    add(Calendar.DAY_OF_YEAR, -27 + i)
+                    add(Calendar.DAY_OF_YEAR, -29 + i)
                     set(Calendar.HOUR_OF_DAY, 0)
                     set(Calendar.MINUTE, 0)
                     set(Calendar.SECOND, 0)
@@ -810,10 +836,10 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 }
                 val dayName = dayNames[dayCal.get(Calendar.DAY_OF_WEEK) - 1]
                 val dayStart = dayCal.timeInMillis
-                val dayEnd = if (i == 27) System.currentTimeMillis() else (dayStart + (24 * 3600 * 1000) - 1)
+                val dayEnd = if (i == 29) System.currentTimeMillis() else (dayStart + (24 * 3600 * 1000) - 1)
 
                 var dayTotalMs = 0L
-                if (i == 27) {
+                if (i == 29) {
                     val (todayMap, _) = getTodayUsageEventsMap(reactApplicationContext)
                     for ((pkg, timeMs) in todayMap) {
                         if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
@@ -861,11 +887,15 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 dayTotalMs = Math.min(dayTotalMs, 24L * 3600 * 1000)
                 val month = dayCal.get(Calendar.MONTH) + 1
                 val day = dayCal.get(Calendar.DAY_OF_MONTH)
+                val year = dayCal.get(Calendar.YEAR)
                 val map = WritableNativeMap().apply {
                     putString("day", dayName)
                     putString("dateStr", "$month/$day")
                     putDouble("totalUsageMs", dayTotalMs.toDouble())
                     putInt("dayOfMonth", day)
+                    putInt("month", month)
+                    putInt("year", year)
+                    putDouble("timestamp", dayStart.toDouble())
                 }
                 array.pushMap(map)
             }

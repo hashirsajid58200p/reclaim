@@ -25,13 +25,6 @@ class BlackoutDeviceAdminReceiver : DeviceAdminReceiver() {
 
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence? {
         Log.d(TAG, "Blackout Protection disable requested")
-        val hasActiveLock = SecurityHelper.hasActiveLocks(context)
-        if (hasActiveLock) {
-            val warning = "CRITICAL: Active app limits are enforced until 12:00 AM midnight. Blackout Protection CANNOT be deactivated while locks are active."
-            Log.w(TAG, "Rejecting Device Admin deactivation: $warning")
-            Toast.makeText(context, warning, Toast.LENGTH_LONG).show()
-            return warning
-        }
         return null
     }
 }

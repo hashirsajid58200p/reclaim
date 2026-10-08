@@ -681,45 +681,11 @@ object SecurityHelper {
     }
 
     /**
-     * Checks if Scheduled Downtime ("Night Watch") is currently in effect.
+     * Night Watch has been removed as a product feature.
+     * Always returns false to guarantee apps are never blocked by legacy schedules.
      */
     fun isDowntimeActive(context: Context): Boolean {
-        try {
-            val prefs = getAppPrefs(context)
-            val enabled = prefs.getBoolean("downtime_enabled", false)
-            if (!enabled) return false
-
-            val activeDays = prefs.getString("downtime_active_days", "everyday") ?: "everyday"
-            val cal = Calendar.getInstance()
-            val dayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
-
-            val isDayActive = when (activeDays.lowercase()) {
-                "weekdays" -> dayOfWeek in Calendar.MONDAY..Calendar.FRIDAY
-                "weekends" -> dayOfWeek == Calendar.SATURDAY || dayOfWeek == Calendar.SUNDAY
-                else -> true
-            }
-            if (!isDayActive) return false
-
-            val startHour = prefs.getInt("downtime_start_hour", 22)
-            val startMin = prefs.getInt("downtime_start_min", 0)
-            val endHour = prefs.getInt("downtime_end_hour", 6)
-            val endMin = prefs.getInt("downtime_end_min", 0)
-
-            val currentMinutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
-            val startMinutes = startHour * 60 + startMin
-            val endMinutes = endHour * 60 + endMin
-
-            return if (startMinutes < endMinutes) {
-                currentMinutes in startMinutes until endMinutes
-            } else if (startMinutes > endMinutes) {
-                currentMinutes >= startMinutes || currentMinutes < endMinutes
-            } else {
-                false
-            }
-        } catch (e: Exception) {
-            Log.e(TAG, "Error checking isDowntimeActive", e)
-            return false
-        }
+        return false
     }
 
     fun getDowntimeWindowString(context: Context): String {
