@@ -58,7 +58,7 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               className="w-8 h-8 -ml-1 mr-2 items-center justify-center rounded-[8px]"
             >
-              <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={1.75} />
+              <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={1.65} />
             </SpringPressable>
           )}
 
@@ -69,8 +69,8 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
               style={{
                 color: tokens.textPrimary,
                 fontFamily: "Inter-SemiBold",
-                fontSize: 19,
-                lineHeight: 24,
+                fontSize: 20,
+                lineHeight: 26,
                 letterSpacing: -0.3,
               }}
             >

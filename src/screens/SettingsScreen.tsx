@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -22,6 +22,7 @@ import { InlineNotice } from "../components/ui/InlineNotice";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { NativeBridge } from "../services/nativeBridge";
 import { inferAppCategory } from "../services/storage";
+import { sortCopy } from "../utils/sort";
 import {
   Monitor,
   Sun,
@@ -158,6 +159,15 @@ export const SettingsScreen: React.FC = () => {
   const [bankingLoading, setBankingLoading] = useState<boolean>(false);
   const [bankingError, setBankingError] = useState<string | null>(null);
   const [bankingSearch, setBankingSearch] = useState<string>("");
+  const isMountedRef = useRef(true);
+  const bankingReqIdRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+      bankingReqIdRef.current += 1;
+    };
+  }, []);
 
   const categoryUsageMap = useMemo(() => {
     const trackedCategoryByPkg = new Map<string, string | undefined>();
@@ -178,30 +188,54 @@ export const SettingsScreen: React.FC = () => {
   }, [todayDeviceUsage, trackedApps]);
 
   const closeBankingModal = () => {
+    bankingReqIdRef.current += 1;
     setShowBankingModal(false);
+    setBankingLoading(false);
     setBankingSearch("");
     setBankingError(null);
   };
 
   const handleOpenBankingModal = () => {
     if (isHapticEnabled) HapticsService.tick();
+    const reqId = ++bankingReqIdRef.current;
     setShowBankingModal(true);
     setBankingLoading(true);
     setBankingError(null);
     NativeBridge.getInstalledAppsResult()
       .then((res) => {
+        if (!isMountedRef.current || reqId !== bankingReqIdRef.current) return;
         if (res.status !== "success") {
           setBankingError(res.errorMessage || "Could not load installed apps");
         }
         setInstalledApps(res.apps);
       })
       .catch(() => {
+        if (!isMountedRef.current || reqId !== bankingReqIdRef.current) return;
         setBankingError("Could not load installed apps");
       })
       .finally(() => {
+        if (!isMountedRef.current || reqId !== bankingReqIdRef.current) return;
         setBankingLoading(false);
       });
   };
+
+  const sortedBankingApps = useMemo(() => {
+    const excludedSet = new Set(bankingExclusions);
+    const query = bankingSearch.trim().toLowerCase();
+    const filtered = query
+      ? installedApps.filter(
+          (a) =>
+            a.appName.toLowerCase().includes(query) ||
+            a.packageName.toLowerCase().includes(query)
+        )
+      : installedApps;
+    return sortCopy(filtered, (a, b) => {
+      const aExcluded = excludedSet.has(a.packageName) ? 0 : 1;
+      const bExcluded = excludedSet.has(b.packageName) ? 0 : 1;
+      if (aExcluded !== bExcluded) return aExcluded - bExcluded;
+      return a.appName.localeCompare(b.appName);
+    });
+  }, [installedApps, bankingExclusions, bankingSearch]);
 
   const handleToggleNotification = async (
     key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
@@ -277,15 +311,15 @@ export const SettingsScreen: React.FC = () => {
           backgroundColor: tokens.background,
           paddingTop:
             Platform.OS === "android"
-              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 14
-              : Math.max(insets.top, 14),
+              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
+              : Math.max(insets.top, 20),
         }}
       >
         <Text
           style={{
             fontFamily: "Inter-SemiBold",
             fontSize: 20,
-            lineHeight: 24,
+            lineHeight: 26,
             color: tokens.textPrimary,
             letterSpacing: -0.3,
           }}
@@ -297,7 +331,7 @@ export const SettingsScreen: React.FC = () => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: 76 + Math.max(insets.bottom, 12) }}
         className="px-5 pt-2 flex-1"
       >
         {/* ── 1. Appearance ────────────────────────────────────────────────────── */}
@@ -307,6 +341,7 @@ export const SettingsScreen: React.FC = () => {
             style={{
               fontFamily: "Inter-Medium",
               fontSize: 13,
+              lineHeight: 18,
               color: tokens.textSecondary,
             }}
           >
@@ -353,7 +388,8 @@ export const SettingsScreen: React.FC = () => {
               <Text
                 style={{
                   fontFamily: "Inter-Medium",
-                  fontSize: 11.5,
+                  fontSize: 12,
+                  lineHeight: 16,
                   color: tokens.textSecondary,
                 }}
               >
@@ -392,7 +428,7 @@ export const SettingsScreen: React.FC = () => {
                           <Check
                             size={14}
                             color={themeDef.onAccentText}
-                            strokeWidth={2.6}
+                            strokeWidth={2.2}
                           />
                         )}
                       </View>
@@ -402,6 +438,7 @@ export const SettingsScreen: React.FC = () => {
                           color: isSelected ? tokens.textPrimary : tokens.textSecondary,
                           fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
                           fontSize: 11,
+                          lineHeight: 15,
                         }}
                       >
                         {themeDef.displayName}
@@ -421,6 +458,7 @@ export const SettingsScreen: React.FC = () => {
               style={{
                 fontFamily: "Inter-Medium",
                 fontSize: 13,
+                lineHeight: 18,
                 color: tokens.textSecondary,
               }}
             >
@@ -431,6 +469,7 @@ export const SettingsScreen: React.FC = () => {
               style={{
                 fontFamily: "Inter-Regular",
                 fontSize: 11.5,
+                lineHeight: 16,
                 color: tokens.textTertiary,
               }}
             >
@@ -459,7 +498,7 @@ export const SettingsScreen: React.FC = () => {
                   haptic="none"
                   scaleTo={0.985}
                   onPress={() => handleOpenCategoryEditor(cat)}
-                  className="flex-row items-center justify-between py-2.5 px-3.5"
+                  className="flex-row items-center justify-between py-2.5 px-3"
                   style={
                     !isLast
                       ? {
@@ -476,6 +515,7 @@ export const SettingsScreen: React.FC = () => {
                         style={{
                           fontFamily: "Inter-Medium",
                           fontSize: 13.5,
+                          lineHeight: 18,
                           color: tokens.textPrimary,
                         }}
                       >
@@ -485,8 +525,9 @@ export const SettingsScreen: React.FC = () => {
                         <Text
                           className="mt-0.5"
                           style={{
-                            fontFamily: "SpaceMono_400Regular",
+                            fontFamily: "Inter-Regular",
                             fontSize: 11.5,
+                            lineHeight: 16,
                             fontVariant: ["tabular-nums"],
                             color: tokens.textSecondary,
                           }}
@@ -503,8 +544,9 @@ export const SettingsScreen: React.FC = () => {
                     ) : (
                       <Text
                         style={{
-                          fontFamily: currentMs > 0 ? "SpaceMono_400Regular" : "Inter-Regular",
+                          fontFamily: currentMs > 0 ? "Inter-Medium" : "Inter-Regular",
                           fontSize: 12,
+                          lineHeight: 16,
                           fontVariant: ["tabular-nums"],
                           color: currentMs > 0 ? tokens.accentInk : tokens.textSecondary,
                         }}
@@ -527,6 +569,7 @@ export const SettingsScreen: React.FC = () => {
             style={{
               fontFamily: "Inter-Medium",
               fontSize: 13,
+              lineHeight: 18,
               color: tokens.textSecondary,
             }}
           >
@@ -543,7 +586,7 @@ export const SettingsScreen: React.FC = () => {
           >
             {/* 5-minute warning */}
             <View
-              className="flex-row items-center justify-between py-2.5 px-3.5 gap-3"
+              className="flex-row items-center justify-between py-2.5 px-3 gap-3"
               style={{
                 borderBottomWidth: 1,
                 borderBottomColor: tokens.borderSubtle,
@@ -556,6 +599,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Medium",
                       fontSize: 13.5,
+                      lineHeight: 18,
                       color: tokens.textPrimary,
                     }}
                   >
@@ -566,6 +610,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Regular",
                       fontSize: 11.5,
+                      lineHeight: 16,
                       color: tokens.textSecondary,
                     }}
                   >
@@ -583,7 +628,7 @@ export const SettingsScreen: React.FC = () => {
 
             {/* App blocked alert */}
             <View
-              className="flex-row items-center justify-between py-2.5 px-3.5 gap-3"
+              className="flex-row items-center justify-between py-2.5 px-3 gap-3"
               style={{
                 borderBottomWidth: 1,
                 borderBottomColor: tokens.borderSubtle,
@@ -596,6 +641,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Medium",
                       fontSize: 13.5,
+                      lineHeight: 18,
                       color: tokens.textPrimary,
                     }}
                   >
@@ -606,6 +652,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Regular",
                       fontSize: 11.5,
+                      lineHeight: 16,
                       color: tokens.textSecondary,
                     }}
                   >
@@ -623,7 +670,7 @@ export const SettingsScreen: React.FC = () => {
 
             {/* Daily reset notice */}
             <View
-              className="flex-row items-center justify-between py-2.5 px-3.5 gap-3"
+              className="flex-row items-center justify-between py-2.5 px-3 gap-3"
               style={{
                 borderBottomWidth: 1,
                 borderBottomColor: tokens.borderSubtle,
@@ -636,6 +683,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Medium",
                       fontSize: 13.5,
+                      lineHeight: 18,
                       color: tokens.textPrimary,
                     }}
                   >
@@ -646,6 +694,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Regular",
                       fontSize: 11.5,
+                      lineHeight: 16,
                       color: tokens.textSecondary,
                     }}
                   >
@@ -662,7 +711,7 @@ export const SettingsScreen: React.FC = () => {
             </View>
 
             {/* Protection status */}
-            <View className="flex-row items-center justify-between py-2.5 px-3.5 gap-3">
+            <View className="flex-row items-center justify-between py-2.5 px-3 gap-3">
               <View className="flex-row items-center gap-3 flex-1 pr-1">
                 <BarChart2 size={16} color={tokens.textPrimary} strokeWidth={1.65} />
                 <View className="flex-1">
@@ -670,6 +719,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Medium",
                       fontSize: 13.5,
+                      lineHeight: 18,
                       color: tokens.textPrimary,
                     }}
                   >
@@ -680,6 +730,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Regular",
                       fontSize: 11.5,
+                      lineHeight: 16,
                       color: tokens.textSecondary,
                     }}
                   >
@@ -711,6 +762,7 @@ export const SettingsScreen: React.FC = () => {
             style={{
               fontFamily: "Inter-Medium",
               fontSize: 13,
+              lineHeight: 18,
               color: tokens.textSecondary,
             }}
           >
@@ -734,6 +786,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Medium",
                       fontSize: 13.5,
+                      lineHeight: 18,
                       color: tokens.textPrimary,
                     }}
                   >
@@ -744,6 +797,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Regular",
                       fontSize: 11.5,
+                      lineHeight: 16,
                       color: tokens.textSecondary,
                     }}
                   >
@@ -768,6 +822,7 @@ export const SettingsScreen: React.FC = () => {
             style={{
               fontFamily: "Inter-Medium",
               fontSize: 13,
+              lineHeight: 18,
               color: tokens.textSecondary,
             }}
           >
@@ -787,7 +842,7 @@ export const SettingsScreen: React.FC = () => {
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.985}
               onPress={() => setCurrentScreen("permissions")}
-              className="flex-row items-center justify-between py-2.5 px-3.5"
+              className="flex-row items-center justify-between py-2.5 px-3"
               style={{
                 borderBottomWidth: 1,
                 borderBottomColor: tokens.borderSubtle,
@@ -800,6 +855,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Medium",
                       fontSize: 13.5,
+                      lineHeight: 18,
                       color: tokens.textPrimary,
                     }}
                   >
@@ -810,6 +866,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Regular",
                       fontSize: 11.5,
+                      lineHeight: 16,
                       color: tokens.textSecondary,
                     }}
                   >
@@ -821,8 +878,9 @@ export const SettingsScreen: React.FC = () => {
               <View className="flex-row items-center gap-1.5">
                 <Text
                   style={{
-                    fontFamily: "SpaceMono_400Regular",
+                    fontFamily: "Inter-Medium",
                     fontSize: 12,
+                    lineHeight: 16,
                     fontVariant: ["tabular-nums"],
                     color: allRequiredGranted ? tokens.accentInk : tokens.warning,
                   }}
@@ -838,7 +896,7 @@ export const SettingsScreen: React.FC = () => {
               haptic="none"
               scaleTo={0.985}
               onPress={handleOpenBankingModal}
-              className="flex-row items-center justify-between py-2.5 px-3.5"
+              className="flex-row items-center justify-between py-2.5 px-3"
             >
               <View className="flex-row items-center gap-3 flex-1 pr-2">
                 <CreditCard size={16} color={tokens.textPrimary} strokeWidth={1.65} />
@@ -847,6 +905,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Medium",
                       fontSize: 13.5,
+                      lineHeight: 18,
                       color: tokens.textPrimary,
                     }}
                   >
@@ -857,6 +916,7 @@ export const SettingsScreen: React.FC = () => {
                     style={{
                       fontFamily: "Inter-Regular",
                       fontSize: 11.5,
+                      lineHeight: 16,
                       color: tokens.textSecondary,
                     }}
                   >
@@ -868,8 +928,9 @@ export const SettingsScreen: React.FC = () => {
               <View className="flex-row items-center gap-1.5">
                 <Text
                   style={{
-                    fontFamily: bankingExclusions.length > 0 ? "SpaceMono_400Regular" : "Inter-Regular",
+                    fontFamily: bankingExclusions.length > 0 ? "Inter-Medium" : "Inter-Regular",
                     fontSize: 12,
+                    lineHeight: 16,
                     fontVariant: ["tabular-nums"],
                     color: tokens.textSecondary,
                   }}
@@ -889,6 +950,7 @@ export const SettingsScreen: React.FC = () => {
             style={{
               fontFamily: "Inter-Medium",
               fontSize: 13,
+              lineHeight: 18,
               color: tokens.textSecondary,
             }}
           >
@@ -909,6 +971,7 @@ export const SettingsScreen: React.FC = () => {
                 style={{
                   fontFamily: "Inter-Medium",
                   fontSize: 13.5,
+                  lineHeight: 18,
                   color: tokens.textPrimary,
                 }}
               >
@@ -916,8 +979,9 @@ export const SettingsScreen: React.FC = () => {
               </Text>
               <Text
                 style={{
-                  fontFamily: "SpaceMono_400Regular",
+                  fontFamily: "Inter-Medium",
                   fontSize: 12,
+                  lineHeight: 16,
                   fontVariant: ["tabular-nums"],
                   color: tokens.textSecondary,
                 }}
@@ -931,6 +995,7 @@ export const SettingsScreen: React.FC = () => {
               style={{
                 fontFamily: "Inter-Regular",
                 fontSize: 11.5,
+                lineHeight: 16,
                 color: tokens.textSecondary,
               }}
             >
@@ -951,19 +1016,25 @@ export const SettingsScreen: React.FC = () => {
           <View className="flex-1 bg-black/60 justify-end">
             <TouchableWithoutFeedback>
               <View
-                className="w-full p-4 rounded-t-[14px]"
+                className="w-full rounded-t-[14px]"
                 style={{
                   backgroundColor: tokens.surface,
                   borderColor: tokens.borderSubtle,
                   borderTopWidth: 1,
+                  paddingHorizontal: 16,
+                  paddingTop: 10,
                   paddingBottom: Math.max(insets.bottom, 18),
                 }}
               >
                 {/* Drag Handle */}
                 <View className="items-center mb-3">
                   <View
-                    className="w-8 h-1 rounded-full"
-                    style={{ backgroundColor: tokens.borderSubtle }}
+                    style={{
+                      width: 32,
+                      height: 3.5,
+                      borderRadius: 2,
+                      backgroundColor: tokens.borderSubtle,
+                    }}
                   />
                 </View>
 
@@ -972,7 +1043,8 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     style={{
                       fontFamily: "Inter-SemiBold",
-                      fontSize: 17,
+                      fontSize: 16,
+                      lineHeight: 22,
                       color: tokens.textPrimary,
                     }}
                   >
@@ -982,13 +1054,16 @@ export const SettingsScreen: React.FC = () => {
                     haptic="tick"
                     scaleTo={0.9}
                     onPress={() => setEditingCategory(null)}
-                    className="w-7 h-7 rounded-[8px] items-center justify-center"
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Close category limit editor"
+                    className="w-8 h-8 rounded-[8px] items-center justify-center"
                     style={{
                       borderColor: tokens.borderSubtle,
                       borderWidth: 1,
                     }}
                   >
-                    <X size={15} color={iconColor} strokeWidth={1.65} />
+                    <X size={16} color={iconColor} strokeWidth={1.65} />
                   </SpringPressable>
                 </View>
 
@@ -1005,10 +1080,11 @@ export const SettingsScreen: React.FC = () => {
                       : `${formatCategoryUsage(usedToday)} used today · Shared across ${editingCategory.label.toLowerCase()} apps`;
                   return (
                     <Text
-                      className="mb-3 leading-relaxed"
+                      className="mb-3"
                       style={{
                         fontFamily: isLockedNow ? "Inter-Medium" : "Inter-Regular",
                         fontSize: 12,
+                        lineHeight: 16,
                         fontVariant: ["tabular-nums"],
                         color: isLockedNow ? tokens.accentInk : tokens.textSecondary,
                       }}
@@ -1040,7 +1116,9 @@ export const SettingsScreen: React.FC = () => {
                         <Text
                           style={{
                             fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
-                            fontSize: 12.5,
+                            fontSize: 12,
+                            lineHeight: 16,
+                            fontVariant: ["tabular-nums"],
                             color: isSelected ? tokens.onAccent : tokens.textPrimary,
                           }}
                         >
@@ -1068,6 +1146,7 @@ export const SettingsScreen: React.FC = () => {
                       style={{
                         fontFamily: "Inter-SemiBold",
                         fontSize: 13,
+                        lineHeight: 18,
                         color: tokens.textSecondary,
                       }}
                     >
@@ -1089,6 +1168,7 @@ export const SettingsScreen: React.FC = () => {
                       style={{
                         fontFamily: "Inter-SemiBold",
                         fontSize: 13,
+                        lineHeight: 18,
                         color: tokens.onAccent,
                       }}
                     >
@@ -1110,15 +1190,32 @@ export const SettingsScreen: React.FC = () => {
         onRequestClose={closeBankingModal}
       >
         <View className="flex-1 justify-end bg-black/60">
+          <TouchableWithoutFeedback onPress={closeBankingModal}>
+            <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
+          </TouchableWithoutFeedback>
           <View
-            className="rounded-t-[14px] p-4 flex-col gap-3 max-h-[85%]"
+            className="rounded-t-[14px] flex-col gap-3 max-h-[85%]"
             style={{
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
               borderTopWidth: 1,
+              paddingHorizontal: 16,
+              paddingTop: 10,
               paddingBottom: Math.max(insets.bottom, 18),
             }}
           >
+            {/* Drag Handle */}
+            <View className="items-center">
+              <View
+                style={{
+                  width: 32,
+                  height: 3.5,
+                  borderRadius: 2,
+                  backgroundColor: tokens.borderSubtle,
+                }}
+              />
+            </View>
+
             {/* Header */}
             <View className="flex-row items-start justify-between">
               <View className="flex-1 pr-3">
@@ -1127,7 +1224,7 @@ export const SettingsScreen: React.FC = () => {
                     color: tokens.textPrimary,
                     fontFamily: "Inter-SemiBold",
                     fontSize: 16,
-                    lineHeight: 21,
+                    lineHeight: 22,
                   }}
                 >
                   Banking & sensitive apps
@@ -1149,14 +1246,17 @@ export const SettingsScreen: React.FC = () => {
                 haptic="tick"
                 scaleTo={0.9}
                 onPress={closeBankingModal}
-                className="w-7 h-7 rounded-[8px] items-center justify-center"
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Close banking exclusions"
+                className="w-8 h-8 rounded-[8px] items-center justify-center"
                 style={{
                   backgroundColor: "transparent",
                   borderColor: tokens.borderSubtle,
                   borderWidth: 1,
                 }}
               >
-                <X size={15} color={tokens.textSecondary} strokeWidth={1.65} />
+                <X size={16} color={tokens.textSecondary} strokeWidth={1.65} />
               </SpringPressable>
             </View>
 
@@ -1171,7 +1271,7 @@ export const SettingsScreen: React.FC = () => {
                 borderWidth: 1,
               }}
             >
-              <Search size={15} color={tokens.textSecondary} strokeWidth={1.65} />
+              <Search size={16} color={tokens.textSecondary} strokeWidth={1.65} />
               <TextInput
                 value={bankingSearch}
                 onChangeText={setBankingSearch}
@@ -1193,7 +1293,7 @@ export const SettingsScreen: React.FC = () => {
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityLabel="Clear search"
                 >
-                  <X size={14} color={tokens.textSecondary} strokeWidth={1.65} />
+                  <X size={16} color={tokens.textSecondary} strokeWidth={1.65} />
                 </SpringPressable>
               )}
             </View>
@@ -1219,11 +1319,8 @@ export const SettingsScreen: React.FC = () => {
               </View>
             ) : (
               <FlatList
-                data={installedApps.filter(
-                  (a) =>
-                    a.appName.toLowerCase().includes(bankingSearch.toLowerCase()) ||
-                    a.packageName.toLowerCase().includes(bankingSearch.toLowerCase())
-                )}
+                data={sortedBankingApps}
+                extraData={bankingExclusions}
                 keyExtractor={(item) => item.packageName}
                 initialNumToRender={15}
                 maxToRenderPerBatch={10}
@@ -1235,7 +1332,8 @@ export const SettingsScreen: React.FC = () => {
                       style={{
                         color: tokens.textSecondary,
                         fontFamily: "Inter-Regular",
-                        fontSize: 12.5,
+                        fontSize: 12,
+                        lineHeight: 17,
                         textAlign: "center",
                       }}
                     >
@@ -1255,28 +1353,18 @@ export const SettingsScreen: React.FC = () => {
                     >
                       <View className="flex-row items-center gap-2.5 flex-1 pr-3">
                         <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={28} />
-                        <View className="flex-1">
-                          <Text
-                            numberOfLines={1}
-                            style={{
-                              color: tokens.textPrimary,
-                              fontFamily: "Inter-Medium",
-                              fontSize: 13,
-                            }}
-                          >
-                            {item.appName}
-                          </Text>
-                          <Text
-                            numberOfLines={1}
-                            style={{
-                              color: tokens.textSecondary,
-                              fontFamily: "Inter-Regular",
-                              fontSize: 11,
-                            }}
-                          >
-                            {item.packageName}
-                          </Text>
-                        </View>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            flex: 1,
+                            color: tokens.textPrimary,
+                            fontFamily: "Inter-Medium",
+                            fontSize: 13.5,
+                            lineHeight: 18,
+                          }}
+                        >
+                          {item.appName}
+                        </Text>
                       </View>
 
                       <Switch
@@ -1306,7 +1394,7 @@ export const SettingsScreen: React.FC = () => {
                 justifyContent: "center",
               }}
             >
-              <Text style={{ color: tokens.onAccent, fontFamily: "Inter-SemiBold", fontSize: 13.5 }}>
+              <Text style={{ color: tokens.onAccent, fontFamily: "Inter-SemiBold", fontSize: 13, lineHeight: 18 }}>
                 Done
               </Text>
             </SpringPressable>

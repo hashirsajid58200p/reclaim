@@ -24,6 +24,9 @@ object SecurityHelper {
     private const val KEY_LOCK_EXPIRATION = "lock_expiration_timestamp"
     private const val KEY_HAS_ACTIVE_LOCKS = "has_active_locks"
     private const val KEY_LAST_RESET_DATE = "last_reset_date"
+    private const val KEY_PENDING_MIDNIGHT_RESET_DATE = "pending_midnight_reset_date"
+    private const val KEY_PENDING_MIDNIGHT_RESET_COUNT = "pending_midnight_reset_count"
+    const val ACTION_FOCUS_END = "com.blackout.app.ACTION_FOCUS_END"
     @Volatile private var cachedSecurePrefs: SharedPreferences? = null
 
     fun getTodayDateString(): String {
@@ -656,10 +659,12 @@ object SecurityHelper {
 
     /**
      * Resets usedTodayMs and isLocked flags across all apps in SharedPreferences at midnight.
+     * Returns the count of apps that were locked prior to the reset and persists pending metadata
+     * so MidnightResetReceiver still delivers the reset notice if MainApplication ran first.
      */
     @Synchronized
     fun resetMidnightLocks(context: Context): Int {
-        var resetCount = 0
+        var lockedBeforeResetCount = 0
         try {
             val prefs = getPreferences(context)
             val blackoutPrefs = getAppPrefs(context)
@@ -673,6 +678,10 @@ object SecurityHelper {
                 for (i in 0 until jsonArray.length()) {
                     val item = jsonArray.optJSONObject(i)
                     if (item != null) {
+                        val wasLocked = item.optBoolean("isLocked", false) || isPersistedDailyLockActive(item)
+                        if (wasLocked) {
+                            lockedBeforeResetCount++
+                        }
                         item.put("isLocked", false)
                         item.put("usedTodayMs", 0.0)
                         item.put("initialUsageMs", 0.0)
@@ -680,7 +689,6 @@ object SecurityHelper {
                         item.put("lockDate", todayStr)
                         item.remove("lockedAtTimestamp")
                         updatedArray.put(item)
-                        resetCount++
                     } else {
                         updatedArray.put(jsonArray.get(i))
                     }
@@ -709,16 +717,33 @@ object SecurityHelper {
                 bEditor.putString("locked_apps_json", updatedJsonString)
             }
             bEditor.putString(KEY_LAST_RESET_DATE, todayStr)
+            bEditor.putString(KEY_PENDING_MIDNIGHT_RESET_DATE, todayStr)
+            bEditor.putInt(KEY_PENDING_MIDNIGHT_RESET_COUNT, lockedBeforeResetCount)
             bEditor.apply()
 
             BlackoutAccessibilityService.lockedPackages.clear()
             BlackoutAccessibilityService.instance?.resetDailyUsage()
             BlackoutNotificationManager.resetDailyWarnings()
-            Log.d(TAG, "Midnight reset successfully completed: lock flags cleared ($resetCount apps).")
+            Log.d(TAG, "Midnight reset successfully completed: lock flags cleared ($lockedBeforeResetCount locked apps unlocked).")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to reset midnight locks", e)
         }
-        return resetCount
+        return lockedBeforeResetCount
+    }
+
+    fun consumePendingMidnightResetCount(context: Context): Int {
+        return try {
+            val prefs = getAppPrefs(context)
+            val date = prefs.getString(KEY_PENDING_MIDNIGHT_RESET_DATE, null)
+            val count = prefs.getInt(KEY_PENDING_MIDNIGHT_RESET_COUNT, 0)
+            prefs.edit()
+                .remove(KEY_PENDING_MIDNIGHT_RESET_DATE)
+                .remove(KEY_PENDING_MIDNIGHT_RESET_COUNT)
+                .apply()
+            if (date == getTodayDateString() && count > 0) count else 0
+        } catch (_: Exception) {
+            0
+        }
     }
 
     /**
@@ -737,7 +762,9 @@ object SecurityHelper {
                 return false
             }
 
-            val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null) ?: return false
+            val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null)
+                ?: getAppPrefs(context).getString("locked_apps_json", null)
+                ?: return false
             val jsonArray = JSONArray(jsonString)
             for (i in 0 until jsonArray.length()) {
                 val item = jsonArray.optJSONObject(i)
@@ -1119,6 +1146,159 @@ object SecurityHelper {
         return usageMap[packageName] ?: 0L
     }
 
+    internal fun resolveActiveForegroundPackage(
+        events: Iterable<UsageEventRecord>,
+        homePackages: Set<String>,
+        imePackages: Set<String>,
+        isInteractive: Boolean,
+        isKeyguardLocked: Boolean,
+        useInstanceId: Boolean = true
+    ): String? {
+        if (!isInteractive || isKeyguardLocked) return null
+
+        val activeInstances = mutableMapOf<String, MutableSet<String>>()
+        val legacyActiveCounts = mutableMapOf<String, MutableMap<String, Int>>()
+        val activeOrder = linkedMapOf<String, Long>()
+
+        fun hasActive(pkg: String): Boolean {
+            return if (useInstanceId) {
+                activeInstances[pkg]?.isNotEmpty() == true
+            } else {
+                legacyActiveCounts[pkg]?.isNotEmpty() == true
+            }
+        }
+
+        for (ev in events) {
+            val type = ev.eventType
+            val pkg = ev.packageName
+            val cls = ev.className ?: ""
+
+            when (type) {
+                EVENT_DEVICE_SHUTDOWN -> {
+                    activeInstances.clear()
+                    legacyActiveCounts.clear()
+                    activeOrder.clear()
+                }
+
+                EVENT_ACTIVITY_PAUSED,
+                EVENT_ACTIVITY_STOPPED,
+                EVENT_ACTIVITY_DESTROYED -> {
+                    if (pkg.isNullOrEmpty()) continue
+                    if (useInstanceId) {
+                        val set = activeInstances[pkg] ?: continue
+                        val key = "$cls#${ev.instanceId}"
+                        if (cls.isNotEmpty() || ev.instanceId != 0) {
+                            val removed = set.remove(key)
+                            if (!removed && ev.instanceId == 0 && cls.isNotEmpty()) {
+                                set.removeAll { it.startsWith("$cls#") }
+                            }
+                        } else {
+                            set.clear()
+                        }
+                        if (set.isEmpty()) {
+                            activeInstances.remove(pkg)
+                        }
+                    } else {
+                        if (type != EVENT_ACTIVITY_PAUSED) continue
+                        val counts = legacyActiveCounts[pkg] ?: continue
+                        if (cls.isNotEmpty()) {
+                            val next = (counts[cls] ?: 0) - 1
+                            if (next <= 0) counts.remove(cls) else counts[cls] = next
+                        } else {
+                            counts.clear()
+                        }
+                        if (counts.isEmpty()) {
+                            legacyActiveCounts.remove(pkg)
+                        }
+                    }
+                    if (!hasActive(pkg)) {
+                        activeOrder.remove(pkg)
+                    }
+                }
+
+                EVENT_ACTIVITY_RESUMED -> {
+                    if (pkg.isNullOrEmpty()) continue
+                    val isRecentsClass = cls.contains("recents", ignoreCase = true) ||
+                        cls.contains("overview", ignoreCase = true)
+                    if (!isRecentsClass && isIgnoredSystemPackage(pkg, imePackages)) {
+                        continue
+                    }
+                    if (useInstanceId) {
+                        activeInstances.getOrPut(pkg) { mutableSetOf() }.add("$cls#${ev.instanceId}")
+                    } else {
+                        val counts = legacyActiveCounts.getOrPut(pkg) { mutableMapOf() }
+                        counts[cls] = (counts[cls] ?: 0) + 1
+                    }
+                    activeOrder.remove(pkg)
+                    activeOrder[pkg] = ev.timeStamp
+                }
+            }
+        }
+
+        // Most recently resumed package whose activity instance is still active
+        return activeOrder.keys.lastOrNull()
+    }
+
+    fun getLatestActiveForegroundPackage(
+        context: Context,
+        lookbackMs: Long = 4 * 3600_000L
+    ): String? {
+        return try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+            val isInteractive = pm?.isInteractive ?: true
+            val isKeyguardLocked = km?.isKeyguardLocked ?: false
+            if (!isInteractive || isKeyguardLocked) return null
+
+            val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                ?: return null
+            val now = System.currentTimeMillis()
+            val queryStart = Math.max(0L, now - lookbackMs)
+            if (queryStart >= now) return null
+
+            val events = usageStatsManager.queryEvents(queryStart, now) ?: return null
+            val instanceMethod = getInstanceIdMethod
+            val useInstanceId = instanceMethod != null
+            val homePackages = getHomePackages(context)
+            val imePackages = getImePackages(context)
+            val event = UsageEvents.Event()
+            val eventIterable = Iterable {
+                object : Iterator<UsageEventRecord> {
+                    override fun hasNext(): Boolean = events.hasNextEvent()
+                    override fun next(): UsageEventRecord {
+                        events.getNextEvent(event)
+                        val instanceId = if (instanceMethod != null) {
+                            try {
+                                (instanceMethod.invoke(event) as? Int) ?: 0
+                            } catch (_: Throwable) {
+                                0
+                            }
+                        } else {
+                            0
+                        }
+                        return UsageEventRecord(
+                            eventType = event.eventType,
+                            timeStamp = event.timeStamp,
+                            packageName = event.packageName,
+                            className = event.className,
+                            instanceId = instanceId
+                        )
+                    }
+                }
+            }
+            resolveActiveForegroundPackage(
+                events = eventIterable,
+                homePackages = homePackages,
+                imePackages = imePackages,
+                isInteractive = isInteractive,
+                isKeyguardLocked = isKeyguardLocked,
+                useInstanceId = useInstanceId
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     /**
      * Queries UsageEvents for the most recent non-ignored resumed package without reading window content.
      */
@@ -1221,7 +1401,9 @@ object SecurityHelper {
             val expiration = prefs.getLong(KEY_LOCK_EXPIRATION, 0L)
             val now = System.currentTimeMillis()
 
-            val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null) ?: return true
+            val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null)
+                ?: getAppPrefs(context).getString("locked_apps_json", null)
+                ?: return true
             val jsonArray = JSONArray(jsonString)
             var targetItem: org.json.JSONObject? = null
             for (i in 0 until jsonArray.length()) {
@@ -1470,8 +1652,53 @@ object SecurityHelper {
             .putLong(KEY_FOCUS_SESSION_UNTIL, until)
             .putInt(KEY_FOCUS_SESSION_DURATION, durationMinutes)
             .apply()
+        scheduleFocusSessionExpirationRefresh(context, until)
+        BlackoutAccessibilityService.instance?.refreshNotificationPreferences()
+        val statusEnabled = prefs.getBoolean("notif_status_enabled", true)
+        if (statusEnabled) {
+            BlackoutNotificationManager.updateStatusBarNotification(context, true)
+        }
         BlackoutLogger.i(context, TAG, "Started Focus Session: $durationMinutes min, until $until")
         return until
+    }
+
+    fun scheduleFocusSessionExpirationRefresh(context: Context, untilMs: Long) {
+        try {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val intent = Intent(context, MidnightResetReceiver::class.java).apply {
+                action = ACTION_FOCUS_END
+            }
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
+            val pendingIntent = PendingIntent.getBroadcast(context, 1003, intent, flags)
+            if (untilMs <= System.currentTimeMillis()) {
+                alarmManager.cancel(pendingIntent)
+                return
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, untilMs, pendingIntent)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, untilMs, pendingIntent)
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, untilMs, pendingIntent)
+            } else {
+                alarmManager.setExact(AlarmManager.RTC_WAKEUP, untilMs, pendingIntent)
+            }
+            Log.d(TAG, "Scheduled Focus Session expiration alarm for $untilMs")
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed scheduling focus expiration alarm", e)
+        }
+    }
+
+    fun rescheduleActiveFocusAlarmIfNeeded(context: Context) {
+        if (isFocusSessionActive(context)) {
+            val until = getFocusSessionUntil(context)
+            if (until > System.currentTimeMillis()) {
+                scheduleFocusSessionExpirationRefresh(context, until)
+            }
+        }
     }
 
     fun isFocusSessionActive(context: Context): Boolean {
@@ -1576,9 +1803,9 @@ object SecurityHelper {
     private fun createDefaultAmplitudeEffect(type: String): android.os.VibrationEffect {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             when (type) {
-                "tick", "selection" -> android.os.VibrationEffect.createOneShot(25L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
-                "pulse", "toggle" -> android.os.VibrationEffect.createOneShot(35L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
-                "stamp", "heavy" -> android.os.VibrationEffect.createOneShot(50L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                "tick", "selection" -> android.os.VibrationEffect.createOneShot(30L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                "pulse", "toggle" -> android.os.VibrationEffect.createOneShot(40L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                "stamp", "heavy" -> android.os.VibrationEffect.createOneShot(55L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
                 "test" -> android.os.VibrationEffect.createWaveform(longArrayOf(0L, 45L, 60L, 55L), -1)
                 "success" -> android.os.VibrationEffect.createWaveform(longArrayOf(0L, 35L, 50L, 45L), -1)
                 "strike" -> android.os.VibrationEffect.createWaveform(longArrayOf(0L, 45L, 55L, 60L), -1)
@@ -1592,9 +1819,9 @@ object SecurityHelper {
     /**
      * Triggers crisp haptic feedback using predefined hardware-backed effects on API 29+
      * (falling back to DEFAULT_AMPLITUDE waveforms/one-shots when amplitude control is absent)
-     * and USAGE_HARDWARE_FEEDBACK on API 33+ to match system haptic behavior.
+     * and USAGE_ACCESSIBILITY / USAGE_HARDWARE_FEEDBACK on API 33+ for reliable Android 14 playback.
      */
-    fun performHaptic(context: Context, type: String) {
+    fun performHaptic(context: Context, type: String, fromAccessibilityService: Boolean = false) {
         try {
             val prefs = getAppPrefs(context)
             if (!prefs.getBoolean("haptic_feedback_enabled", true)) {
@@ -1635,9 +1862,14 @@ object SecurityHelper {
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val usage = if (fromAccessibilityService) {
+                        android.os.VibrationAttributes.USAGE_ACCESSIBILITY
+                    } else {
+                        android.os.VibrationAttributes.USAGE_HARDWARE_FEEDBACK
+                    }
                     try {
                         val attrs = android.os.VibrationAttributes.Builder()
-                            .setUsage(android.os.VibrationAttributes.USAGE_HARDWARE_FEEDBACK)
+                            .setUsage(usage)
                             .build()
                         vibrator.vibrate(effect, attrs)
                     } catch (_: Exception) {
@@ -1658,9 +1890,9 @@ object SecurityHelper {
             } else {
                 @Suppress("DEPRECATION")
                 val duration = when (type) {
-                    "tick", "selection" -> 25L
-                    "pulse", "toggle" -> 35L
-                    "stamp", "heavy" -> 50L
+                    "tick", "selection" -> 30L
+                    "pulse", "toggle" -> 40L
+                    "stamp", "heavy" -> 55L
                     "test" -> 160L
                     "success" -> 130L
                     "strike" -> 160L

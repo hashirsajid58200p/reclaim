@@ -5,8 +5,6 @@ import {
   TextInput,
   ActivityIndicator,
   FlatList,
-  Animated,
-  Modal as RNModal,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "../components/ui/AppIcon";
@@ -15,13 +13,15 @@ import { NavigationHeader } from "../components/NavigationHeader";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { Modal } from "../components/ui/Modal";
 import { StatusPill } from "../components/ui/StatusPill";
-import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
+import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
+import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { NativeBridge } from "../services/nativeBridge";
 import { inferAppCategory, getEffectiveDailyLimitMs } from "../services/storage";
 import { Search, Plus, X, ChevronDown, Check } from "lucide-react-native";
 import { InstalledAppInfo, TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
 import { suggestDailyLimit } from "../utils/limitSuggestion";
+import { sortCopy } from "../utils/sort";
 
 interface DialogConfig {
   visible: boolean;
@@ -58,7 +58,7 @@ export const AddAppScreen: React.FC = () => {
   const [selectedApp, setSelectedApp] = useState<InstalledAppInfo | null>(null);
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(30);
-  const [scheduleType, setScheduleType] = useState<"everyday" | "weekdays" | "weekends">("everyday");
+  const [scheduleType, setScheduleType] = useState<AllowanceScheduleType>("everyday");
   const [showConfigModal, setShowConfigModal] = useState(false);
 
   // Dialog feedback modal
@@ -73,34 +73,23 @@ export const AddAppScreen: React.FC = () => {
     setDialogConfig((prev) => ({ ...prev, visible: false }));
   };
 
-  const hoursBumpAnim = useRef(new Animated.Value(1)).current;
-  const minutesBumpAnim = useRef(new Animated.Value(1)).current;
+  const isMountedRef = useRef(true);
+  const loadReqIdRef = useRef(0);
 
-  const bumpHours = () => {
-    hoursBumpAnim.setValue(1.1);
-    Animated.spring(hoursBumpAnim, {
-      toValue: 1,
-      friction: 5,
-      tension: 160,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const bumpMinutes = () => {
-    minutesBumpAnim.setValue(1.1);
-    Animated.spring(minutesBumpAnim, {
-      toValue: 1,
-      friction: 5,
-      tension: 160,
-      useNativeDriver: true,
-    }).start();
-  };
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+      loadReqIdRef.current += 1;
+    };
+  }, []);
 
   const loadInstalledApps = useCallback(() => {
+    const reqId = ++loadReqIdRef.current;
     setLoading(true);
     setLoadError(null);
     NativeBridge.getInstalledAppsResult()
       .then((res) => {
+        if (!isMountedRef.current || reqId !== loadReqIdRef.current) return;
         if (res.status !== "success") {
           setLoadError(res.errorMessage || "Installed apps could not be loaded");
         }
@@ -108,6 +97,7 @@ export const AddAppScreen: React.FC = () => {
         setLoading(false);
       })
       .catch(() => {
+        if (!isMountedRef.current || reqId !== loadReqIdRef.current) return;
         setLoadError("Installed apps could not be loaded");
         setLoading(false);
       });
@@ -136,10 +126,15 @@ export const AddAppScreen: React.FC = () => {
     setShowConfigModal(true);
   }, []);
 
-  const handleSaveLimit = async () => {
+  const handleSaveLimit = async (
+    savedHours: number,
+    savedMinutes: number,
+    savedScheduleType: AllowanceScheduleType
+  ) => {
     if (!selectedApp) return;
-    const totalMs = (hours * 3600 + minutes * 60) * 1000;
+    const totalMs = (savedHours * 3600 + savedMinutes * 60) * 1000;
     if (totalMs < 60000) {
+      setShowConfigModal(false);
       setDialogConfig({
         visible: true,
         title: "Invalid limit",
@@ -162,7 +157,7 @@ export const AddAppScreen: React.FC = () => {
       undefined,
       selectedApp.iconBase64,
       selectedApp.iconUri,
-      scheduleType
+      savedScheduleType
     );
 
     if (res.success) {
@@ -180,77 +175,41 @@ export const AddAppScreen: React.FC = () => {
     }
   };
 
-  // Filter & sort logic
-  const filteredApps = useMemo(() => {
-    return enrichedApps
-      .filter((app) => {
-        const matchesSearch =
-          app.appName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          app.packageName.toLowerCase().includes(searchQuery.toLowerCase());
-        if (!matchesSearch) return false;
-        if (selectedCategory === "All") return true;
-
-        const cat = (app.category || "").toUpperCase();
-        if (selectedCategory === "Social") {
-          return (
-            cat === "SOCIAL" ||
-            app.packageName.includes("whatsapp") ||
-            app.packageName.includes("instagram") ||
-            app.packageName.includes("twitter") ||
-            app.packageName.includes("facebook") ||
-            app.packageName.includes("snapchat") ||
-            app.packageName.includes("tiktok") ||
-            app.packageName.includes("telegram")
-          );
-        }
-        if (selectedCategory === "Games") {
-          return cat === "GAMES" || app.packageName.includes("game");
-        }
-        if (selectedCategory === "Media") {
-          return (
-            cat === "MEDIA" ||
-            app.packageName.includes("youtube") ||
-            app.packageName.includes("netflix") ||
-            app.packageName.includes("spotify")
-          );
-        }
-        if (selectedCategory === "Browsers") {
-          return (
-            cat === "BROWSERS" ||
-            app.packageName.includes("chrome") ||
-            app.packageName.includes("firefox") ||
-            app.packageName.includes("browser")
-          );
-        }
-        if (selectedCategory === "Tools") {
-          return (
-            cat === "TOOLS" ||
-            cat === "GENERAL" ||
-            app.packageName.includes("calculator") ||
-            app.packageName.includes("clock") ||
-            app.packageName.includes("calendar") ||
-            app.packageName.includes("camera") ||
-            app.packageName.includes("maps") ||
-            app.packageName.includes("notes") ||
-            app.packageName.includes("mail") ||
-            app.packageName.includes("gmail")
-          );
-        }
-        return cat === selectedCategory.toUpperCase();
-      })
-      .sort((a, b) => {
-        if (sortMode === "usage") {
-          return (b.usedTodayMs || 0) - (a.usedTodayMs || 0);
-        }
-        return a.appName.localeCompare(b.appName);
-      });
-  }, [enrichedApps, searchQuery, selectedCategory, sortMode]);
-
   const trackedMap = useMemo(() => {
     const map = new Map<string, TrackedApp>();
     trackedApps.forEach((ta) => map.set(ta.packageName, ta));
     return map;
   }, [trackedApps]);
+
+  // Filter & sort logic (Locked -> Tracked -> Remaining)
+  const filteredApps = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    const filtered = enrichedApps.filter((app) => {
+      const matchesSearch =
+        !query ||
+        app.appName.toLowerCase().includes(query) ||
+        app.packageName.toLowerCase().includes(query);
+      if (!matchesSearch) return false;
+      if (selectedCategory === "All") return true;
+      return (app.category || "").toUpperCase() === selectedCategory.toUpperCase();
+    });
+
+    const getTier = (pkg: string): number => {
+      const tracked = trackedMap.get(pkg);
+      if (!tracked) return 2;
+      return tracked.isLocked ? 0 : 1;
+    };
+
+    return sortCopy(filtered, (a, b) => {
+      const tierDiff = getTier(a.packageName) - getTier(b.packageName);
+      if (tierDiff !== 0) return tierDiff;
+      if (sortMode === "usage") {
+        const usageDiff = (b.usedTodayMs || 0) - (a.usedTodayMs || 0);
+        if (usageDiff !== 0) return usageDiff;
+      }
+      return a.appName.localeCompare(b.appName);
+    });
+  }, [enrichedApps, trackedMap, searchQuery, selectedCategory, sortMode]);
 
   const formatAllowance = (limitMs: number) => {
     const totalMinutes = Math.round(limitMs / 60000);
@@ -275,9 +234,8 @@ export const AddAppScreen: React.FC = () => {
         const totalMinutes = Math.round(item.usedTodayMs / 60000);
         const h = Math.floor(totalMinutes / 60);
         const m = totalMinutes % 60;
-        if (h > 0) {
-          return `${h}h ${m}m today`;
-        }
+        if (h > 0 && m > 0) return `${h}h ${m}m today`;
+        if (h > 0) return `${h}h today`;
         return `${m}m today`;
       };
 
@@ -290,7 +248,6 @@ export const AddAppScreen: React.FC = () => {
           className="flex-row items-center justify-between py-2.5 border-b"
           style={{
             borderBottomColor: tokens.borderSubtle,
-            opacity: isAlreadyTracked ? 0.6 : 1,
           }}
         >
           {/* Left: 28dp Icon + Names */}
@@ -311,9 +268,9 @@ export const AddAppScreen: React.FC = () => {
               <Text
                 style={{
                   color: tokens.textSecondary,
-                  fontFamily: "SpaceMono_400Regular",
+                  fontFamily: "Inter-Regular",
                   fontSize: 11.5,
-                  lineHeight: 15,
+                  lineHeight: 16,
                   marginTop: 2,
                   fontVariant: ["tabular-nums"],
                 }}
@@ -330,8 +287,9 @@ export const AddAppScreen: React.FC = () => {
                 <Text
                   style={{
                     color: tokens.textSecondary,
-                    fontFamily: "SpaceMono_400Regular",
-                    fontSize: 11.5,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 12,
+                    lineHeight: 16,
                     fontVariant: ["tabular-nums"],
                   }}
                 >
@@ -345,7 +303,7 @@ export const AddAppScreen: React.FC = () => {
               style={{
                 width: 28,
                 height: 28,
-                borderRadius: 14,
+                borderRadius: 8,
                 backgroundColor: "transparent",
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
@@ -376,7 +334,7 @@ export const AddAppScreen: React.FC = () => {
             borderWidth: 1,
           }}
         >
-          <Search size={15} color={iconColor} strokeWidth={1.65} />
+          <Search size={16} color={iconColor} strokeWidth={1.65} />
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -391,8 +349,14 @@ export const AddAppScreen: React.FC = () => {
             }}
           />
           {searchQuery.length > 0 && (
-            <SpringPressable haptic="tick" scaleTo={0.9} onPress={() => setSearchQuery("")}>
-              <X size={14} color={tokens.textSecondary} strokeWidth={1.65} />
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.9}
+              onPress={() => setSearchQuery("")}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityLabel="Clear search"
+            >
+              <X size={16} color={tokens.textSecondary} strokeWidth={1.65} />
             </SpringPressable>
           )}
         </View>
@@ -407,7 +371,7 @@ export const AddAppScreen: React.FC = () => {
                 haptic="tick"
                 scaleTo={0.95}
                 onPress={() => setSelectedCategory(cat)}
-                className="px-2.5 py-1 rounded-[7px] items-center justify-center"
+                className="px-2.5 py-1.5 rounded-[8px] items-center justify-center"
                 style={{
                   backgroundColor: isSelected ? tokens.accent : tokens.surface,
                   borderColor: isSelected ? tokens.accent : tokens.borderSubtle,
@@ -417,7 +381,8 @@ export const AddAppScreen: React.FC = () => {
                 <Text
                   style={{
                     fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
-                    fontSize: 11.5,
+                    fontSize: 12,
+                    lineHeight: 16,
                     color: isSelected ? tokens.onAccent : tokens.textSecondary,
                   }}
                 >
@@ -431,7 +396,7 @@ export const AddAppScreen: React.FC = () => {
         {/* Section Header: Installed apps + A – Z sort toggle */}
         <View className="flex-row items-center justify-between mt-1 pt-0.5">
           <Text
-            style={{ color: tokens.textSecondary, fontFamily: "Inter-Medium", fontSize: 13 }}
+            style={{ color: tokens.textSecondary, fontFamily: "Inter-Medium", fontSize: 13, lineHeight: 18 }}
           >
             Installed apps
           </Text>
@@ -451,19 +416,20 @@ export const AddAppScreen: React.FC = () => {
               style={{
                 color: tokens.textSecondary,
                 fontFamily: "Inter-Medium",
-                fontSize: 11.5,
+                fontSize: 12,
+                lineHeight: 16,
               }}
             >
               {sortMode === "alpha" ? "A – Z" : "Most used"}
             </Text>
-            <ChevronDown size={13} color={tokens.textSecondary} strokeWidth={1.65} />
+            <ChevronDown size={14} color={tokens.textSecondary} strokeWidth={1.65} />
           </SpringPressable>
         </View>
 
         {/* Sort Dropdown Menu */}
         {showSortDropdown && (
           <View
-            className="rounded-[10px] p-1 flex-col gap-0.5 self-end"
+            className="rounded-[12px] p-1 flex-col gap-0.5 self-end"
             style={{
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
@@ -478,7 +444,7 @@ export const AddAppScreen: React.FC = () => {
                 setSortMode("alpha");
                 setShowSortDropdown(false);
               }}
-              className="py-1.5 px-2 rounded-[7px] flex-row items-center justify-between"
+              className="py-1.5 px-2 rounded-[8px] flex-row items-center justify-between"
               style={{
                 backgroundColor: sortMode === "alpha" ? tokens.accentContainer : "transparent",
               }}
@@ -488,11 +454,12 @@ export const AddAppScreen: React.FC = () => {
                   color: sortMode === "alpha" ? tokens.onAccentContainer : tokens.textPrimary,
                   fontFamily: sortMode === "alpha" ? "Inter-Medium" : "Inter-Regular",
                   fontSize: 12,
+                  lineHeight: 16,
                 }}
               >
                 A – Z
               </Text>
-              {sortMode === "alpha" && <Check size={13} color={tokens.accentInk} strokeWidth={1.8} />}
+              {sortMode === "alpha" && <Check size={14} color={tokens.accentInk} strokeWidth={1.65} />}
             </SpringPressable>
             <SpringPressable
               haptic="tick"
@@ -501,7 +468,7 @@ export const AddAppScreen: React.FC = () => {
                 setSortMode("usage");
                 setShowSortDropdown(false);
               }}
-              className="py-1.5 px-2 rounded-[7px] flex-row items-center justify-between"
+              className="py-1.5 px-2 rounded-[8px] flex-row items-center justify-between"
               style={{
                 backgroundColor: sortMode === "usage" ? tokens.accentContainer : "transparent",
               }}
@@ -511,11 +478,12 @@ export const AddAppScreen: React.FC = () => {
                   color: sortMode === "usage" ? tokens.onAccentContainer : tokens.textPrimary,
                   fontFamily: sortMode === "usage" ? "Inter-Medium" : "Inter-Regular",
                   fontSize: 12,
+                  lineHeight: 16,
                 }}
               >
                 Most used
               </Text>
-              {sortMode === "usage" && <Check size={13} color={tokens.accentInk} strokeWidth={1.8} />}
+              {sortMode === "usage" && <Check size={14} color={tokens.accentInk} strokeWidth={1.65} />}
             </SpringPressable>
           </View>
         )}
@@ -551,6 +519,7 @@ export const AddAppScreen: React.FC = () => {
               color: tokens.textSecondary,
               fontFamily: "Inter-Regular",
               fontSize: 12,
+              lineHeight: 16,
             }}
           >
             Loading apps
@@ -559,10 +528,11 @@ export const AddAppScreen: React.FC = () => {
       ) : (
         <FlatList
           data={filteredApps}
+          extraData={trackedMap}
           keyExtractor={(item) => item.packageName}
           renderItem={renderAppItem}
           ListHeaderComponent={listHeader}
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 56 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 + Math.max(insets.bottom, 16) }}
           initialNumToRender={15}
           maxToRenderPerBatch={12}
           windowSize={7}
@@ -580,7 +550,8 @@ export const AddAppScreen: React.FC = () => {
                 style={{
                   color: tokens.textSecondary,
                   fontFamily: "Inter-Regular",
-                  fontSize: 12.5,
+                  fontSize: 12,
+                  lineHeight: 17,
                   textAlign: "center",
                 }}
               >
@@ -594,298 +565,16 @@ export const AddAppScreen: React.FC = () => {
       )}
 
       {/* Modal: Limit Configuration Sheet */}
-      <RNModal
+      <AllowanceEditorModal
         visible={showConfigModal}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setShowConfigModal(false)}
-      >
-        <View className="flex-1 justify-end bg-black/50">
-          <View
-            className="rounded-t-[14px] p-4 flex-col gap-3"
-            style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderTopWidth: 1,
-              paddingBottom: Math.max(insets.bottom, 18),
-            }}
-          >
-            {/* Header */}
-            <View className="flex-row items-center justify-between">
-              <View className="flex-row items-center gap-2.5 flex-1 pr-2">
-                <AppIcon iconUri={selectedApp?.iconUri} iconBase64={selectedApp?.iconBase64} size={32} />
-                <View className="flex-1">
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: tokens.textPrimary,
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 15,
-                    }}
-                  >
-                    {selectedApp?.appName}
-                  </Text>
-                  <Text
-                    style={{
-                      color: tokens.textSecondary,
-                      fontFamily: "Inter-Regular",
-                      fontSize: 11.5,
-                    }}
-                  >
-                    Set daily allowance
-                  </Text>
-                </View>
-              </View>
-
-              <SpringPressable
-                haptic="tick"
-                scaleTo={0.9}
-                onPress={() => setShowConfigModal(false)}
-                className="w-7 h-7 rounded-[8px] items-center justify-center"
-                style={{
-                  backgroundColor: "transparent",
-                  borderColor: tokens.borderSubtle,
-                  borderWidth: 1,
-                }}
-              >
-                <X size={15} color={tokens.textSecondary} strokeWidth={1.65} />
-              </SpringPressable>
-            </View>
-
-            {/* Total Duration Display */}
-            <View
-              className="py-2 px-3 rounded-[8px] items-center justify-center"
-              style={{ backgroundColor: tokens.accentContainer }}
-            >
-              <Text
-                style={{
-                  color: tokens.accentInk,
-                  fontFamily: "SpaceMono_400Regular",
-                  fontSize: 20,
-                  fontVariant: ["tabular-nums"],
-                }}
-              >
-                {hours > 0 ? `${hours}h ` : ""}{minutes}m / day
-              </Text>
-            </View>
-
-            {/* Quick Presets */}
-            <View className="flex-col gap-1">
-              <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 11.5 }}>
-                Presets
-              </Text>
-              <View className="flex-row gap-1.5 justify-between">
-                {[
-                  { label: "5m", h: 0, m: 5 },
-                  { label: "15m", h: 0, m: 15 },
-                  { label: "30m", h: 0, m: 30 },
-                  { label: "1h", h: 1, m: 0 },
-                  { label: "2h", h: 2, m: 0 },
-                ].map((preset) => {
-                  const isCurrent = hours === preset.h && minutes === preset.m;
-                  return (
-                    <SpringPressable
-                      key={preset.label}
-                      haptic="tick"
-                      scaleTo={0.94}
-                      onPress={() => {
-                        bumpHours();
-                        bumpMinutes();
-                        setHours(preset.h);
-                        setMinutes(preset.m);
-                      }}
-                      className="flex-1 py-1.5 rounded-[8px] items-center justify-center"
-                      style={{
-                        backgroundColor: isCurrent ? tokens.accent : tokens.background,
-                        borderColor: isCurrent ? tokens.accent : tokens.borderSubtle,
-                        borderWidth: 1,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontFamily: isCurrent ? "Inter-SemiBold" : "Inter-Regular",
-                          fontSize: 11.5,
-                          color: isCurrent ? tokens.onAccent : tokens.textPrimary,
-                        }}
-                      >
-                        {preset.label}
-                      </Text>
-                    </SpringPressable>
-                  );
-                })}
-              </View>
-            </View>
-
-            {/* Time Steppers */}
-            <View
-              className="flex-row items-center justify-center gap-3 p-2.5 rounded-[10px]"
-              style={{
-                backgroundColor: tokens.background,
-                borderColor: tokens.borderSubtle,
-                borderWidth: 1,
-              }}
-            >
-              {/* Hours */}
-              <View className="flex-col items-center flex-1">
-                <Text
-                  style={{
-                    color: tokens.textSecondary,
-                    fontFamily: "Inter-Regular",
-                    fontSize: 10.5,
-                    marginBottom: 4,
-                  }}
-                >
-                  Hours
-                </Text>
-                <View className="flex-row items-center justify-center gap-1.5 w-full">
-                  <SpringPressable
-                    haptic="tick"
-                    scaleTo={0.9}
-                    onPress={() => {
-                      bumpHours();
-                      setHours(Math.max(0, hours - 1));
-                    }}
-                    className="w-9 h-9 rounded-[8px] items-center justify-center"
-                    style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
-                  >
-                    <Text style={{ fontFamily: "Inter-Regular", fontSize: 16, color: tokens.textPrimary }}>−</Text>
-                  </SpringPressable>
-                  <Animated.View
-                    style={{ transform: [{ scale: hoursBumpAnim }] }}
-                    className="w-8 h-9 items-center justify-center"
-                  >
-                    <Text
-                      className="text-center"
-                      style={{
-                        color: tokens.textPrimary,
-                        fontFamily: "SpaceMono_400Regular",
-                        fontSize: 16,
-                        fontVariant: ["tabular-nums"],
-                      }}
-                    >
-                      {hours}
-                    </Text>
-                  </Animated.View>
-                  <SpringPressable
-                    haptic="tick"
-                    scaleTo={0.9}
-                    onPress={() => {
-                      bumpHours();
-                      setHours(Math.min(12, hours + 1));
-                    }}
-                    className="w-9 h-9 rounded-[8px] items-center justify-center"
-                    style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
-                  >
-                    <Text style={{ fontFamily: "Inter-Regular", fontSize: 16, color: tokens.textPrimary }}>+</Text>
-                  </SpringPressable>
-                </View>
-              </View>
-
-              <Text style={{ fontSize: 16, color: tokens.textSecondary, fontFamily: "SpaceMono_400Regular" }} className="self-center mt-3">
-                :
-              </Text>
-
-              {/* Minutes (1-minute steps) */}
-              <View className="flex-col items-center flex-1">
-                <Text
-                  style={{
-                    color: tokens.textSecondary,
-                    fontFamily: "Inter-Regular",
-                    fontSize: 10.5,
-                    marginBottom: 4,
-                  }}
-                >
-                  Minutes
-                </Text>
-                <View className="flex-row items-center justify-center gap-1.5 w-full">
-                  <SpringPressable
-                    haptic="tick"
-                    scaleTo={0.9}
-                    onPress={() => {
-                      bumpMinutes();
-                      setMinutes(Math.max(0, minutes - 1));
-                    }}
-                    className="w-9 h-9 rounded-[8px] items-center justify-center"
-                    style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
-                  >
-                    <Text style={{ fontFamily: "Inter-Regular", fontSize: 16, color: tokens.textPrimary }}>−</Text>
-                  </SpringPressable>
-                  <Animated.View
-                    style={{ transform: [{ scale: minutesBumpAnim }] }}
-                    className="w-8 h-9 items-center justify-center"
-                  >
-                    <Text
-                      className="text-center"
-                      style={{
-                        color: tokens.textPrimary,
-                        fontFamily: "SpaceMono_400Regular",
-                        fontSize: 16,
-                        fontVariant: ["tabular-nums"],
-                      }}
-                    >
-                      {String(minutes).padStart(2, "0")}
-                    </Text>
-                  </Animated.View>
-                  <SpringPressable
-                    haptic="tick"
-                    scaleTo={0.9}
-                    onPress={() => {
-                      bumpMinutes();
-                      setMinutes(Math.min(59, minutes + 1));
-                    }}
-                    className="w-9 h-9 rounded-[8px] items-center justify-center"
-                    style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
-                  >
-                    <Text style={{ fontFamily: "Inter-Regular", fontSize: 16, color: tokens.textPrimary }}>+</Text>
-                  </SpringPressable>
-                </View>
-              </View>
-            </View>
-
-            {/* Schedule Selector */}
-            <View className="flex-col gap-1">
-              <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 11.5 }}>
-                Active days
-              </Text>
-              <SlidingSegmentedControl
-                options={[
-                  { label: "Everyday", value: "everyday" as const },
-                  { label: "Weekdays", value: "weekdays" as const },
-                  { label: "Weekends", value: "weekends" as const },
-                ]}
-                value={scheduleType}
-                onChange={setScheduleType}
-                activeColor={tokens.accent}
-                activeTextColor={tokens.onAccent}
-                inactiveTextColor={tokens.textSecondary}
-                height={34}
-                borderRadius={8}
-              />
-            </View>
-
-            {/* Save Button */}
-            <SpringPressable
-              haptic="tick"
-              scaleTo={0.97}
-              onPress={handleSaveLimit}
-              accessibilityRole="button"
-              accessibilityLabel="Set limit"
-              style={{
-                height: 40,
-                borderRadius: 8,
-                backgroundColor: tokens.accent,
-                alignItems: "center",
-                justifyContent: "center",
-                marginTop: 4,
-              }}
-            >
-              <Text style={{ color: tokens.onAccent, fontFamily: "Inter-SemiBold", fontSize: 13.5 }}>
-                Set limit
-              </Text>
-            </SpringPressable>
-          </View>
-        </View>
-      </RNModal>
+        mode="add"
+        app={selectedApp}
+        initialHours={hours}
+        initialMinutes={minutes}
+        initialScheduleType={scheduleType}
+        onSave={handleSaveLimit}
+        onClose={() => setShowConfigModal(false)}
+      />
 
       {/* Confirmation/Alert Dialog */}
       {dialogConfig.visible && (

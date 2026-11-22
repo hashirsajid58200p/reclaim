@@ -67,15 +67,15 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
         }}
       >
         <View className="px-3 py-1 rounded-[8px] items-center justify-center">
-          <IconComponent size={17} color={color} strokeWidth={1.65} />
+          <IconComponent size={16} color={color} strokeWidth={1.65} />
         </View>
         <Text
           numberOfLines={1}
           style={{
             color,
             fontFamily: isActive ? "Inter-SemiBold" : "Inter-Medium",
-            fontSize: 10,
-            lineHeight: 13,
+            fontSize: 10.5,
+            lineHeight: 14,
             marginTop: 2,
             includeFontPadding: false,
           }}

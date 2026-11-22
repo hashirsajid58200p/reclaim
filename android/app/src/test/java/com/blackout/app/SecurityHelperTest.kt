@@ -2,6 +2,7 @@ package com.blackout.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Calendar
@@ -413,5 +414,141 @@ class SecurityHelperTest {
         assertEquals(900_000L, SecurityHelper.computeCategoryTotalUsage(usageMap, overrides, excluded, "GAMES", resolver))
         assertEquals(1_500_000L, SecurityHelper.computeCategoryTotalUsage(usageMap, overrides, excluded, "MEDIA", resolver))
         assertEquals(600_000L, SecurityHelper.computeCategoryTotalUsage(usageMap, overrides, excluded, "BROWSERS", resolver))
+    }
+
+    @Test
+    fun testResolveActiveForegroundPackage_abortedRecentsSwipeUpRestoresUnderlyingApp() {
+        val base = 1_000_000_000L
+        val calc = "com.transsion.calculator"
+        val launcher = "com.transsion.XOSLauncher"
+        val systemUi = "com.android.systemui"
+
+        // 1. User opens locked Calculator, then enters RecentsActivity (without Calculator pausing)
+        val duringRecentsEvents = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 1_000L, calc, "Calculator", 10),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 5_000L, launcher, "RecentsActivity", 20)
+        )
+        assertEquals(
+            launcher,
+            SecurityHelper.resolveActiveForegroundPackage(
+                events = duringRecentsEvents,
+                homePackages = setOf(launcher),
+                imePackages = emptySet(),
+                isInteractive = true,
+                isKeyguardLocked = false,
+                useInstanceId = true
+            )
+        )
+
+        // 2. User aborts Recents swipe-up back onto Calculator (no new ACTIVITY_RESUMED for Calculator)
+        val abortedRecentsEvents = duringRecentsEvents + listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, base + 5_500L, launcher, "RecentsActivity", 20)
+        )
+        assertEquals(
+            calc,
+            SecurityHelper.resolveActiveForegroundPackage(
+                events = abortedRecentsEvents,
+                homePackages = setOf(launcher),
+                imePackages = emptySet(),
+                isInteractive = true,
+                isKeyguardLocked = false,
+                useInstanceId = true
+            )
+        )
+
+        // 3. AOSP SystemUI Recents behaves identically: hides while open, restores Calculator on pause
+        val systemUiRecentsOpen = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 1_000L, calc, "Calculator", 10),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 8_000L, systemUi, "com.android.systemui.recents.RecentsActivity", 30)
+        )
+        assertEquals(
+            systemUi,
+            SecurityHelper.resolveActiveForegroundPackage(
+                events = systemUiRecentsOpen,
+                homePackages = setOf(launcher),
+                imePackages = emptySet(),
+                isInteractive = true,
+                isKeyguardLocked = false,
+                useInstanceId = true
+            )
+        )
+        val systemUiRecentsAborted = systemUiRecentsOpen + listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, base + 8_500L, systemUi, "com.android.systemui.recents.RecentsActivity", 30)
+        )
+        assertEquals(
+            calc,
+            SecurityHelper.resolveActiveForegroundPackage(
+                events = systemUiRecentsAborted,
+                homePackages = setOf(launcher),
+                imePackages = emptySet(),
+                isInteractive = true,
+                isKeyguardLocked = false,
+                useInstanceId = true
+            )
+        )
+    }
+
+    @Test
+    fun testResolveActiveForegroundPackage_switchingAppAToAppBReturnsAppB() {
+        val base = 1_000_000_000L
+        val appA = "com.transsion.calculator"
+        val appB = "com.android.settings"
+
+        val events = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 1_000L, appA, "Calculator", 11),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, base + 3_000L, appA, "Calculator", 11),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 3_100L, appB, "Settings", 22)
+        )
+        assertEquals(
+            appB,
+            SecurityHelper.resolveActiveForegroundPackage(
+                events = events,
+                homePackages = emptySet(),
+                imePackages = emptySet(),
+                isInteractive = true,
+                isKeyguardLocked = false,
+                useInstanceId = true
+            )
+        )
+    }
+
+    @Test
+    fun testResolveActiveForegroundPackage_screenOffOrKeyguardLockedReturnsNull() {
+        val base = 1_000_000_000L
+        val calc = "com.transsion.calculator"
+        val events = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 1_000L, calc, "Calculator", 10)
+        )
+
+        assertNull(
+            SecurityHelper.resolveActiveForegroundPackage(
+                events = events,
+                homePackages = emptySet(),
+                imePackages = emptySet(),
+                isInteractive = false,
+                isKeyguardLocked = false,
+                useInstanceId = true
+            )
+        )
+        assertNull(
+            SecurityHelper.resolveActiveForegroundPackage(
+                events = events,
+                homePackages = emptySet(),
+                imePackages = emptySet(),
+                isInteractive = true,
+                isKeyguardLocked = true,
+                useInstanceId = true
+            )
+        )
+        assertNull(
+            SecurityHelper.resolveActiveForegroundPackage(
+                events = events + SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_DEVICE_SHUTDOWN, base + 2_000L, null, null),
+                homePackages = emptySet(),
+                imePackages = emptySet(),
+                isInteractive = true,
+                isKeyguardLocked = false,
+                useInstanceId = true
+            )
+        )
     }
 }

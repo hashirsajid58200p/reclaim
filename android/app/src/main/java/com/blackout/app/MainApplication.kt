@@ -50,6 +50,7 @@ class MainApplication : Application(), ReactApplication {
     SecurityHelper.ensureDailyResetIfNeeded(this)
     SecurityHelper.restoreLockedApps(this)
     SecurityHelper.scheduleMidnightReset(this)
+    SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(this)
     AccessibilityWatchdogWorker.schedule(this)
     WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(this)
     BlackoutWidgetProvider.updateAllWidgets(this)

@@ -3,11 +3,8 @@ import {
   View,
   Text,
   ScrollView,
-  Animated,
-  Modal as RNModal,
   Platform,
   StatusBar,
-  TouchableWithoutFeedback,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
@@ -18,9 +15,11 @@ import { BlackoutLogo } from "../components/ui/BlackoutLogo";
 import { ProgressBar } from "../components/ui/ProgressBar";
 import { StatusPill } from "../components/ui/StatusPill";
 import { Modal } from "../components/ui/Modal";
+import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { DonutChart, DonutChartSlice } from "../components/DonutChart";
 import { getDonutSegmentColors } from "../theme/tokens";
+import { sortCopy } from "../utils/sort";
 import {
   Play,
   Plus,
@@ -97,16 +96,31 @@ export const HomeScreen: React.FC = () => {
   const [editingApp, setEditingApp] = useState<TrackedApp | null>(null);
   const [editHours, setEditHours] = useState(0);
   const [editMinutes, setEditMinutes] = useState(30);
-  const [editScheduleType, setEditScheduleType] = useState<"everyday" | "weekdays" | "weekends">("everyday");
+  const [editScheduleType, setEditScheduleType] = useState<AllowanceScheduleType>("everyday");
   const [selectedFocusDuration, setSelectedFocusDuration] = useState<number>(25);
   const [focusRemainingSeconds, setFocusRemainingSeconds] = useState(0);
   const [selectedSliceKey, setSelectedSliceKey] = useState<string | null>(null);
 
   const isDark = effectiveTheme === "dark";
+  const didMountRefreshRef = useRef(false);
 
   useEffect(() => {
-    refreshFocusSession();
-  }, [refreshFocusSession]);
+    if (didMountRefreshRef.current) return;
+    didMountRefreshRef.current = true;
+    if (!isInitialized) {
+      refreshFocusSession();
+      refreshUsageStats();
+    } else if (todayDeviceUsage.length === 0 && permissions.usageStats && !usageError) {
+      refreshUsageStats();
+    }
+  }, [
+    isInitialized,
+    permissions.usageStats,
+    todayDeviceUsage.length,
+    usageError,
+    refreshFocusSession,
+    refreshUsageStats,
+  ]);
 
   useEffect(() => {
     if (!focusSession?.active || !focusSession.endTimestamp) {
@@ -131,23 +145,6 @@ export const HomeScreen: React.FC = () => {
     return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
   };
 
-  const hoursBumpAnim = useRef(new Animated.Value(1)).current;
-  const minutesBumpAnim = useRef(new Animated.Value(1)).current;
-
-  const bumpHours = () => {
-    Animated.sequence([
-      Animated.timing(hoursBumpAnim, { toValue: 1.15, duration: 60, useNativeDriver: true }),
-      Animated.timing(hoursBumpAnim, { toValue: 1, duration: 80, useNativeDriver: true }),
-    ]).start();
-  };
-
-  const bumpMinutes = () => {
-    Animated.sequence([
-      Animated.timing(minutesBumpAnim, { toValue: 1.15, duration: 60, useNativeDriver: true }),
-      Animated.timing(minutesBumpAnim, { toValue: 1, duration: 80, useNativeDriver: true }),
-    ]).start();
-  };
-
   const [dialogConfig, setDialogConfig] = useState<DialogConfig>({
     visible: false,
     title: "",
@@ -168,9 +165,13 @@ export const HomeScreen: React.FC = () => {
     setEditingApp(app);
   };
 
-  const handleSaveAllowance = async () => {
+  const handleSaveAllowance = async (
+    hours: number,
+    minutes: number,
+    scheduleType: AllowanceScheduleType
+  ) => {
     if (!editingApp) return;
-    const newLimitMs = (editHours * 60 + editMinutes) * 60 * 1000;
+    const newLimitMs = (hours * 60 + minutes) * 60 * 1000;
     if (newLimitMs < 60000) {
       setEditingApp(null);
       setDialogConfig({
@@ -185,7 +186,7 @@ export const HomeScreen: React.FC = () => {
       return;
     }
 
-    const res = await updateAppAllowance(editingApp.packageName, newLimitMs, editScheduleType);
+    const res = await updateAppAllowance(editingApp.packageName, newLimitMs, scheduleType);
     if (!res.success) {
       setEditingApp(null);
       setDialogConfig({
@@ -249,10 +250,6 @@ export const HomeScreen: React.FC = () => {
     }
   };
 
-  useEffect(() => {
-    refreshUsageStats();
-  }, [refreshUsageStats]);
-
   // Aggregate total screen time
   const totalUsedTodayMs =
     todayTotalUsageMs > 0
@@ -261,9 +258,10 @@ export const HomeScreen: React.FC = () => {
 
   // Filter valid device usage apps (excluding negligible <= 1m usage)
   const validDeviceApps = useMemo(() => {
-    return todayDeviceUsage
-      .filter((u) => u.usedMs > 60000)
-      .sort((a, b) => b.usedMs - a.usedMs);
+    return sortCopy(
+      todayDeviceUsage.filter((u) => u.usedMs > 60000),
+      (a, b) => b.usedMs - a.usedMs
+    );
   }, [todayDeviceUsage]);
 
   // Exactly top 3 most-used apps for activity section
@@ -304,12 +302,12 @@ export const HomeScreen: React.FC = () => {
         key: "remaining",
         name: "Remaining apps",
         value: remainder,
-        color: palette[topApps.length] || tokens.chartTrack,
+        color: palette[topApps.length] || tokens.shades[topApps.length % tokens.shades.length],
       });
     }
 
     return result;
-  }, [validDeviceApps, totalUsedTodayMs, colorTheme, isDark, tokens.shades, tokens.chartTrack]);
+  }, [validDeviceApps, totalUsedTodayMs, colorTheme, isDark, tokens.shades]);
 
   // Clear slice selection if selected app disappears from data
   useEffect(() => {
@@ -329,8 +327,8 @@ export const HomeScreen: React.FC = () => {
 
   const topSafeAreaPadding =
     Platform.OS === "android"
-      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 14
-      : Math.max(insets.top, 14);
+      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
+      : Math.max(insets.top, 20);
 
   return (
     <View style={{ flex: 1, backgroundColor: tokens.background }}>
@@ -363,7 +361,7 @@ export const HomeScreen: React.FC = () => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 88 }}
+        contentContainerStyle={{ paddingBottom: 76 + Math.max(insets.bottom, 12) }}
         className="px-5 pt-1 flex-1"
       >
         {/* Permission Required Banner */}
@@ -386,9 +384,9 @@ export const HomeScreen: React.FC = () => {
               className="flex-col"
             >
               <View className="flex-row items-center gap-2 mb-0.5">
-                <ShieldAlert size={15} color={tokens.warning} strokeWidth={1.65} />
+                <ShieldAlert size={16} color={tokens.warning} strokeWidth={1.65} />
                 <Text
-                  style={{ color: tokens.warning, fontFamily: "Inter-SemiBold", fontSize: 13 }}
+                  style={{ color: tokens.warning, fontFamily: "Inter-SemiBold", fontSize: 13.5, lineHeight: 18 }}
                   className="flex-1"
                 >
                   Permissions required
@@ -496,13 +494,14 @@ export const HomeScreen: React.FC = () => {
               <Text
                 style={{
                   color: tokens.textSecondary,
-                  fontFamily: "Inter-Regular",
+                  fontFamily: "Inter-Medium",
                   fontSize: 12,
+                  lineHeight: 16,
                 }}
               >
                 View more apps
               </Text>
-              <ChevronRight size={13} color={tokens.textSecondary} strokeWidth={1.65} />
+              <ChevronRight size={14} color={tokens.textSecondary} strokeWidth={1.65} />
             </SpringPressable>
           </View>
 
@@ -519,7 +518,7 @@ export const HomeScreen: React.FC = () => {
               className="items-center justify-center"
             >
               <Text
-                style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 12 }}
+                style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 12, lineHeight: 16 }}
                 className="text-center"
               >
                 No app activity recorded yet today
@@ -556,8 +555,8 @@ export const HomeScreen: React.FC = () => {
                         borderTopRightRadius: isFirst ? 11 : 0,
                         borderBottomLeftRadius: isLast ? 11 : 0,
                         borderBottomRightRadius: isLast ? 11 : 0,
-                        paddingHorizontal: 11,
-                        paddingVertical: 9,
+                        paddingHorizontal: 12,
+                        paddingVertical: 10,
                         flexDirection: "row",
                         alignItems: "center",
                       }}
@@ -582,17 +581,19 @@ export const HomeScreen: React.FC = () => {
                         {/* Usage bar track */}
                         <View
                           style={{
-                            height: 2.5,
-                            borderRadius: 1.25,
-                            backgroundColor: tokens.chartTrack,
+                            height: 4,
+                            borderRadius: 2,
+                            backgroundColor: tokens.background,
+                            borderWidth: 1,
+                            borderColor: tokens.borderSubtle,
                             width: "100%",
                             overflow: "hidden",
                           }}
                         >
                           <View
                             style={{
-                              height: 2.5,
-                              borderRadius: 1.25,
+                              height: "100%",
+                              borderRadius: 1,
                               backgroundColor: shadeColor,
                               width: `${widthPercent}%`,
                             }}
@@ -604,8 +605,9 @@ export const HomeScreen: React.FC = () => {
                       <Text
                         style={{
                           color: tokens.textPrimary,
-                          fontFamily: "SpaceMono_400Regular",
+                          fontFamily: "Inter-Medium",
                           fontSize: 12,
+                          lineHeight: 16,
                           fontVariant: ["tabular-nums"],
                           textAlign: "right",
                         }}
@@ -667,12 +669,12 @@ export const HomeScreen: React.FC = () => {
                       }}
                     />
                     <Text
-                      style={{ color: tokens.accentInk, fontFamily: "Inter-SemiBold", fontSize: 12 }}
+                      style={{ color: tokens.accentInk, fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16 }}
                     >
                       Focus active
                     </Text>
                   </View>
-                  <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 11.5 }}>
+                  <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 11.5, lineHeight: 16 }}>
                     Non-essential apps locked
                   </Text>
                 </View>
@@ -681,9 +683,10 @@ export const HomeScreen: React.FC = () => {
                   <Text
                     style={{
                       color: tokens.accent,
-                      fontFamily: "SpaceMono_400Regular",
+                      fontFamily: "Inter-SemiBold",
                       fontSize: 24,
                       lineHeight: 28,
+                      letterSpacing: -0.5,
                       fontVariant: ["tabular-nums"],
                     }}
                   >
@@ -694,6 +697,7 @@ export const HomeScreen: React.FC = () => {
                       color: tokens.textSecondary,
                       fontFamily: "Inter-Regular",
                       fontSize: 12,
+                      lineHeight: 16,
                     }}
                   >
                     remaining
@@ -711,6 +715,7 @@ export const HomeScreen: React.FC = () => {
                     color: tokens.textSecondary,
                     fontFamily: "Inter-Regular",
                     fontSize: 11.5,
+                    lineHeight: 16,
                     marginBottom: 8,
                   }}
                 >
@@ -741,11 +746,12 @@ export const HomeScreen: React.FC = () => {
                     haptic="stamp"
                     scaleTo={0.96}
                     onPress={() => startFocusSession(selectedFocusDuration)}
-                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                     style={{
                       backgroundColor: tokens.accent,
                       borderRadius: 8,
                       paddingHorizontal: 12,
+                      minHeight: 32,
                       height: 32,
                       flexDirection: "row",
                       alignItems: "center",
@@ -753,12 +759,13 @@ export const HomeScreen: React.FC = () => {
                       gap: 5,
                     }}
                   >
-                    <Play size={12} color={tokens.onAccent} fill={tokens.onAccent} strokeWidth={1.65} />
+                    <Play size={14} color={tokens.onAccent} fill={tokens.onAccent} strokeWidth={1.65} />
                     <Text
                       style={{
                         color: tokens.onAccent,
                         fontFamily: "Inter-SemiBold",
                         fontSize: 12,
+                        lineHeight: 16,
                       }}
                     >
                       Start
@@ -826,7 +833,8 @@ export const HomeScreen: React.FC = () => {
                     style={{
                       color: tokens.textPrimary,
                       fontFamily: "Inter-Medium",
-                      fontSize: 13,
+                      fontSize: 13.5,
+                      lineHeight: 18,
                     }}
                   >
                     No limits set
@@ -836,6 +844,7 @@ export const HomeScreen: React.FC = () => {
                       color: tokens.textSecondary,
                       fontFamily: "Inter-Regular",
                       fontSize: 11.5,
+                      lineHeight: 16,
                       marginTop: 1,
                     }}
                   >
@@ -888,7 +897,7 @@ export const HomeScreen: React.FC = () => {
                       haptic="none"
                       scaleTo={0.985}
                       onPress={() => openEditModal(app)}
-                      style={{ padding: 12 }}
+                      style={{ paddingHorizontal: 12, paddingVertical: 10 }}
                       className="flex-col"
                     >
                       {/* Top Row: Icon + Name + Status */}
@@ -911,9 +920,9 @@ export const HomeScreen: React.FC = () => {
                             <Text
                               style={{
                                 color: tokens.textSecondary,
-                                fontFamily: "SpaceMono_400Regular",
+                                fontFamily: "Inter-Regular",
                                 fontSize: 11.5,
-                                lineHeight: 15,
+                                lineHeight: 16,
                                 fontVariant: ["tabular-nums"],
                               }}
                             >
@@ -933,8 +942,9 @@ export const HomeScreen: React.FC = () => {
                             <Text
                               style={{
                                 color: tokens.textSecondary,
-                                fontFamily: "SpaceMono_400Regular",
-                                fontSize: 11.5,
+                                fontFamily: "Inter-Medium",
+                                fontSize: 12,
+                                lineHeight: 16,
                                 fontVariant: ["tabular-nums"],
                               }}
                             >
@@ -951,7 +961,7 @@ export const HomeScreen: React.FC = () => {
                             accessibilityRole="button"
                             accessibilityLabel={`Options for ${app.appName}`}
                           >
-                            <Trash2 size={15} color={tokens.textTertiary} strokeWidth={1.65} />
+                            <Trash2 size={16} color={tokens.textTertiary} strokeWidth={1.65} />
                           </SpringPressable>
                         </View>
                       </View>
@@ -978,297 +988,25 @@ export const HomeScreen: React.FC = () => {
       </ScrollView>
 
       {/* EDIT ALLOWANCE MODAL */}
-      <RNModal
+      <AllowanceEditorModal
         visible={Boolean(editingApp)}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setEditingApp(null)}
-      >
-        <TouchableWithoutFeedback onPress={() => setEditingApp(null)}>
-          <View className="flex-1 bg-black/60 justify-center items-center px-5">
-            <TouchableWithoutFeedback>
-              {editingApp ? (
-                <View
-                  style={{
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderSubtle,
-                    borderWidth: 1,
-                    borderRadius: 14,
-                    padding: 16,
-                  }}
-                  className="w-full max-w-[340px] flex-col gap-3"
-                >
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-row items-center gap-2.5 flex-1 pr-2">
-                      <AppIcon iconUri={editingApp.iconUri} iconBase64={editingApp.iconBase64} size={24} />
-                      <Text
-                        numberOfLines={1}
-                        style={{ color: tokens.textPrimary, fontFamily: "Inter-SemiBold", fontSize: 15 }}
-                        className="flex-1"
-                      >
-                        {editingApp.appName}
-                      </Text>
-                    </View>
-                  </View>
-
-                  {/* Preset chips */}
-                  <View className="flex-col gap-1">
-                    <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 11.5 }}>
-                      Presets
-                    </Text>
-                    <View className="flex-row gap-1.5 justify-between">
-                      {[
-                        { label: "5m", h: 0, m: 5 },
-                        { label: "15m", h: 0, m: 15 },
-                        { label: "30m", h: 0, m: 30 },
-                        { label: "1h", h: 1, m: 0 },
-                        { label: "2h", h: 2, m: 0 },
-                      ].map((preset) => {
-                        const isCurrent = editHours === preset.h && editMinutes === preset.m;
-                        return (
-                          <SpringPressable
-                            key={preset.label}
-                            haptic="tick"
-                            scaleTo={0.94}
-                            onPress={() => {
-                              setEditHours(preset.h);
-                              setEditMinutes(preset.m);
-                            }}
-                            style={{
-                              borderColor: isCurrent ? tokens.accent : tokens.borderSubtle,
-                              backgroundColor: isCurrent ? tokens.accentContainer : tokens.background,
-                              borderWidth: 1,
-                              borderRadius: 8,
-                              paddingVertical: 5,
-                            }}
-                            className="flex-1 items-center"
-                          >
-                            <Text
-                              style={{
-                                color: isCurrent ? tokens.accentInk : tokens.textSecondary,
-                                fontFamily: "Inter-SemiBold",
-                                fontSize: 11.5,
-                              }}
-                            >
-                              {preset.label}
-                            </Text>
-                          </SpringPressable>
-                        );
-                      })}
-                    </View>
-                  </View>
-
-                  {/* Custom Stepper */}
-                  <View
-                    style={{
-                      borderColor: tokens.borderSubtle,
-                      backgroundColor: tokens.background,
-                      borderWidth: 1,
-                      borderRadius: 10,
-                      padding: 10,
-                    }}
-                    className="flex-row items-center justify-center gap-3"
-                  >
-                    {/* Hours */}
-                    <View className="flex-col items-center flex-1">
-                      <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 10.5 }} className="mb-1">
-                        Hours
-                      </Text>
-                      <View className="flex-row items-center justify-center gap-1.5 w-full">
-                        <SpringPressable
-                          haptic="tick"
-                          scaleTo={0.9}
-                          onPress={() => {
-                            bumpHours();
-                            setEditHours(Math.max(0, editHours - 1));
-                          }}
-                          style={{
-                            borderColor: tokens.borderSubtle,
-                            backgroundColor: tokens.surface,
-                            borderWidth: 1,
-                            width: 36,
-                            height: 36,
-                            borderRadius: 8,
-                          }}
-                          className="items-center justify-center"
-                        >
-                          <Text style={{ color: tokens.textPrimary, fontFamily: "Inter-Regular", fontSize: 16 }}>{"−"}</Text>
-                        </SpringPressable>
-                        <Animated.View
-                          style={{ transform: [{ scale: hoursBumpAnim }], width: 32, height: 36 }}
-                          className="items-center justify-center"
-                        >
-                          <Text
-                            style={{
-                              color: tokens.textPrimary,
-                              fontFamily: "SpaceMono_400Regular",
-                              fontVariant: ["tabular-nums"],
-                              fontSize: 16,
-                            }}
-                            className="text-center"
-                          >
-                            {editHours}
-                          </Text>
-                        </Animated.View>
-                        <SpringPressable
-                          haptic="tick"
-                          scaleTo={0.9}
-                          onPress={() => {
-                            bumpHours();
-                            setEditHours(Math.min(23, editHours + 1));
-                          }}
-                          style={{
-                            borderColor: tokens.borderSubtle,
-                            backgroundColor: tokens.surface,
-                            borderWidth: 1,
-                            width: 36,
-                            height: 36,
-                            borderRadius: 8,
-                          }}
-                          className="items-center justify-center"
-                        >
-                          <Text style={{ color: tokens.textPrimary, fontFamily: "Inter-Regular", fontSize: 16 }}>+</Text>
-                        </SpringPressable>
-                      </View>
-                    </View>
-
-                    <Text style={{ color: tokens.textSecondary, fontFamily: "SpaceMono_400Regular", fontSize: 16 }} className="self-center mt-3">:</Text>
-
-                    {/* Minutes (1-minute steps) */}
-                    <View className="flex-col items-center flex-1">
-                      <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 10.5 }} className="mb-1">
-                        Minutes
-                      </Text>
-                      <View className="flex-row items-center justify-center gap-1.5 w-full">
-                        <SpringPressable
-                          haptic="tick"
-                          scaleTo={0.9}
-                          onPress={() => {
-                            bumpMinutes();
-                            setEditMinutes(Math.max(0, editMinutes - 1));
-                          }}
-                          style={{
-                            borderColor: tokens.borderSubtle,
-                            backgroundColor: tokens.surface,
-                            borderWidth: 1,
-                            width: 36,
-                            height: 36,
-                            borderRadius: 8,
-                          }}
-                          className="items-center justify-center"
-                        >
-                          <Text style={{ color: tokens.textPrimary, fontFamily: "Inter-Regular", fontSize: 16 }}>{"−"}</Text>
-                        </SpringPressable>
-                        <Animated.View
-                          style={{ transform: [{ scale: minutesBumpAnim }], width: 32, height: 36 }}
-                          className="items-center justify-center"
-                        >
-                          <Text
-                            style={{
-                              color: tokens.textPrimary,
-                              fontFamily: "SpaceMono_400Regular",
-                              fontVariant: ["tabular-nums"],
-                              fontSize: 16,
-                            }}
-                            className="text-center"
-                          >
-                            {String(editMinutes).padStart(2, "0")}
-                          </Text>
-                        </Animated.View>
-                        <SpringPressable
-                          haptic="tick"
-                          scaleTo={0.9}
-                          onPress={() => {
-                            bumpMinutes();
-                            setEditMinutes(Math.min(59, editMinutes + 1));
-                          }}
-                          style={{
-                            borderColor: tokens.borderSubtle,
-                            backgroundColor: tokens.surface,
-                            borderWidth: 1,
-                            width: 36,
-                            height: 36,
-                            borderRadius: 8,
-                          }}
-                          className="items-center justify-center"
-                        >
-                          <Text style={{ color: tokens.textPrimary, fontFamily: "Inter-Regular", fontSize: 16 }}>+</Text>
-                        </SpringPressable>
-                      </View>
-                    </View>
-                  </View>
-
-                  {/* Schedule Selector */}
-                  <View className="flex-col gap-1">
-                    <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 11.5 }}>
-                      Active days
-                    </Text>
-                    <SlidingSegmentedControl
-                      options={[
-                        { label: "Everyday", value: "everyday" as const },
-                        { label: "Weekdays", value: "weekdays" as const },
-                        { label: "Weekends", value: "weekends" as const },
-                      ]}
-                      value={editScheduleType}
-                      onChange={setEditScheduleType}
-                      activeColor={tokens.accent}
-                      activeTextColor={tokens.onAccent}
-                      inactiveTextColor={tokens.textSecondary}
-                      height={32}
-                      borderRadius={8}
-                    />
-                  </View>
-
-                  {/* Actions */}
-                  <View className="flex-row gap-2 pt-1">
-                    <SpringPressable
-                      haptic="tick"
-                      scaleTo={0.96}
-                      onPress={() => setEditingApp(null)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Cancel"
-                      style={{
-                        height: 40,
-                        borderRadius: 8,
-                        backgroundColor: tokens.surface,
-                        borderColor: tokens.borderSubtle,
-                        borderWidth: 1,
-                        paddingHorizontal: 14,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Text style={{ color: tokens.textPrimary, fontFamily: "Inter-SemiBold", fontSize: 13 }}>
-                        Cancel
-                      </Text>
-                    </SpringPressable>
-
-                    <SpringPressable
-                      haptic="tick"
-                      scaleTo={0.97}
-                      onPress={handleSaveAllowance}
-                      accessibilityRole="button"
-                      accessibilityLabel="Save limit"
-                      style={{
-                        flex: 1,
-                        height: 40,
-                        borderRadius: 8,
-                        backgroundColor: tokens.accent,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <Text style={{ color: tokens.onAccent, fontFamily: "Inter-SemiBold", fontSize: 13 }}>
-                        Save limit
-                      </Text>
-                    </SpringPressable>
-                  </View>
-                </View>
-              ) : null}
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
-      </RNModal>
+        mode="edit"
+        app={editingApp}
+        initialHours={editHours}
+        initialMinutes={editMinutes}
+        initialScheduleType={editScheduleType}
+        onSave={handleSaveAllowance}
+        onClose={() => setEditingApp(null)}
+        onRemove={
+          editingApp && !editingApp.isLocked
+            ? () => {
+                const target = editingApp;
+                setEditingApp(null);
+                promptRemoveApp(target);
+              }
+            : undefined
+        }
+      />
 
       {/* Fixed Bottom Navigation */}
       <BottomNavBar />

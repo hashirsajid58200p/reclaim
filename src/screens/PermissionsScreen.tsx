@@ -5,9 +5,19 @@ import { useApp } from "../context/AppContext";
 import { NativeBridge } from "../services/nativeBridge";
 import { StorageService } from "../services/storage";
 import { Card } from "../components/ui/Card";
+import { StatusPill } from "../components/ui/StatusPill";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
-import { Check, AppWindow, Eye, Bell, Zap, CircleAlert, ChevronLeft } from "lucide-react-native";
+import { AppWindow, Eye, Bell, Zap, CircleAlert, ChevronLeft, LucideIcon } from "lucide-react-native";
 import { HapticsService } from "../services/haptics";
+
+interface PermissionItem {
+  id: string;
+  title: string;
+  description: string;
+  icon: LucideIcon;
+  isGranted: boolean;
+  onGrant: () => void;
+}
 
 export const PermissionsScreen: React.FC = () => {
   const { permissions, refreshPermissions, setCurrentScreen, tokens } = useApp();
@@ -17,15 +27,23 @@ export const PermissionsScreen: React.FC = () => {
   const accentColor = tokens.accentInk;
 
   useEffect(() => {
+    let active = true;
     StorageService.isOnboardingCompleted()
-      .then(setCanGoBack)
-      .catch(() => setCanGoBack(false));
+      .then((completed) => {
+        if (active) setCanGoBack(completed);
+      })
+      .catch(() => {
+        if (active) setCanGoBack(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const topPadding =
     Platform.OS === "android"
-      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 14
-      : Math.max(insets.top, 14);
+      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
+      : Math.max(insets.top, 20);
 
   useEffect(() => {
     refreshPermissions();
@@ -36,15 +54,8 @@ export const PermissionsScreen: React.FC = () => {
       }
     });
 
-    const interval = setInterval(() => {
-      if (AppState.currentState === "active") {
-        refreshPermissions();
-      }
-    }, 2500);
-
     return () => {
       subscription.remove();
-      clearInterval(interval);
     };
   }, [refreshPermissions]);
 
@@ -98,7 +109,7 @@ export const PermissionsScreen: React.FC = () => {
     buttonAction = handleGrantAccessibility;
   }
 
-  const requiredItems = [
+  const requiredItems: PermissionItem[] = [
     {
       id: "usageStats",
       title: "Usage access",
@@ -125,7 +136,7 @@ export const PermissionsScreen: React.FC = () => {
     },
   ];
 
-  const optionalItems = [
+  const optionalItems: PermissionItem[] = [
     {
       id: "notifications",
       title: "Notifications",
@@ -144,6 +155,100 @@ export const PermissionsScreen: React.FC = () => {
     },
   ];
 
+  const renderPermissionCard = (item: PermissionItem, isRequired: boolean) => {
+    const IconComponent = item.icon;
+    return (
+      <Card
+        key={item.id}
+        className="flex-col"
+        style={{
+          backgroundColor: tokens.surface,
+          borderColor: tokens.borderSubtle,
+          borderRadius: 12,
+          padding: 12,
+        }}
+      >
+        <View className="flex-row items-center justify-between">
+          <View className="flex-row items-center gap-2.5 flex-1 pr-2.5">
+            <View
+              className="w-8 h-8 rounded-[8px] items-center justify-center shrink-0"
+              style={{
+                backgroundColor: item.isGranted ? tokens.accentContainer : tokens.background,
+                borderColor: item.isGranted ? `${tokens.accent}44` : tokens.borderSubtle,
+                borderWidth: 1,
+              }}
+            >
+              <IconComponent
+                size={16}
+                color={item.isGranted ? accentColor : iconColor}
+                strokeWidth={1.65}
+              />
+            </View>
+            <View className="flex-1">
+              <Text
+                style={{
+                  color: tokens.textPrimary,
+                  fontFamily: "Inter-Medium",
+                  fontSize: 13.5,
+                  lineHeight: 18,
+                }}
+              >
+                {item.title}
+              </Text>
+              <Text
+                className="mt-0.5"
+                style={{
+                  color: tokens.textSecondary,
+                  fontFamily: "Inter-Regular",
+                  fontSize: 11.5,
+                  lineHeight: 16,
+                }}
+              >
+                {item.description}
+              </Text>
+            </View>
+          </View>
+
+          {item.isGranted ? (
+            <StatusPill status="active" label="Enabled" />
+          ) : (
+            <SpringPressable
+              haptic="none"
+              scaleTo={0.94}
+              onPress={item.onGrant}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              className="px-3 py-1 rounded-[8px] items-center justify-center"
+              style={
+                isRequired
+                  ? {
+                      backgroundColor: tokens.accent,
+                      minHeight: 32,
+                    }
+                  : {
+                      backgroundColor: tokens.surface,
+                      borderColor: tokens.borderSubtle,
+                      borderWidth: 1,
+                      minHeight: 32,
+                    }
+              }
+            >
+              <Text
+                style={{
+                  color: isRequired ? tokens.onAccent : tokens.textPrimary,
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 12,
+                  lineHeight: 16,
+                }}
+              >
+                Enable
+              </Text>
+            </SpringPressable>
+          )}
+        </View>
+      </Card>
+    );
+  };
+
   return (
     <View
       style={{ paddingTop: topPadding, backgroundColor: tokens.background }}
@@ -152,7 +257,7 @@ export const PermissionsScreen: React.FC = () => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ flexGrow: 1, paddingBottom: 32 }}
+        contentContainerStyle={{ flexGrow: 1, paddingBottom: 24 + Math.max(insets.bottom, 16) }}
         className="flex-1 px-5 pt-2"
       >
         {/* Header */}
@@ -165,8 +270,8 @@ export const PermissionsScreen: React.FC = () => {
                 onPress={() => setCurrentScreen("settings")}
                 accessibilityRole="button"
                 accessibilityLabel="Go back"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                className="w-8 h-8 -ml-1.5 mr-1.5 items-center justify-center rounded-[8px]"
+                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                className="w-8 h-8 -ml-1 mr-2 items-center justify-center rounded-[8px]"
               >
                 <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={1.65} />
               </SpringPressable>
@@ -176,7 +281,7 @@ export const PermissionsScreen: React.FC = () => {
                 color: tokens.textPrimary,
                 fontFamily: "Inter-SemiBold",
                 fontSize: 20,
-                lineHeight: 24,
+                lineHeight: 26,
                 letterSpacing: -0.3,
               }}
             >
@@ -192,7 +297,7 @@ export const PermissionsScreen: React.FC = () => {
               lineHeight: 17,
             }}
           >
-            Blackout runs on your device with zero telemetry
+            Screen time and limits stay private on your device
           </Text>
         </View>
 
@@ -204,111 +309,15 @@ export const PermissionsScreen: React.FC = () => {
               color: tokens.textSecondary,
               fontFamily: "Inter-Medium",
               fontSize: 13,
+              lineHeight: 18,
+              fontVariant: ["tabular-nums"],
             }}
           >
             Required for tracking and blocking ({requiredGrantedCount} of 3 enabled)
           </Text>
 
           <View className="flex-col gap-2">
-            {requiredItems.map((item) => {
-              const IconComponent = item.icon;
-              return (
-                <Card
-                  key={item.id}
-                  className="flex-col"
-                  style={{
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderSubtle,
-                    borderRadius: 12,
-                    padding: 12,
-                  }}
-                >
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-row items-center gap-2.5 flex-1 pr-2.5">
-                      <View
-                        className="w-8 h-8 rounded-[8px] items-center justify-center shrink-0"
-                        style={{
-                          backgroundColor: item.isGranted ? tokens.accentContainer : tokens.background,
-                          borderColor: item.isGranted ? `${tokens.accent}44` : tokens.borderSubtle,
-                          borderWidth: 1,
-                        }}
-                      >
-                        <IconComponent
-                          size={16}
-                          color={item.isGranted ? accentColor : iconColor}
-                          strokeWidth={1.65}
-                        />
-                      </View>
-                      <View className="flex-1">
-                        <Text
-                          style={{
-                            color: tokens.textPrimary,
-                            fontFamily: "Inter-Medium",
-                            fontSize: 13.5,
-                            lineHeight: 18,
-                          }}
-                        >
-                          {item.title}
-                        </Text>
-                        <Text
-                          className="mt-0.5"
-                          style={{
-                            color: tokens.textSecondary,
-                            fontFamily: "Inter-Regular",
-                            fontSize: 11.5,
-                            lineHeight: 15,
-                          }}
-                        >
-                          {item.description}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {item.isGranted ? (
-                      <View
-                        className="px-2.5 py-1 rounded-[6px] flex-row items-center gap-1"
-                        style={{
-                          backgroundColor: tokens.accentContainer,
-                        }}
-                      >
-                        <Check size={12} color={accentColor} strokeWidth={2.2} />
-                        <Text
-                          style={{
-                            color: tokens.onAccentContainer,
-                            fontFamily: "Inter-SemiBold",
-                            fontSize: 11.5,
-                          }}
-                        >
-                          Enabled
-                        </Text>
-                      </View>
-                    ) : (
-                      <SpringPressable
-                        haptic="none"
-                        scaleTo={0.94}
-                        onPress={item.onGrant}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        className="px-3 py-1 rounded-[8px] items-center justify-center"
-                        style={{
-                          backgroundColor: tokens.accent,
-                          minHeight: 30,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            color: tokens.onAccent,
-                            fontFamily: "Inter-SemiBold",
-                            fontSize: 12,
-                          }}
-                        >
-                          Enable
-                        </Text>
-                      </SpringPressable>
-                    )}
-                  </View>
-                </Card>
-              );
-            })}
+            {requiredItems.map((item) => renderPermissionCard(item, true))}
           </View>
         </View>
 
@@ -320,113 +329,14 @@ export const PermissionsScreen: React.FC = () => {
               color: tokens.textSecondary,
               fontFamily: "Inter-Medium",
               fontSize: 13,
+              lineHeight: 18,
             }}
           >
             Optional access
           </Text>
 
           <View className="flex-col gap-2">
-            {optionalItems.map((item) => {
-              const IconComponent = item.icon;
-              return (
-                <Card
-                  key={item.id}
-                  className="flex-col"
-                  style={{
-                    backgroundColor: tokens.surface,
-                    borderColor: tokens.borderSubtle,
-                    borderRadius: 12,
-                    padding: 12,
-                  }}
-                >
-                  <View className="flex-row items-center justify-between">
-                    <View className="flex-row items-center gap-2.5 flex-1 pr-2.5">
-                      <View
-                        className="w-8 h-8 rounded-[8px] items-center justify-center shrink-0"
-                        style={{
-                          backgroundColor: item.isGranted ? tokens.accentContainer : tokens.background,
-                          borderColor: item.isGranted ? `${tokens.accent}44` : tokens.borderSubtle,
-                          borderWidth: 1,
-                        }}
-                      >
-                        <IconComponent
-                          size={16}
-                          color={item.isGranted ? accentColor : iconColor}
-                          strokeWidth={1.65}
-                        />
-                      </View>
-                      <View className="flex-1">
-                        <Text
-                          style={{
-                            color: tokens.textPrimary,
-                            fontFamily: "Inter-Medium",
-                            fontSize: 13.5,
-                            lineHeight: 18,
-                          }}
-                        >
-                          {item.title}
-                        </Text>
-                        <Text
-                          className="mt-0.5"
-                          style={{
-                            color: tokens.textSecondary,
-                            fontFamily: "Inter-Regular",
-                            fontSize: 11.5,
-                            lineHeight: 15,
-                          }}
-                        >
-                          {item.description}
-                        </Text>
-                      </View>
-                    </View>
-
-                    {item.isGranted ? (
-                      <View
-                        className="px-2.5 py-1 rounded-[6px] flex-row items-center gap-1"
-                        style={{
-                          backgroundColor: tokens.accentContainer,
-                        }}
-                      >
-                        <Check size={12} color={accentColor} strokeWidth={2.2} />
-                        <Text
-                          style={{
-                            color: tokens.onAccentContainer,
-                            fontFamily: "Inter-SemiBold",
-                            fontSize: 11.5,
-                          }}
-                        >
-                          Enabled
-                        </Text>
-                      </View>
-                    ) : (
-                      <SpringPressable
-                        haptic="none"
-                        scaleTo={0.94}
-                        onPress={item.onGrant}
-                        hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                        className="px-3 py-1 rounded-[8px] items-center justify-center"
-                        style={{
-                          backgroundColor: tokens.surface,
-                          borderColor: tokens.borderSubtle,
-                          borderWidth: 1,
-                          minHeight: 30,
-                        }}
-                      >
-                        <Text
-                          style={{
-                            color: tokens.textPrimary,
-                            fontFamily: "Inter-SemiBold",
-                            fontSize: 12,
-                          }}
-                        >
-                          Enable
-                        </Text>
-                      </SpringPressable>
-                    )}
-                  </View>
-                </Card>
-              );
-            })}
+            {optionalItems.map((item) => renderPermissionCard(item, false))}
           </View>
         </View>
 
@@ -446,7 +356,7 @@ export const PermissionsScreen: React.FC = () => {
               justifyContent: "center",
             }}
           >
-            <Text style={{ color: tokens.onAccent, fontFamily: "Inter-SemiBold", fontSize: 13.5 }}>
+            <Text style={{ color: tokens.onAccent, fontFamily: "Inter-SemiBold", fontSize: 13, lineHeight: 18 }}>
               {buttonLabel}
             </Text>
           </SpringPressable>
@@ -457,6 +367,7 @@ export const PermissionsScreen: React.FC = () => {
               color: tokens.textTertiary,
               fontFamily: "Inter-Regular",
               fontSize: 11.5,
+              lineHeight: 16,
             }}
           >
             Notifications and battery exemption are optional

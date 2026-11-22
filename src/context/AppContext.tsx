@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
-import { useColorScheme as useRNColorScheme, Appearance, AppState, NativeEventEmitter, Platform } from "react-native";
+import { useColorScheme as useRNColorScheme, Appearance, AppState, DeviceEventEmitter, Platform } from "react-native";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
 import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState, ColorTheme } from "../types";
 import { ThemeColors, getThemeTokens, resolveColorTheme } from "../theme/tokens";
@@ -97,6 +97,33 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
+const areTrackedAppsEqual = (a: TrackedApp[], b: TrackedApp[]): boolean => {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const left = a[i];
+    const right = b[i];
+    if (
+      left.packageName !== right.packageName ||
+      left.appName !== right.appName ||
+      left.dailyLimitMs !== right.dailyLimitMs ||
+      left.weekendLimitMs !== right.weekendLimitMs ||
+      left.usedTodayMs !== right.usedTodayMs ||
+      left.isLocked !== right.isLocked ||
+      left.scheduleType !== right.scheduleType ||
+      left.lockDate !== right.lockDate ||
+      left.lockExpirationTimestamp !== right.lockExpirationTimestamp ||
+      left.lockedAtTimestamp !== right.lockedAtTimestamp ||
+      left.initialUsageMs !== right.initialUsageMs ||
+      left.category !== right.category ||
+      left.iconUri !== right.iconUri
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { setColorScheme } = useNativeWindColorScheme();
   const setColorSchemeRef = useRef(setColorScheme);
@@ -107,6 +134,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [sysScheme, setSysScheme] = useState<"light" | "dark">(
     rnColorScheme === "dark" ? "dark" : Appearance.getColorScheme() === "dark" ? "dark" : "light"
   );
+  const sysSchemeRef = useRef(sysScheme);
+  sysSchemeRef.current = sysScheme;
   const [currentScreen, setCurrentScreen] = useState<ScreenType>("home");
   const [trackedApps, setTrackedApps] = useState<TrackedApp[]>([]);
   const [settings, setSettings] = useState<Settings>({ themeMode: "system", logoVersion: "light", autoCleanUninstalled: true, hapticFeedback: true });
@@ -137,6 +166,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   });
   const [dailyMotivation, setDailyMotivation] = useState<DailyMotivationState | null>(null);
   const [streakRecord, setStreakRecord] = useState<FocusStreakRecord | null>(null);
+  const streakRecordRef = useRef(streakRecord);
+  streakRecordRef.current = streakRecord;
   const [bankingExclusions, setBankingExclusionsState] = useState<string[]>([]);
   const [isEnforcementPaused, setIsEnforcementPaused] = useState<boolean>(false);
 
@@ -195,27 +226,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []);
 
-  // ── Native System Theme Change Listener (Android Quick Settings) ─────────────
-  useEffect(() => {
-    if (Platform.OS !== "android") return;
-    try {
-      const eventEmitter = new NativeEventEmitter();
-      const subscription = eventEmitter.addListener(
-        "onSystemThemeChanged",
-        (event: { isDark: boolean }) => {
-          if (event && typeof event.isDark === "boolean") {
-            setSysScheme(event.isDark ? "dark" : "light");
-          }
-        }
-      );
-      return () => {
-        subscription.remove();
-      };
-    } catch (e) {
-      console.warn("Could not register onSystemThemeChanged listener", e);
-    }
-  }, []);
-
   useEffect(() => {
     // Passing system clears the native Appearance override; resolving it to a
     // cached light/dark value would keep the previous manual choice pinned.
@@ -240,6 +250,33 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Notifications, battery exemptions and legacy device admin are not blocking requirements.
     return usageStats && overlay && accessibility;
   }, []);
+
+  // ── Native System & Accessibility Event Listeners (Android) ─────────────────
+  useEffect(() => {
+    if (Platform.OS !== "android") return;
+    try {
+      const themeSub = DeviceEventEmitter.addListener(
+        "onSystemThemeChanged",
+        (event: { isDark: boolean }) => {
+          if (event && typeof event.isDark === "boolean") {
+            setSysScheme(event.isDark ? "dark" : "light");
+          }
+        }
+      );
+      const a11ySub = DeviceEventEmitter.addListener(
+        "onAccessibilityStateChanged",
+        () => {
+          refreshPermissions().catch(() => {});
+        }
+      );
+      return () => {
+        themeSub.remove();
+        a11ySub.remove();
+      };
+    } catch (e) {
+      console.warn("Could not register native DeviceEventEmitter listeners", e);
+    }
+  }, [refreshPermissions]);
 
   // ── Synchronized usage stats query (UsageStatsManager) ───────────────────────
   const refreshUsageStats = useCallback((): Promise<DeviceAppUsage[] | null> => {
@@ -413,7 +450,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const loadedSettings = await StorageService.getSettings();
         if (!isMounted) return;
         setSettings(loadedSettings);
-        const initialScheme = loadedSettings.themeMode === "system" ? sysScheme : loadedSettings.themeMode;
+        const initialScheme =
+          loadedSettings.themeMode === "system" ? sysSchemeRef.current : loadedSettings.themeMode;
         setColorSchemeRef.current(loadedSettings.themeMode);
         const initialColor = resolveColorTheme(loadedSettings.colorTheme);
         NativeBridge.syncTheme(initialColor, loadedSettings.themeMode, initialScheme === "dark");
@@ -498,7 +536,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
             };
           });
           if (changed) await StorageService.saveTrackedApps(updatedApps);
-          setTrackedApps((previous) => JSON.stringify(previous) === JSON.stringify(updatedApps) ? previous : updatedApps);
+          setTrackedApps((previous) =>
+            areTrackedAppsEqual(previous, updatedApps) ? previous : updatedApps
+          );
           if (changed) {
             NativeBridge.syncLockedAppsToNative(JSON.stringify(updatedApps));
             NativeBridge.syncLockedPackages(updatedApps.filter((app) => app.isLocked).map((app) => app.packageName));
@@ -656,10 +696,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     : calculateFocusStreak(weeklyUsageStats, trackedApps);
 
   useEffect(() => {
+    let active = true;
     const syncStreak = async () => {
       if (weeklyUsageStats.length > 0) {
         try {
-          const loaded = streakRecord || (await StorageService.getFocusStreakRecord());
+          const loaded = streakRecordRef.current || (await StorageService.getFocusStreakRecord());
+          if (!active) return;
           const updated = updateDurableStreakRecord(loaded, weeklyUsageStats, trackedApps);
           if (
             updated.currentStreak !== loaded.currentStreak ||
@@ -667,13 +709,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           ) {
             await StorageService.saveFocusStreakRecord(updated);
           }
-          setStreakRecord(updated);
+          if (active) {
+            setStreakRecord(updated);
+          }
         } catch (e) {
           console.warn("Failed to update durable streak on weekly stats change", e);
         }
       }
     };
     syncStreak();
+    return () => {
+      active = false;
+    };
   }, [weeklyUsageStats, trackedApps]);
 
   useEffect(() => {
@@ -687,7 +734,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         mutateSettings({ lastCelebratedMilestone: newMilestone }).catch(() => {});
       }
     }
-  }, [activeStreak, streakRecord, settings]);
+  }, [activeStreak, streakRecord, settings.lastCelebratedMilestone, mutateSettings]);
 
   useEffect(() => {
     if (weeklyUsageStats.length > 0) {

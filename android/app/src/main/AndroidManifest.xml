@@ -54,6 +54,11 @@
         <action android:name="android.intent.action.BOOT_COMPLETED"/>
         <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        <action android:name="android.intent.action.USER_UNLOCKED"/>
+        <action android:name="android.intent.action.TIME_SET"/>
+        <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
+        <action android:name="com.blackout.app.ACTION_FOCUS_END"/>
       </intent-filter>
     </receiver>
     <receiver android:name=".WeeklySummaryReceiver" android:exported="false">
@@ -61,6 +66,10 @@
         <action android:name="android.intent.action.BOOT_COMPLETED"/>
         <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
         <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+        <action android:name="android.intent.action.USER_UNLOCKED"/>
+        <action android:name="android.intent.action.TIME_SET"/>
+        <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
+        <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
       </intent-filter>
     </receiver>
     <receiver android:name=".BlackoutWidgetProvider" android:label="Blackout" android:exported="true">
@@ -74,15 +83,6 @@
         <action android:name="android.service.quicksettings.action.QS_TILE"/>
       </intent-filter>
     </service>
-    <activity
-        android:name=".BlockedAppActivity"
-        android:exported="false"
-        android:excludeFromRecents="true"
-        android:noHistory="true"
-        android:launchMode="singleTop"
-        android:taskAffinity=""
-        android:screenOrientation="portrait"
-        android:theme="@style/Theme.AppCompat.DayNight.NoActionBar"/>
     <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true" android:screenOrientation="portrait">
       <intent-filter>
         <action android:name="android.intent.action.VIEW"/>

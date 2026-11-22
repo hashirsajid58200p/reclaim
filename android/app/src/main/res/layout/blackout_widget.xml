@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="#000000"
+    android:background="@drawable/widget_bg_dark"
     android:padding="16dp">
 
     <!-- Top Label Header -->
@@ -18,19 +18,18 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="BLACKOUT"
-            android:textColor="#B8B8B5"
-            android:textSize="10sp"
-            android:fontFamily="sans-serif-medium"
-            android:letterSpacing="0.05" />
+            android:text="Blackout"
+            android:textColor="#A6A49E"
+            android:textSize="11sp"
+            android:fontFamily="sans-serif-medium" />
 
         <TextView
             android:id="@+id/widget_status"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="ACTIVE"
+            android:text="Active"
             android:textColor="#E8A08F"
-            android:textSize="10sp"
+            android:textSize="11sp"
             android:fontFamily="sans-serif-medium"
             android:textStyle="bold" />
     </LinearLayout>
@@ -49,9 +48,9 @@
             android:id="@+id/widget_app_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="All Clear"
-            android:textColor="#F5F5F2"
-            android:textSize="16sp"
+            android:text="All clear"
+            android:textColor="#F5F4F0"
+            android:textSize="15sp"
             android:fontFamily="sans-serif-medium"
             android:textStyle="bold"
             android:maxLines="1"
@@ -62,13 +61,13 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:text="Limits respected today"
-            android:textColor="#B8B8B5"
+            android:text="Within daily limits"
+            android:textColor="#A6A49E"
             android:textSize="12sp"
             android:fontFamily="sans-serif" />
     </LinearLayout>
 
-    <!-- Progress Gauge Bar -->
+    <!-- Progress Gauge Bar (Dark & Light bordered tracks) -->
     <ProgressBar
         android:id="@+id/widget_progress"
         style="?android:attr/progressBarStyleHorizontal"
@@ -76,6 +75,18 @@
         android:layout_height="4dp"
         android:max="100"
         android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_dark"
         android:progressTint="#E8A08F" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_light"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_light"
+        android:progressTint="#E8A08F"
+        android:visibility="gone" />
 
 </LinearLayout>

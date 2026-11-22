@@ -127,38 +127,56 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     expect(limitMs).toBe(60000);
   });
 
-  test("screens and navigation header enforce 1m steppers, SlidingSegmentedControl, and aligned header", () => {
+  test("screens, shared AllowanceEditorModal, and navigation header enforce 1m steppers, SlidingSegmentedControl, and unified 20px header", () => {
     const srcRoot = path.resolve(__dirname, "..");
     const homeSrc = fs.readFileSync(path.join(srcRoot, "screens/HomeScreen.tsx"), "utf-8");
     const addAppSrc = fs.readFileSync(path.join(srcRoot, "screens/AddAppScreen.tsx"), "utf-8");
     const statsSrc = fs.readFileSync(path.join(srcRoot, "screens/StatsScreen.tsx"), "utf-8");
     const settingsSrc = fs.readFileSync(path.join(srcRoot, "screens/SettingsScreen.tsx"), "utf-8");
-    const navHeaderSrc = fs.readFileSync(path.join(srcRoot, "components/NavigationHeader.tsx"), "utf-8");
+    const modalSrc = fs.readFileSync(
+      path.join(srcRoot, "components/ui/AllowanceEditorModal.tsx"),
+      "utf-8"
+    );
+    const navHeaderSrc = fs.readFileSync(
+      path.join(srcRoot, "components/NavigationHeader.tsx"),
+      "utf-8"
+    );
 
-    expect(homeSrc).toContain("Math.max(0, editMinutes - 1)");
-    expect(homeSrc).toContain("Math.min(59, editMinutes + 1)");
-    expect(addAppSrc).toContain("Math.max(0, minutes - 1)");
-    expect(addAppSrc).toContain("Math.min(59, minutes + 1)");
-    expect(addAppSrc).not.toContain("minutes - 5");
-    expect(addAppSrc).not.toContain("minutes + 5");
+    expect(homeSrc).toContain("<AllowanceEditorModal");
+    expect(addAppSrc).toContain("<AllowanceEditorModal");
+    expect(modalSrc).toContain("Math.max(0, prev - 1)");
+    expect(modalSrc).toContain("Math.min(59, prev + 1)");
+    expect(modalSrc).toContain("SlidingSegmentedControl");
+    expect(modalSrc).toContain("SpringPressable");
+    expect(modalSrc).not.toContain("minutes - 5");
+    expect(modalSrc).not.toContain("minutes + 5");
 
-    [homeSrc, addAppSrc, statsSrc, settingsSrc].forEach((src) => {
+    [homeSrc, statsSrc, settingsSrc, modalSrc].forEach((src) => {
       expect(src).toContain("SlidingSegmentedControl");
+    });
+
+    [homeSrc, addAppSrc, statsSrc, settingsSrc, modalSrc].forEach((src) => {
       expect(src).toContain("SpringPressable");
     });
 
     expect(navHeaderSrc).toContain("w-8 h-8 -ml-1 mr-2");
-    expect(navHeaderSrc).toContain("fontSize: 19");
+    expect(navHeaderSrc).toContain("size={18}");
+    expect(navHeaderSrc).toContain("strokeWidth={1.65}");
+    expect(navHeaderSrc).toContain("fontSize: 20");
+    expect(navHeaderSrc).toContain("lineHeight: 26");
   });
 
-  test("micro-minimalist sizing: 116dp DonutChart with inward tooltip and 34dp Stats calendar cells", () => {
+  test("micro-minimalist sizing: 116dp / 14dp DonutChart with zero-grey hairline track and 34dp Stats calendar cells", () => {
     const srcRoot = path.resolve(__dirname, "..");
     const donutSrc = fs.readFileSync(path.join(srcRoot, "components/DonutChart.tsx"), "utf-8");
     const homeSrc = fs.readFileSync(path.join(srcRoot, "screens/HomeScreen.tsx"), "utf-8");
     const statsSrc = fs.readFileSync(path.join(srcRoot, "screens/StatsScreen.tsx"), "utf-8");
 
     expect(donutSrc).toContain("size = 116");
-    expect(donutSrc).toContain("strokeWidth = 16");
+    expect(donutSrc).toContain("strokeWidth = 14");
+    expect(donutSrc).toContain("stroke={tokens.surface}");
+    expect(donutSrc).toContain("stroke={tokens.borderSubtle}");
+    expect(donutSrc).not.toContain("tokens.chartTrack");
     expect(donutSrc).toContain("verticalDir < -0.35");
     expect(donutSrc).toContain("verticalDir > 0.35");
     expect(donutSrc).toContain("zIndex: 80");
@@ -169,24 +187,25 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
 
     expect(statsSrc).toContain("height: 34");
     expect(statsSrc).toContain("borderRadius: 6");
+    expect(statsSrc).toContain("<AppBreakdownCard");
 
-    // Verify 116dp / 16dp ring hit-testing & inward tooltip clamping math
+    // Verify 116dp / 14dp ring hit-testing & inward tooltip clamping math
     const size = 116;
-    const strokeWidth = 16;
+    const strokeWidth = 14;
     const center = size / 2; // 58
-    const radius = (size - strokeWidth) / 2; // 50
-    const rInner = radius - strokeWidth / 2; // 42
+    const radius = (size - strokeWidth) / 2; // 51
+    const rInner = radius - strokeWidth / 2; // 44
     const maxTop = Math.max(4, size - 44); // 72
 
     // Top slice (12 o'clock, verticalDir = -1): tooltip moves inward below inner arc
-    const topPy = center + rInner * -1; // 16
-    const topTooltip = Math.max(4, Math.min(maxTop, topPy + 8)); // 24
+    const topPy = center + rInner * -1; // 14
+    const topTooltip = Math.max(4, Math.min(maxTop, topPy + 8)); // 22
     expect(topTooltip).toBeGreaterThanOrEqual(4);
     expect(topTooltip).toBeLessThanOrEqual(maxTop);
 
     // Bottom slice (6 o'clock, verticalDir = +1): tooltip moves inward above inner arc
-    const bottomPy = center + rInner * 1; // 100
-    const bottomTooltip = Math.max(4, Math.min(maxTop, bottomPy - 40 - 8)); // 52
+    const bottomPy = center + rInner * 1; // 102
+    const bottomTooltip = Math.max(4, Math.min(maxTop, bottomPy - 40 - 8)); // 54
     expect(bottomTooltip).toBeGreaterThanOrEqual(4);
     expect(bottomTooltip).toBeLessThanOrEqual(maxTop);
   });

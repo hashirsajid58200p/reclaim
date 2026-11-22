@@ -15,17 +15,19 @@ class AccessibilityWatchdogWorker(
         try {
             SecurityHelper.ensureDailyResetIfNeeded(applicationContext)
             SecurityHelper.restoreLockedApps(applicationContext)
-
-            // Check if user has tracked apps configured
-            val prefs = applicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
-            var jsonString = prefs.getString("locked_apps_json", null)
-            if (jsonString == null) {
-                val oldPrefs = applicationContext.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
-                jsonString = oldPrefs.getString("locked_apps_json", null)
+            val focusActive = SecurityHelper.isFocusSessionActive(applicationContext)
+            if (!focusActive) {
+                BlackoutAccessibilityService.instance?.handleFocusSessionEnded()
             }
-            val hasTrackedApps = jsonString != null && jsonString.trim() != "[]" && jsonString.length > 5
 
-            if (!hasTrackedApps) {
+            // Check if user has tracked apps, category limits, or focus configured
+            val prefs = SecurityHelper.getAppPrefs(applicationContext)
+            val jsonString = prefs.getString("locked_apps_json", null)
+            val hasTrackedApps = jsonString != null && jsonString.trim() != "[]" && jsonString.length > 5
+            val hasCategoryLimits = SecurityHelper.getCategoryLimits(applicationContext).values.any { it > 0L }
+
+            if (!hasTrackedApps && !hasCategoryLimits && !focusActive) {
+                BlackoutWidgetProvider.updateAllWidgets(applicationContext)
                 return Result.success()
             }
 
@@ -34,20 +36,22 @@ class AccessibilityWatchdogWorker(
             val enabledServices = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
             val isEnabled = enabledServices?.any {
                 it.resolveInfo?.serviceInfo?.packageName == applicationContext.packageName &&
-                (it.resolveInfo?.serviceInfo?.name?.contains("BlackoutAccessibilityService") == true ||
-                 it.resolveInfo?.serviceInfo?.name?.contains("TimeCellAccessibilityService") == true)
+                    it.resolveInfo?.serviceInfo?.name?.contains("BlackoutAccessibilityService") == true
             } ?: false
             val isBound = BlackoutAccessibilityService.instance != null
 
             if (!isEnabled || !isBound) {
-                BlackoutLogger.w(applicationContext, "Watchdog", "Accessibility service inactive (isEnabled=$isEnabled, isBound=$isBound) with active tracked apps. Sending alert.")
+                BlackoutLogger.w(applicationContext, "Watchdog", "Accessibility service inactive (isEnabled=$isEnabled, isBound=$isBound) with active enforcement. Sending alert.")
                 BlackoutNotificationManager.sendWatchdogAlert(applicationContext)
             } else {
                 BlackoutLogger.d(applicationContext, "Watchdog", "Accessibility service verified active.")
-                val statusEnabled = SecurityHelper.getAppPrefs(applicationContext).getBoolean("notif_status_enabled", true)
+                val statusEnabled = prefs.getBoolean("notif_status_enabled", true)
                 BlackoutAccessibilityService.instance?.refreshNotificationPreferences()
-                BlackoutNotificationManager.updateStatusBarNotification(applicationContext, statusEnabled)
+                if (statusEnabled && !BlackoutNotificationManager.isStatusBarNotificationActive(applicationContext)) {
+                    BlackoutNotificationManager.updateStatusBarNotification(applicationContext, true)
+                }
                 SecurityHelper.scheduleMidnightReset(applicationContext)
+                SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(applicationContext)
             }
 
             // Refresh widgets as part of periodic work
@@ -61,6 +65,7 @@ class AccessibilityWatchdogWorker(
 
     companion object {
         private const val UNIQUE_WORK_NAME = "BlackoutAccessibilityWatchdog"
+        private const val POST_BOOT_WORK_NAME = "BlackoutPostBootWatchdog"
 
         fun schedule(context: Context) {
             try {
@@ -80,6 +85,22 @@ class AccessibilityWatchdogWorker(
                 BlackoutLogger.i(context, "Watchdog", "Enqueued 15m periodic accessibility watchdog.")
             } catch (e: Exception) {
                 BlackoutLogger.e(context, "Watchdog", "Failed to schedule periodic watchdog", e)
+            }
+        }
+
+        fun schedulePostBootCheck(context: Context) {
+            try {
+                val oneShot = OneTimeWorkRequestBuilder<AccessibilityWatchdogWorker>()
+                    .setInitialDelay(20, TimeUnit.SECONDS)
+                    .build()
+                WorkManager.getInstance(context).enqueueUniqueWork(
+                    POST_BOOT_WORK_NAME,
+                    ExistingWorkPolicy.REPLACE,
+                    oneShot
+                )
+                BlackoutLogger.i(context, "Watchdog", "Scheduled 20s post-boot accessibility watchdog check.")
+            } catch (e: Exception) {
+                BlackoutLogger.e(context, "Watchdog", "Failed to schedule post-boot watchdog check", e)
             }
         }
     }

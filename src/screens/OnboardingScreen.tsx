@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { View, Text, ScrollView, StatusBar, Platform, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, G } from "react-native-svg";
 import { Camera, Globe, Video, ShieldCheck, HardDrive, Lock, Check, Sun, Moon, Smartphone } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { StorageService } from "../services/storage";
 import { BlackoutLogo } from "../components/ui/BlackoutLogo";
+import { DonutChart } from "../components/DonutChart";
+import { ProgressBar } from "../components/ui/ProgressBar";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { HapticsService } from "../services/haptics";
@@ -39,8 +40,8 @@ export const OnboardingScreen: React.FC = () => {
   const [updatingPreference, setUpdatingPreference] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const topPadding = Platform.OS === "android"
-    ? Math.max(insets.top, StatusBar.currentHeight || 0) + 12
-    : Math.max(insets.top, 14);
+    ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
+    : Math.max(insets.top, 20);
 
   useEffect(() => {
     pager.current?.scrollTo({ x: pageRef.current * width, animated: false });
@@ -93,28 +94,25 @@ export const OnboardingScreen: React.FC = () => {
     }
   };
 
-  const radius = 44;
-  const circumference = 2 * Math.PI * radius;
   const segmentColors = tokens.shades;
-  let offset = 0;
-  // The final segment accounts for the remaining 14 minutes in this example day.
-  const segments = [54, 42, 28, 14].map((minutes, index) => {
-    const start = offset;
-    const length = circumference * minutes / 138;
-    offset += length;
-    return { start, length, color: segmentColors[index] };
-  });
+  // The final slice accounts for the remaining 14 minutes in this example day.
+  const exampleSlices = [
+    { key: "video", name: "Video", value: 54 * 60000, color: segmentColors[0] },
+    { key: "social", name: "Social", value: 42 * 60000, color: segmentColors[1] },
+    { key: "browsing", name: "Browsing", value: 28 * 60000, color: segmentColors[2] },
+    { key: "other", name: "Other", value: 14 * 60000, color: segmentColors[3] },
+  ];
 
   const ctaLabel = slideIndex === pages.length - 1 ? "Get started" : "Continue";
 
   return (
     <View style={{ flex: 1, backgroundColor: tokens.background, paddingTop: topPadding }}>
-      <View style={{ paddingHorizontal: 24, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <BlackoutLogo size={20} accessible={false} />
-        <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, color: tokens.textPrimary }}>Blackout</Text>
+      <View style={{ paddingHorizontal: 20, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <BlackoutLogo size={18} accessible={false} />
+        <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 17, lineHeight: 22, letterSpacing: -0.2, color: tokens.textPrimary }}>Blackout</Text>
       </View>
 
-      <View style={{ paddingHorizontal: 24, paddingTop: height < 740 ? 18 : 24, flexShrink: 0 }}>
+      <View style={{ paddingHorizontal: 20, paddingTop: height < 740 ? 18 : 24, flexShrink: 0 }}>
         <Text
           accessibilityRole="header"
           style={{
@@ -124,7 +122,7 @@ export const OnboardingScreen: React.FC = () => {
             minHeight: 52,
             includeFontPadding: false,
             textAlignVertical: "top",
-            letterSpacing: -0.4,
+            letterSpacing: -0.3,
             color: tokens.textPrimary,
           }}
         >
@@ -158,21 +156,26 @@ export const OnboardingScreen: React.FC = () => {
         contentContainerStyle={{ alignItems: "stretch" }}
       >
         {pages.map((_, index) => (
-          <ScrollView key={index} style={{ width, flexGrow: 0, flexShrink: 0 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 24 }}>
+          <ScrollView key={index} style={{ width, flexGrow: 0, flexShrink: 0 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 + Math.max(insets.bottom, 16) }}>
 
             {index === 0 && (
               <View style={{ marginTop: 22 }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 11.5, color: tokens.textSecondary }}>Example day</Text>
-                    <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 28, lineHeight: 32, letterSpacing: -0.6, fontVariant: ["tabular-nums"], color: tokens.textPrimary, marginTop: 6 }}>2h 18m</Text>
+                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 11.5, lineHeight: 16, color: tokens.textSecondary }}>Example day</Text>
+                    <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 28, lineHeight: 34, letterSpacing: -0.5, fontVariant: ["tabular-nums"], color: tokens.textPrimary, marginTop: 6 }}>2h 18m</Text>
                   </View>
-                  <View accessible accessibilityLabel="Example screen time: 54 minutes video, 42 minutes social, 28 minutes browsing, and 14 minutes other apps.">
-                    <Svg width={108} height={108} viewBox="0 0 108 108" accessible={false}>
-                      <G rotation={-90} origin="54, 54">
-                        {segments.map((segment, i) => <Circle key={i} cx={54} cy={54} r={radius} fill="none" stroke={segment.color} strokeWidth={14} strokeDasharray={`${Math.max(0, segment.length - 3)} ${circumference}`} strokeDashoffset={-segment.start} />)}
-                      </G>
-                    </Svg>
+                  <View accessible accessibilityLabel="Example screen time: 54 minutes video, 42 minutes social, 28 minutes browsing, and 14 minutes other apps">
+                    <DonutChart
+                      size={116}
+                      strokeWidth={14}
+                      totalMs={138 * 60000}
+                      slices={exampleSlices}
+                      tokens={tokens}
+                      showCenterText={false}
+                      showLegend={false}
+                      interactive={false}
+                    />
                   </View>
                 </View>
                 {exampleApps.map(({ name, minutes, Icon }, i) => (
@@ -183,10 +186,20 @@ export const OnboardingScreen: React.FC = () => {
                           <Icon size={16} strokeWidth={1.65} color={tokens.accent} accessible={false} />
                           <Text style={{ fontFamily: "Inter-Medium", fontSize: 13.5, lineHeight: 18, includeFontPadding: false, color: tokens.textPrimary }}>{name}</Text>
                         </View>
-                        <Text style={{ fontFamily: "SpaceMono_400Regular", fontSize: 12, fontVariant: ["tabular-nums"], color: tokens.textSecondary }}>{minutes}m</Text>
+                        <Text style={{ fontFamily: "Inter-Medium", fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: tokens.textSecondary }}>{minutes}m</Text>
                       </View>
-                      <View style={{ height: 3, marginLeft: 28, borderRadius: 1.5, backgroundColor: tokens.chartTrack }}>
-                        <View style={{ height: 3, width: `${minutes / 60 * 100}%`, borderRadius: 1.5, backgroundColor: segmentColors[i] }} />
+                      <View
+                        style={{
+                          height: 4,
+                          marginLeft: 28,
+                          borderRadius: 2,
+                          backgroundColor: tokens.background,
+                          borderWidth: 1,
+                          borderColor: tokens.borderSubtle,
+                          overflow: "hidden",
+                        }}
+                      >
+                        <View style={{ height: "100%", width: `${minutes / 60 * 100}%`, borderRadius: 1, backgroundColor: segmentColors[i] }} />
                       </View>
                     </View>
                   </View>
@@ -195,17 +208,17 @@ export const OnboardingScreen: React.FC = () => {
             )}
 
             {index === 1 && (
-              <View style={{ marginTop: 22, padding: 14, borderWidth: 1, borderColor: tokens.borderSubtle, borderRadius: 12, backgroundColor: tokens.surface }}>
+              <View style={{ marginTop: 22, padding: 12, borderWidth: 1, borderColor: tokens.borderSubtle, borderRadius: 12, backgroundColor: tokens.surface }}>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
                   <Lock size={16} strokeWidth={1.65} color={tokens.accent} accessible={false} />
                   <Text style={{ fontFamily: "Inter-Medium", fontSize: 13.5, lineHeight: 18, includeFontPadding: false, color: tokens.textPrimary }}>Instagram</Text>
                 </View>
                 <Text style={{ fontFamily: "Inter-Regular", fontSize: 11.5, lineHeight: 16, color: tokens.textSecondary, marginLeft: 26, marginTop: 3 }}>Daily limit reached</Text>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 18, marginBottom: 8 }}>
-                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 11.5, color: tokens.textSecondary }}>Daily allowance</Text>
-                  <Text style={{ fontFamily: "SpaceMono_400Regular", fontSize: 11.5, fontVariant: ["tabular-nums"], color: tokens.textPrimary }}>30m / 30m</Text>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 11.5, lineHeight: 16, color: tokens.textSecondary }}>Daily allowance</Text>
+                  <Text style={{ fontFamily: "Inter-Medium", fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: tokens.textPrimary }}>30m / 30m</Text>
                 </View>
-                <View style={{ height: 4, borderRadius: 2, backgroundColor: tokens.accent }} />
+                <ProgressBar progressPercent={100} />
                 <Text style={{ fontFamily: "Inter-Regular", fontSize: 11.5, lineHeight: 16, color: tokens.textSecondary, marginTop: 16 }}>Unlocks at midnight · 12:00 AM</Text>
               </View>
             )}
@@ -314,7 +327,7 @@ export const OnboardingScreen: React.FC = () => {
                               }}
                             >
                               {selected && (
-                                <Check size={14} strokeWidth={2.6} color={themeDef.onAccentText} accessible={false} />
+                                <Check size={14} strokeWidth={2.2} color={themeDef.onAccentText} accessible={false} />
                               )}
                             </View>
                             <Text
@@ -322,6 +335,7 @@ export const OnboardingScreen: React.FC = () => {
                               style={{
                                 fontFamily: selected ? "Inter-SemiBold" : "Inter-Regular",
                                 fontSize: 11,
+                                lineHeight: 15,
                                 color: selected ? tokens.textPrimary : tokens.textSecondary,
                               }}
                             >
@@ -339,10 +353,22 @@ export const OnboardingScreen: React.FC = () => {
         ))}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: 24, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 18) }}>
+      <View style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16) + 8 }}>
         {error && <InlineNotice message={error} />}
-        <View accessible accessibilityLabel={`Introduction, page ${slideIndex + 1} of ${pages.length}`} style={{ flexDirection: "row", justifyContent: "center", gap: 6, marginBottom: 16 }}>
-          {pages.map((_, index) => <View key={index} style={{ height: 5, width: slideIndex === index ? 20 : 5, borderRadius: 3, backgroundColor: slideIndex === index ? tokens.accent : tokens.chartTrack }} />)}
+        <View accessible accessibilityLabel={`Introduction, page ${slideIndex + 1} of ${pages.length}`} style={{ flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, marginBottom: 16 }}>
+          {pages.map((_, index) => (
+            <View
+              key={index}
+              style={{
+                height: 5,
+                width: slideIndex === index ? 20 : 5,
+                borderRadius: 3,
+                backgroundColor: slideIndex === index ? tokens.accent : tokens.background,
+                borderWidth: slideIndex === index ? 0 : 1,
+                borderColor: tokens.borderSubtle,
+              }}
+            />
+          ))}
         </View>
         <SpringPressable
           haptic="tick"
@@ -364,7 +390,7 @@ export const OnboardingScreen: React.FC = () => {
           {saving ? (
             <ActivityIndicator size="small" color={tokens.onAccent} />
           ) : (
-            <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 13.5, color: tokens.onAccent }}>
+            <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 13, lineHeight: 18, color: tokens.onAccent }}>
               {ctaLabel}
             </Text>
           )}

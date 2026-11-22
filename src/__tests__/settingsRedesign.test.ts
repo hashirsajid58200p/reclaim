@@ -175,4 +175,44 @@ describe("Settings Redesign Verification", () => {
       expect(apricotDark[3].toLowerCase()).toBe("#fae7d4");
     });
   });
+
+  describe("Banking Exclusions Modal Sorting & Clean Rows", () => {
+    it("sorts toggled-ON excluded apps first and never renders raw packageName subtitles", () => {
+      const settingsPath = path.resolve(__dirname, "../screens/SettingsScreen.tsx");
+      const settingsSrc = fs.readFileSync(settingsPath, "utf-8");
+
+      expect(settingsSrc).toContain("sortedBankingApps");
+      expect(settingsSrc).toContain("data={sortedBankingApps}");
+      expect(settingsSrc).toContain("extraData={bankingExclusions}");
+      expect(settingsSrc).toContain("sortCopy(filtered");
+      expect(settingsSrc).toContain("excludedSet.has(a.packageName) ? 0 : 1");
+      expect(settingsSrc).toContain("TouchableWithoutFeedback");
+      expect(settingsSrc).not.toContain("{item.packageName}");
+    });
+
+    it("orders excluded apps before non-excluded apps and alphabetizes within each tier", () => {
+      const { sortCopy } = require("../utils/sort");
+      const apps = [
+        { packageName: "com.zeta.bank", appName: "Zeta Bank" },
+        { packageName: "com.alpha.app", appName: "Alpha Notes" },
+        { packageName: "com.ubl.digital", appName: "UBL Digital" },
+        { packageName: "com.meezan.app", appName: "Meezan Mobile" },
+      ];
+      const excludedSet = new Set(["com.zeta.bank", "com.meezan.app"]);
+
+      const sorted = sortCopy(apps, (a: typeof apps[0], b: typeof apps[0]) => {
+        const aExcl = excludedSet.has(a.packageName) ? 0 : 1;
+        const bExcl = excludedSet.has(b.packageName) ? 0 : 1;
+        if (aExcl !== bExcl) return aExcl - bExcl;
+        return a.appName.localeCompare(b.appName);
+      });
+
+      expect(sorted.map((a: typeof apps[0]) => a.appName)).toEqual([
+        "Meezan Mobile",
+        "Zeta Bank",
+        "Alpha Notes",
+        "UBL Digital",
+      ]);
+    });
+  });
 });

@@ -144,12 +144,18 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
   });
 
   describe("Finding 26: Weekly Bar Height vertical label threshold", () => {
-    it("determines vertical rotation strictly when barHeightPx >= 44", () => {
-      const isInside = (barHeightPx: number) => barHeightPx >= 44;
-      expect(isInside(44)).toBe(true);
+    it("determines vertical rotation strictly when barHeightPx >= 48", () => {
+      const statsSrc = fs.readFileSync(
+        path.resolve(__dirname, "../screens/StatsScreen.tsx"),
+        "utf-8"
+      );
+      expect(statsSrc).toContain("barHeightPx >= 48");
+
+      const isInside = (barHeightPx: number) => barHeightPx >= 48;
+      expect(isInside(48)).toBe(true);
       expect(isInside(50)).toBe(true);
       expect(isInside(72)).toBe(true);
-      expect(isInside(43)).toBe(false);
+      expect(isInside(47)).toBe(false);
       expect(isInside(20)).toBe(false);
       expect(isInside(6)).toBe(false);
     });
@@ -224,6 +230,152 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
       expect(pluginSrc).not.toContain('canRetrieveWindowContent="true"');
 
       expect(serviceSrc).not.toContain("rootInActiveWindow");
+      expect(serviceSrc).not.toContain("overlayShownTime");
+      expect(serviceSrc).toContain("TYPE_ACCESSIBILITY_OVERLAY");
+      expect(serviceSrc).toContain("FLAG_NOT_FOCUSABLE");
+    });
+
+    it("removes BlockedAppActivity completely and registers reboot/time/focus receivers safely", () => {
+      const projectRoot = path.resolve(__dirname, "../..");
+      const blockedActivityPath = path.join(
+        projectRoot,
+        "android/app/src/main/java/com/blackout/app/BlockedAppActivity.kt"
+      );
+      const manifestPath = path.join(projectRoot, "android/app/src/main/AndroidManifest.xml");
+      const pluginPath = path.join(projectRoot, "plugins/withBlackoutNativeModule.js");
+
+      expect(fs.existsSync(blockedActivityPath)).toBe(false);
+
+      const manifestSrc = fs.readFileSync(manifestPath, "utf-8");
+      const pluginSrc = fs.readFileSync(pluginPath, "utf-8");
+
+      [manifestSrc, pluginSrc].forEach((src) => {
+        expect(src).not.toContain("BlockedAppActivity");
+        expect(src).not.toContain("directBootAware");
+        expect(src).toContain("android.intent.action.USER_UNLOCKED");
+        expect(src).toContain("android.intent.action.TIME_SET");
+        expect(src).toContain("android.intent.action.TIMEZONE_CHANGED");
+        expect(src).toContain("android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED");
+        expect(src).toContain("com.blackout.app.ACTION_FOCUS_END");
+      });
+    });
+  });
+
+  describe("Final Polish & Redesign Regression Guards", () => {
+    const projectRoot = path.resolve(__dirname, "../..");
+    const srcRoot = path.join(projectRoot, "src");
+
+    const collectTsFiles = (dir: string, skipTests = true): string[] => {
+      const results: string[] = [];
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+        const fullPath = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (skipTests && entry.name === "__tests__") continue;
+          results.push(...collectTsFiles(fullPath, skipTests));
+        } else if (/\.(ts|tsx)$/.test(entry.name)) {
+          results.push(fullPath);
+        }
+      }
+      return results;
+    };
+
+    it("enforces zero SpaceMono, Newsreader, or WorkSans references in JS, Tailwind, and dependencies", () => {
+      const targets = [
+        path.join(projectRoot, "App.tsx"),
+        path.join(projectRoot, "tailwind.config.js"),
+        path.join(projectRoot, "package.json"),
+        path.join(srcRoot, "services/exportService.ts"),
+        ...collectTsFiles(path.join(srcRoot, "theme")),
+        ...collectTsFiles(path.join(srcRoot, "components")),
+        ...collectTsFiles(path.join(srcRoot, "screens")),
+      ];
+
+      targets.forEach((filePath) => {
+        const content = fs.readFileSync(filePath, "utf-8");
+        expect(content).not.toMatch(/SpaceMono|Space Mono|Newsreader|WorkSans|Work Sans/i);
+      });
+    });
+
+    it("enforces zero banned grey tokens across theme, Tailwind, components, screens, and PDF export", () => {
+      const bannedGreyPatterns = [
+        /#F4F2EC/i,
+        /#0C0C0B/i,
+        /#121211/i,
+        /#F2F0E9/i,
+        /#EAE7DF/i,
+        /#9F9D98/i,
+        /#8F8D88/i,
+        /#121212/i,
+        /rgba\(\s*255\s*,\s*255\s*,\s*255\s*,\s*0\.03\s*\)/i,
+      ];
+
+      const targets = [
+        path.join(projectRoot, "tailwind.config.js"),
+        path.join(srcRoot, "services/exportService.ts"),
+        ...collectTsFiles(path.join(srcRoot, "theme")),
+        ...collectTsFiles(path.join(srcRoot, "components")),
+        ...collectTsFiles(path.join(srcRoot, "screens")),
+      ];
+
+      targets.forEach((filePath) => {
+        const content = fs.readFileSync(filePath, "utf-8");
+        bannedGreyPatterns.forEach((pattern) => {
+          expect(content).not.toMatch(pattern);
+        });
+      });
+    });
+
+    it("enforces Hermes 0.12.0 runtime safety and DeviceEventEmitter in AppContext", () => {
+      const targets = [
+        path.join(projectRoot, "App.tsx"),
+        ...collectTsFiles(srcRoot, true),
+      ];
+
+      targets.forEach((filePath) => {
+        const content = fs.readFileSync(filePath, "utf-8");
+        const isSortHelper = filePath.endsWith(path.join("utils", "sort.ts"));
+        if (!isSortHelper) {
+          expect(content).not.toContain(".toSorted(");
+        }
+        expect(content).not.toContain("Object.groupBy");
+        expect(content).not.toContain("Map.groupBy");
+        expect(content).not.toContain("structuredClone");
+        expect(content).not.toContain("Temporal.");
+      });
+
+      const appContextSrc = fs.readFileSync(path.join(srcRoot, "context/AppContext.tsx"), "utf-8");
+      expect(appContextSrc).toContain("DeviceEventEmitter");
+      expect(appContextSrc).not.toContain("NativeEventEmitter");
+    });
+
+    it("enforces shared AllowanceEditorModal, AppBreakdownCard, AddApp sorting without dimming, and Banking modal sorting without packageName", () => {
+      const homeSrc = fs.readFileSync(path.join(srcRoot, "screens/HomeScreen.tsx"), "utf-8");
+      const addAppSrc = fs.readFileSync(path.join(srcRoot, "screens/AddAppScreen.tsx"), "utf-8");
+      const statsSrc = fs.readFileSync(path.join(srcRoot, "screens/StatsScreen.tsx"), "utf-8");
+      const settingsSrc = fs.readFileSync(path.join(srcRoot, "screens/SettingsScreen.tsx"), "utf-8");
+
+      // Shared AllowanceEditorModal in Home & AddApp
+      expect(homeSrc).toContain("<AllowanceEditorModal");
+      expect(addAppSrc).toContain("<AllowanceEditorModal");
+
+      // Shared AppBreakdownCard in Stats (Overview & 30-day breakdown)
+      const breakdownMatches = statsSrc.match(/<AppBreakdownCard/g) || [];
+      expect(breakdownMatches.length).toBeGreaterThanOrEqual(2);
+
+      // AddApp: trackedMap declared before filteredApps, Locked -> Tracked -> Rest, NO 0.6 dimming
+      const trackedMapIndex = addAppSrc.indexOf("const trackedMap = useMemo");
+      const filteredAppsIndex = addAppSrc.indexOf("const filteredApps = useMemo");
+      expect(trackedMapIndex).toBeGreaterThan(-1);
+      expect(filteredAppsIndex).toBeGreaterThan(trackedMapIndex);
+      expect(addAppSrc).toContain("return tracked.isLocked ? 0 : 1;");
+      expect(addAppSrc).toContain("sortCopy(filtered");
+      expect(addAppSrc).toContain("extraData={trackedMap}");
+      expect(addAppSrc).not.toMatch(/opacity:\s*isAlreadyTracked\s*\?\s*0\.6/);
+
+      // Settings Banking modal: sorted excluded-first and zero packageName subtitle rendering
+      expect(settingsSrc).toContain("sortedBankingApps");
+      expect(settingsSrc).toContain("extraData={bankingExclusions}");
+      expect(settingsSrc).not.toContain("{item.packageName}");
     });
   });
 });

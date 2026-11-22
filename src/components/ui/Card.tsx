@@ -19,12 +19,7 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   const { tokens } = useApp();
 
-  let backgroundColor = tokens.surface;
-  if (variant === "muted") {
-    backgroundColor = tokens.surfaceMuted;
-  } else if (variant === "raised") {
-    backgroundColor = tokens.surfaceRaised;
-  }
+  const backgroundColor = variant === "muted" ? tokens.background : tokens.surface;
 
   const hasExplicitPaddingOrFlush = /\bp-\d|\bpx-|\bpy-|\bpt-|\bpb-|\bpl-|\bpr-|\boverflow-hidden/.test(
     className

@@ -1,6 +1,7 @@
 import { Share } from "react-native";
 import { TrackedApp, WeeklyStats } from "../types";
 import { getEffectiveDailyLimitMs } from "./storage";
+import { sortCopy } from "../utils/sort";
 import * as Clipboard from "expo-clipboard";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -40,6 +41,34 @@ const MONTH_NAMES_SHORT = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+const DEFAULT_ACCENT_HEX = "#E8A08F";
+
+const pad2 = (value: number): string => String(value).padStart(2, "0");
+
+const formatLocalDateTime = (date: Date): string =>
+  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
+
+const formatLocalIsoDate = (date: Date): string =>
+  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+
+const formatDisplayDate = (date: Date): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(date);
+
+const formatGeneratedTimestamp = (date: Date): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+
 export const formatPdfFilename = (fromDate: Date, toDate: Date): string => {
   const fromYear = fromDate.getFullYear();
   const toYear = toDate.getFullYear();
@@ -74,7 +103,7 @@ export const formatDuration = (ms: number): string => {
 
 export const generateTextReport = (data: LedgerExportData): string => {
   const now = new Date();
-  const dateStr = now.toISOString().replace("T", " ").substring(0, 16);
+  const dateStr = formatLocalDateTime(now);
 
   const totalWeeklyMs = data.weeklyUsage.reduce((acc, curr) => acc + curr.totalUsageMs, 0);
   const avgWeeklyMs = Math.round(totalWeeklyMs / Math.max(1, data.weeklyUsage.length));
@@ -122,28 +151,17 @@ const escapeHtml = (text: string): string => {
 
 export const generateRangePdfHtml = (
   data: RangeExportData,
-  accentHex: string = "#EDB075"
+  accentHex: string = DEFAULT_ACCENT_HEX
 ): string => {
+  const safeAccentHex = /^#[0-9a-fA-F]{6}$/.test(accentHex) ? accentHex : DEFAULT_ACCENT_HEX;
   const now = new Date();
-  const generatedDateStr = now.toLocaleDateString("en-US", {
-    weekday: "short",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+  const generatedDateStr = formatGeneratedTimestamp(now);
+  const generatedIsoStr = formatLocalDateTime(now).replace(" ", "T");
 
-  const rangeStartStr = data.fromDate.toLocaleDateString("en-US", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-  const rangeEndStr = data.toDate.toLocaleDateString("en-US", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
+  const rangeStartStr = formatDisplayDate(data.fromDate);
+  const rangeEndStr = formatDisplayDate(data.toDate);
+  const rangeStartIso = formatLocalIsoDate(data.fromDate);
+  const rangeEndIso = formatLocalIsoDate(data.toDate);
 
   const totalRecordedMs = data.days.reduce((acc, d) => acc + (d.isUnavailable ? 0 : d.totalUsageMs), 0);
   const availableDays = data.days.filter((d) => !d.isUnavailable);
@@ -175,7 +193,7 @@ export const generateRangePdfHtml = (
     });
   });
 
-  const sortedAggregatedApps = Array.from(appMap.values()).sort((a, b) => b.usedMs - a.usedMs);
+  const sortedAggregatedApps = sortCopy(Array.from(appMap.values()), (a, b) => b.usedMs - a.usedMs);
   const maxDayMs = Math.max(1, ...data.days.map((d) => d.totalUsageMs));
 
   return `
@@ -184,346 +202,512 @@ export const generateRangePdfHtml = (
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
   <title>Blackout Screen Time Report</title>
   <style>
+    @layer reset, tokens, layout, components;
+
     @page {
       size: A4 portrait;
       margin: 16mm 16mm;
     }
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
+
+    @layer reset {
+      *, *::before, *::after {
+        box-sizing: border-box;
+      }
+      body, h1, h2, p, table, caption, th, td {
+        margin: 0;
+        padding: 0;
+      }
     }
-    body {
-      background-color: #FFFFFF;
-      color: #181715;
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      line-height: 1.45;
-      font-size: 10px;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
+
+    @layer tokens {
+      :root {
+        color-scheme: light;
+        --bg-page: #FFFFFF;
+        --bg-canvas: #FAF9F5;
+        --text-primary: #181715;
+        --text-secondary: #5F5D57;
+        --text-tertiary: #838079;
+        --border-subtle: #E6E3DA;
+        --accent: ${safeAccentHex};
+        --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      }
     }
-    .mono {
-      font-family: "SF Mono", "Space Mono", ui-monospace, monospace;
-      font-variant-numeric: tabular-nums;
+
+    @layer layout {
+      body {
+        background-color: var(--bg-page);
+        color: var(--text-primary);
+        font-family: var(--font-sans);
+        line-height: 1.45;
+        font-size: 10px;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .container {
+        inline-size: 100%;
+        max-inline-size: 720px;
+        margin-inline: auto;
+      }
+      .sr-only {
+        position: absolute;
+        inline-size: 1px;
+        block-size: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
     }
-    .container {
-      width: 100%;
-      max-width: 720px;
-      margin: 0 auto;
-    }
-    .masthead {
-      background-color: #FAF9F5;
-      border: 1px solid #E6E3DA;
-      border-bottom: 1px solid #E6E3DA;
-      border-radius: 8px;
-      padding: 14px 16px 12px;
-      margin-bottom: 16px;
-    }
-    .brand-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: baseline;
-    }
-    .brand-left {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .brand-name {
-      font-size: 17px;
-      font-weight: 600;
-      letter-spacing: -0.025em;
-      color: #181715;
-    }
-    .report-subtitle {
-      font-size: 10px;
-      font-weight: 500;
-      color: #5F5D57;
-    }
-    .meta-row {
-      margin-top: 5px;
-      font-size: 10px;
-      color: #838079;
-    }
-    .metrics-strip {
-      display: flex;
-      background-color: #FAF9F5;
-      border: 1px solid #E6E3DA;
-      border-radius: 8px;
-      overflow: hidden;
-      margin-bottom: 18px;
-    }
-    .metric-cell {
-      flex: 1;
-      padding: 10px 12px;
-      text-align: left;
-    }
-    .metric-cell + .metric-cell {
-      border-left: 1px solid #E6E3DA;
-    }
-    .metric-label {
-      font-size: 9px;
-      font-weight: 500;
-      color: #5F5D57;
-      margin-bottom: 3px;
-    }
-    .metric-value {
-      font-size: 14px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      color: #181715;
-      font-family: "SF Mono", "Space Mono", ui-monospace, monospace;
-      font-variant-numeric: tabular-nums;
-    }
-    .metric-sub {
-      font-size: 9px;
-      color: #838079;
-      margin-top: 2px;
-    }
-    .section-header {
-      font-size: 11px;
-      font-weight: 600;
-      letter-spacing: -0.01em;
-      color: #181715;
-      padding-bottom: 5px;
-      margin-top: 16px;
-      margin-bottom: 8px;
-      border-bottom: 1px solid #E6E3DA;
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-    }
-    .section-note {
-      font-size: 9px;
-      font-weight: 400;
-      color: #838079;
-      font-family: "SF Mono", "Space Mono", ui-monospace, monospace;
-      font-variant-numeric: tabular-nums;
-    }
-    .chart-area {
-      padding: 6px 2px 4px;
-      margin-bottom: 16px;
-      border-bottom: 1px solid #E6E3DA;
-    }
-    .chart-bars {
-      display: flex;
-      align-items: flex-end;
-      height: 64px;
-      gap: 4px;
-      padding-top: 6px;
-    }
-    .chart-bar-col {
-      flex: 1;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      height: 100%;
-      justify-content: flex-end;
-    }
-    .chart-bar-fill {
-      width: 100%;
-      max-width: 18px;
-      background: ${accentHex};
-      border-radius: 2px 2px 0 0;
-      min-height: 2px;
-    }
-    .chart-bar-label {
-      font-size: 8px;
-      color: #838079;
-      margin-top: 4px;
-      margin-bottom: 3px;
-      white-space: nowrap;
-    }
-    .table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 10px;
-      margin-bottom: 16px;
-    }
-    .table th {
-      text-align: left;
-      font-size: 9px;
-      font-weight: 500;
-      color: #838079;
-      padding: 6px 8px;
-      border-bottom: 1px solid #E6E3DA;
-    }
-    .table td {
-      font-size: 10px;
-      padding: 6px 8px;
-      border-bottom: 1px solid #F2F0E9;
-      vertical-align: middle;
-      color: #181715;
-    }
-    .table tr:last-child td {
-      border-bottom: none;
-    }
-    .num-cell {
-      font-family: "SF Mono", "Space Mono", ui-monospace, monospace;
-      font-variant-numeric: tabular-nums;
-    }
-    .bar-track {
-      width: 80px;
-      height: 3.5px;
-      background: #F2F0E9;
-      border-radius: 2px;
-      display: inline-block;
-      vertical-align: middle;
-      margin-right: 6px;
-      overflow: hidden;
-    }
-    .bar-inner {
-      height: 100%;
-      background: ${accentHex};
-      border-radius: 2px;
-    }
-    .footer {
-      border-top: 1px solid #E6E3DA;
-      padding-top: 8px;
-      display: flex;
-      justify-content: space-between;
-      font-size: 9px;
-      color: #838079;
-      margin-top: 16px;
+
+    @layer components {
+      .tabular,
+      .metric-value,
+      .section-note,
+      .num-cell {
+        font-family: inherit;
+        font-variant-numeric: tabular-nums;
+        font-feature-settings: "tnum" 1;
+      }
+      .masthead {
+        background-color: var(--bg-canvas);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        padding-block: 14px 12px;
+        padding-inline: 16px;
+        margin-block-end: 16px;
+      }
+      .brand-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+      }
+      .brand-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .brand-name {
+        font-size: 17px;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        color: var(--text-primary);
+      }
+      .report-subtitle {
+        font-size: 10px;
+        font-weight: 500;
+        color: var(--text-secondary);
+      }
+      .meta-row {
+        margin-block-start: 5px;
+        font-size: 10px;
+        color: var(--text-tertiary);
+      }
+      .metrics-strip {
+        display: flex;
+        background-color: var(--bg-canvas);
+        border: 1px solid var(--border-subtle);
+        border-radius: 8px;
+        overflow: hidden;
+        margin-block-end: 18px;
+      }
+      .metric-cell {
+        flex: 1;
+        padding-block: 10px;
+        padding-inline: 12px;
+        text-align: start;
+      }
+      .metric-cell:not(:first-child) {
+        border-inline-start: 1px solid var(--border-subtle);
+      }
+      .metric-label {
+        font-size: 9px;
+        font-weight: 500;
+        color: var(--text-secondary);
+        margin-block-end: 3px;
+      }
+      .metric-value {
+        font-size: 14px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        color: var(--text-primary);
+      }
+      .metric-sub {
+        font-size: 9px;
+        color: var(--text-tertiary);
+        margin-block-start: 2px;
+      }
+      .section-header {
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        color: var(--text-primary);
+        padding-block-end: 5px;
+        margin-block-start: 16px;
+        margin-block-end: 8px;
+        border-block-end: 1px solid var(--border-subtle);
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+      .section-heading {
+        font-size: inherit;
+        font-weight: inherit;
+        color: inherit;
+      }
+      .section-note {
+        font-size: 9px;
+        font-weight: 400;
+        color: var(--text-tertiary);
+      }
+      .chart-area {
+        padding-block: 6px 4px;
+        padding-inline: 2px;
+        margin-block-end: 16px;
+        border-block-end: 1px solid var(--border-subtle);
+      }
+      .chart-bars {
+        display: flex;
+        align-items: flex-end;
+        block-size: 64px;
+        gap: 4px;
+        padding-block-start: 6px;
+      }
+      .chart-bar-col {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        block-size: 100%;
+        justify-content: flex-end;
+      }
+      .chart-bar-fill {
+        inline-size: 100%;
+        max-inline-size: 18px;
+        background-color: var(--accent);
+        border-radius: 2px 2px 0 0;
+        min-block-size: 2px;
+      }
+      .chart-bar-fill.is-unavailable {
+        background-color: var(--bg-canvas);
+        border: 1px solid var(--border-subtle);
+      }
+      .chart-bar-label {
+        font-size: 8px;
+        color: var(--text-tertiary);
+        margin-block-start: 4px;
+        margin-block-end: 3px;
+        white-space: nowrap;
+      }
+      .table-wrapper {
+        overflow-x: auto;
+        max-inline-size: 100%;
+        container-type: inline-size;
+        margin-block-end: 16px;
+      }
+      .table {
+        inline-size: 100%;
+        border-collapse: separate;
+        border-spacing: 0;
+        font-size: 10px;
+      }
+      .top-apps-table {
+        --label-1: "#";
+        --label-2: "App";
+        --label-3: "Total time";
+        --label-4: "Share";
+      }
+      .daily-log-table {
+        --label-1: "Date";
+        --label-2: "Total";
+        --label-3: "Top apps";
+      }
+      .table thead {
+        position: sticky;
+        inset-block-start: 0;
+        z-index: 1;
+        background-color: var(--bg-page);
+      }
+      .table th[scope="col"] {
+        text-align: start;
+        font-size: 9px;
+        font-weight: 500;
+        color: var(--text-tertiary);
+        padding-block: 6px;
+        padding-inline: 8px;
+        border-block-end: 1px solid var(--border-subtle);
+      }
+      .table tbody th[scope="row"],
+      .table td {
+        font-size: 10px;
+        padding-block: 6px;
+        padding-inline: 8px;
+        vertical-align: middle;
+        color: var(--text-primary);
+        text-align: start;
+      }
+      .table tbody tr:not(:last-child) :is(th, td) {
+        border-block-end: 1px solid var(--border-subtle);
+      }
+      .table tbody th[scope="row"] {
+        font-weight: 500;
+        background-color: var(--bg-page);
+      }
+      .muted-cell {
+        color: var(--text-tertiary);
+      }
+      .secondary-cell {
+        color: var(--text-secondary);
+      }
+      .strong-cell {
+        font-weight: 600;
+      }
+      .empty-cell {
+        text-align: center;
+        color: var(--text-tertiary);
+        padding-block: 14px;
+      }
+      .bar-track {
+        inline-size: 80px;
+        block-size: 4px;
+        background-color: var(--bg-canvas);
+        border: 1px solid var(--border-subtle);
+        border-radius: 2px;
+        display: inline-block;
+        vertical-align: middle;
+        margin-inline-end: 6px;
+        overflow: hidden;
+      }
+      .bar-inner {
+        block-size: 100%;
+        background-color: var(--accent);
+        border-radius: 1px;
+      }
+      .footer {
+        border-block-start: 1px solid var(--border-subtle);
+        padding-block-start: 8px;
+        display: flex;
+        justify-content: space-between;
+        font-size: 9px;
+        color: var(--text-tertiary);
+        margin-block-start: 16px;
+      }
+
+      @container (width < 600px) {
+        .table, .table thead, .table tbody, .table tr, .table th, .table td {
+          display: block;
+        }
+        .table thead {
+          display: none;
+        }
+        .table tbody tr {
+          margin-block-end: 10px;
+          border: 1px solid var(--border-subtle);
+          border-radius: 8px;
+          background-color: var(--bg-page);
+          overflow: hidden;
+        }
+        .table tbody tr:not(:last-child) :is(th, td) {
+          border-block-end: none;
+        }
+        .table tbody th[scope="row"] {
+          position: sticky;
+          inset-block-start: 0;
+          z-index: 2;
+          background-color: var(--bg-canvas);
+          border-block-end: 1px solid var(--border-subtle);
+        }
+        .table tbody td:not(:last-child) {
+          border-block-end: 1px solid var(--border-subtle);
+        }
+        .table td:not(.empty-cell):nth-child(1)::before {
+          content: var(--label-1) ": ";
+          color: var(--text-secondary);
+          font-weight: 500;
+        }
+        .table td:not(.empty-cell):nth-child(2)::before {
+          content: var(--label-2) ": ";
+          color: var(--text-secondary);
+          font-weight: 500;
+        }
+        .table td:not(.empty-cell):nth-child(3)::before {
+          content: var(--label-3) ": ";
+          color: var(--text-secondary);
+          font-weight: 500;
+        }
+        .table td:not(.empty-cell):nth-child(4)::before {
+          content: var(--label-4) ": ";
+          color: var(--text-secondary);
+          font-weight: 500;
+        }
+      }
+
+      @media print {
+        .table-wrapper {
+          overflow: visible;
+        }
+        thead {
+          display: table-header-group;
+        }
+        tr, .masthead, .metrics-strip, .chart-area {
+          break-inside: avoid;
+        }
+        .section-header {
+          break-after: avoid;
+        }
+      }
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <div class="masthead">
+    <header class="masthead">
       <div class="brand-row">
         <div class="brand-left">
-          <svg width="18" height="18" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M128 28C73 28 28 73 28 128C28 183 73 228 128 228C150 228 172 221 189 208C126 211 81 177 81 128C81 79 126 45 189 48C172 35 150 28 128 28Z" fill="${accentHex}" />
-            <path d="M227 128A62 62 0 1 1 103 128A62 62 0 1 1 227 128Z" fill="${accentHex}" />
+          <svg width="18" height="18" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <path d="M128 28C73 28 28 73 28 128C28 183 73 228 128 228C150 228 172 221 189 208C126 211 81 177 81 128C81 79 126 45 189 48C172 35 150 28 128 28Z" fill="${safeAccentHex}" />
+            <path d="M227 128A62 62 0 1 1 103 128A62 62 0 1 1 227 128Z" fill="${safeAccentHex}" />
           </svg>
-          <span class="brand-name">Blackout</span>
+          <h1 class="brand-name">Blackout</h1>
         </div>
         <span class="report-subtitle">Screen time report</span>
       </div>
       <div class="meta-row">
-        <span>${escapeHtml(rangeStartStr)} – ${escapeHtml(rangeEndStr)}</span>
+        <time datetime="${escapeHtml(rangeStartIso)}">${escapeHtml(rangeStartStr)}</time> – <time datetime="${escapeHtml(rangeEndIso)}">${escapeHtml(rangeEndStr)}</time>
       </div>
-    </div>
+    </header>
 
-    <div class="metrics-strip">
-      <div class="metric-cell">
-        <div class="metric-label">Total</div>
-        <div class="metric-value">${formatDuration(totalRecordedMs)}</div>
-        <div class="metric-sub">${data.days.length} ${data.days.length === 1 ? "day" : "days"}</div>
-      </div>
-      <div class="metric-cell">
-        <div class="metric-label">Daily avg</div>
-        <div class="metric-value">${formatDuration(avgDailyMs)}</div>
-        <div class="metric-sub">${availableDaysCount} recorded ${availableDaysCount === 1 ? "day" : "days"}</div>
-      </div>
-      <div class="metric-cell">
-        <div class="metric-label">Peak day</div>
-        <div class="metric-value">${peakDay ? formatDuration((peakDay as RangeDayRecord).totalUsageMs) : "0m"}</div>
-        <div class="metric-sub">${peakDay ? escapeHtml((peakDay as RangeDayRecord).shortDateStr) : "—"}</div>
-      </div>
-    </div>
+    <main>
+      <section aria-label="Summary metrics" class="metrics-strip">
+        <div class="metric-cell">
+          <div class="metric-label">Total</div>
+          <div class="metric-value">${formatDuration(totalRecordedMs)}</div>
+          <div class="metric-sub">${data.days.length} ${data.days.length === 1 ? "day" : "days"}</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-label">Daily avg</div>
+          <div class="metric-value">${formatDuration(avgDailyMs)}</div>
+          <div class="metric-sub">${availableDaysCount} recorded ${availableDaysCount === 1 ? "day" : "days"}</div>
+        </div>
+        <div class="metric-cell">
+          <div class="metric-label">Peak day</div>
+          <div class="metric-value">${peakDay ? formatDuration((peakDay as RangeDayRecord).totalUsageMs) : "0m"}</div>
+          <div class="metric-sub">${peakDay ? escapeHtml((peakDay as RangeDayRecord).shortDateStr) : "—"}</div>
+        </div>
+      </section>
 
-    <div class="section-header">
-      <span>Daily trend</span>
-      <span class="section-note">Max ${formatDuration(maxDayMs)}</span>
-    </div>
-    <div class="chart-area">
-      <div class="chart-bars">
-        ${data.days
-          .map((d) => {
-            const heightPct = maxDayMs > 0 ? Math.min(100, Math.max(3, Math.round((d.totalUsageMs / maxDayMs) * 100))) : 3;
-            return `
-          <div class="chart-bar-col">
-            <div class="chart-bar-fill" style="height: ${heightPct}%; ${d.isUnavailable ? "background: #E6E3DA;" : ""}"></div>
-            <span class="chart-bar-label">${escapeHtml(d.shortDateStr)}</span>
+      <section aria-labelledby="daily-trend-heading">
+        <div class="section-header">
+          <h2 id="daily-trend-heading" class="section-heading">Daily trend</h2>
+          <span class="section-note">Max ${formatDuration(maxDayMs)}</span>
+        </div>
+        <div class="chart-area" role="img" aria-label="Daily screen time trend chart">
+          <div class="chart-bars">
+            ${data.days
+              .map((d) => {
+                const heightPct = maxDayMs > 0 ? Math.min(100, Math.max(3, Math.round((d.totalUsageMs / maxDayMs) * 100))) : 3;
+                return `
+              <div class="chart-bar-col">
+                <div class="chart-bar-fill${d.isUnavailable ? " is-unavailable" : ""}" style="height: ${heightPct}%;"></div>
+                <span class="chart-bar-label">${escapeHtml(d.shortDateStr)}</span>
+              </div>
+            `;
+              })
+              .join("")}
           </div>
-        `;
-          })
-          .join("")}
-      </div>
-    </div>
+        </div>
+      </section>
 
-    <div class="section-header">
-      <span>Top apps</span>
-      <span class="section-note">${sortedAggregatedApps.length} ${sortedAggregatedApps.length === 1 ? "app" : "apps"}</span>
-    </div>
-    <table class="table">
-      <thead>
-        <tr>
-          <th style="width: 7%;">#</th>
-          <th style="width: 43%;">App</th>
-          <th style="width: 22%;">Total time</th>
-          <th style="width: 28%;">Share</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${
-          sortedAggregatedApps.length === 0
-            ? `<tr><td colspan="4" style="text-align: center; color: #838079; padding: 14px 0;">No app usage recorded in this range.</td></tr>`
-            : sortedAggregatedApps
-                .map((app, idx) => {
-                  const sharePct = totalRecordedMs > 0 ? ((app.usedMs / totalRecordedMs) * 100).toFixed(1) : "0.0";
+      <section aria-labelledby="top-apps-heading">
+        <div class="section-header">
+          <h2 id="top-apps-heading" class="section-heading">Top apps</h2>
+          <span class="section-note">${sortedAggregatedApps.length} ${sortedAggregatedApps.length === 1 ? "app" : "apps"}</span>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="top-apps-caption" class="table-wrapper">
+          <table class="table top-apps-table">
+            <caption id="top-apps-caption" class="sr-only">Top apps screen time breakdown</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="inline-size: 7%;">#</th>
+                <th scope="col" style="inline-size: 43%;">App</th>
+                <th scope="col" style="inline-size: 22%;">Total time</th>
+                <th scope="col" style="inline-size: 28%;">Share</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${
+                sortedAggregatedApps.length === 0
+                  ? `<tr><td colspan="4" class="empty-cell">No app usage recorded in this range.</td></tr>`
+                  : sortedAggregatedApps
+                      .map((app, idx) => {
+                        const sharePct = totalRecordedMs > 0 ? ((app.usedMs / totalRecordedMs) * 100).toFixed(1) : "0.0";
+                        return `
+                  <tr>
+                    <td class="num-cell muted-cell">${idx + 1}</td>
+                    <th scope="row">${escapeHtml(app.appName)}</th>
+                    <td class="num-cell strong-cell">${formatDuration(app.usedMs)}</td>
+                    <td class="num-cell secondary-cell">
+                      <div class="bar-track" aria-hidden="true">
+                        <div class="bar-inner" style="width: ${Math.min(100, parseFloat(sharePct))}%;"></div>
+                      </div>
+                      <span>${sharePct}%</span>
+                    </td>
+                  </tr>
+                `;
+                      })
+                      .join("")
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="daily-log-heading">
+        <div class="section-header">
+          <h2 id="daily-log-heading" class="section-heading">Daily log</h2>
+          <span class="section-note">${data.days.length} ${data.days.length === 1 ? "day" : "days"}</span>
+        </div>
+        <div tabindex="0" role="region" aria-labelledby="daily-log-caption" class="table-wrapper">
+          <table class="table daily-log-table">
+            <caption id="daily-log-caption" class="sr-only">Daily screen time log</caption>
+            <thead>
+              <tr>
+                <th scope="col" style="inline-size: 26%;">Date</th>
+                <th scope="col" style="inline-size: 18%;">Total</th>
+                <th scope="col">Top apps</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${data.days
+                .map((d) => {
+                  const topAppsStr = d.apps.length > 0
+                    ? d.apps
+                        .slice(0, 3)
+                        .map((a) => `${escapeHtml(a.appName)} (${formatDuration(a.usedMs)})`)
+                        .join(", ")
+                    : d.isUnavailable
+                    ? "History unavailable"
+                    : "No usage recorded";
                   return `
-            <tr>
-              <td class="num-cell" style="color: #838079;">${idx + 1}</td>
-              <td style="font-weight: 500;">${escapeHtml(app.appName)}</td>
-              <td class="num-cell" style="font-weight: 600;">${formatDuration(app.usedMs)}</td>
-              <td class="num-cell" style="color: #5F5D57;">
-                <div class="bar-track">
-                  <div class="bar-inner" style="width: ${Math.min(100, parseFloat(sharePct))}%;"></div>
-                </div>
-                <span>${sharePct}%</span>
-              </td>
-            </tr>
-          `;
+                <tr>
+                  <th scope="row">${escapeHtml(d.dateStr)}</th>
+                  <td class="num-cell strong-cell">${d.isUnavailable ? "—" : formatDuration(d.totalUsageMs)}</td>
+                  <td class="secondary-cell">${topAppsStr}</td>
+                </tr>
+              `;
                 })
-                .join("")
-        }
-      </tbody>
-    </table>
+                .join("")}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
 
-    <div class="section-header">
-      <span>Daily log</span>
-      <span class="section-note">${data.days.length} ${data.days.length === 1 ? "day" : "days"}</span>
-    </div>
-    <table class="table">
-      <thead>
-        <tr>
-          <th style="width: 26%;">Date</th>
-          <th style="width: 18%;">Total</th>
-          <th>Top apps</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${data.days
-          .map((d) => {
-            const topAppsStr = d.apps.length > 0
-              ? d.apps
-                  .slice(0, 3)
-                  .map((a) => `${escapeHtml(a.appName)} (${formatDuration(a.usedMs)})`)
-                  .join(", ")
-              : d.isUnavailable
-              ? "History unavailable"
-              : "No usage recorded";
-            return `
-          <tr>
-            <td style="font-weight: 500;">${escapeHtml(d.dateStr)}</td>
-            <td class="num-cell" style="font-weight: 600; color: #181715;">${d.isUnavailable ? "—" : formatDuration(d.totalUsageMs)}</td>
-            <td style="color: #5F5D57;">${topAppsStr}</td>
-          </tr>
-        `;
-          })
-          .join("")}
-      </tbody>
-    </table>
-
-    <div class="footer">
-      <span>Generated on-device · ${escapeHtml(generatedDateStr)}</span>
+    <footer class="footer">
+      <span>Generated on-device · <time datetime="${escapeHtml(generatedIsoStr)}">${escapeHtml(generatedDateStr)}</time></span>
       <span>Blackout</span>
-    </div>
+    </footer>
   </div>
 </body>
 </html>
@@ -548,7 +732,7 @@ export const ExportService = {
   /**
    * Generates a date-range PDF and saves with exact filename in cache.
    */
-  async generateRangePdf(data: RangeExportData, accentHex: string = "#EDB075"): Promise<string> {
+  async generateRangePdf(data: RangeExportData, accentHex: string = DEFAULT_ACCENT_HEX): Promise<string> {
     const filename = formatPdfFilename(data.fromDate, data.toDate);
     const html = generateRangePdfHtml(data, accentHex);
     const { uri } = await Print.printToFileAsync({ html });
@@ -570,7 +754,7 @@ export const ExportService = {
   /**
    * Generates and shares a complete date-range PDF report.
    */
-  async shareRangePdf(data: RangeExportData, accentHex: string = "#EDB075"): Promise<boolean> {
+  async shareRangePdf(data: RangeExportData, accentHex: string = DEFAULT_ACCENT_HEX): Promise<boolean> {
     try {
       const filename = formatPdfFilename(data.fromDate, data.toDate);
       const targetUri = await this.generateRangePdf(data, accentHex);
@@ -598,15 +782,18 @@ export const ExportService = {
       const content = generateTextReport(data);
       const result = await Share.share(
         {
-          title: "Blackout Focus Report",
           message: content,
+          title: "Blackout — Screen time report",
         },
         {
-          dialogTitle: "Export Blackout Report",
+          dialogTitle: "Share screen time report",
         }
       );
 
-      return result.action === Share.sharedAction;
+      if (result.action === Share.sharedAction) {
+        return true;
+      }
+      return false;
     } catch (e) {
       console.error("ExportService.shareLedger error", e);
       return false;

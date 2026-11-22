@@ -10,9 +10,9 @@ import { ColorTheme } from "../types";
  * - Mint
  * - Apricot
  * 
- * Paired with Shared Neutrals:
- * - Light Mode: Warm cream canvas (#FAF9F5), clean white surfaces (#FFFFFF), warm stone muted (#F4F2EC)
- * - Dark Mode: Pure black canvas (#000000), crisp dark surfaces (#080808 / #0C0C0B), hairline borders (#222220)
+ * Paired with Shared Neutrals (Zero-Grey Surfaces):
+ * - Light Mode: Warm cream canvas (#FAF9F5), clean white surfaces (#FFFFFF), hairline borders (#E6E3DA)
+ * - Dark Mode: Pure black canvas (#000000), crisp dark surfaces (#080808), hairline borders (#222220)
  */
 
 export interface ThemeColors {
@@ -183,8 +183,8 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
     return {
       background: "#000000",
       surface: "#080808",
-      surfaceRaised: "#0C0C0B",
-      surfaceMuted: "#121211",
+      surfaceRaised: "#080808",
+      surfaceMuted: "#000000",
       textPrimary: "#F5F4F0",
       textSecondary: "#A6A49E",
       textTertiary: "#787670",
@@ -203,9 +203,9 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
       successContainer: "#1E3827",
       chartNeutral: "#222220",
       chartActive: accentDef.accentFill,
-      chartSecondary: "#9F9D98",
+      chartSecondary: accentDef.containerDark,
       chartTertiary: "#A6A49E",
-      chartTrack: "#222220",
+      chartTrack: "#000000",
       chartLocked: accentDef.accentFill,
       shades: THEME_SHADES_DARK[resolved],
     };
@@ -215,7 +215,7 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
     background: "#FAF9F5",
     surface: "#FFFFFF",
     surfaceRaised: "#FFFFFF",
-    surfaceMuted: "#F4F2EC",
+    surfaceMuted: "#FAF9F5",
     textPrimary: "#181715",
     textSecondary: "#5F5D57",
     textTertiary: "#838079",
@@ -234,9 +234,9 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
     successContainer: "#E5F5EB",
     chartNeutral: "#E6E3DA",
     chartActive: accentDef.accentFill,
-    chartSecondary: "#8F8D88",
-    chartTertiary: "#C8C5BC",
-    chartTrack: "#EAE7DF",
+    chartSecondary: accentDef.containerLight,
+    chartTertiary: "#5F5D57",
+    chartTrack: "#FAF9F5",
     chartLocked: accentDef.lightModeAccentInk,
     shades: THEME_SHADES_LIGHT[resolved],
   };
@@ -277,9 +277,9 @@ export const motion = {
 };
 
 export const typography = {
-  screenTitle: {
-    fontSize: 20,
-    lineHeight: 26,
+  heroUsage: {
+    fontSize: 32,
+    lineHeight: 36,
     fontFamily: "Inter-SemiBold",
   },
   majorMetric: {
@@ -287,17 +287,37 @@ export const typography = {
     lineHeight: 34,
     fontFamily: "Inter-SemiBold",
   },
-  heroUsage: {
-    fontSize: 32,
-    lineHeight: 36,
+  summaryMetric: {
+    fontSize: 24,
+    lineHeight: 28,
     fontFamily: "Inter-SemiBold",
   },
-  sectionHeading: {
-    fontSize: 13,
+  screenTitle: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontFamily: "Inter-SemiBold",
+  },
+  brandTitle: {
+    fontSize: 17,
+    lineHeight: 22,
+    fontFamily: "Inter-SemiBold",
+  },
+  modalTitle: {
+    fontSize: 16,
+    lineHeight: 22,
+    fontFamily: "Inter-SemiBold",
+  },
+  rowTitle: {
+    fontSize: 13.5,
     lineHeight: 18,
     fontFamily: "Inter-Medium",
   },
   appName: {
+    fontSize: 13.5,
+    lineHeight: 18,
+    fontFamily: "Inter-Medium",
+  },
+  sectionHeading: {
     fontSize: 13,
     lineHeight: 18,
     fontFamily: "Inter-Medium",
@@ -307,19 +327,39 @@ export const typography = {
     lineHeight: 19,
     fontFamily: "Inter-Regular",
   },
-  supportingText: {
-    fontSize: 12,
-    lineHeight: 17,
-    fontFamily: "Inter-Regular",
-  },
   button: {
     fontSize: 13,
     lineHeight: 18,
     fontFamily: "Inter-SemiBold",
   },
+  compactButton: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: "Inter-SemiBold",
+  },
+  rowValue: {
+    fontSize: 12,
+    lineHeight: 16,
+    fontFamily: "Inter-Medium",
+  },
+  supportingText: {
+    fontSize: 12,
+    lineHeight: 17,
+    fontFamily: "Inter-Regular",
+  },
+  subtext: {
+    fontSize: 11.5,
+    lineHeight: 16,
+    fontFamily: "Inter-Regular",
+  },
   caption: {
     fontSize: 11,
     lineHeight: 15,
     fontFamily: "Inter-Regular",
+  },
+  axisLabel: {
+    fontSize: 10.5,
+    lineHeight: 14,
+    fontFamily: "Inter-Medium",
   },
 };

@@ -8,14 +8,6 @@ LogBox.ignoreLogs([
 ]);
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
-import {
-  SpaceMono_400Regular,
-  SpaceMono_700Bold,
-} from "@expo-google-fonts/space-mono";
-import {
-  Newsreader_500Medium,
-  Newsreader_600SemiBold,
-} from "@expo-google-fonts/newsreader";
 import * as SystemUI from "expo-system-ui";
 import { AppProvider, useApp } from "./src/context/AppContext";
 import { HapticsService } from "./src/services/haptics";
@@ -57,18 +49,17 @@ const MainContent: React.FC = () => {
 
   useEffect(() => {
     if (isInitialized) {
-      // Dismiss splash only once state, theme, and initial screen are fully hydrated
+      // Dismiss splash immediately once state, theme, and initial screen are hydrated
       SplashScreen.hideAsync().catch(() => {});
+      return;
     }
-  }, [isInitialized]);
 
-  // Fallback safety timeout to guarantee splash dismissal
-  useEffect(() => {
+    // Fallback safety timeout to guarantee splash dismissal
     const timer = setTimeout(() => {
       SplashScreen.hideAsync().catch(() => {});
     }, 2500);
     return () => clearTimeout(timer);
-  }, []);
+  }, [isInitialized]);
 
   const renderScreen = () => {
     switch (currentScreen) {
@@ -118,10 +109,6 @@ export default function App() {
     "Inter-Medium": require("./assets/fonts/Inter-Medium.otf"),
     "Inter-SemiBold": require("./assets/fonts/Inter-SemiBold.otf"),
     "Inter-Bold": require("./assets/fonts/Inter-Bold.otf"),
-    SpaceMono_400Regular,
-    SpaceMono_700Bold,
-    Newsreader_500Medium,
-    Newsreader_600SemiBold,
   });
 
   if (!fontsLoaded && !fontError) {

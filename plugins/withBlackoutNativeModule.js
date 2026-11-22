@@ -118,16 +118,26 @@ const withBlackoutNativeModule = (config) => {
       mainApplication["receiver"] = [];
     }
 
-    const receiverActions = [
+    const commonReceiverActions = [
       "android.intent.action.BOOT_COMPLETED",
       "android.intent.action.QUICKBOOT_POWERON",
       "android.intent.action.MY_PACKAGE_REPLACED",
+      "android.intent.action.USER_UNLOCKED",
+      "android.intent.action.TIME_SET",
+      "android.intent.action.TIMEZONE_CHANGED",
+      "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
     ];
 
-    for (const receiverName of [
-      "com.blackout.app.MidnightResetReceiver",
-      "com.blackout.app.WeeklySummaryReceiver",
-    ]) {
+    const receiverActionsMap = {
+      "com.blackout.app.MidnightResetReceiver": [
+        ...commonReceiverActions,
+        "com.blackout.app.ACTION_FOCUS_END",
+      ],
+      "com.blackout.app.WeeklySummaryReceiver": commonReceiverActions,
+    };
+
+    for (const receiverName of Object.keys(receiverActionsMap)) {
+      const receiverActions = receiverActionsMap[receiverName];
       const existingReceiver = mainApplication["receiver"].find(
         (r) =>
           r["$"]["android:name"] === receiverName ||
@@ -160,31 +170,6 @@ const withBlackoutNativeModule = (config) => {
         }
         existingReceiver["intent-filter"][0].action = actions;
       }
-    }
-
-    if (!mainApplication["activity"]) {
-      mainApplication["activity"] = [];
-    }
-    const blockedActivityName = ".BlockedAppActivity";
-    const existingBlockedActivity = mainApplication["activity"].find(
-      (a) =>
-        a["$"]["android:name"] === blockedActivityName ||
-        a["$"]["android:name"] === "com.blackout.app.BlockedAppActivity"
-    );
-    const blockedActivityAttrs = {
-      "android:name": blockedActivityName,
-      "android:exported": "false",
-      "android:excludeFromRecents": "true",
-      "android:noHistory": "true",
-      "android:launchMode": "singleTop",
-      "android:taskAffinity": "",
-      "android:screenOrientation": "portrait",
-      "android:theme": "@style/Theme.AppCompat.DayNight.NoActionBar",
-    };
-    if (!existingBlockedActivity) {
-      mainApplication["activity"].push({ $: blockedActivityAttrs });
-    } else {
-      Object.assign(existingBlockedActivity["$"], blockedActivityAttrs);
     }
 
     return config;

@@ -39,7 +39,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   slices,
   tokens,
   size = 116,
-  strokeWidth = 16,
+  strokeWidth = 14,
   showCenterText = true,
   showLegend = true,
   selectedSliceKey = null,
@@ -202,13 +202,29 @@ export const DonutChart: React.FC<DonutChartProps> = ({
       >
         <Svg width={size} height={size} style={{ overflow: "visible" }}>
           <G rotation="-90" origin={`${center}, ${center}`}>
-            {/* Background Base Track */}
+            {/* Background Base Track (Zero-Grey Surface + 1px Hairlines) */}
             <Circle
               cx={center}
               cy={center}
               r={radius}
-              stroke={tokens.chartTrack}
+              stroke={tokens.surface}
               strokeWidth={strokeWidth}
+              fill="none"
+            />
+            <Circle
+              cx={center}
+              cy={center}
+              r={Math.max(1, radius - strokeWidth / 2)}
+              stroke={tokens.borderSubtle}
+              strokeWidth={1}
+              fill="none"
+            />
+            <Circle
+              cx={center}
+              cy={center}
+              r={radius + strokeWidth / 2}
+              stroke={tokens.borderSubtle}
+              strokeWidth={1}
               fill="none"
             />
 
@@ -356,9 +372,9 @@ export const DonutChart: React.FC<DonutChartProps> = ({
               <Text
                 style={{
                   color: tokens.textSecondary,
-                  fontSize: 10.5,
+                  fontSize: 11,
                   lineHeight: 14,
-                  fontFamily: "SpaceMono_400Regular",
+                  fontFamily: "Inter-Medium",
                   fontVariant: ["tabular-nums"],
                   textAlign: "center",
                   marginTop: 1,
@@ -414,7 +430,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 <Text
                   style={{
                     color: tokens.textPrimary,
-                    fontFamily: "SpaceMono_400Regular",
+                    fontFamily: "Inter-Medium",
                     fontSize: 11.5,
                     fontVariant: ["tabular-nums"],
                   }}

@@ -54,6 +54,7 @@ describe("Export Service - generateTextReport", () => {
     const report = generateTextReport(data);
 
     expect(report).toContain("Blackout — Screen time report");
+    expect(report).toMatch(/Generated \d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
     expect(report).toContain("Focus streak: 14 days");
     expect(report).toContain("Instagram: 30m / 45m (Active)");
     expect(report).toContain("X: 30m / 30m (Locked)");
@@ -77,7 +78,7 @@ describe("Export Service - generateTextReport", () => {
 });
 
 describe("Export Service - generateRangePdfHtml minimal editorial output", () => {
-  it("renders warm-cream masthead, subtle hairlines, tabular mono figures, and zero bulky AI slop", () => {
+  it("renders semantic HTML5 landmarks, tabular Inter figures, CSS custom properties, and zero grey or SpaceMono", () => {
     const from = new Date(2026, 9, 7);
     const to = new Date(2026, 9, 8);
     const rangeData: RangeExportData = {
@@ -109,22 +110,87 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
 
     const html = generateRangePdfHtml(rangeData, "#E8A08F");
 
-    expect(html).toContain("background-color: #FAF9F5;");
-    expect(html).toContain("background-color: #FFFFFF;");
-    expect(html).toContain("border-bottom: 1px solid #E6E3DA;");
-    expect(html).toContain("color: #181715;");
+    // Document metadata & landmarks
+    expect(html).toContain("<!DOCTYPE html>");
+    expect(html).toContain('<html lang="en">');
+    expect(html).toContain('<meta name="color-scheme" content="light" />');
+    expect(html).toContain('<header class="masthead">');
+    expect(html).toContain("<main>");
+    expect(html).toContain('<footer class="footer">');
+
+    // Sequential headings (h1 -> h2)
+    expect(html).toContain('<h1 class="brand-name">Blackout</h1>');
+    expect(html).toContain("<h2 ");
+    expect(html).not.toContain("<h3");
+    expect(html).not.toContain("<h4");
+
+    // Responsive accessible tables
+    expect(html).toContain('<div tabindex="0" role="region" aria-labelledby="top-apps-caption" class="table-wrapper">');
+    expect(html).toContain('<div tabindex="0" role="region" aria-labelledby="daily-log-caption" class="table-wrapper">');
+    expect(html).toContain("<table");
+    expect(html).toContain("<caption ");
+    expect(html).toContain("<thead>");
+    expect(html).toContain("<tbody>");
+    expect(html).toContain('<th scope="col"');
+    expect(html).toContain('<th scope="row">');
+
+    // Modern CSS tokens, container queries, logical properties & print rules
+    expect(html).toContain(":root {");
+    expect(html).toContain("--bg-page: #FFFFFF;");
+    expect(html).toContain("--bg-canvas: #FAF9F5;");
+    expect(html).toContain("--text-primary: #181715;");
+    expect(html).toContain("--border-subtle: #E6E3DA;");
+    expect(html).toContain("--accent: #E8A08F;");
+    expect(html).toContain("@container (width < 600px)");
+    expect(html).toContain("container-type: inline-size;");
+    expect(html).toContain("margin-block-end:");
+    expect(html).toContain("padding-inline:");
+    expect(html).toContain("border-block-end:");
+    expect(html).toContain("@page");
+    expect(html).toContain("@media print");
+
+    // Tabular Inter typography & D MMM YYYY date consistency
     expect(html).toContain("font-variant-numeric: tabular-nums;");
-    expect(html).toContain("font-size: 17px;");
-    expect(html).toContain("font-size: 14px;");
-    expect(html).toContain("border-radius: 8px;");
-    expect(html).toContain('"SF Mono", "Space Mono", ui-monospace, monospace');
+    expect(html).toContain('font-feature-settings: "tnum" 1;');
+    expect(html).toContain('<time datetime="2026-10-07">7 Oct 2026</time>');
+    expect(html).toContain('<time datetime="2026-10-08">8 Oct 2026</time>');
     expect(html).toContain("1h 30m");
     expect(html).toContain("History unavailable");
-    expect(html).toContain("#E8A08F");
+
+    // Zero SpaceMono, zero disallowed greys, zero AI slop
+    expect(html).not.toMatch(/Space\s*Mono|ui-monospace|"SF Mono"/i);
+    ["#F4F2EC", "#0C0C0B", "#121211", "#F2F0E9", "#EAE7DF", "#9F9D98", "#8F8D88", "#121212"].forEach(
+      (bannedHex) => {
+        expect(html.toUpperCase()).not.toContain(bannedHex);
+      }
+    );
     expect(html).not.toContain("report-badge");
     expect(html).not.toContain("text-transform: uppercase");
     expect(html).not.toContain("app-pill");
     expect(html).not.toContain("Zero telemetry");
+  });
+
+  it("falls back to Coral #E8A08F when accentHex is omitted or invalid", () => {
+    const day = new Date(2026, 9, 7);
+    const html = generateRangePdfHtml(
+      {
+        fromDate: day,
+        toDate: day,
+        days: [
+          {
+            date: day,
+            dateStr: "Wed, 7 Oct 2026",
+            shortDateStr: "7 Oct",
+            dayName: "Wed",
+            totalUsageMs: 0,
+            apps: [],
+          },
+        ],
+      },
+      "invalid-hex"
+    );
+
+    expect(html).toContain("--accent: #E8A08F;");
   });
 
   it("renders empty range cleanly without fabricated usage", () => {

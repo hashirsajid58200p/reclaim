@@ -148,7 +148,6 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
             val enabledSetting = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
             val isEnabledInSettings = enabledSetting != null && (
                 enabledSetting.contains("BlackoutAccessibilityService") ||
-                enabledSetting.contains("TimeCellAccessibilityService") ||
                 enabledSetting.contains(reactApplicationContext.packageName)
             )
 
@@ -157,25 +156,16 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 return
             }
 
-            // Service is enabled in Settings; wait briefly (up to 800ms) for onServiceConnected while rebinding.
+            // Service is enabled in Settings; wait up to 1500ms for onServiceConnected while rebinding.
             Thread {
                 var attempts = 0
-                while (attempts < 8 && BlackoutAccessibilityService.instance == null) {
+                while (attempts < 15 && BlackoutAccessibilityService.instance == null) {
                     try { Thread.sleep(100) } catch (_: InterruptedException) { break }
                     attempts++
                 }
                 val isBound = BlackoutAccessibilityService.instance != null
-                val latestEnabledInAm = try {
-                    val latestAm = reactApplicationContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
-                    latestAm?.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)?.any {
-                        it.resolveInfo?.serviceInfo?.packageName == reactApplicationContext.packageName
-                    } == true
-                } catch (_: Exception) {
-                    isEnabledInAm
-                }
-                val result = isBound || latestEnabledInAm
-                Log.d(TAG, "hasAccessibilityPermission: settingEnabled=true, isBound=$isBound, isEnabledInAm=$latestEnabledInAm, result=$result")
-                promise.resolve(result)
+                Log.d(TAG, "hasAccessibilityPermission: settingEnabled=true, isBound=$isBound")
+                promise.resolve(isBound)
             }.start()
         } catch (e: Exception) {
             Log.e(TAG, "hasAccessibilityPermission error", e)
@@ -298,8 +288,7 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
 
             for (info in resolveInfos) {
                 val pkg = info.activityInfo.packageName
-                if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
-                    pkg == "com.timecell.app" || pkg.startsWith("com.timecell")) {
+                if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout")) {
                     continue
                 }
                 if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) {
@@ -731,6 +720,14 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
         try {
             val until = SecurityHelper.startFocusSession(reactApplicationContext, durationMinutes)
             BlackoutWidgetProvider.updateAllWidgets(reactApplicationContext)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                try {
+                    android.service.quicksettings.TileService.requestListeningState(
+                        reactApplicationContext,
+                        ComponentName(reactApplicationContext, BlackoutTileService::class.java)
+                    )
+                } catch (_: Exception) {}
+            }
             promise.resolve(until.toDouble())
         } catch (e: Exception) {
             BlackoutLogger.e(reactApplicationContext, TAG, "Failed startFocusSession", e)

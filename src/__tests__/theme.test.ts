@@ -1,7 +1,11 @@
+import fs from "fs";
+import path from "path";
 import {
   COLOR_THEMES,
   resolveColorTheme,
   getThemeTokens,
+  radii,
+  typography,
 } from "../theme/tokens";
 import { ColorTheme, Settings } from "../types";
 import { StorageService } from "../services/storage";
@@ -39,29 +43,33 @@ describe("Theme System & Tokens", () => {
       const lightTokens = getThemeTokens(theme, false);
       const darkTokens = getThemeTokens(theme, true);
 
-      // Light mode neutrals (Claude-style warm cream)
+      // Light mode neutrals (Warm cream + pure white, zero grey surfaces)
       expect(lightTokens.background).toBe("#FAF9F5");
       expect(lightTokens.surface).toBe("#FFFFFF");
       expect(lightTokens.surfaceRaised).toBe("#FFFFFF");
-      expect(lightTokens.surfaceMuted).toBe("#F4F2EC");
+      expect(lightTokens.surfaceMuted).toBe("#FAF9F5");
+      expect(lightTokens.chartTrack).toBe("#FAF9F5");
+      expect(lightTokens.chartNeutral).toBe("#E6E3DA");
       expect(lightTokens.textPrimary).toBe("#181715");
       expect(lightTokens.textSecondary).toBe("#5F5D57");
       expect(lightTokens.textTertiary).toBe("#838079");
       expect(lightTokens.borderSubtle).toBe("#E6E3DA");
 
-      // Dark mode neutrals (Pure black minimalism)
+      // Dark mode neutrals (Pure black minimalism, zero grey surfaces)
       expect(darkTokens.background).toBe("#000000");
       expect(darkTokens.surface).toBe("#080808");
-      expect(darkTokens.surfaceRaised).toBe("#0C0C0B");
-      expect(darkTokens.surfaceMuted).toBe("#121211");
+      expect(darkTokens.surfaceRaised).toBe("#080808");
+      expect(darkTokens.surfaceMuted).toBe("#000000");
+      expect(darkTokens.chartTrack).toBe("#000000");
+      expect(darkTokens.chartNeutral).toBe("#222220");
       expect(darkTokens.textPrimary).toBe("#F5F4F0");
       expect(darkTokens.textSecondary).toBe("#A6A49E");
       expect(darkTokens.textTertiary).toBe("#787670");
       expect(darkTokens.borderSubtle).toBe("#222220");
 
-      // Shared chart secondary is strictly neutral stone-gray (no purple/lavender)
-      expect(lightTokens.chartSecondary).toBe("#8F8D88");
-      expect(darkTokens.chartSecondary).toBe("#9F9D98");
+      // Chart secondary uses active theme container instead of neutral grey
+      expect(lightTokens.chartSecondary).toBe(COLOR_THEMES[theme].containerLight);
+      expect(darkTokens.chartSecondary).toBe(COLOR_THEMES[theme].containerDark);
 
       // Selected accent is preserved according to theme
       expect(lightTokens.accent).toBe(COLOR_THEMES[theme].accentFill);
@@ -132,5 +140,68 @@ describe("Theme System & Tokens", () => {
         expect(darkShades[3]).toBe("#FAE7D4");
       }
     });
+  });
+
+  test("enforces zero disallowed grey tokens across theme tokens and Tailwind config", () => {
+    const bannedGreys = [
+      "#F4F2EC",
+      "#0C0C0B",
+      "#121211",
+      "#EAE7DF",
+      "#9F9D98",
+      "#8F8D88",
+      "#121212",
+    ];
+
+    THEME_KEYS.forEach((theme) => {
+      [getThemeTokens(theme, false), getThemeTokens(theme, true)].forEach((tokens) => {
+        const serialized = JSON.stringify(tokens).toUpperCase();
+        bannedGreys.forEach((hex) => {
+          expect(serialized).not.toContain(hex);
+        });
+      });
+    });
+
+    const projectRoot = path.resolve(__dirname, "../..");
+    const tokensSrc = fs.readFileSync(path.join(projectRoot, "src/theme/tokens.ts"), "utf-8");
+    const tailwindSrc = fs.readFileSync(path.join(projectRoot, "tailwind.config.js"), "utf-8");
+
+    [tokensSrc, tailwindSrc].forEach((src) => {
+      bannedGreys.forEach((hex) => {
+        expect(src.toUpperCase()).not.toContain(hex);
+      });
+      expect(src).not.toMatch(/SpaceMono|Newsreader|WorkSans/);
+    });
+  });
+
+  test("enforces unified radii scale (14/12/8/6) and Inter-only typography hierarchy", () => {
+    expect(radii.dialog).toBe(14);
+    expect(radii.card).toBe(12);
+    expect(radii.md).toBe(8);
+    expect(radii.button).toBe(8);
+    expect(radii.input).toBe(8);
+    expect(radii.segmented).toBe(8);
+    expect(radii.sm).toBe(6);
+
+    const allowedFonts = new Set([
+      "Inter-Regular",
+      "Inter-Medium",
+      "Inter-SemiBold",
+      "Inter-Bold",
+    ]);
+
+    Object.values(typography).forEach((style) => {
+      expect(allowedFonts.has(style.fontFamily)).toBe(true);
+      expect(style.fontSize).toBeGreaterThan(0);
+      expect(style.lineHeight).toBeGreaterThan(style.fontSize);
+    });
+
+    // Strict subtext < heading hierarchy
+    expect(typography.subtext.fontSize).toBeLessThan(typography.sectionHeading.fontSize);
+    expect(typography.subtext.fontSize).toBeLessThan(typography.rowTitle.fontSize);
+    expect(typography.rowValue.fontSize).toBeLessThan(typography.rowTitle.fontSize);
+    expect(typography.sectionHeading.fontSize).toBeLessThan(typography.modalTitle.fontSize);
+    expect(typography.modalTitle.fontSize).toBeLessThan(typography.screenTitle.fontSize);
+    expect(typography.screenTitle.fontSize).toBeLessThan(typography.heroUsage.fontSize);
   });
 });

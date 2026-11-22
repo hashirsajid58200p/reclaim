@@ -13,14 +13,14 @@ class BlackoutDeviceAdminReceiver : DeviceAdminReceiver() {
 
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
-        Log.d(TAG, "Blackout Protection Enabled")
-        Toast.makeText(context, "Blackout Protection Enabled", Toast.LENGTH_SHORT).show()
+        Log.d(TAG, "Blackout protection enabled")
+        Toast.makeText(context, "Blackout protection enabled", Toast.LENGTH_SHORT).show()
     }
 
     override fun onDisabled(context: Context, intent: Intent) {
         super.onDisabled(context, intent)
-        Log.d(TAG, "Blackout Protection Disabled")
-        Toast.makeText(context, "Blackout Protection Disabled", Toast.LENGTH_SHORT).show()
+        Log.d(TAG, "Blackout protection disabled")
+        Toast.makeText(context, "Blackout protection disabled", Toast.LENGTH_SHORT).show()
     }
 
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence? {

@@ -1,12 +1,14 @@
 package com.blackout.app
 
 import android.accessibilityservice.AccessibilityService
+import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -20,9 +22,14 @@ import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
+import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationManagerCompat
+import com.facebook.react.bridge.Arguments
+import com.facebook.react.modules.core.DeviceEventManagerModule
 import org.json.JSONArray
 import java.util.Calendar
 
@@ -50,10 +57,18 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
     data class ThemeColorSet(val fill: String, val onFill: String, val containerDark: String, val borderDark: String)
 
-    private fun nativeFont(bold: Boolean = false): android.graphics.Typeface =
-        try {
-            android.graphics.Typeface.createFromAsset(assets, "fonts/Inter-${if (bold) "SemiBold" else "Regular"}.otf")
-        } catch (_: Exception) { android.graphics.Typeface.create("sans-serif", if (bold) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL) }
+    private fun nativeFont(weight: String = "Regular"): android.graphics.Typeface {
+        val assetWeight = when (weight) {
+            "SemiBold", "Bold", "Medium" -> weight
+            else -> "Regular"
+        }
+        return try {
+            android.graphics.Typeface.createFromAsset(assets, "fonts/Inter-$assetWeight.otf")
+        } catch (_: Exception) {
+            val style = if (assetWeight == "SemiBold" || assetWeight == "Bold") android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL
+            android.graphics.Typeface.create("sans-serif", style)
+        }
+    }
 
     private fun isNativeDark(): Boolean {
         val prefs = SecurityHelper.getAppPrefs(this)
@@ -86,6 +101,18 @@ class BlackoutAccessibilityService : AccessibilityService() {
     private var countdownTv: TextView? = null
     private var countdownToneGen: ToneGenerator? = null
 
+    // Foreground-bound TYPE_ACCESSIBILITY_OVERLAY Block Screen State
+    private var blockOverlayView: FrameLayout? = null
+    private var blockOverlayAttached = false
+    private var blockOverlayLockIcon: ImageView? = null
+    private var blockOverlayHeadline: TextView? = null
+    private var blockOverlayMeta: TextView? = null
+    private var blockOverlayCloseBtn: Button? = null
+    @Volatile private var activeOverlayPackage: String? = null
+    @Volatile private var activeOverlayMode: BlockMode? = null
+    @Volatile private var closingTargetPackage: String? = null
+    @Volatile private var closingFromHomeUntilMs: Long = 0L
+
     enum class BlockMode {
         DAILY_LIMIT,
         DOWNTIME,
@@ -93,9 +120,43 @@ class BlackoutAccessibilityService : AccessibilityService() {
         CATEGORY_LIMIT
     }
 
+    private fun isScreenLockedOrOff(): Boolean {
+        val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val km = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val isInteractive = pm?.isInteractive ?: true
+        val isKeyguardLocked = km?.isKeyguardLocked ?: false
+        return !isInteractive || isKeyguardLocked
+    }
+
+    private fun isRecentsEvent(pkg: String?, cls: String?): Boolean {
+        val c = cls?.lowercase(java.util.Locale.US) ?: ""
+        if (c.contains("recents") || c.contains("overview")) return true
+        val p = pkg?.lowercase(java.util.Locale.US) ?: ""
+        return p.contains("quickstep")
+    }
+
+    private fun emitAccessibilityStateChanged(enabled: Boolean) {
+        try {
+            val app = application as? MainApplication ?: return
+            if (!app.reactNativeHost.hasInstance()) return
+            val reactCtx = app.reactNativeHost.reactInstanceManager.currentReactContext ?: return
+            val params = Arguments.createMap().apply {
+                putBoolean("enabled", enabled)
+            }
+            reactCtx
+                .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                ?.emit("onAccessibilityStateChanged", params)
+        } catch (_: Exception) {}
+    }
+
     private val countdownRunnable = object : Runnable {
         override fun run() {
             if (!isCountdownShowing || countdownPackage == null) return
+
+            if (isScreenLockedOrOff()) {
+                removeCountdownOverlay()
+                return
+            }
 
             val now = SystemClock.elapsedRealtime()
             val remaining = Math.max(0, ((countdownDeadlineMs - now + 999) / 1000).toInt())
@@ -107,11 +168,9 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 if (targetPkg.isNotEmpty()) {
                     lockedPackages.add(targetPkg)
                     SecurityHelper.lockPackage(applicationContext, targetPkg)
-                    val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
-                    val isInteractive = pm?.isInteractive ?: true
-                    val activePkg = currentForegroundPackage
-                        ?: SecurityHelper.getLatestForegroundPackage(applicationContext)
-                    if (isInteractive && activePkg == targetPkg) {
+                    val activePkg = SecurityHelper.getLatestActiveForegroundPackage(applicationContext)
+                        ?: currentForegroundPackage
+                    if (!isScreenLockedOrOff() && activePkg == targetPkg) {
                         enforceBlock(targetPkg, BlockMode.DAILY_LIMIT)
                     }
                 }
@@ -143,75 +202,99 @@ class BlackoutAccessibilityService : AccessibilityService() {
     private val safetyNetRunnable = object : Runnable {
         override fun run() {
             try {
-                val powerManager = getSystemService(Context.POWER_SERVICE) as? PowerManager
-                val isInteractive = powerManager?.isInteractive ?: true
-                if (!isInteractive) {
-                    // Device display is off: do not charge elapsed usage or enact blocks
+                if (isScreenLockedOrOff()) {
+                    // Display is off or keyguard is active: immediately hide overlay & countdown
+                    hideBlockOverlay()
                     if (isCountdownShowing) removeCountdownOverlay()
                     return
                 }
 
-                val minTs = if (currentSessionStartTime > 0L) currentSessionStartTime + 1L else 0L
-                val latestResumedPkg = SecurityHelper.getLatestForegroundPackage(
-                    this@BlackoutAccessibilityService,
-                    minTimestampMs = minTs
+                val latestActivePkg = SecurityHelper.getLatestActiveForegroundPackage(
+                    this@BlackoutAccessibilityService
                 )
 
-                // Never self-block or re-trigger while Blackout or BlockedAppActivity is active
-                val effectiveCandidate = latestResumedPkg ?: currentForegroundPackage
-                if (BlockedAppActivity.isVisible ||
-                    effectiveCandidate == packageName ||
+                // Never self-block or re-trigger while Blackout is active
+                val effectiveCandidate = latestActivePkg ?: currentForegroundPackage
+                if (effectiveCandidate == packageName ||
                     effectiveCandidate == "com.blackout.app" ||
                     (effectiveCandidate != null && effectiveCandidate.startsWith("com.blackout"))
                 ) {
-                    if (latestResumedPkg != null) {
-                        currentForegroundPackage = latestResumedPkg
+                    if (latestActivePkg != null) {
+                        currentForegroundPackage = latestActivePkg
                         currentSessionStartTime = System.currentTimeMillis()
                     }
+                    hideBlockOverlay()
                     if (isCountdownShowing) removeCountdownOverlay()
                     return
                 }
 
-                val filteredLatest = latestResumedPkg?.takeIf { !isIgnoredPackage(it) }
+                if (latestActivePkg != null && isIgnoredPackage(latestActivePkg)) {
+                    // SystemUI Recents/Overview or Blackout self-package detected as top active component
+                    hideBlockOverlay()
+                    if (isCountdownShowing) removeCountdownOverlay()
+                    return
+                }
+
+                val filteredLatest = latestActivePkg?.takeIf { !isIgnoredPackage(it) }
                 val activePkg = filteredLatest ?: currentForegroundPackage
                 if (filteredLatest != null) {
                     currentForegroundPackage = filteredLatest
                     currentSessionStartTime = System.currentTimeMillis()
+                    if (closingTargetPackage != null && filteredLatest != closingTargetPackage) {
+                        closingTargetPackage = null
+                        closingFromHomeUntilMs = 0L
+                    }
                 }
 
-                if (activePkg != null && !isIgnoredPackage(activePkg)) {
-                    // Sensitive banking exclusion check
-                    if (SecurityHelper.isPackageExcludedFromEnforcement(this@BlackoutAccessibilityService, activePkg)) {
-                        if (isCountdownShowing && countdownPackage == activePkg) {
-                            removeCountdownOverlay()
-                        }
-                        return
+                if (activePkg == null || isIgnoredPackage(activePkg)) {
+                    if (activeOverlayPackage != null) {
+                        hideBlockOverlay()
                     }
+                    return
+                }
 
-                    if (isLauncherOrHome(activePkg)) {
-                        if (isCountdownShowing) removeCountdownOverlay()
-                        lastBlockedPackage = null
-                        lastBlockedMode = null
-                        lastBlockLaunchedAt = 0L
-                    } else if (SecurityHelper.isFocusSessionActive(this@BlackoutAccessibilityService) &&
-                        !isDialerOrEmergency(activePkg)) {
-                        enforceBlock(activePkg, BlockMode.FOCUS_SESSION)
+                // Sensitive banking exclusion check
+                if (SecurityHelper.isPackageExcludedFromEnforcement(this@BlackoutAccessibilityService, activePkg)) {
+                    hideBlockOverlay()
+                    if (isCountdownShowing && countdownPackage == activePkg) {
+                        removeCountdownOverlay()
+                    }
+                    return
+                }
+
+                if (isLauncherOrHome(activePkg) || isRecentsEvent(activePkg, null)) {
+                    hideBlockOverlay()
+                    if (isCountdownShowing) removeCountdownOverlay()
+                    lastBlockedPackage = null
+                    lastBlockedMode = null
+                    lastBlockLaunchedAt = 0L
+                    return
+                }
+
+                if (activeOverlayPackage != null && activeOverlayPackage != activePkg) {
+                    hideBlockOverlay()
+                }
+
+                if (SecurityHelper.isFocusSessionActive(this@BlackoutAccessibilityService) &&
+                    !isDialerOrEmergency(activePkg)) {
+                    enforceBlock(activePkg, BlockMode.FOCUS_SESSION)
+                } else {
+                    val appCategory = getPackageCategory(activePkg)
+                    if (appCategory.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(this@BlackoutAccessibilityService, appCategory)) {
+                        enforceBlock(activePkg, BlockMode.CATEGORY_LIMIT, appCategory)
+                    } else if (isAppBlocked(activePkg)) {
+                        Log.w(TAG, "Safety net detected active blocked package: $activePkg")
+                        enforceBlock(activePkg, BlockMode.DAILY_LIMIT)
                     } else {
-                        val appCategory = getPackageCategory(activePkg)
-                        if (appCategory.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(this@BlackoutAccessibilityService, appCategory)) {
-                            enforceBlock(activePkg, BlockMode.CATEGORY_LIMIT, appCategory)
-                        } else if (isAppBlocked(activePkg)) {
-                            Log.w(TAG, "Safety net detected active blocked package: $activePkg")
-                            enforceBlock(activePkg, BlockMode.DAILY_LIMIT)
-                        } else {
-                            checkCountdownIfAboutToBlock(activePkg)
-                        }
+                        hideBlockOverlay()
+                        checkCountdownIfAboutToBlock(activePkg)
                     }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Safety net runnable error", e)
             } finally {
-                mainHandler.postDelayed(this, 1000L)
+                val nextDelayMs = if (activeOverlayPackage != null || isCountdownShowing) 400L else 1000L
+                mainHandler.postDelayed(this, nextDelayMs)
             }
         }
     }
@@ -223,12 +306,16 @@ class BlackoutAccessibilityService : AccessibilityService() {
         lastBlockedPackage = null
         lastBlockedMode = null
         lastBlockLaunchedAt = 0L
+        closingTargetPackage = null
+        closingFromHomeUntilMs = 0L
         try {
+            BlackoutNotificationManager.clearWatchdogDelivery(this)
             BlackoutNotificationManager.initChannels(this)
             (getSystemService(NotificationManager::class.java))?.cancel(1001)
             SecurityHelper.ensureDailyResetIfNeeded(this)
             SecurityHelper.restoreLockedApps(this)
             SecurityHelper.scheduleMidnightReset(this)
+            SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(this)
             AccessibilityWatchdogWorker.schedule(this)
             promoteToForegroundIfAllowed()
         } catch (e: Exception) {
@@ -240,6 +327,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
         } catch (e: Exception) {
             Log.e(TAG, "Error starting safetyNetRunnable", e)
         }
+        emitAccessibilityStateChanged(true)
         Log.i(TAG, "BlackoutAccessibilityService connected successfully")
     }
 
@@ -249,6 +337,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
             SecurityHelper.ensureDailyResetIfNeeded(this)
             SecurityHelper.restoreLockedApps(this)
             SecurityHelper.scheduleMidnightReset(this)
+            SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(this)
             AccessibilityWatchdogWorker.schedule(this)
             promoteToForegroundIfAllowed()
             mainHandler.removeCallbacks(safetyNetRunnable)
@@ -295,6 +384,10 @@ class BlackoutAccessibilityService : AccessibilityService() {
             } else {
                 startForeground(BlackoutNotificationManager.STATUS_BAR_NOTIFICATION_ID, notification)
             }
+            // Android 14 allows swiping away FGS notifications; re-post explicitly if dismissed while enabled
+            if (!BlackoutNotificationManager.isStatusBarNotificationActive(this)) {
+                BlackoutNotificationManager.updateStatusBarNotification(this, true, summary)
+            }
         } catch (e: Exception) {
             Log.w(TAG, "startForeground fallback to standard ongoing notification", e)
             BlackoutNotificationManager.updateStatusBarNotification(this, statusEnabled, summary)
@@ -304,6 +397,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
     override fun onDestroy() {
         super.onDestroy()
         instance = null
+        emitAccessibilityStateChanged(false)
         mainHandler.removeCallbacksAndMessages(null)
         try {
             countdownToneGen?.release()
@@ -317,6 +411,17 @@ class BlackoutAccessibilityService : AccessibilityService() {
             }
             countdownOverlayView = null
         }
+        activeOverlayPackage = null
+        activeOverlayMode = null
+        if (blockOverlayAttached && blockOverlayView != null) {
+            try {
+                windowManager?.removeView(blockOverlayView)
+            } catch (e: Exception) {
+                Log.w(TAG, "Error removing blockOverlayView on destroy", e)
+            }
+        }
+        blockOverlayAttached = false
+        blockOverlayView = null
         Log.i(TAG, "BlackoutAccessibilityService destroyed")
     }
 
@@ -327,10 +432,27 @@ class BlackoutAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         try {
             if (event == null) return
+            if (isScreenLockedOrOff()) {
+                hideBlockOverlay()
+                removeCountdownOverlay()
+                return
+            }
+
             val eventPkg = event.packageName?.toString() ?: return
+            val eventCls = event.className?.toString()
+
+            // 0. Recents / Overview dismissal (covers XOSLauncher RecentsActivity and SystemUI Overview)
+            if (isRecentsEvent(eventPkg, eventCls)) {
+                hideBlockOverlay()
+                removeCountdownOverlay()
+                currentForegroundPackage = eventPkg
+                currentSessionStartTime = System.currentTimeMillis()
+                return
+            }
 
             // 1. Banking / sensitive-app exclusion check
             if (SecurityHelper.isPackageExcludedFromEnforcement(this, eventPkg)) {
+                hideBlockOverlay()
                 if (isCountdownShowing && countdownPackage == eventPkg) {
                     removeCountdownOverlay()
                 }
@@ -339,8 +461,17 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 return
             }
 
-            // 2. Self-package handling (including BlockedAppActivity)
+            // 2. Self-package handling (ignore our own TYPE_ACCESSIBILITY_OVERLAY FrameLayout/widget window events)
             if (eventPkg == packageName || eventPkg == "com.blackout.app" || eventPkg.startsWith("com.blackout")) {
+                val isSelfOverlayWindow =
+                    eventCls == android.widget.FrameLayout::class.java.name ||
+                        eventCls?.startsWith("android.widget.") == true ||
+                        (eventCls?.contains("MainActivity") != true &&
+                            SecurityHelper.getLatestActiveForegroundPackage(this) != packageName)
+                if (isSelfOverlayWindow) {
+                    return
+                }
+                hideBlockOverlay()
                 removeCountdownOverlay()
                 currentForegroundPackage = eventPkg
                 currentSessionStartTime = System.currentTimeMillis()
@@ -350,9 +481,16 @@ class BlackoutAccessibilityService : AccessibilityService() {
             // 3. Ignore IME (keyboards) and non-app system packages before mutating foreground state
             if (isIgnoredPackage(eventPkg)) return
 
-            // 4. User changed foreground package: dismiss countdown for prior package
+            // 4. User changed foreground package: dismiss prior countdown/overlay immediately
             if (isCountdownShowing && countdownPackage != eventPkg) {
                 removeCountdownOverlay()
+            }
+            if (activeOverlayPackage != null && activeOverlayPackage != eventPkg) {
+                hideBlockOverlay()
+            }
+            if (closingTargetPackage != null && eventPkg != closingTargetPackage) {
+                closingTargetPackage = null
+                closingFromHomeUntilMs = 0L
             }
 
             currentForegroundPackage = eventPkg
@@ -361,10 +499,13 @@ class BlackoutAccessibilityService : AccessibilityService() {
             // 5. User arrived at Launcher/Home
             if (isLauncherOrHome(eventPkg)) {
                 Log.i(TAG, "Arrived at launcher: $eventPkg")
+                hideBlockOverlay()
                 removeCountdownOverlay()
                 lastBlockedPackage = null
                 lastBlockedMode = null
                 lastBlockLaunchedAt = 0L
+                closingTargetPackage = null
+                closingFromHomeUntilMs = 0L
                 return
             }
 
@@ -390,6 +531,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 Log.i(TAG, "App is blocked: $eventPkg, triggering enforceBlock")
                 enforceBlock(eventPkg, BlockMode.DAILY_LIMIT)
             } else {
+                hideBlockOverlay()
                 checkCountdownIfAboutToBlock(eventPkg)
             }
         } catch (e: Exception) {
@@ -397,10 +539,263 @@ class BlackoutAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun overlayWindowType(): Int {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
+        } else {
+            @Suppress("DEPRECATION")
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
+    }
+
+    private fun visibleBlockOverlayLayoutParams(): WindowManager.LayoutParams {
+        return WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            overlayWindowType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            alpha = 1.0f
+            gravity = Gravity.TOP or Gravity.START
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+        }
+    }
+
+    private fun hiddenBlockOverlayLayoutParams(): WindowManager.LayoutParams {
+        return WindowManager.LayoutParams(
+            0,
+            0,
+            overlayWindowType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            alpha = 0.0f
+            gravity = Gravity.TOP or Gravity.START
+        }
+    }
+
+    private fun ensureBlockOverlayView(): FrameLayout {
+        blockOverlayView?.let { return it }
+
+        val density = resources.displayMetrics.density
+        val root = FrameLayout(this).apply {
+            isClickable = true
+            isFocusable = false
+            setOnTouchListener { _, _ -> true }
+        }
+
+        val centerContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            val padH = (24 * density).toInt()
+            val padV = (32 * density).toInt()
+            setPadding(padH, padV, padH, padV)
+        }
+
+        val lockIcon = ImageView(this).apply {
+            setImageResource(R.drawable.blackout_lock)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            val sizePx = (20 * density).toInt()
+            layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply {
+                bottomMargin = (12 * density).toInt()
+            }
+        }
+        blockOverlayLockIcon = lockIcon
+        centerContainer.addView(lockIcon)
+
+        val headlineTv = TextView(this).apply {
+            typeface = nativeFont("SemiBold")
+            includeFontPadding = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = (6 * density).toInt()
+            }
+        }
+        blockOverlayHeadline = headlineTv
+        centerContainer.addView(headlineTv)
+
+        val metaTv = TextView(this).apply {
+            typeface = nativeFont("Regular")
+            fontFeatureSettings = "tnum"
+            includeFontPadding = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = (22 * density).toInt()
+            }
+        }
+        blockOverlayMeta = metaTv
+        centerContainer.addView(metaTv)
+
+        val btnMaxWidth = (280 * density).toInt()
+        val availableWidth = resources.displayMetrics.widthPixels - (48 * density).toInt()
+        val btnWidth = Math.min(btnMaxWidth, Math.max((160 * density).toInt(), availableWidth))
+        val btnHeight = (40 * density).toInt()
+        val btn = Button(this).apply {
+            text = "Close"
+            isAllCaps = false
+            stateListAnimator = null
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            typeface = nativeFont("SemiBold")
+            includeFontPadding = false
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, 0)
+            minHeight = btnHeight
+            minimumHeight = btnHeight
+            layoutParams = LinearLayout.LayoutParams(btnWidth, btnHeight)
+            setOnClickListener {
+                triggerOverlayHaptic("tick")
+                handleCloseOverlayClicked()
+            }
+        }
+        blockOverlayCloseBtn = btn
+        centerContainer.addView(btn)
+
+        root.addView(
+            centerContainer,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER
+            )
+        )
+        blockOverlayView = root
+        return root
+    }
+
+    private fun applyBlockOverlayTheme() {
+        val density = resources.displayMetrics.density
+        val dark = isNativeDark()
+        val bgColor = Color.parseColor(if (dark) "#000000" else "#FAF9F5")
+        val primary = Color.parseColor(if (dark) "#F5F4F0" else "#181715")
+        val secondary = Color.parseColor(if (dark) "#A6A49E" else "#5F5D57")
+        val themeColors = getNativeThemeColors()
+
+        blockOverlayView?.setBackgroundColor(bgColor)
+        blockOverlayLockIcon?.setColorFilter(secondary)
+        blockOverlayHeadline?.setTextColor(primary)
+        blockOverlayMeta?.setTextColor(secondary)
+        blockOverlayCloseBtn?.apply {
+            setTextColor(Color.parseColor(themeColors.onFill))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 8f * density
+                setColor(Color.parseColor(themeColors.fill))
+            }
+        }
+    }
+
+    private fun showBlockOverlay(packageName: String, mode: BlockMode, headline: String, meta: String) {
+        val action = Runnable {
+            try {
+                if (isScreenLockedOrOff() ||
+                    isLauncherOrHome(packageName) ||
+                    isRecentsEvent(packageName, null) ||
+                    packageName == this@BlackoutAccessibilityService.packageName ||
+                    packageName == "com.blackout.app" ||
+                    packageName.startsWith("com.blackout") ||
+                    SecurityHelper.isPackageExcludedFromEnforcement(this@BlackoutAccessibilityService, packageName)
+                ) {
+                    hideBlockOverlay()
+                    return@Runnable
+                }
+
+                val view = ensureBlockOverlayView()
+                applyBlockOverlayTheme()
+                blockOverlayHeadline?.text = headline
+                blockOverlayMeta?.text = meta
+
+                val params = visibleBlockOverlayLayoutParams()
+                if (!blockOverlayAttached) {
+                    view.visibility = View.VISIBLE
+                    windowManager?.addView(view, params)
+                    blockOverlayAttached = true
+                } else {
+                    view.visibility = View.VISIBLE
+                    windowManager?.updateViewLayout(view, params)
+                }
+                activeOverlayPackage = packageName
+                activeOverlayMode = mode
+                mainHandler.removeCallbacks(safetyNetRunnable)
+                mainHandler.postDelayed(safetyNetRunnable, 400L)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to display TYPE_ACCESSIBILITY_OVERLAY block screen, falling back to sendToHome()", e)
+                blockOverlayAttached = false
+                activeOverlayPackage = null
+                activeOverlayMode = null
+                sendToHome()
+            }
+        }
+
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run()
+        } else {
+            mainHandler.post(action)
+        }
+    }
+
+    private fun hideBlockOverlay() {
+        activeOverlayPackage = null
+        activeOverlayMode = null
+        val action = Runnable {
+            try {
+                val view = blockOverlayView
+                if (blockOverlayAttached && view != null) {
+                    view.visibility = View.GONE
+                    windowManager?.updateViewLayout(view, hiddenBlockOverlayLayoutParams())
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Error hiding block overlay", e)
+            }
+        }
+
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            action.run()
+        } else {
+            mainHandler.post(action)
+        }
+    }
+
+    private fun handleCloseOverlayClicked() {
+        val closedPkg = activeOverlayPackage
+        closingTargetPackage = closedPkg
+        closingFromHomeUntilMs = SystemClock.elapsedRealtime() + 400L
+        sendToHome()
+        mainHandler.postDelayed({
+            val fg = SecurityHelper.getLatestActiveForegroundPackage(this) ?: currentForegroundPackage
+            if (fg == null || fg != closedPkg || isLauncherOrHome(fg) || isScreenLockedOrOff()) {
+                hideBlockOverlay()
+                closingTargetPackage = null
+                closingFromHomeUntilMs = 0L
+            }
+        }, 400L)
+    }
+
     private fun enforceBlock(packageName: String, mode: BlockMode = BlockMode.DAILY_LIMIT, extraInfo: String = "") {
         val now = SystemClock.elapsedRealtime()
-        if (BlockedAppActivity.isVisible && lastBlockedPackage == packageName && lastBlockedMode == mode) return
-        if (lastBlockedPackage == packageName && lastBlockedMode == mode && (now - lastBlockLaunchedAt) < 1200L) return
+        if (closingTargetPackage == packageName && now < closingFromHomeUntilMs) {
+            return
+        }
+        val alreadyVisibleForSame = activeOverlayPackage == packageName &&
+            activeOverlayMode == mode &&
+            blockOverlayAttached &&
+            blockOverlayView?.visibility == View.VISIBLE
+        if (alreadyVisibleForSame) return
 
         lastBlockedPackage = packageName
         lastBlockedMode = mode
@@ -419,22 +814,11 @@ class BlackoutAccessibilityService : AccessibilityService() {
         val (headline, meta) = buildBlockCopy(packageName, targetAppName, mode, extraInfo)
         if (mode == BlockMode.DAILY_LIMIT) {
             BlackoutNotificationManager.sendLockoutNotification(this, packageName, targetAppName)
+        } else if (mode == BlockMode.CATEGORY_LIMIT && extraInfo.isNotEmpty()) {
+            BlackoutNotificationManager.sendCategoryLockoutNotification(this, extraInfo, targetAppName)
         }
 
-        try {
-            val blockIntent = Intent(this, BlockedAppActivity::class.java).apply {
-                putExtra(BlockedAppActivity.EXTRA_PACKAGE_NAME, packageName)
-                putExtra(BlockedAppActivity.EXTRA_HEADLINE, headline)
-                putExtra(BlockedAppActivity.EXTRA_META, meta)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
-                    Intent.FLAG_ACTIVITY_NO_ANIMATION
-            }
-            startActivity(blockIntent)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to launch BlockedAppActivity, falling back to sendToHome()", e)
-            sendToHome()
-        }
+        showBlockOverlay(packageName, mode, headline, meta)
     }
 
     private fun resolveAppName(packageName: String): String {
@@ -505,10 +889,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
 
     private fun isIgnoredPackage(packageName: String): Boolean {
         val lower = packageName.lowercase(java.util.Locale.US)
-        if (lower == "com.blackout.app" ||
-            lower.startsWith("com.blackout") ||
-            lower == "com.timecell.app" ||
-            lower.startsWith("com.timecell")) {
+        if (lower == "com.blackout.app" || lower.startsWith("com.blackout")) {
             return true
         }
         return SecurityHelper.isIgnoredSystemPackage(packageName, SecurityHelper.getImePackages(this))
@@ -536,7 +917,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
     }
 
     private fun triggerOverlayHaptic(type: String = "stamp") {
-        SecurityHelper.performHaptic(this, type)
+        SecurityHelper.performHaptic(this, type, fromAccessibilityService = true)
     }
 
     private fun sendToHome(): Boolean {
@@ -754,7 +1135,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                     text = countdownSeconds.toString()
                     setTextColor(accentTextColor)
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    typeface = nativeFont(true)
+                    typeface = nativeFont("SemiBold")
                     fontFeatureSettings = "tnum"
                     includeFontPadding = false
                     gravity = Gravity.CENTER
@@ -858,6 +1239,29 @@ class BlackoutAccessibilityService : AccessibilityService() {
             val fg = currentForegroundPackage
             if (fg != null && SecurityHelper.isPackageExcludedFromEnforcement(this, fg)) {
                 removeCountdownOverlay()
+                if (activeOverlayPackage == fg) {
+                    hideBlockOverlay()
+                }
+            }
+        }
+    }
+
+    fun handleFocusSessionEnded() {
+        mainHandler.post {
+            if (activeOverlayMode == BlockMode.FOCUS_SESSION) {
+                val fg = SecurityHelper.getLatestActiveForegroundPackage(this) ?: currentForegroundPackage
+                if (fg != null && !isScreenLockedOrOff() && !isLauncherOrHome(fg) && !SecurityHelper.isPackageExcludedFromEnforcement(this, fg)) {
+                    val cat = getPackageCategory(fg)
+                    if (cat.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(this, cat)) {
+                        enforceBlock(fg, BlockMode.CATEGORY_LIMIT, cat)
+                        return@post
+                    }
+                    if (isAppBlocked(fg)) {
+                        enforceBlock(fg, BlockMode.DAILY_LIMIT)
+                        return@post
+                    }
+                }
+                hideBlockOverlay()
             }
         }
     }

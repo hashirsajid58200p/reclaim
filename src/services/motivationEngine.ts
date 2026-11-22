@@ -1,5 +1,6 @@
 import rawMessages from "../data/motivationMessages.json";
 import { TrackedApp, WeeklyStats } from "../types";
+import { sortCopy } from "../utils/sort";
 import { checkNewStreakMilestone, StreakMilestone } from "../utils/streak";
 
 export type MotivationCategory =
@@ -130,7 +131,7 @@ export const evaluateDailyBehavior = (
   // Find app with most noticeable usage delta if tracked apps are present
   let topApp: TrackedApp | undefined;
   if (trackedApps.length > 0) {
-    topApp = [...trackedApps].sort((a, b) => b.usedTodayMs - a.usedTodayMs)[0];
+    topApp = sortCopy(trackedApps, (a, b) => b.usedTodayMs - a.usedTodayMs)[0];
   }
   const appName = topApp?.appName || "tracked apps";
 

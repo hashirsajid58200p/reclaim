@@ -134,18 +134,22 @@ export function SlidingSegmentedControl<T extends string | number>({
     0,
     options.findIndex((opt) => opt.value === value)
   );
+  const prevActiveIndexRef = useRef(activeIndex);
   const segmentWidth = trackWidth > 0 ? trackWidth / segmentCount : 0;
 
   useEffect(() => {
     if (segmentWidth <= 0) return;
     const targetX = activeIndex * segmentWidth;
 
-    if (!hasInitializedRef.current || reduceMotion) {
+    if (!hasInitializedRef.current || reduceMotion || prevActiveIndexRef.current === activeIndex) {
       hasInitializedRef.current = true;
+      prevActiveIndexRef.current = activeIndex;
+      translateX.stopAnimation();
       translateX.setValue(targetX);
       return;
     }
 
+    prevActiveIndexRef.current = activeIndex;
     translateX.stopAnimation();
     const anim = Animated.spring(translateX, {
       toValue: targetX,
@@ -170,6 +174,7 @@ export function SlidingSegmentedControl<T extends string | number>({
       accessibilityRole="tablist"
       style={[
         {
+          width: "100%",
           height,
           borderRadius,
           backgroundColor: "transparent",
@@ -183,7 +188,12 @@ export function SlidingSegmentedControl<T extends string | number>({
       ]}
     >
       <View
-        onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+        onLayout={(e) => {
+          const nextWidth = e.nativeEvent.layout.width;
+          if (nextWidth > 0 && Math.abs(nextWidth - trackWidth) > 0.5) {
+            setTrackWidth(nextWidth);
+          }
+        }}
         style={{
           flex: 1,
           height: "100%",
@@ -191,7 +201,7 @@ export function SlidingSegmentedControl<T extends string | number>({
           position: "relative",
         }}
       >
-        {segmentWidth > 0 && (
+        {(segmentWidth > 0 || activeIndex === 0) && (
           <Animated.View
             pointerEvents="none"
             style={{
@@ -199,7 +209,7 @@ export function SlidingSegmentedControl<T extends string | number>({
               top: 0,
               bottom: 0,
               left: 0,
-              width: segmentWidth,
+              width: `${100 / segmentCount}%`,
               borderRadius: pillRadius,
               backgroundColor: resolvedActiveColor,
               borderWidth: showPillBorder ? 1 : 0,
@@ -254,6 +264,7 @@ export function SlidingSegmentedControl<T extends string | number>({
                     : resolvedInactiveTextColor,
                   fontFamily: isActive ? "Inter-SemiBold" : "Inter-Medium",
                   fontSize: 12,
+                  lineHeight: 16,
                   includeFontPadding: false,
                 }}
               >

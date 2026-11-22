@@ -1,5 +1,6 @@
 import { NativeModules, Platform } from "react-native";
 import { TrackedApp } from "../types";
+import { sortCopy } from "../utils/sort";
 import * as IntentLauncher from "expo-intent-launcher";
 
 const { BlackoutModule, TimeCellModule } = NativeModules || {};
@@ -185,7 +186,7 @@ export const NativeBridge = {
       try {
         const apps = await NativeBlackout.getInstalledApps();
         if (Array.isArray(apps)) {
-          const sorted = apps.sort((a, b) => a.appName.localeCompare(b.appName));
+          const sorted = sortCopy(apps, (a, b) => a.appName.localeCompare(b.appName));
           return { status: "success", apps: sorted };
         }
         return { status: "failure", apps: [], errorMessage: "Invalid installed apps payload from native" };

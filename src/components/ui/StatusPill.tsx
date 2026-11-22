@@ -20,7 +20,7 @@ export const StatusPill: React.FC<StatusPillProps> = ({
   const { tokens } = useApp();
   const resolvedStatus: StatusPillState = status || (isLocked ? "locked" : "active");
 
-  let backgroundColor = tokens.surfaceMuted;
+  let backgroundColor = "transparent";
   let borderColor = tokens.borderSubtle;
   let textColor = tokens.textSecondary;
 

@@ -28,6 +28,8 @@ object BlackoutNotificationManager {
     private const val KEY_ENFORCEMENT_PAUSED = "enforcement_paused"
 
     const val STATUS_BAR_NOTIFICATION_ID = 9005
+    private const val KEY_WATCHDOG_LAST_ALERT_MS = "watchdog_last_alert_ms"
+    private const val WATCHDOG_COOLDOWN_MS = 30 * 60 * 1000L
 
     // Deduplication sets scoped to current date
     private val warnedPackagesToday = mutableSetOf<String>()
@@ -156,13 +158,12 @@ object BlackoutNotificationManager {
                 .setContentIntent(pendingIntent)
 
             val manager = context.getSystemService(NotificationManager::class.java)
-            val notifId = (packageName.hashCode() and 0x7FFFFFFF) % 10000 + 1000
             if (manager != null) {
                 manager.notify(packageName, 1001, builder.build())
                 // Only record successful delivery after notify() succeeds
                 warnedPackagesToday.add(packageName)
                 recordDelivery(context, "warning", packageName)
-                Log.d(TAG, "Sent 5m warning notification for $appName (ID: $notifId)")
+                Log.d(TAG, "Sent 5m warning notification for $appName ($packageName:1001)")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send warning notification", e)
@@ -196,16 +197,55 @@ object BlackoutNotificationManager {
                 .setContentIntent(pendingIntent)
 
             val manager = context.getSystemService(NotificationManager::class.java)
-            val notifId = (packageName.hashCode() and 0x7FFFFFFF) % 10000 + 2000
             if (manager != null) {
                 manager.cancel(packageName, 1001)
                 manager.notify(packageName, 1002, builder.build())
                 lockedPackagesToday.add(packageName)
                 recordDelivery(context, "lock", packageName)
-                Log.d(TAG, "Sent lockout notification for $appName (ID: $notifId)")
+                Log.d(TAG, "Sent lockout notification for $appName ($packageName:1002)")
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send lockout notification", e)
+        }
+    }
+
+    @Synchronized
+    fun sendCategoryLockoutNotification(context: Context, category: String, appName: String) {
+        try {
+            if (!getPrefBoolean(context, KEY_NOTIF_LOCKS, true)) {
+                return
+            }
+            val normalizedCat = category.trim().uppercase(Locale.US)
+            if (normalizedCat.isEmpty()) return
+            val dedupeKey = "cat_$normalizedCat"
+
+            ensureDeliveryDate()
+            if (lockedPackagesToday.contains(dedupeKey) || deliveredToday(context, "lock", dedupeKey)) {
+                return
+            }
+            initChannels(context)
+
+            val catLabel = normalizedCat.lowercase(Locale.US).replaceFirstChar { it.uppercase() }
+            val pendingIntent = getLaunchPendingIntent(context)
+            val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
+                .setSmallIcon(R.drawable.blackout_notification)
+                .setContentTitle("$catLabel limit reached")
+                .setContentText("$appName and $catLabel apps unlock at 12:00 AM")
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(pendingIntent)
+
+            val manager = context.getSystemService(NotificationManager::class.java)
+            if (manager != null) {
+                manager.notify(dedupeKey, 1003, builder.build())
+                lockedPackagesToday.add(dedupeKey)
+                recordDelivery(context, "lock", dedupeKey)
+                Log.d(TAG, "Sent category lockout notification for $catLabel ($dedupeKey:1003)")
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to send category lockout notification", e)
         }
     }
 
@@ -219,6 +259,9 @@ object BlackoutNotificationManager {
                 val pkg = apps.optJSONObject(i)?.optString("packageName") ?: continue
                 managerForCleanup?.cancel(pkg, 1001)
                 managerForCleanup?.cancel(pkg, 1002)
+            }
+            for (cat in listOf("SOCIAL", "GAMES", "MEDIA", "BROWSERS", "TOOLS")) {
+                managerForCleanup?.cancel("cat_$cat", 1003)
             }
 
             if (!getPrefBoolean(context, KEY_NOTIF_RESET, true) || unlockedCount <= 0 || deliveredToday(context, "reset", "daily")) {
@@ -311,6 +354,16 @@ object BlackoutNotificationManager {
         }
     }
 
+    fun isStatusBarNotificationActive(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
+        return try {
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return false
+            manager.activeNotifications.any { it.id == STATUS_BAR_NOTIFICATION_ID }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun updateStatusBarNotification(context: Context, isEnabled: Boolean, summaryText: String? = null) {
         try {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -326,6 +379,17 @@ object BlackoutNotificationManager {
         }
     }
 
+    fun clearWatchdogDelivery(context: Context) {
+        try {
+            val prefs = SecurityHelper.getAppPrefs(context)
+            prefs.edit()
+                .remove(KEY_WATCHDOG_LAST_ALERT_MS)
+                .remove(deliveryKey("watchdog", "service"))
+                .apply()
+            context.getSystemService(NotificationManager::class.java)?.cancel(9003)
+        } catch (_: Exception) {}
+    }
+
     fun sendWatchdogAlert(context: Context) {
         try {
             initChannels(context)
@@ -339,10 +403,16 @@ object BlackoutNotificationManager {
                 .setOnlyAlertOnce(true)
                 .setContentIntent(pendingIntent)
 
-            val manager = context.getSystemService(NotificationManager::class.java)
-            if (!deliveredToday(context, "watchdog", "service")) {
-                manager?.notify(9003, builder.build())
-                if (manager != null) recordDelivery(context, "watchdog", "service")
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val prefs = SecurityHelper.getAppPrefs(context)
+            val now = System.currentTimeMillis()
+            val lastAlertAt = prefs.getLong(KEY_WATCHDOG_LAST_ALERT_MS, 0L)
+            if (lastAlertAt <= 0L || (now - lastAlertAt) >= WATCHDOG_COOLDOWN_MS || now < lastAlertAt) {
+                manager.notify(9003, builder.build())
+                prefs.edit()
+                    .putLong(KEY_WATCHDOG_LAST_ALERT_MS, now)
+                    .remove(deliveryKey("watchdog", "service"))
+                    .apply()
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send watchdog alert", e)

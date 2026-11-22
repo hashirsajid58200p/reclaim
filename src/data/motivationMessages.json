@@ -188,7 +188,7 @@
     {
       "id": 38,
       "category": "on_lock",
-      "text": "The monolith holds. No exceptions, no regrets."
+      "text": "The boundary holds. No exceptions, no regrets."
     },
     {
       "id": 39,
@@ -378,7 +378,7 @@
     {
       "id": 76,
       "category": "curfew",
-      "text": "Night Watch active. Let the machinery rest."
+      "text": "Quiet hours active. Let the screen rest."
     },
     {
       "id": 77,
@@ -423,7 +423,7 @@
     {
       "id": 85,
       "category": "curfew",
-      "text": "Night Watch stands sentinel over your recovery."
+      "text": "Evening stillness restores your focus."
     },
     {
       "id": 86,

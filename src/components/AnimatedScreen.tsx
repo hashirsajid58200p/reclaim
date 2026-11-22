@@ -7,8 +7,8 @@ interface AnimatedScreenProps {
 }
 
 export const AnimatedScreen: React.FC<AnimatedScreenProps> = ({ children }) => {
-  const opacityAnim = useRef(new Animated.Value(0)).current;
-  const translateYAnim = useRef(new Animated.Value(6)).current;
+  const opacityAnim = useRef(new Animated.Value(0.88)).current;
+  const translateYAnim = useRef(new Animated.Value(4)).current;
   const reduceMotion = useReducedMotion();
   const hasPlayedRef = useRef(false);
 
@@ -22,8 +22,8 @@ export const AnimatedScreen: React.FC<AnimatedScreenProps> = ({ children }) => {
     if (hasPlayedRef.current) return;
     hasPlayedRef.current = true;
 
-    opacityAnim.setValue(0);
-    translateYAnim.setValue(6);
+    opacityAnim.setValue(0.88);
+    translateYAnim.setValue(4);
 
     const animation = Animated.parallel([
       Animated.timing(opacityAnim, {
@@ -40,7 +40,12 @@ export const AnimatedScreen: React.FC<AnimatedScreenProps> = ({ children }) => {
       }),
     ]);
 
-    animation.start();
+    animation.start(({ finished }) => {
+      if (!finished) {
+        opacityAnim.setValue(1);
+        translateYAnim.setValue(0);
+      }
+    });
     return () => animation.stop();
   }, [opacityAnim, translateYAnim, reduceMotion]);
 
