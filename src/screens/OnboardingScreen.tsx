@@ -379,7 +379,9 @@ export const OnboardingScreen: React.FC = () => {
           accessibilityLabel={ctaLabel}
           accessibilityState={{ disabled: saving || updatingPreference, busy: saving }}
           style={{
-            height: 40,
+            height: 38,
+            alignSelf: "center",
+            paddingHorizontal: 24,
             borderRadius: 8,
             backgroundColor: tokens.accent,
             alignItems: "center",

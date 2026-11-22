@@ -1130,16 +1130,17 @@ export const SettingsScreen: React.FC = () => {
                 </View>
 
                 {/* Actions: Save / Cancel */}
-                <View className="flex-row gap-2">
+                <View className="flex-row justify-end gap-2">
                   <SpringPressable
                     haptic="tick"
                     scaleTo={0.96}
                     onPress={() => setEditingCategory(null)}
-                    className="flex-1 rounded-[8px] items-center justify-center"
+                    className="rounded-[8px] items-center justify-center"
                     style={{
                       borderColor: tokens.borderSubtle,
                       borderWidth: 1,
-                      height: 40,
+                      paddingHorizontal: 16,
+                      height: 38,
                     }}
                   >
                     <Text
@@ -1158,10 +1159,11 @@ export const SettingsScreen: React.FC = () => {
                     haptic="none"
                     scaleTo={0.96}
                     onPress={handleSaveCategoryLimit}
-                    className="flex-1 rounded-[8px] items-center justify-center"
+                    className="rounded-[8px] items-center justify-center"
                     style={{
                       backgroundColor: tokens.accent,
-                      height: 40,
+                      paddingHorizontal: 18,
+                      height: 38,
                     }}
                   >
                     <Text
@@ -1387,7 +1389,9 @@ export const SettingsScreen: React.FC = () => {
               accessibilityRole="button"
               accessibilityLabel="Done"
               style={{
-                height: 40,
+                height: 38,
+                alignSelf: "center",
+                paddingHorizontal: 24,
                 borderRadius: 8,
                 backgroundColor: tokens.accent,
                 alignItems: "center",

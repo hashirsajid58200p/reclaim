@@ -642,10 +642,8 @@ class BlackoutAccessibilityService : AccessibilityService() {
         blockOverlayMeta = metaTv
         centerContainer.addView(metaTv)
 
-        val btnMaxWidth = (280 * density).toInt()
-        val availableWidth = resources.displayMetrics.widthPixels - (48 * density).toInt()
-        val btnWidth = Math.min(btnMaxWidth, Math.max((160 * density).toInt(), availableWidth))
-        val btnHeight = (40 * density).toInt()
+        val btnHeight = (38 * density).toInt()
+        val btnHPad = (20 * density).toInt()
         val btn = Button(this).apply {
             text = "Close"
             isAllCaps = false
@@ -654,10 +652,15 @@ class BlackoutAccessibilityService : AccessibilityService() {
             typeface = nativeFont("SemiBold")
             includeFontPadding = false
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, 0)
+            setPadding(btnHPad, 0, btnHPad, 0)
+            minWidth = 0
+            minimumWidth = 0
             minHeight = btnHeight
             minimumHeight = btnHeight
-            layoutParams = LinearLayout.LayoutParams(btnWidth, btnHeight)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                btnHeight
+            )
             setOnClickListener {
                 triggerOverlayHaptic("tick")
                 handleCloseOverlayClicked()

@@ -601,7 +601,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
           </View>
 
           {/* Footer Actions */}
-          <View style={{ flexDirection: "row", gap: 8, paddingTop: 4 }}>
+          <View style={{ flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 8, paddingTop: 4 }}>
             {mode === "edit" && onRemove ? (
               <SpringPressable
                 haptic="stamp"
@@ -611,12 +611,13 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Remove limit"
                 style={{
-                  height: 40,
+                  height: 38,
                   borderRadius: 8,
                   backgroundColor: tokens.dangerContainer,
                   borderColor: tokens.danger,
                   borderWidth: 1,
-                  paddingHorizontal: 12,
+                  paddingHorizontal: 14,
+                  marginRight: "auto",
                   alignItems: "center",
                   justifyContent: "center",
                 }}
@@ -642,12 +643,12 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Cancel"
               style={{
-                height: 40,
+                height: 38,
                 borderRadius: 8,
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
-                paddingHorizontal: 14,
+                paddingHorizontal: 16,
                 alignItems: "center",
                 justifyContent: "center",
               }}
@@ -672,10 +673,10 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               accessibilityRole="button"
               accessibilityLabel={saveLabel}
               style={{
-                flex: 1,
-                height: 40,
+                height: 38,
                 borderRadius: 8,
                 backgroundColor: tokens.accent,
+                paddingHorizontal: 18,
                 opacity: saving ? 0.6 : 1,
                 alignItems: "center",
                 justifyContent: "center",

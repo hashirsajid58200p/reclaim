@@ -160,24 +160,27 @@ export const Modal: React.FC<ModalProps> = ({
                 </Text>
               ) : null}
 
-              <View className="flex-col gap-2 pt-1.5">
+              <View className="flex-row justify-end items-center gap-2 pt-1.5">
                 {singleButton ? (
                   <Button
                     label={confirmLabel || "OK"}
                     onPress={onConfirm || onCancel}
                     variant={resolvedConfirmVariant}
+                    fullWidth={false}
                   />
                 ) : (
                   <>
                     <Button
-                      label={confirmLabel}
-                      onPress={onConfirm || onCancel}
-                      variant={resolvedConfirmVariant}
-                    />
-                    <Button
                       label={cancelLabel}
                       onPress={onCancel}
                       variant="secondary"
+                      fullWidth={false}
+                    />
+                    <Button
+                      label={confirmLabel}
+                      onPress={onConfirm || onCancel}
+                      variant={resolvedConfirmVariant}
+                      fullWidth={false}
                     />
                   </>
                 )}

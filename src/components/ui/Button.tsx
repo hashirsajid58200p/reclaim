@@ -119,7 +119,7 @@ export const Button: React.FC<ButtonProps> = ({
       <Animated.View
         style={[
           {
-            minHeight: 40,
+            minHeight: 38,
             borderRadius: 8,
             backgroundColor,
             borderColor,
@@ -129,7 +129,7 @@ export const Button: React.FC<ButtonProps> = ({
           },
           fullWidth ? { width: "100%" } : undefined,
         ]}
-        className="flex-row items-center justify-center py-2 px-3.5"
+        className="flex-row items-center justify-center py-2 px-4"
       >
         {loading ? (
           <ActivityIndicator size="small" color={spinnerColor} />
