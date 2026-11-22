@@ -272,35 +272,6 @@ export const OnboardingScreen: React.FC = () => {
               </Text>
             )}
           </SpringPressable>
-
-          <SpringPressable
-            haptic="none"
-            scaleTo={0.96}
-            disabled={saving}
-            onPress={completeOnboarding}
-            accessibilityRole="button"
-            accessibilityLabel="Skip"
-            accessibilityState={{ disabled: saving }}
-            style={{
-              marginTop: 8,
-              paddingVertical: 6,
-              paddingHorizontal: 18,
-              alignSelf: "center",
-              opacity: saving ? 0.5 : 1,
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: "Inter-Medium",
-                fontSize: 13.5,
-                lineHeight: 18,
-                includeFontPadding: false,
-                color: subtitleColor,
-              }}
-            >
-              Skip
-            </Text>
-          </SpringPressable>
         </View>
       </ScrollView>
     </View>

@@ -48,7 +48,9 @@ const MainContent: React.FC = () => {
 
   const isDark = effectiveTheme === "dark";
   const activeBackground =
-    currentScreen === "welcome" || currentScreen === "onboarding"
+    currentScreen === "welcome" ||
+    currentScreen === "onboarding" ||
+    currentScreen === "permissions"
       ? isDark
         ? "#1C1B1B"
         : "#FAF1EC"
