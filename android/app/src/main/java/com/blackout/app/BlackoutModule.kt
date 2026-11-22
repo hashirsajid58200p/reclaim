@@ -144,23 +144,35 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
 
             val am = reactApplicationContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
             val enabledServices = am?.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            val isEnabledInAm = enabledServices?.any { 
-                it.resolveInfo?.serviceInfo?.packageName == reactApplicationContext.packageName 
+            val isEnabledInAm = enabledServices?.any {
+                it.resolveInfo?.serviceInfo?.packageName == reactApplicationContext.packageName
             } == true
-            if (isEnabledInAm) {
-                promise.resolve(true)
-                return
-            }
 
             val contentResolver = reactApplicationContext.contentResolver
             val enabledSetting = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            val isEnabled = enabledSetting != null && (
+            val isEnabledInSettings = enabledSetting != null && (
                 enabledSetting.contains("BlackoutAccessibilityService") ||
                 enabledSetting.contains("TimeCellAccessibilityService") ||
                 enabledSetting.contains(reactApplicationContext.packageName)
             )
-            Log.d(TAG, "hasAccessibilityPermission: $isEnabled")
-            promise.resolve(isEnabled)
+
+            if (!isEnabledInAm && !isEnabledInSettings) {
+                promise.resolve(false)
+                return
+            }
+
+            // Service is enabled in Settings but instance is null (either cold-starting or in Crashed services).
+            // Wait briefly off the main thread for onServiceConnected; if still null, service is crashed/unbound.
+            Thread {
+                var attempts = 0
+                while (attempts < 6 && BlackoutAccessibilityService.instance == null) {
+                    try { Thread.sleep(100) } catch (_: InterruptedException) { break }
+                    attempts++
+                }
+                val isBound = BlackoutAccessibilityService.instance != null
+                Log.d(TAG, "hasAccessibilityPermission: settingEnabled=true, isBound=$isBound")
+                promise.resolve(isBound)
+            }.start()
         } catch (e: Exception) {
             Log.e(TAG, "hasAccessibilityPermission error", e)
             promise.resolve(false)
@@ -181,23 +193,22 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
 
     @ReactMethod
     fun setLockedPackages(packagesList: ReadableArray) {
-        val set = mutableSetOf<String>()
-        for (i in 0 until packagesList.size()) {
-            packagesList.getString(i)?.let { set.add(it) }
-        }
-        BlackoutAccessibilityService.lockedPackages = set
-        Log.d(TAG, "setLockedPackages in-memory: $set")
+        // Reconcile against persisted native locks; a stale JS list cannot clear them.
+        SecurityHelper.restoreLockedApps(reactApplicationContext)
     }
 
     @ReactMethod
     fun syncLockedAppsToNative(lockedAppsJson: String) {
-        Log.d(TAG, "syncLockedAppsToNative called: $lockedAppsJson")
         SecurityHelper.saveLockedApps(reactApplicationContext, lockedAppsJson)
+    }
+
+    @ReactMethod
+    fun getLockedApps(promise: Promise) {
         try {
-            val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
-            prefs.edit().putString("locked_apps_json", lockedAppsJson).apply()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error saving locked_apps_json to BlackoutPrefs", e)
+            SecurityHelper.ensureDailyResetIfNeeded(reactApplicationContext)
+            promise.resolve(SecurityHelper.getAppPrefs(reactApplicationContext).getString("locked_apps_json", "[]") ?: "[]")
+        } catch (error: Exception) {
+            promise.reject("LOCKS_UNAVAILABLE", "Saved daily locks could not be loaded", error)
         }
     }
 
@@ -240,6 +251,10 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun getTodayUsage(packageName: String, promise: Promise) {
         try {
+            val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            @Suppress("DEPRECATION")
+            val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
+            if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
             val totalTimeMs = SecurityHelper.getTodayPackageUsage(reactApplicationContext, packageName)
             Log.d(TAG, "getTodayUsage for $packageName: $totalTimeMs ms")
             promise.resolve(totalTimeMs.toDouble())
@@ -269,21 +284,16 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
             }
             val resolveInfos = pm.queryIntentActivities(intent, 0)
             val array = WritableNativeArray()
-            val selfPkg = reactApplicationContext.packageName
 
-            val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
-            val homeApps = pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            val homePackages = homeApps.mapNotNull { it.activityInfo?.packageName }.toSet()
+            val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
+            val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
+            val todayUsageMap = try { SecurityHelper.getTodayUsageEventsMap(reactApplicationContext).first } catch (_: Exception) { emptyMap() }
 
             val seen = mutableSetOf<String>()
 
             for (info in resolveInfos) {
                 val pkg = info.activityInfo.packageName
-                if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
-                    pkg == "com.timecell.app" || pkg.startsWith("com.timecell")) {
-                    continue
-                }
-                if (homePackages.contains(pkg) || pkg.contains("systemui") || pkg.contains("launcher") || pkg.contains("navigationbar")) {
+                if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) {
                     continue
                 }
                 if (seen.contains(pkg)) continue
@@ -295,6 +305,8 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 val map = WritableNativeMap().apply {
                     putString("packageName", pkg)
                     putString("appName", appName)
+                    putString("category", SecurityHelper.inferAppCategory(reactApplicationContext, pkg, null))
+                    putDouble("usedTodayMs", (todayUsageMap[pkg] ?: 0L).toDouble())
                     putString("iconUri", iconUri)
                     putString("iconBase64", "")
                 }
@@ -311,16 +323,15 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun getWeeklyUsageStats(promise: Promise) {
         try {
-            val usageStatsManager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            @Suppress("DEPRECATION")
+            val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
+            if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
             val array = WritableNativeArray()
             val dayNames = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
-            val pm = reactApplicationContext.packageManager
-            val selfPkg = reactApplicationContext.packageName
 
-            val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
-            val homeApps = pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            val homePackages = homeApps.mapNotNull { it.activityInfo?.packageName }.toMutableSet()
-            homePackages.addAll(listOf("com.transsion.XOSLauncher", "com.android.launcher", "com.android.launcher3", "com.google.android.apps.nexuslauncher", "com.sec.android.app.launcher"))
+            val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
+            val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
 
             for (i in 0..6) {
                 val dayCal = Calendar.getInstance(TimeZone.getDefault()).apply {
@@ -337,46 +348,12 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 }
                 val dayEnd = if (i == 6) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
 
-                var dayTotalMs = 0L
-                if (i == 6) {
-                    val (todayMap, _) = getTodayUsageEventsMap(reactApplicationContext)
-                    for ((pkg, timeMs) in todayMap) {
-                        if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
-                            pkg == "com.timecell.app" || pkg.startsWith("com.timecell") ||
-                            pkg == "android" || pkg.contains("systemui") || pkg.contains("launcher") ||
-                            pkg.contains("navigationbar") || homePackages.contains(pkg)) {
-                            continue
-                        }
-                        if (timeMs <= 0) continue
-                        dayTotalMs += timeMs
-                    }
-                } else {
-                    val stats = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)
-                    if (stats != null) {
-                        val packageUsageMap = mutableMapOf<String, Long>()
-                        for (stat in stats) {
-                            val pkg = stat.packageName ?: continue
-                            if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
-                                pkg == "com.timecell.app" || pkg.startsWith("com.timecell") ||
-                                pkg == "android" || pkg.contains("systemui") || pkg.contains("launcher") ||
-                                pkg.contains("navigationbar") || homePackages.contains(pkg)) {
-                                continue
-                            }
-                            if (stat.totalTimeInForeground <= 0) continue
-                            if (stat.firstTimeStamp > dayEnd || stat.lastTimeStamp < dayStart) continue
-                            val validTime = Math.min(stat.totalTimeInForeground, 24L * 3600 * 1000)
-                            val existing = packageUsageMap[pkg] ?: 0L
-                            if (validTime > existing) {
-                                packageUsageMap[pkg] = validTime
-                            }
-                        }
-                        for ((_, timeMs) in packageUsageMap) {
-                            dayTotalMs += timeMs
-                        }
-                    }
-                }
-
-                dayTotalMs = Math.min(dayTotalMs, 24L * 3600 * 1000)
+                val (usageMap, _) = if (i == 6) {
+                    getTodayUsageEventsMap(reactApplicationContext)
+                } else SecurityHelper.getUsageEventsMap(reactApplicationContext, dayStart, dayEnd)
+                val dayTotalMs = usageMap.entries.filter { (pkg, _) ->
+                    !SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)
+                }.sumOf { it.value }.coerceAtMost(dayEnd - dayStart)
                 val month = dayCal.get(Calendar.MONTH) + 1
                 val day = dayCal.get(Calendar.DAY_OF_MONTH)
                 val map = WritableNativeMap().apply {
@@ -396,7 +373,10 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun getDayUsageStats(dayOffset: Int, promise: Promise) {
         try {
-            val usageStatsManager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+            val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            @Suppress("DEPRECATION")
+            val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
+            if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
             val pm = reactApplicationContext.packageManager
 
             val calendar = Calendar.getInstance(TimeZone.getDefault()).apply {
@@ -412,39 +392,18 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
             }
             val endTime = if (dayOffset == 0) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
 
-            val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
-            val homeApps = pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            val homePackages = homeApps.mapNotNull { it.activityInfo?.packageName }.toSet()
+            val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
+            val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
 
             val array = WritableNativeArray()
-            val selfPkg = reactApplicationContext.packageName
 
             val (packageUsageMap, openCountMap) = if (dayOffset == 0) {
                 getTodayUsageEventsMap(reactApplicationContext)
-            } else {
-                val stats = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, startTime, endTime)
-                val map = mutableMapOf<String, Long>()
-                stats?.forEach { stat ->
-                    val pkg = stat.packageName ?: return@forEach
-                    if (stat.firstTimeStamp > endTime || stat.lastTimeStamp < startTime) return@forEach
-                    val validTime = Math.min(stat.totalTimeInForeground, 24L * 3600 * 1000)
-                    if (validTime <= 0) return@forEach
-                    val existing = map[pkg] ?: 0L
-                    if (validTime > existing) {
-                        map[pkg] = validTime
-                    }
-                }
-                Pair(map, emptyMap<String, Int>())
-            }
+            } else SecurityHelper.getUsageEventsMap(reactApplicationContext, startTime, endTime)
 
             val filteredList = mutableListOf<Triple<String, Long, Int>>()
             for ((pkg, timeMs) in packageUsageMap) {
-                if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
-                    pkg == "com.timecell.app" || pkg.startsWith("com.timecell")) {
-                    continue
-                }
-                if (pkg.contains("systemui") || pkg.contains("launcher") || pkg.contains("navigationbar") ||
-                    pkg == "android" || homePackages.contains(pkg)) {
+                if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) {
                     continue
                 }
                 if (timeMs <= 0) continue
@@ -535,17 +494,9 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
 
     @ReactMethod
     fun pauseEnforcement(promise: Promise) {
-        try {
-            val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
-            prefs.edit().putBoolean("enforcement_paused", true).apply()
-            BlackoutAccessibilityService.instance?.pauseAndDisable()
-            BlackoutNotificationManager.updateStatusBarNotification(reactApplicationContext, true)
-            Log.d(TAG, "Enforcement paused by user for banking compatibility")
-            promise.resolve(true)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error pausing enforcement", e)
-            promise.resolve(false)
-        }
+        // This compatibility API no longer disables the service or existing locks.
+        SecurityHelper.getAppPrefs(reactApplicationContext).edit().putBoolean("enforcement_paused", false).apply()
+        promise.resolve(false)
     }
 
     @ReactMethod
@@ -564,7 +515,7 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun isEnforcementPaused(promise: Promise) {
         val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
-        promise.resolve(prefs.getBoolean("enforcement_paused", false))
+        promise.resolve(false)
     }
 
     @ReactMethod
@@ -628,6 +579,7 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 .putBoolean("notif_reset_enabled", resetEnabled)
                 .putBoolean("notif_status_enabled", statusEnabled)
                 .apply()
+            BlackoutAccessibilityService.instance?.refreshNotificationPreferences()
             BlackoutNotificationManager.updateStatusBarNotification(reactApplicationContext, statusEnabled)
             Log.d(TAG, "Synced notification settings: warnings=$warningsEnabled, locks=$locksEnabled, reset=$resetEnabled, status=$statusEnabled")
         } catch (e: Exception) {
@@ -880,6 +832,10 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
     @ReactMethod
     fun getMonthlyUsageStats(promise: Promise) {
         try {
+            val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+            @Suppress("DEPRECATION")
+            val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
+            if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
             val usageStatsManager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
             if (usageStatsManager == null) {
                 promise.resolve(WritableNativeArray())
@@ -888,13 +844,9 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
 
             val array = WritableNativeArray()
             val dayNames = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
-            val pm = reactApplicationContext.packageManager
-            val selfPkg = reactApplicationContext.packageName
 
-            val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
-            val homeApps = pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            val homePackages = homeApps.mapNotNull { it.activityInfo?.packageName }.toMutableSet()
-            homePackages.addAll(listOf("com.transsion.XOSLauncher", "com.android.launcher", "com.android.launcher3", "com.google.android.apps.nexuslauncher", "com.sec.android.app.launcher"))
+            val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
+            val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
 
             for (i in 0..29) {
                 val dayCal = Calendar.getInstance(TimeZone.getDefault()).apply {
@@ -911,45 +863,12 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 }
                 val dayEnd = if (i == 29) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
 
-                var dayTotalMs = 0L
-                if (i == 29) {
-                    val (todayMap, _) = getTodayUsageEventsMap(reactApplicationContext)
-                    for ((pkg, timeMs) in todayMap) {
-                        if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
-                            pkg == "com.timecell.app" || pkg.startsWith("com.timecell") ||
-                            pkg == "android" || pkg.contains("systemui") || pkg.contains("launcher") ||
-                            pkg.contains("navigationbar") || homePackages.contains(pkg)) {
-                            continue
-                        }
-                        if (timeMs <= 0) continue
-                        dayTotalMs += timeMs
-                    }
-                } else {
-                    val stats = usageStatsManager.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, dayStart, dayEnd)
-                    if (stats != null) {
-                        val packageUsageMap = mutableMapOf<String, Long>()
-                        for (stat in stats) {
-                            val pkg = stat.packageName ?: continue
-                            if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
-                                pkg == "com.timecell.app" || pkg.startsWith("com.timecell") ||
-                                pkg == "android" || pkg.contains("systemui") || pkg.contains("launcher") ||
-                                pkg.contains("navigationbar") || homePackages.contains(pkg)) {
-                                continue
-                            }
-                            if (stat.totalTimeInForeground <= 0) continue
-                            if (stat.firstTimeStamp > dayEnd || stat.lastTimeStamp < dayStart) continue
-                            val validTime = Math.min(stat.totalTimeInForeground, 24L * 3600 * 1000)
-                            val existing = packageUsageMap[pkg] ?: 0L
-                            if (validTime > existing) {
-                                packageUsageMap[pkg] = validTime
-                            }
-                        }
-                        for ((_, timeMs) in packageUsageMap) {
-                            dayTotalMs += timeMs
-                        }
-                    }
-                }
-                dayTotalMs = Math.min(dayTotalMs, 24L * 3600 * 1000)
+                val (usageMap, _) = if (i == 29) {
+                    getTodayUsageEventsMap(reactApplicationContext)
+                } else SecurityHelper.getUsageEventsMap(reactApplicationContext, dayStart, dayEnd)
+                val dayTotalMs = usageMap.entries.filter { (pkg, _) ->
+                    !SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)
+                }.sumOf { it.value }.coerceAtMost(dayEnd - dayStart)
                 val month = dayCal.get(Calendar.MONTH) + 1
                 val day = dayCal.get(Calendar.DAY_OF_MONTH)
                 val year = dayCal.get(Calendar.YEAR)

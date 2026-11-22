@@ -13,6 +13,9 @@ class AccessibilityWatchdogWorker(
 
     override fun doWork(): Result {
         try {
+            SecurityHelper.ensureDailyResetIfNeeded(applicationContext)
+            SecurityHelper.restoreLockedApps(applicationContext)
+
             // Check if user has tracked apps configured
             val prefs = applicationContext.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
             var jsonString = prefs.getString("locked_apps_json", null)
@@ -34,12 +37,15 @@ class AccessibilityWatchdogWorker(
                 (it.resolveInfo?.serviceInfo?.name?.contains("BlackoutAccessibilityService") == true ||
                  it.resolveInfo?.serviceInfo?.name?.contains("TimeCellAccessibilityService") == true)
             } ?: false
+            val isBound = BlackoutAccessibilityService.instance != null
 
-            if (!isEnabled) {
-                BlackoutLogger.w(applicationContext, "Watchdog", "Accessibility service disabled by system with active tracked apps. Sending alert.")
+            if (!isEnabled || !isBound) {
+                BlackoutLogger.w(applicationContext, "Watchdog", "Accessibility service inactive (isEnabled=$isEnabled, isBound=$isBound) with active tracked apps. Sending alert.")
                 BlackoutNotificationManager.sendWatchdogAlert(applicationContext)
             } else {
                 BlackoutLogger.d(applicationContext, "Watchdog", "Accessibility service verified active.")
+                BlackoutNotificationManager.updateStatusBarNotification(applicationContext, true)
+                SecurityHelper.scheduleMidnightReset(applicationContext)
             }
 
             // Refresh widgets as part of periodic work

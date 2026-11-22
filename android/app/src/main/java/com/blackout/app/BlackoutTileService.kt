@@ -20,10 +20,11 @@ class BlackoutTileService : TileService() {
         if (isActive) {
             val remainingMs = SecurityHelper.getFocusSessionUntil(this) - System.currentTimeMillis()
             val remainingMins = Math.max(1, Math.round(remainingMs / 60000.0).toInt())
-            Toast.makeText(this, "Focus Session is active (${remainingMins}m remaining). Strict mode: no early bypass.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Focus Session is active (${remainingMins}m remaining). Apps unlock when the session ends.", Toast.LENGTH_SHORT).show()
         } else {
             SecurityHelper.startFocusSession(this, 25)
-            Toast.makeText(this, "Focus Session engaged: 25 minutes. Strict discipline.", Toast.LENGTH_SHORT).show()
+            BlackoutWidgetProvider.updateAllWidgets(this)
+            Toast.makeText(this, "Focus session started: 25 minutes.", Toast.LENGTH_SHORT).show()
         }
         updateTileState()
     }

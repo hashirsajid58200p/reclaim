@@ -46,10 +46,6 @@ interface AppContextType {
   colorTheme: ColorTheme;
   updateColorTheme: (theme: ColorTheme) => Promise<void>;
   tokens: ThemeColors;
-  logoVersion: "light" | "dark";
-  appLogo: any;
-  masterLogo: any;
-  foregroundLogo: any;
   updateAutoCleanSetting: (enabled: boolean) => Promise<void>;
   updateNotificationSetting: (
     key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
@@ -82,7 +78,8 @@ interface AppContextType {
   todayDeviceUsage: DeviceAppUsage[];
   todayTotalUsageMs: number;
   weeklyUsageStats: WeeklyStats[];
-  refreshUsageStats: () => Promise<void>;
+  refreshUsageStats: () => Promise<DeviceAppUsage[] | null>;
+  usageError: string | null;
   isInitialized: boolean;
   focusSession: FocusSessionState;
   startFocusSession: (durationMinutes: number) => Promise<void>;
@@ -124,9 +121,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isInitialized, setIsInitialized] = useState<boolean>(false);
 
   // Synchronized real device screen time state (consumed by HomeScreen & StatsScreen)
+  const [usageError, setUsageError] = useState<string | null>(null);
+  const usageRequestRef = useRef<Promise<DeviceAppUsage[] | null> | null>(null);
+  const weeklyRefreshAtRef = useRef(0);
+  const weeklyRefreshDayRef = useRef("");
   const [todayDeviceUsage, setTodayDeviceUsage] = useState<DeviceAppUsage[]>([]);
   const [todayTotalUsageMs, setTodayTotalUsageMs] = useState<number>(0);
   const [weeklyUsageStats, setWeeklyUsageStats] = useState<WeeklyStats[]>([]);
+  const weeklyUsageStatsRef = useRef(weeklyUsageStats);
+  weeklyUsageStatsRef.current = weeklyUsageStats;
   const [focusSession, setFocusSession] = useState<FocusSessionState>({
     active: false,
     endTimestamp: 0,
@@ -157,31 +160,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     [colorTheme, effectiveTheme]
   );
 
+  const mutateSettings = useCallback((patch: Partial<Settings>) => withMutationLock(async () => {
+    const current = await StorageService.getSettings();
+    const next = { ...current, ...patch, enforcementPaused: false };
+    await StorageService.saveSettings(next);
+    setSettings(next);
+    return next;
+  }), [withMutationLock]);
+
   const updateColorTheme = useCallback(async (theme: ColorTheme) => {
-    const resolved = resolveColorTheme(theme);
-    const newSettings: Settings = { ...settings, colorTheme: resolved };
-    setSettings(newSettings);
-    await StorageService.saveSettings(newSettings);
-    NativeBridge.syncTheme(resolved, newSettings.themeMode, effectiveTheme === "dark");
-  }, [settings, effectiveTheme]);
+    await mutateSettings({ colorTheme: resolveColorTheme(theme) });
+  }, [mutateSettings]);
 
   useEffect(() => {
     NativeBridge.syncTheme(colorTheme, settings.themeMode, effectiveTheme === "dark");
   }, [colorTheme, settings.themeMode, effectiveTheme]);
-
-  const logoVersion: "light" | "dark" = effectiveTheme === "dark" ? "light" : "dark";
-
-  const appLogo = logoVersion === "dark"
-    ? require("../../assets/favico_logo_dark.png")
-    : require("../../assets/favico_logo_light.png");
-
-  const masterLogo = logoVersion === "dark"
-    ? require("../../assets/master_logo_dark.png")
-    : require("../../assets/master_logo_light.png");
-
-  const foregroundLogo = effectiveTheme === "dark"
-    ? require("../../assets/adaptive_icon_dark.png")
-    : require("../../assets/adaptive_icon_light.png");
 
 
   // ── Real-time system theme change handling ──────────────────────────────────
@@ -225,9 +218,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    const targetScheme = settings.themeMode === "system" ? sysScheme : settings.themeMode;
-    setColorSchemeRef.current(targetScheme);
-  }, [settings.themeMode, sysScheme]);
+    // Passing system clears the native Appearance override; resolving it to a
+    // cached light/dark value would keep the previous manual choice pinned.
+    setColorSchemeRef.current(settings.themeMode);
+  }, [settings.themeMode]);
 
   // ── Synchronized permissions check ──────────────────────────────────────────
   const refreshPermissions = useCallback(async (): Promise<boolean> => {
@@ -243,47 +237,83 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const newPerms = { usageStats, overlay, accessibility, deviceAdmin, notifications, batteryOptimization };
     setPermissions(newPerms);
 
-    // Monitoring requires usageStats. Blocking requires accessibility. Overlay is optional alert fallback.
-    // Device admin is NO LONGER required (Finding 11).
+    // Usage access, overlays and accessibility are the same three requirements on every screen.
+    // Notifications, battery exemptions and legacy device admin are not blocking requirements.
     return usageStats && overlay && accessibility;
   }, []);
 
   // ── Synchronized usage stats query (UsageStatsManager) ───────────────────────
-  const refreshUsageStats = useCallback(async () => {
-    try {
-      const hasPerm = await NativeBridge.checkUsageStatsPermission();
-      if (!hasPerm) {
-        return;
-      }
-
-      const [dayStats, weekly] = await Promise.all([
-        NativeBridge.getDayUsageStats(0),
-        NativeBridge.getWeeklyUsageStats(),
-      ]);
-
-      if (Array.isArray(dayStats)) {
+  const refreshUsageStats = useCallback((): Promise<DeviceAppUsage[] | null> => {
+    if (usageRequestRef.current) return usageRequestRef.current;
+    const request = (async () => {
+      try {
+        if (!(await NativeBridge.checkUsageStatsPermission())) {
+          throw new Error("Enable usage access to load screen time.");
+        }
+        const refreshWeek = weeklyRefreshDayRef.current !== getTodayDateString() || Date.now() - weeklyRefreshAtRef.current > 60000;
+        const [dayStats, weekly] = await Promise.all([
+          NativeBridge.getDayUsageStats(0),
+          refreshWeek ? NativeBridge.getWeeklyUsageStats() : Promise.resolve(null),
+        ]);
+        const total = dayStats.reduce((sum, app) => sum + app.usedMs, 0);
         setTodayDeviceUsage(dayStats);
-        const total = dayStats.reduce((acc, curr) => acc + curr.usedMs, 0);
         setTodayTotalUsageMs(total);
+        setWeeklyUsageStats((previous) => {
+          const source = weekly?.length ? weekly : previous;
+          return source.map((item, index) => index === source.length - 1 ? { ...item, totalUsageMs: total } : item);
+        });
+        if (weekly) {
+          weeklyRefreshAtRef.current = Date.now();
+          weeklyRefreshDayRef.current = getTodayDateString();
+        }
+        setUsageError(null);
+        return dayStats;
+      } catch (error) {
+        setUsageError(error instanceof Error ? error.message : "Screen time could not be loaded. Try again.");
+        return null;
       }
+    })();
+    usageRequestRef.current = request;
+    request.finally(() => { usageRequestRef.current = null; });
+    return request;
+  }, []);
 
-      if (Array.isArray(weekly) && weekly.length > 0) {
-        setWeeklyUsageStats(weekly);
-      }
-    } catch (err) {
-      console.error("Error refreshing usage stats", err);
-    }
+  const refreshFocusSession = useCallback(async () => {
+    const status = await NativeBridge.getFocusSessionStatus();
+    setFocusSession(status);
   }, []);
 
   // ── Refresh all application data ─────────────────────────────────────────────
-  const refreshData = useCallback(async () => {
+  const refreshDataUnlocked = useCallback(async () => {
     const loadedSettings = await StorageService.getSettings();
+    await NativeBridge.resumeEnforcement();
     setSettings(loadedSettings);
     setBankingExclusionsState(loadedSettings.bankingExclusions || []);
-    setIsEnforcementPaused(loadedSettings.enforcementPaused || false);
+    setIsEnforcementPaused(false);
+
+    if (loadedSettings.categoryLimits) {
+      NativeBridge.syncCategoryLimits(loadedSettings.categoryLimits);
+    }
+    if (loadedSettings.bankingExclusions) {
+      NativeBridge.syncBankingExclusions(loadedSettings.bankingExclusions);
+    }
+    NativeBridge.syncHapticSetting(loadedSettings.hapticFeedback !== false);
+    NativeBridge.syncNotificationSettings(
+      loadedSettings.warningNotifications !== false,
+      loadedSettings.lockoutNotifications !== false,
+      loadedSettings.midnightResetNotifications !== false,
+      loadedSettings.statusBarNotification !== false
+    );
+
+    const [, , dayStats, installedResult] = await Promise.all([
+      refreshPermissions(),
+      refreshFocusSession(),
+      refreshUsageStats(),
+      NativeBridge.getInstalledAppsResult(),
+    ]);
 
     let loadedApps = await StorageService.getTrackedApps();
-    const installedResult = await NativeBridge.getInstalledAppsResult();
+    const initialCount = loadedApps.length;
     const installedApps = installedResult.apps;
     const installedMap = new Map(installedApps.map((a) => [a.packageName, a]));
 
@@ -293,41 +323,74 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const validApps = loadedApps.filter(
         (app) => app.packageName.startsWith("custom.") || installedMap.has(app.packageName)
       );
-
       if (validApps.length !== loadedApps.length) {
         loadedApps = validApps;
       }
     }
 
-    // Hydrate missing iconUri and iconBase64 on trackedApps if not present
-    let appsUpdatedWithIcons = false;
+    const usageMap = new Map((dayStats || []).map((a) => [a.packageName, a.usedMs]));
+    const now = Date.now();
+    let appsModified = loadedApps.length !== initialCount;
+
     loadedApps = loadedApps.map((app) => {
       const installed = installedMap.get(app.packageName);
-      if (installed) {
-        const needsUri = installed.iconUri && !app.iconUri;
-        const needsBase64 = installed.iconBase64 && !app.iconBase64;
-        if (needsUri || needsBase64) {
-          appsUpdatedWithIcons = true;
-          return {
-            ...app,
-            iconUri: app.iconUri || installed.iconUri,
-            iconBase64: app.iconBase64 || installed.iconBase64,
-          };
-        }
+      const nextIconUri = app.iconUri || installed?.iconUri;
+      const nextIconBase64 = app.iconBase64 || installed?.iconBase64;
+      const nextCategory = app.category || installed?.category;
+
+      let nextUsed = app.usedTodayMs || 0;
+      let nextLocked = app.isLocked;
+      let nextLockedAt = app.lockedAtTimestamp;
+      let nextExpiration = app.lockExpirationTimestamp;
+
+      if (!app.packageName.startsWith("custom.") && dayStats) {
+        const live = usageMap.get(app.packageName) || 0;
+        const rawInitial = app.initialUsageMs || 0;
+        const effectiveInitial = live >= rawInitial ? rawInitial : 0;
+        nextUsed = Math.max(nextUsed, 0, live - effectiveInitial);
+        const limit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
+        nextLocked = app.isLocked || (isScheduleActiveToday(app.scheduleType) && limit > 0 && nextUsed >= limit);
+        nextLockedAt = !app.isLocked && nextLocked ? now : app.lockedAtTimestamp;
+        nextExpiration = nextLocked ? (app.lockExpirationTimestamp || StorageService.getNextMidnightTimestamp()) : 0;
+      }
+
+      if (
+        nextIconUri !== app.iconUri ||
+        nextIconBase64 !== app.iconBase64 ||
+        nextCategory !== app.category ||
+        Math.abs(nextUsed - (app.usedTodayMs || 0)) >= 1000 ||
+        nextLocked !== app.isLocked ||
+        nextExpiration !== app.lockExpirationTimestamp
+      ) {
+        appsModified = true;
+        return {
+          ...app,
+          iconUri: nextIconUri,
+          iconBase64: nextIconBase64,
+          category: nextCategory,
+          usedTodayMs: nextUsed,
+          isLocked: nextLocked,
+          lockedAtTimestamp: nextLockedAt,
+          lockExpirationTimestamp: nextExpiration,
+        };
       }
       return app;
     });
 
-    if (appsUpdatedWithIcons || (loadedSettings.autoCleanUninstalled !== false && loadedApps.length !== (await StorageService.getTrackedApps()).length)) {
+    if (appsModified) {
       await StorageService.saveTrackedApps(loadedApps);
     }
 
     setTrackedApps(loadedApps);
 
+    const lockedPkgs = loadedApps.filter((a) => a.isLocked).map((a) => a.packageName);
+    NativeBridge.syncLockedAppsToNative(JSON.stringify(loadedApps));
+    NativeBridge.syncLockedPackages(lockedPkgs);
+
     // Sync durable focus streak record
     try {
       const currentStreakRecord = await StorageService.getFocusStreakRecord();
-      const updatedStreak = updateDurableStreakRecord(currentStreakRecord, weeklyUsageStats, loadedApps);
+      const updatedStreak = updateDurableStreakRecord(currentStreakRecord, weeklyUsageStatsRef.current, loadedApps);
       if (
         updatedStreak.currentStreak !== currentStreakRecord.currentStreak ||
         updatedStreak.lastActiveDate !== currentStreakRecord.lastActiveDate
@@ -338,18 +401,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e) {
       console.warn("Failed to sync durable streak record", e);
     }
+  }, [refreshPermissions, refreshFocusSession, refreshUsageStats]);
 
-    // Sync locked packages list to Native Accessibility Service & EncryptedSharedPreferences
-    const lockedPkgs = loadedApps
-      .filter((a) => a.isLocked)
-      .map((a) => a.packageName);
-
-    NativeBridge.syncLockedPackages(lockedPkgs);
-    NativeBridge.syncLockedAppsToNative(JSON.stringify(loadedApps));
-
-    await refreshPermissions();
-    await refreshUsageStats();
-  }, [refreshPermissions, refreshUsageStats, weeklyUsageStats]);
+  const refreshData = useCallback(() => withMutationLock(refreshDataUnlocked), [withMutationLock, refreshDataUnlocked]);
 
   useEffect(() => {
     let isMounted = true;
@@ -361,7 +415,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!isMounted) return;
         setSettings(loadedSettings);
         const initialScheme = loadedSettings.themeMode === "system" ? sysScheme : loadedSettings.themeMode;
-        setColorSchemeRef.current(initialScheme);
+        setColorSchemeRef.current(loadedSettings.themeMode);
         const initialColor = resolveColorTheme(loadedSettings.colorTheme);
         NativeBridge.syncTheme(initialColor, loadedSettings.themeMode, initialScheme === "dark");
 
@@ -393,7 +447,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const appStateSub = AppState.addEventListener("change", (nextState) => {
       if (nextState === "active") {
-        refreshData();
+        refreshData().catch((error) => console.warn("Could not refresh application state", error));
       }
     });
 
@@ -412,96 +466,72 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []); // Run strictly once on mount
 
-  // Periodically fetch real device usage stats from Native Android
+  // A single foreground snapshot drives the UI and allowance calculations.
   useEffect(() => {
+    let running = false;
     const fetchUsage = async () => {
-      if (AppState.currentState !== "active") return;
-      await refreshUsageStats();
-
-      if (trackedApps.length === 0) return;
-      const now = Date.now();
-      const baseApps = await StorageService.applyMidnightResetIfNeeded(trackedApps);
-      let hasUpdates = baseApps !== trackedApps;
-
-      const updatedApps = await Promise.all(
-        baseApps.map(async (app) => {
-          if (app.packageName.startsWith("custom.")) return app;
-          const currentDeviceUsage = await NativeBridge.getTodayUsageStats(app.packageName);
-          const initial = app.initialUsageMs || 0;
-          const elapsed = Math.max(0, currentDeviceUsage - initial);
-          const timeDiff = Math.abs(elapsed - app.usedTodayMs);
-
-          const isExpired = Boolean(app.lockExpirationTimestamp && now >= app.lockExpirationTimestamp);
-          const effectiveLocked = !isExpired && app.isLocked;
-          const scheduleActive = isScheduleActiveToday(app.scheduleType);
-          const effectiveLimit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
-          const isNowLocked = scheduleActive && effectiveLimit > 0 && elapsed >= effectiveLimit;
-          const finalLocked = effectiveLocked || isNowLocked;
-          const lockChanged = app.isLocked !== finalLocked;
-
-          if (timeDiff >= 1000 || lockChanged || isExpired) {
-            hasUpdates = true;
+      if (running || AppState.currentState !== "active") return;
+      running = true;
+      try {
+        const snapshotDay = getTodayDateString();
+        const snapshot = await refreshUsageStats();
+        if (!snapshot) return;
+        await withMutationLock(async () => {
+          if (snapshotDay !== getTodayDateString()) return;
+          const baseApps = await StorageService.getTrackedApps();
+          const usage = new Map(snapshot.map((app) => [app.packageName, app.usedMs]));
+          const now = Date.now();
+          let changed = false;
+          const updatedApps = baseApps.map((app) => {
+            if (app.packageName.startsWith("custom.")) return app;
+            const live = usage.get(app.packageName) || 0;
+            const rawInitial = app.initialUsageMs || 0;
+            const effectiveInitial = live >= rawInitial ? rawInitial : 0;
+            const elapsed = Math.max(app.usedTodayMs, 0, live - effectiveInitial);
+            const limit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
+            const locked = app.isLocked || (isScheduleActiveToday(app.scheduleType) && limit > 0 && elapsed >= limit);
+            if (Math.abs(elapsed - app.usedTodayMs) < 1000 && locked === app.isLocked) return app;
+            changed = true;
             return {
-              ...app,
-              usedTodayMs: elapsed,
-              isLocked: finalLocked,
-              lockedAtTimestamp: (!app.isLocked && isNowLocked) ? now : (finalLocked ? app.lockedAtTimestamp : undefined),
-              lockExpirationTimestamp: finalLocked
-                ? (app.lockExpirationTimestamp || StorageService.getNextMidnightTimestamp())
-                : 0,
+              ...app, usedTodayMs: elapsed, isLocked: locked,
+              lockedAtTimestamp: !app.isLocked && locked ? now : app.lockedAtTimestamp,
+              lockExpirationTimestamp: locked ? (app.lockExpirationTimestamp || StorageService.getNextMidnightTimestamp()) : app.lockExpirationTimestamp,
             };
+          });
+          if (changed) await StorageService.saveTrackedApps(updatedApps);
+          setTrackedApps((previous) => JSON.stringify(previous) === JSON.stringify(updatedApps) ? previous : updatedApps);
+          if (changed) {
+            NativeBridge.syncLockedAppsToNative(JSON.stringify(updatedApps));
+            NativeBridge.syncLockedPackages(updatedApps.filter((app) => app.isLocked).map((app) => app.packageName));
           }
-          return app;
-        })
-      );
-
-      if (hasUpdates) {
-        setTrackedApps(updatedApps);
-        await StorageService.saveTrackedApps(updatedApps);
-        NativeBridge.syncLockedAppsToNative(JSON.stringify(updatedApps));
-        const lockedPkgs = updatedApps.filter((a) => a.isLocked).map((a) => a.packageName);
-        NativeBridge.syncLockedPackages(lockedPkgs);
+        });
+      } catch (error) {
+        console.warn("Could not refresh daily allowances", error);
+      } finally {
+        running = false;
       }
     };
-
     const interval = setInterval(fetchUsage, 3000);
     return () => clearInterval(interval);
-  }, [trackedApps, refreshUsageStats]);
+  }, [refreshUsageStats, withMutationLock]);
 
   const updateThemeMode = async (mode: "system" | "light" | "dark") => {
-    const newSettings = { ...settings, themeMode: mode };
-    setSettings(newSettings);
-    await StorageService.saveSettings(newSettings);
+    await mutateSettings({ themeMode: mode });
     setColorSchemeRef.current(mode);
   };
 
   const updateAutoCleanSetting = async (enabled: boolean) => {
-    const newSettings = { ...settings, autoCleanUninstalled: enabled };
-    setSettings(newSettings);
-    await StorageService.saveSettings(newSettings);
+    await mutateSettings({ autoCleanUninstalled: enabled });
     await refreshData();
   };
 
   const updateNotificationSetting = async (
-    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
-    enabled: boolean
-  ) => {
-    const newSettings = { ...settings, [key]: enabled };
-    setSettings(newSettings);
-    await StorageService.saveSettings(newSettings);
-  };
+    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification", enabled: boolean
+  ) => { await mutateSettings({ [key]: enabled }); };
 
-  const updateHapticSetting = async (enabled: boolean) => {
-    const newSettings = { ...settings, hapticFeedback: enabled };
-    setSettings(newSettings);
-    await StorageService.saveSettings(newSettings);
-  };
+  const updateHapticSetting = async (enabled: boolean) => { await mutateSettings({ hapticFeedback: enabled }); };
 
-  const updateDowntimeSetting = async (downtime: DowntimeConfig) => {
-    const newSettings = { ...settings, downtime };
-    setSettings(newSettings);
-    await StorageService.saveSettings(newSettings);
-  };
+  const updateDowntimeSetting = async (downtime: DowntimeConfig) => { await mutateSettings({ downtime }); };
 
   const updateAppAllowance = async (
     packageName: string,
@@ -517,7 +547,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         weekendLimitMs
       );
       if (result.success) {
-        await refreshData();
+        await refreshDataUnlocked();
       }
       return result;
     });
@@ -547,7 +577,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         weekendLimitMs
       );
       if (result.success) {
-        await refreshData();
+        await refreshDataUnlocked();
       }
       return result;
     });
@@ -557,7 +587,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return withMutationLock(async () => {
       const result = await StorageService.unlockTrackedApp(packageName);
       if (result.success) {
-        await refreshData();
+        await refreshDataUnlocked();
       }
       return result;
     });
@@ -567,32 +597,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return withMutationLock(async () => {
       const result = await StorageService.removeTrackedApp(packageName);
       if (result.success) {
-        await refreshData();
+        await refreshDataUnlocked();
       }
       return result;
     });
   };
 
-  const refreshFocusSession = useCallback(async () => {
-    const status = await NativeBridge.getFocusSessionStatus();
-    setFocusSession(status);
-  }, []);
-
   const startFocusSession = async (durationMinutes: number) => {
-    const until = await NativeBridge.startFocusSession(durationMinutes);
+    await NativeBridge.startFocusSession(durationMinutes);
     NativeBridge.triggerHaptic("stamp");
-    setFocusSession({
-      active: true,
-      endTimestamp: until,
-      durationMinutes,
-    });
+    setFocusSession(await NativeBridge.getFocusSessionStatus());
   };
 
   const updateCategoryLimit = async (category: string, limitMs: number) => {
     return withMutationLock(async () => {
-      const prevLimits = settings.categoryLimits || {};
+      const persisted = await StorageService.getSettings();
+      const prevLimits = persisted.categoryLimits || {};
       const newLimits = { ...prevLimits, [category.toUpperCase()]: limitMs };
-      const newSettings: Settings = { ...settings, categoryLimits: newLimits };
+      const newSettings: Settings = { ...persisted, categoryLimits: newLimits };
       setSettings(newSettings);
       await StorageService.saveSettings(newSettings);
       NativeBridge.syncCategoryLimits(newLimits);
@@ -602,7 +624,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setBankingExclusions = async (exclusions: string[]) => {
     return withMutationLock(async () => {
       setBankingExclusionsState(exclusions);
-      const newSettings = { ...settings, bankingExclusions: exclusions };
+      const persisted = await StorageService.getSettings();
+      const newSettings = { ...persisted, bankingExclusions: exclusions };
       setSettings(newSettings);
       await StorageService.saveSettings(newSettings);
       NativeBridge.syncBankingExclusions(exclusions);
@@ -611,37 +634,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const toggleBankingExclusion = async (packageName: string) => {
     return withMutationLock(async () => {
-      const current = settings.bankingExclusions || [];
+      const persisted = await StorageService.getSettings();
+      const current = persisted.bankingExclusions || [];
       const updated = current.includes(packageName)
         ? current.filter((p) => p !== packageName)
         : [...current, packageName];
       setBankingExclusionsState(updated);
-      const newSettings = { ...settings, bankingExclusions: updated };
+      const newSettings = { ...persisted, bankingExclusions: updated };
       setSettings(newSettings);
       await StorageService.saveSettings(newSettings);
       NativeBridge.syncBankingExclusions(updated);
     });
   };
 
-  const pauseEnforcement = async () => {
-    return withMutationLock(async () => {
-      setIsEnforcementPaused(true);
-      const newSettings = { ...settings, enforcementPaused: true };
-      setSettings(newSettings);
-      await StorageService.saveSettings(newSettings);
-      NativeBridge.pauseEnforcement();
-    });
-  };
-
+  // Retired pause APIs remain harmless for existing callers and stored backups.
   const resumeEnforcement = async () => {
-    return withMutationLock(async () => {
-      setIsEnforcementPaused(false);
-      const newSettings = { ...settings, enforcementPaused: false };
-      setSettings(newSettings);
-      await StorageService.saveSettings(newSettings);
-      NativeBridge.resumeEnforcement();
-    });
+    await mutateSettings({ enforcementPaused: false });
+    setIsEnforcementPaused(false);
   };
+  const pauseEnforcement = resumeEnforcement;
 
   const activeStreak = streakRecord
     ? Math.max(streakRecord.currentStreak, calculateFocusStreak(weeklyUsageStats, trackedApps, streakRecord))
@@ -676,9 +687,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const updatedRecord = { ...streakRecord, highestMilestoneCelebrated: newMilestone };
         setStreakRecord(updatedRecord);
         StorageService.saveFocusStreakRecord(updatedRecord).catch(() => {});
-        const updatedSettings = { ...settings, lastCelebratedMilestone: newMilestone };
-        setSettings(updatedSettings);
-        StorageService.saveSettings(updatedSettings).catch(() => {});
+        mutateSettings({ lastCelebratedMilestone: newMilestone }).catch(() => {});
       }
     }
   }, [activeStreak, streakRecord, settings]);
@@ -695,12 +704,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeStreak,
         settings.lastCelebratedMilestone || 0
       );
-      setDailyMotivation({
-        dateStr: getTodayDateString(),
-        headline: evalResult.headline,
-        message: evalResult.message,
-        category: evalResult.category,
-        deltaText: evalResult.deltaText,
+      setDailyMotivation((prev) => {
+        const todayStr = getTodayDateString();
+        if (prev?.category === "STREAK_MILESTONE" && prev.dateStr === todayStr && evalResult.category !== "STREAK_MILESTONE") {
+          return prev;
+        }
+        return {
+          dateStr: todayStr,
+          headline: evalResult.headline,
+          message: evalResult.message,
+          category: evalResult.category,
+          deltaText: evalResult.deltaText,
+        };
       });
     }
   }, [todayTotalUsageMs, weeklyUsageStats, trackedApps, activeStreak, settings.lastCelebratedMilestone]);
@@ -718,10 +733,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         colorTheme,
         updateColorTheme,
         tokens,
-        logoVersion,
-        appLogo,
-        masterLogo,
-        foregroundLogo,
         updateAutoCleanSetting,
         updateNotificationSetting,
         updateHapticSetting,
@@ -737,6 +748,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         todayTotalUsageMs,
         weeklyUsageStats,
         refreshUsageStats,
+        usageError,
         isInitialized,
         focusSession,
         startFocusSession,

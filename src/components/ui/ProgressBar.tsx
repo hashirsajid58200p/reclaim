@@ -1,52 +1,40 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { View, Animated } from "react-native";
 import { useApp } from "../../context/AppContext";
+import { useReducedMotion } from "../../utils/useReducedMotion";
 
 interface ProgressBarProps {
-  progressPercent: number; // 0 to 100
+  progressPercent: number;
   isLocked?: boolean;
 }
 
-export const ProgressBar: React.FC<ProgressBarProps> = ({
-  progressPercent,
-  isLocked = false,
-}) => {
+export const ProgressBar: React.FC<ProgressBarProps> = ({ progressPercent, isLocked = false }) => {
   const { tokens } = useApp();
-
-  const clamped = Math.min(100, Math.max(0, progressPercent));
-  const animatedWidth = useRef(new Animated.Value(clamped)).current;
-
+  const reduceMotion = useReducedMotion();
+  const [trackWidth, setTrackWidth] = useState(0);
+  const clamped = Math.min(100, Math.max(0, Number.isFinite(progressPercent) ? progressPercent : 0)) / 100;
+  const progress = useRef(new Animated.Value(clamped)).current;
   useEffect(() => {
-    Animated.timing(animatedWidth, {
-      toValue: clamped,
-      duration: 240,
-      useNativeDriver: false,
-    }).start();
-  }, [clamped]);
-
-  const widthInterpolated = animatedWidth.interpolate({
-    inputRange: [0, 100],
-    outputRange: ["0%", "100%"],
-  });
-
-  const fillColor = isLocked ? tokens.danger : tokens.accent;
-
+    progress.stopAnimation();
+    if (reduceMotion) { progress.setValue(clamped); return; }
+    const animation = Animated.timing(progress, { toValue: clamped, duration: 240, useNativeDriver: true });
+    animation.start();
+    return () => animation.stop();
+  }, [clamped, progress, reduceMotion]);
+  const translateX = progress.interpolate({ inputRange: [0, 1], outputRange: [-trackWidth / 2, 0] });
   return (
     <View
-      style={{
-        width: "100%",
-        height: 4,
-        backgroundColor: tokens.chartTrack,
-        borderRadius: 9999,
-        overflow: "hidden",
-      }}
+      accessible accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
+      onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
+      style={{ width: "100%", height: 4, backgroundColor: tokens.chartTrack, borderRadius: 4, overflow: "hidden" }}
     >
       <Animated.View
         style={{
+          width: "100%",
           height: "100%",
-          width: widthInterpolated,
-          backgroundColor: fillColor,
-          borderRadius: 9999,
+          backgroundColor: isLocked ? tokens.danger : tokens.accent,
+          opacity: trackWidth > 0 ? 1 : 0,
+          transform: [{ translateX }, { scaleX: progress }],
         }}
       />
     </View>

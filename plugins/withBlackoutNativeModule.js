@@ -20,6 +20,8 @@ const withBlackoutNativeModule = (config) => {
       "android.permission.POST_NOTIFICATIONS",
       "android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
       "android.permission.VIBRATE",
+      "android.permission.FOREGROUND_SERVICE",
+      "android.permission.FOREGROUND_SERVICE_SPECIAL_USE",
     ];
 
     for (const perm of permissionsToAdd) {
@@ -62,8 +64,18 @@ const withBlackoutNativeModule = (config) => {
           "android:name": serviceName,
           "android:permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
           "android:exported": "true",
+          "android:stopWithTask": "false",
+          "android:foregroundServiceType": "specialUse",
           "android:label": "Blackout Accessibility Service",
         },
+        property: [
+          {
+            $: {
+              "android:name": "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE",
+              "android:value": "accessibility_app_limit_enforcement",
+            },
+          },
+        ],
         "intent-filter": [
           {
             action: [
@@ -84,40 +96,70 @@ const withBlackoutNativeModule = (config) => {
           },
         ],
       });
+    } else {
+      existingService["$"]["android:stopWithTask"] = "false";
+      existingService["$"]["android:foregroundServiceType"] = "specialUse";
+      existingService["property"] = existingService["property"] || [];
+      if (
+        !existingService["property"].some(
+          (p) => p["$"]["android:name"] === "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+        )
+      ) {
+        existingService["property"].push({
+          $: {
+            "android:name": "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE",
+            "android:value": "accessibility_app_limit_enforcement",
+          },
+        });
+      }
     }
 
     if (!mainApplication["receiver"]) {
       mainApplication["receiver"] = [];
     }
 
-    // Remove legacy device admin receiver if present
-    mainApplication["receiver"] = mainApplication["receiver"].filter(
-      (r) => r["$"]["android:name"] !== "com.blackout.app.BlackoutDeviceAdminReceiver"
-    );
+    const receiverActions = [
+      "android.intent.action.BOOT_COMPLETED",
+      "android.intent.action.QUICKBOOT_POWERON",
+      "android.intent.action.MY_PACKAGE_REPLACED",
+    ];
 
-    const midnightReceiverName = "com.blackout.app.MidnightResetReceiver";
-    const existingMidnightReceiver = mainApplication["receiver"].find(
-      (r) => r["$"]["android:name"] === midnightReceiverName
-    );
+    for (const receiverName of [
+      "com.blackout.app.MidnightResetReceiver",
+      "com.blackout.app.WeeklySummaryReceiver",
+    ]) {
+      const existingReceiver = mainApplication["receiver"].find(
+        (r) =>
+          r["$"]["android:name"] === receiverName ||
+          r["$"]["android:name"] === `.${receiverName.split(".").pop()}`
+      );
 
-    if (!existingMidnightReceiver) {
-      mainApplication["receiver"].push({
-        $: {
-          "android:name": midnightReceiverName,
-          "android:exported": "false",
-        },
-        "intent-filter": [
-          {
-            action: [
-              {
-                $: {
-                  "android:name": "android.intent.action.BOOT_COMPLETED",
-                },
-              },
-            ],
+      if (!existingReceiver) {
+        mainApplication["receiver"].push({
+          $: {
+            "android:name": receiverName,
+            "android:exported": "false",
           },
-        ],
-      });
+          "intent-filter": [
+            {
+              action: receiverActions.map((act) => ({
+                $: { "android:name": act },
+              })),
+            },
+          ],
+        });
+      } else {
+        if (!existingReceiver["intent-filter"] || existingReceiver["intent-filter"].length === 0) {
+          existingReceiver["intent-filter"] = [{ action: [] }];
+        }
+        const actions = existingReceiver["intent-filter"][0].action || [];
+        for (const act of receiverActions) {
+          if (!actions.some((a) => a["$"]["android:name"] === act)) {
+            actions.push({ $: { "android:name": act } });
+          }
+        }
+        existingReceiver["intent-filter"][0].action = actions;
+      }
     }
 
     return config;
@@ -128,6 +170,12 @@ const withBlackoutNativeModule = (config) => {
     "android",
     async (config) => {
       const projectRoot = config.modRequest.projectRoot;
+      const fontDir = path.join(projectRoot, "android/app/src/main/assets/fonts");
+      fs.mkdirSync(fontDir, { recursive: true });
+      for (const weight of ["Regular", "Medium", "SemiBold", "Bold"]) {
+        const filename = `Inter-${weight}.otf`;
+        fs.copyFileSync(path.join(projectRoot, "assets/fonts", filename), path.join(fontDir, filename));
+      }
       const resXmlDir = path.join(
         projectRoot,
         "android",

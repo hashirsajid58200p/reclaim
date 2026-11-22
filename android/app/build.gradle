@@ -89,6 +89,8 @@ android {
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
         versionName "1.0.0"
+        // Phone installs run from the embedded bundle unless Metro is explicitly requested.
+        buildConfigField "boolean", "BLACKOUT_DEV_SERVER", (findProperty('blackout.devServer') ?: 'false').toString()
     }
     signingConfigs {
         debug {

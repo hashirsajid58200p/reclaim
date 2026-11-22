@@ -44,8 +44,8 @@ describe("Theme System & Tokens", () => {
       expect(lightTokens.surface).toBe("#FFFFFF");
 
       // Dark mode neutrals
-      expect(darkTokens.background).toBe("#151515");
-      expect(darkTokens.surface).toBe("#272727");
+      expect(darkTokens.background).toBe("#000000");
+      expect(darkTokens.surface).toBe("#000000");
 
       // Shared chart secondary is strictly neutral stone-gray (no purple/lavender)
       expect(lightTokens.chartSecondary).toBe("#8F8D88");

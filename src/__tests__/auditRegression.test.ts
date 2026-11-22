@@ -15,6 +15,8 @@ jest.mock("../services/nativeBridge", () => ({
     syncDowntimeSettings: jest.fn(),
     syncHapticSetting: jest.fn(),
     syncTheme: jest.fn(),
+    getLockedApps: jest.fn().mockResolvedValue([]),
+    syncCategoryLimits: jest.fn(),
     getInstalledAppsResult: jest.fn().mockResolvedValue({ status: "success", apps: [] }),
     checkUsageStatsPermission: jest.fn().mockResolvedValue(true),
     checkOverlayPermission: jest.fn().mockResolvedValue(true),
@@ -43,6 +45,7 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
           usedTodayMs: 1200000,
           isLocked: false,
           lockDate: todayStr,
+          category: "TOOLS",
         },
       ];
 
@@ -165,7 +168,7 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
         "com.chase.sig.android",
         "com.paypal.android.p2pmobile",
       ]);
-      expect(loaded.enforcementPaused).toBe(true);
+      expect(loaded.enforcementPaused).toBe(false);
     });
   });
 });

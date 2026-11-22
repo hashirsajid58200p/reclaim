@@ -5,19 +5,22 @@ import {
   TextInput,
   TouchableOpacity,
   ActivityIndicator,
-  Image,
   FlatList,
   Animated,
   Modal as RNModal,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppIcon } from "../components/ui/AppIcon";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/NavigationHeader";
+import { InlineNotice } from "../components/ui/InlineNotice";
 import { Modal } from "../components/ui/Modal";
 import { Button } from "../components/ui/Button";
 import { StatusPill } from "../components/ui/StatusPill";
 import { NativeBridge } from "../services/nativeBridge";
+import { inferAppCategory, getEffectiveDailyLimitMs } from "../services/storage";
 import { Search, Plus, X, ChevronDown, Check } from "lucide-react-native";
-import { InstalledAppInfo } from "../types";
+import { InstalledAppInfo, TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
 import { suggestDailyLimit } from "../utils/limitSuggestion";
 
@@ -40,11 +43,13 @@ const CATEGORIES = ["All", "Social", "Games", "Media", "Browsers", "Tools"];
 type SortMode = "alpha" | "usage";
 
 export const AddAppScreen: React.FC = () => {
-  const { trackedApps, addTrackedApp, setCurrentScreen, effectiveTheme, tokens } = useApp();
+  const insets = useSafeAreaInsets();
+  const { trackedApps, addTrackedApp, setCurrentScreen, effectiveTheme, tokens, todayDeviceUsage } = useApp();
   const iconColor = tokens.textSecondary;
 
   const [appsList, setAppsList] = useState<InstalledAppInfo[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [sortMode, setSortMode] = useState<SortMode>("alpha");
@@ -92,23 +97,35 @@ export const AddAppScreen: React.FC = () => {
     }).start();
   };
 
-  useEffect(() => {
-    let isMounted = true;
+  const loadInstalledApps = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
     NativeBridge.getInstalledAppsResult()
       .then((res) => {
-        if (isMounted) {
-          setAppsList(res.apps);
-          setLoading(false);
+        if (res.status !== "success") {
+          setLoadError(res.errorMessage || "Installed apps could not be loaded.");
         }
+        setAppsList(res.apps);
+        setLoading(false);
       })
       .catch(() => {
-        if (isMounted) setLoading(false);
+        setLoadError("Installed apps could not be loaded.");
+        setLoading(false);
       });
-
-    return () => {
-      isMounted = false;
-    };
   }, []);
+
+  useEffect(() => {
+    loadInstalledApps();
+  }, [loadInstalledApps]);
+
+  const enrichedApps = useMemo(() => {
+    const usageMap = new Map(todayDeviceUsage.map((u) => [u.packageName, u.usedMs]));
+    return appsList.map((app) => ({
+      ...app,
+      usedTodayMs: Math.max(app.usedTodayMs || 0, usageMap.get(app.packageName) || 0),
+      category: inferAppCategory(app.packageName, app.category),
+    }));
+  }, [appsList, todayDeviceUsage]);
 
   const openLimitModal = useCallback((app: InstalledAppInfo) => {
     HapticsService.tick();
@@ -166,7 +183,7 @@ export const AddAppScreen: React.FC = () => {
 
   // Filter & sort logic
   const filteredApps = useMemo(() => {
-    return appsList
+    return enrichedApps
       .filter((app) => {
         const matchesSearch =
           app.appName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -228,18 +245,31 @@ export const AddAppScreen: React.FC = () => {
         }
         return a.appName.localeCompare(b.appName);
       });
-  }, [appsList, searchQuery, selectedCategory, sortMode]);
+  }, [enrichedApps, searchQuery, selectedCategory, sortMode]);
 
-  const trackedSet = useMemo(() => {
-    const map = new Map<string, boolean>();
-    trackedApps.forEach((ta) => map.set(ta.packageName, ta.isLocked));
+  const trackedMap = useMemo(() => {
+    const map = new Map<string, TrackedApp>();
+    trackedApps.forEach((ta) => map.set(ta.packageName, ta));
     return map;
   }, [trackedApps]);
 
+  const formatAllowance = (limitMs: number) => {
+    const totalMinutes = Math.round(limitMs / 60000);
+    const h = Math.floor(totalMinutes / 60);
+    const m = totalMinutes % 60;
+    if (h > 0 && m > 0) return `${h}h ${m}m / day`;
+    if (h > 0) return `${h}h / day`;
+    return `${m}m / day`;
+  };
+
   const renderAppItem = useCallback(
     ({ item }: { item: InstalledAppInfo }) => {
-      const isAlreadyTracked = trackedSet.has(item.packageName);
-      const isLocked = trackedSet.get(item.packageName) || false;
+      const tracked = trackedMap.get(item.packageName);
+      const isAlreadyTracked = Boolean(tracked);
+      const isLocked = tracked?.isLocked || false;
+      const configuredLimitMs = tracked
+        ? getEffectiveDailyLimitMs(tracked.dailyLimitMs, tracked.weekendLimitMs)
+        : 0;
 
       const formatUsage = () => {
         if (!item.usedTodayMs || item.usedTodayMs <= 0) return "0m today";
@@ -265,33 +295,7 @@ export const AddAppScreen: React.FC = () => {
         >
           {/* Left: 36dp Icon + Names */}
           <View className="flex-row items-center gap-3 flex-1 pr-3">
-            <View className="w-9 h-9 items-center justify-center">
-              {item.iconUri ? (
-                <Image
-                  source={{ uri: item.iconUri }}
-                  className="w-9 h-9 rounded-[10px]"
-                  resizeMode="contain"
-                />
-              ) : item.iconBase64 ? (
-                <Image
-                  source={{ uri: `data:image/png;base64,${item.iconBase64}` }}
-                  className="w-9 h-9 rounded-[10px]"
-                  resizeMode="contain"
-                />
-              ) : (
-                <View
-                  className="w-9 h-9 rounded-[10px] items-center justify-center"
-                  style={{ backgroundColor: tokens.surfaceMuted }}
-                >
-                  <Text
-                    className="font-body-semibold text-[15px]"
-                    style={{ color: tokens.textPrimary }}
-                  >
-                    {item.appName.charAt(0).toUpperCase()}
-                  </Text>
-                </View>
-              )}
-            </View>
+            <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} />
             <View className="flex-1">
               <Text
                 numberOfLines={1}
@@ -309,13 +313,21 @@ export const AddAppScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* Right: Action Button or Status Pill */}
+          {/* Right: Action Indicator or Allowance + Status Pill */}
           {isAlreadyTracked ? (
-            <StatusPill isLocked={isLocked} />
+            <View className="flex-row items-center gap-2">
+              {configuredLimitMs > 0 && (
+                <Text
+                  className="font-body text-[12px]"
+                  style={{ color: tokens.textSecondary, fontVariant: ["tabular-nums"] }}
+                >
+                  {formatAllowance(configuredLimitMs)}
+                </Text>
+              )}
+              <StatusPill isLocked={isLocked} />
+            </View>
           ) : (
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => openLimitModal(item)}
+            <View
               className="w-8 h-8 rounded-full items-center justify-center"
               style={{
                 backgroundColor: tokens.surfaceMuted,
@@ -324,12 +336,12 @@ export const AddAppScreen: React.FC = () => {
               }}
             >
               <Plus size={16} color={tokens.accent} strokeWidth={2.5} />
-            </TouchableOpacity>
+            </View>
           )}
         </TouchableOpacity>
       );
     },
-    [openLimitModal, tokens, trackedSet]
+    [openLimitModal, tokens, trackedMap]
   );
 
   const listHeader = useMemo(() => {
@@ -383,7 +395,7 @@ export const AddAppScreen: React.FC = () => {
                 <Text
                   className="text-[13px]"
                   style={{
-                    fontFamily: isSelected ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                    fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
                     color: isSelected ? tokens.onAccent : tokens.textSecondary,
                   }}
                 >
@@ -496,6 +508,12 @@ export const AddAppScreen: React.FC = () => {
         showBack
       />
 
+      {loadError && !loading && (
+        <View className="px-5 pt-2">
+          <InlineNotice message={loadError} onRetry={loadInstalledApps} />
+        </View>
+      )}
+
       {loading ? (
         <View className="py-14 items-center justify-center flex-col gap-3 flex-1">
           <ActivityIndicator size="large" color={tokens.accentInk} />
@@ -553,33 +571,13 @@ export const AddAppScreen: React.FC = () => {
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
               borderTopWidth: 1,
+              paddingBottom: Math.max(insets.bottom, 24),
             }}
           >
             {/* Header */}
             <View className="flex-row items-center justify-between">
               <View className="flex-row items-center gap-3">
-                {selectedApp?.iconUri ? (
-                  <Image
-                    source={{ uri: selectedApp.iconUri }}
-                    className="w-10 h-10 rounded-[10px]"
-                    resizeMode="contain"
-                  />
-                ) : selectedApp?.iconBase64 ? (
-                  <Image
-                    source={{ uri: `data:image/png;base64,${selectedApp.iconBase64}` }}
-                    className="w-10 h-10 rounded-[10px]"
-                    resizeMode="contain"
-                  />
-                ) : (
-                  <View
-                    className="w-10 h-10 rounded-[10px] items-center justify-center"
-                    style={{ backgroundColor: tokens.surfaceMuted }}
-                  >
-                    <Text className="font-body-semibold text-[16px]" style={{ color: tokens.textPrimary }}>
-                      {selectedApp?.appName.charAt(0).toUpperCase()}
-                    </Text>
-                  </View>
-                )}
+                <AppIcon iconUri={selectedApp?.iconUri} iconBase64={selectedApp?.iconBase64} size={40} />
                 <View>
                   <Text className="font-body-bold text-[17px]" style={{ color: tokens.textPrimary }}>
                     {selectedApp?.appName}
@@ -604,7 +602,7 @@ export const AddAppScreen: React.FC = () => {
               className="py-3 px-4 rounded-[14px] items-center justify-center"
               style={{ backgroundColor: tokens.accentContainer }}
             >
-              <Text className="font-mono-bold text-[24px]" style={{ color: tokens.accentInk }}>
+              <Text className="font-mono-bold text-[24px]" style={{ color: tokens.accentInk, fontVariant: ["tabular-nums"] }}>
                 {hours > 0 ? `${hours}h ` : ""}{minutes}m / day
               </Text>
             </View>
@@ -644,7 +642,7 @@ export const AddAppScreen: React.FC = () => {
                       <Text
                         className="text-[13px]"
                         style={{
-                          fontFamily: isCurrent ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                          fontFamily: isCurrent ? "Inter-SemiBold" : "Inter-Regular",
                           color: isCurrent ? tokens.onAccent : tokens.textPrimary,
                         }}
                       >
@@ -687,7 +685,7 @@ export const AddAppScreen: React.FC = () => {
                     style={{ transform: [{ scale: hoursBumpAnim }] }}
                     className="w-9 h-9 items-center justify-center"
                   >
-                    <Text className="font-mono-bold text-[18px] text-center" style={{ color: tokens.textPrimary }}>
+                    <Text className="font-mono-bold text-[18px] text-center" style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }}>
                       {hours}
                     </Text>
                   </Animated.View>
@@ -732,7 +730,7 @@ export const AddAppScreen: React.FC = () => {
                     style={{ transform: [{ scale: minutesBumpAnim }] }}
                     className="w-9 h-9 items-center justify-center"
                   >
-                    <Text className="font-mono-bold text-[18px] text-center" style={{ color: tokens.textPrimary }}>
+                    <Text className="font-mono-bold text-[18px] text-center" style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }}>
                       {String(minutes).padStart(2, "0")}
                     </Text>
                   </Animated.View>
@@ -787,7 +785,7 @@ export const AddAppScreen: React.FC = () => {
                       <Text
                         className="text-[12px]"
                         style={{
-                          fontFamily: isSchedSelected ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                          fontFamily: isSchedSelected ? "Inter-SemiBold" : "Inter-Regular",
                           color: isSchedSelected ? tokens.onAccent : tokens.textSecondary,
                         }}
                       >

@@ -12,9 +12,9 @@ See [DESIGN.md](file:///home/hashirsajid58200p/Documents/Coding/Projects/apps/bl
 - **Apricot**: Accent Fill `#EDB075`, Light Ink `#8B4C1F`, Dark Ink `#EDB075`, On-Accent Text `#302113` (7.1:1 AAA)
 
 ### Shared Neutral Palette
-- **Canvas / Background**: `#F7F7F3` (Light) / `#151515` (Dark)
-- **Surface / Card**: `#FFFFFF` (Light) / `#272727` (Dark)
-- **Surface Raised / Dialogs**: `#FFFFFF` (Light) / `#333333` (Dark)
+- **Canvas / Background**: `#F7F7F3` (Light) / `#000000` (Dark)
+- **Surface / Card**: `#FFFFFF` (Light) / `#000000` (Dark)
+- **Surface Raised / Dialogs**: `#FFFFFF` (Light) / `#000000` (Dark)
 - **Surface Muted**: `#EFEFEB` (Light) / `#202020` (Dark)
 - **Text Primary**: `#202020` (Light) / `#F5F5F2` (Dark)
 - **Text Secondary**: `#626260` (Light) / `#B8B8B5` (Dark)
@@ -42,14 +42,19 @@ See [DESIGN.md](file:///home/hashirsajid58200p/Documents/Coding/Projects/apps/bl
 - Minimum 48×48 dp across all interactive elements.
 
 ### Typography Scale
-- Major Metric: 36 / 44, SemiBold (Space Mono)
-- Screen Title: 28 / 34, SemiBold (Work Sans)
-- Section Heading: 18 / 24, SemiBold (Work Sans)
-- App Name / Card Title: 16 / 22, Medium (Work Sans)
-- Body: 16 / 24, Regular (Work Sans)
-- Supporting Text: 14 / 20, Regular (Work Sans)
-- Button Label: 15 / 20, SemiBold (Work Sans)
-- Caption: 12 / 16, Regular (Work Sans)
+- Major Metric: 36 / 44, SemiBold (Inter with tabular numerals)
+- Screen Title: 28 / 34, SemiBold (Inter)
+- Section Heading: 18 / 24, SemiBold (Inter)
+- App Name / Card Title: 16 / 22, Medium (Inter)
+- Body: 16 / 24, Regular (Inter)
+- Supporting Text: 14 / 20, Regular (Inter)
+- Button Label: 15 / 20, SemiBold (Inter)
+- Caption: 12 / 16, Regular (Inter)
 
 ### Scroll Indicators
 - Always hidden via `showsVerticalScrollIndicator={false}` and `showsHorizontalScrollIndicator={false}`.
+
+
+## Implementation update — 9 October 2026
+
+Inter is bundled in `assets/fonts` and native Android assets. Dark canvas and grouped surfaces are OLED black; borders define groups. The eclipse crescent follows theme contrast and its disc uses the exact theme accent. Daily locks persist until 12:00 AM, with no global suspension or early focus cancellation. Existing navigation is preserved. This implementation was not tested or visually verified, as requested. See `docs/implementation-2026-10-09.md`.

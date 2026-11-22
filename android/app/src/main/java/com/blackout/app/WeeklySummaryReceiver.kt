@@ -13,10 +13,17 @@ import java.util.TimeZone
 class WeeklySummaryReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
-        BlackoutLogger.i(context, TAG, "WeeklySummaryReceiver triggered.")
+        val action = intent?.action
+        BlackoutLogger.i(context, TAG, "WeeklySummaryReceiver triggered (action=$action).")
 
         // Reschedule next Sunday
         scheduleWeeklySummaryAlarm(context)
+
+        if (action == Intent.ACTION_BOOT_COMPLETED ||
+            action == "android.intent.action.QUICKBOOT_POWERON" ||
+            action == Intent.ACTION_MY_PACKAGE_REPLACED) {
+            return
+        }
 
         // Calculate this week vs last week
         try {
@@ -27,17 +34,22 @@ class WeeklySummaryReceiver : BroadcastReceiver() {
             val thisWeekStart = now - oneWeekMs
             val priorWeekStart = thisWeekStart - oneWeekMs
 
+            val homePackages = SecurityHelper.getHomePackages(context)
+            val imePackages = SecurityHelper.getImePackages(context)
+
             // Query daily usage stats
             val thisWeekStats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, thisWeekStart, now)
             val priorWeekStats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, priorWeekStart, thisWeekStart)
 
             var thisWeekTotalMs = 0L
             for (stat in thisWeekStats) {
+                if (SecurityHelper.isExcludedFromUsageTotal(context, stat.packageName, homePackages, imePackages)) continue
                 thisWeekTotalMs += stat.totalTimeInForeground
             }
 
             var priorWeekTotalMs = 0L
             for (stat in priorWeekStats) {
+                if (SecurityHelper.isExcludedFromUsageTotal(context, stat.packageName, homePackages, imePackages)) continue
                 priorWeekTotalMs += stat.totalTimeInForeground
             }
 

@@ -1,6 +1,7 @@
 import React, { useRef } from "react";
 import { TouchableWithoutFeedback, Animated, Text, View, ActivityIndicator } from "react-native";
 import { HapticsService } from "../../services/haptics";
+import { useReducedMotion } from "../../utils/useReducedMotion";
 import { useApp } from "../../context/AppContext";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
@@ -29,12 +30,13 @@ export const Button: React.FC<ButtonProps> = ({
   testID,
 }) => {
   const { tokens } = useApp();
+  const reduceMotion = useReducedMotion();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
   const isDisabled = disabled || loading;
 
   const handlePressIn = () => {
-    if (isDisabled) return;
+    if (isDisabled || reduceMotion) return;
     Animated.timing(scaleAnim, {
       toValue: 0.985,
       duration: 90,
@@ -43,7 +45,7 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   const handlePressOut = () => {
-    if (isDisabled) return;
+    if (isDisabled || reduceMotion) return;
     Animated.timing(scaleAnim, {
       toValue: 1,
       duration: 120,
@@ -53,9 +55,9 @@ export const Button: React.FC<ButtonProps> = ({
 
   const handlePress = () => {
     if (isDisabled) return;
-    if (hapticFeedback === "heavy" || variant === "danger") {
+    if (hapticFeedback === "heavy") {
       HapticsService.stamp();
-    } else if (hapticFeedback !== "none") {
+    } else if (hapticFeedback === "light") {
       HapticsService.tick();
     }
     onPress();
@@ -106,6 +108,7 @@ export const Button: React.FC<ButtonProps> = ({
       onPress={handlePress}
       disabled={isDisabled}
       accessibilityRole="button"
+      accessibilityLabel={label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
       testID={testID}
     >
@@ -130,8 +133,7 @@ export const Button: React.FC<ButtonProps> = ({
           <>
             {icon && <View className="mr-2">{icon}</View>}
             <Text
-              numberOfLines={1}
-              style={{ color: textColor }}
+              style={{ color: textColor, textAlign: "center", paddingVertical: 12 }}
               className="font-body-semibold text-[15px]"
             >
               {label}

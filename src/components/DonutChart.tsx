@@ -49,6 +49,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const center = size / 2;
+  const [tooltipWidth, setTooltipWidth] = React.useState(116);
 
   const totalSliceValue = slices.reduce((acc, curr) => acc + curr.value, 0);
   const hasData = totalMs > 0 && totalSliceValue > 0 && slices.length > 0;
@@ -139,7 +140,8 @@ export const DonutChart: React.FC<DonutChartProps> = ({
 
   // Tooltip coordinates calculation
   let tooltipTop = -46;
-  let tooltipLeft = center - 40;
+  let tooltipLeft = center - tooltipWidth / 2;
+  let caretOffset = 0;
   let caretAtBottom = true;
 
   if (selectedMidAngle !== null) {
@@ -157,7 +159,10 @@ export const DonutChart: React.FC<DonutChartProps> = ({
     }
 
     // Keep tooltip horizontally aligned and clamped within container bounds
-    tooltipLeft = Math.max(-14, Math.min(size - 68, xMid - 40));
+    const minLeft = -24;
+    const maxLeft = size - tooltipWidth + 4;
+    tooltipLeft = Math.max(minLeft, Math.min(maxLeft, xMid - tooltipWidth / 2));
+    caretOffset = Math.max(-tooltipWidth / 2 + 10, Math.min(tooltipWidth / 2 - 10, xMid - (tooltipLeft + tooltipWidth / 2)));
   }
 
   return (
@@ -242,7 +247,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 color: tokens.textPrimary,
                 fontSize: 30,
                 lineHeight: 36,
-                fontFamily: "WorkSans_600SemiBold",
+                fontFamily: "Inter-SemiBold",
                 textAlign: "center",
               }}
             >
@@ -253,7 +258,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 color: tokens.textSecondary,
                 fontSize: 13,
                 lineHeight: 18,
-                fontFamily: "WorkSans_400Regular",
+                fontFamily: "Inter-Regular",
                 textAlign: "center",
                 marginTop: 1,
               }}
@@ -267,6 +272,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
         {selectedSlice && (
           <View
             pointerEvents="none"
+            onLayout={(e) => setTooltipWidth(e.nativeEvent.layout.width)}
             style={{
               position: "absolute",
               top: tooltipTop,
@@ -287,6 +293,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                   borderRightColor: "transparent",
                   borderBottomColor: tokens.surface,
                   alignSelf: "center",
+                  transform: [{ translateX: caretOffset }],
                 }}
               />
             )}
@@ -311,7 +318,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 style={{
                   color: tokens.textPrimary,
                   fontSize: 13,
-                  fontFamily: "WorkSans_600SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   textAlign: "center",
                 }}
               >
@@ -321,7 +328,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 style={{
                   color: tokens.textSecondary,
                   fontSize: 12,
-                  fontFamily: "WorkSans_400Regular",
+                  fontFamily: "Inter-Regular",
                   textAlign: "center",
                   marginTop: 1,
                 }}
@@ -341,6 +348,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                   borderRightColor: "transparent",
                   borderTopColor: tokens.surface,
                   alignSelf: "center",
+                  transform: [{ translateX: caretOffset }],
                 }}
               />
             )}

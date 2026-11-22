@@ -3,6 +3,7 @@ import { Modal as RNModal, View, Text, Animated, TouchableWithoutFeedback } from
 import { Button } from "./Button";
 import { AlertTriangle, Info, CheckCircle2 } from "lucide-react-native";
 import { useApp } from "../../context/AppContext";
+import { useReducedMotion } from "../../utils/useReducedMotion";
 import { motion } from "../../theme/tokens";
 
 export type ModalVariant = "default" | "danger" | "warning" | "info" | "success";
@@ -39,12 +40,14 @@ export const Modal: React.FC<ModalProps> = ({
   onCancel,
 }) => {
   const { tokens } = useApp();
+  const reduceMotion = useReducedMotion();
 
   const translateYAnim = useRef(new Animated.Value(8)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible) {
+      if (reduceMotion) { translateYAnim.setValue(0); opacityAnim.setValue(1); return; }
       translateYAnim.setValue(8);
       opacityAnim.setValue(0);
       Animated.parallel([
@@ -60,7 +63,8 @@ export const Modal: React.FC<ModalProps> = ({
         }),
       ]).start();
     }
-  }, [visible, opacityAnim, translateYAnim]);
+    return () => { translateYAnim.stopAnimation(); opacityAnim.stopAnimation(); };
+  }, [visible, opacityAnim, translateYAnim, reduceMotion]);
 
   const renderIcon = () => {
     if (icon) return icon;
@@ -130,10 +134,14 @@ export const Modal: React.FC<ModalProps> = ({
                     backgroundColor:
                       calloutVariant === "info"
                         ? tokens.accentContainer
+                        : calloutVariant === "warning"
+                        ? tokens.warningContainer
                         : tokens.dangerContainer,
                     borderColor:
                       calloutVariant === "info"
                         ? tokens.accent
+                        : calloutVariant === "warning"
+                        ? tokens.warning
                         : tokens.danger,
                     borderWidth: 1,
                   }}
@@ -144,6 +152,8 @@ export const Modal: React.FC<ModalProps> = ({
                       color:
                         calloutVariant === "info"
                           ? tokens.onAccentContainer
+                          : calloutVariant === "warning"
+                          ? tokens.warning
                           : tokens.danger,
                     }}
                     className="text-[13px] font-body-semibold text-center"

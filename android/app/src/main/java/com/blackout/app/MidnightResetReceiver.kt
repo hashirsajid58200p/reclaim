@@ -4,9 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 class MidnightResetReceiver : BroadcastReceiver() {
 
@@ -19,36 +16,41 @@ class MidnightResetReceiver : BroadcastReceiver() {
         val action = intent?.action
         Log.d(TAG, "MidnightResetReceiver triggered. Action: $action")
 
-        val todayStr = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(Date())
+        val todayStr = SecurityHelper.getTodayDateString()
         val prefs = SecurityHelper.getAppPrefs(context)
         val lastResetDate = prefs.getString(KEY_LAST_RESET_DATE, null)
 
-        val isBoot = action == Intent.ACTION_BOOT_COMPLETED || action == "android.intent.action.QUICKBOOT_POWERON"
+        val isBoot = action == Intent.ACTION_BOOT_COMPLETED ||
+                     action == "android.intent.action.QUICKBOOT_POWERON" ||
+                     action == Intent.ACTION_MY_PACKAGE_REPLACED
 
         if (isBoot) {
-            Log.d(TAG, "Device booted. Re-scheduling alarms without wiping same-day locks.")
+            Log.d(TAG, "Device booted or package replaced ($action). Restoring locks and scheduling alarms.")
+            val didReset = SecurityHelper.ensureDailyResetIfNeeded(context)
+            SecurityHelper.restoreLockedApps(context)
             SecurityHelper.scheduleMidnightReset(context)
-
-            // Only perform a reset on boot if the calendar date actually advanced while the device was off
-            if (lastResetDate != null && lastResetDate != todayStr) {
-                Log.d(TAG, "Date changed while device was powered off ($lastResetDate -> $todayStr). Executing catchup reset.")
-                SecurityHelper.resetMidnightLocks(context)
-                prefs.edit().putString(KEY_LAST_RESET_DATE, todayStr).apply()
-                BlackoutNotificationManager.sendMidnightResetNotification(context, 0)
-            } else if (lastResetDate == null) {
-                prefs.edit().putString(KEY_LAST_RESET_DATE, todayStr).apply()
+            AccessibilityWatchdogWorker.schedule(context)
+            WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(context)
+            BlackoutNotificationManager.updateStatusBarNotification(context, true)
+            BlackoutWidgetProvider.updateAllWidgets(context)
+            if (didReset) {
+                val appsCount = try {
+                    org.json.JSONArray(SecurityHelper.getAppPrefs(context).getString("locked_apps_json", "[]") ?: "[]").length()
+                } catch (_: Exception) { 0 }
+                BlackoutNotificationManager.sendMidnightResetNotification(context, appsCount)
             }
         } else {
             // Standard midnight reset alarm
             if (lastResetDate != todayStr) {
                 Log.d(TAG, "Midnight reached for date: $todayStr. Performing daily reset.")
-                SecurityHelper.resetMidnightLocks(context)
+                val resetCount = SecurityHelper.resetMidnightLocks(context)
                 prefs.edit().putString(KEY_LAST_RESET_DATE, todayStr).apply()
-                BlackoutNotificationManager.sendMidnightResetNotification(context, 0)
+                BlackoutNotificationManager.sendMidnightResetNotification(context, resetCount)
             } else {
                 Log.d(TAG, "Midnight reset already executed for date $todayStr. Skipping duplicate reset.")
             }
             SecurityHelper.scheduleMidnightReset(context)
+            BlackoutWidgetProvider.updateAllWidgets(context)
         }
     }
 }

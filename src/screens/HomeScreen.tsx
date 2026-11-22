@@ -6,7 +6,6 @@ import {
   TouchableOpacity,
   TouchableWithoutFeedback,
   Animated,
-  Image,
   Modal as RNModal,
   Platform,
   StatusBar,
@@ -14,6 +13,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { BottomNavBar } from "../components/BottomNavBar";
+import { InlineNotice } from "../components/ui/InlineNotice";
+import { AppIcon } from "../components/ui/AppIcon";
 import { BlackoutLogo } from "../components/ui/BlackoutLogo";
 import { ProgressBar } from "../components/ui/ProgressBar";
 import { StatusPill } from "../components/ui/StatusPill";
@@ -25,13 +26,13 @@ import {
   Play,
   Plus,
   ShieldAlert,
-  Lock,
   Trash2,
   Layers,
   ChevronRight,
 } from "lucide-react-native";
 import { TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
+import { getEffectiveDailyLimitMs, isScheduleActiveToday } from "../services/storage";
 
 const formatMs = (ms: number): string => {
   const totalMinutes = Math.round(ms / (1000 * 60));
@@ -84,6 +85,7 @@ export const HomeScreen: React.FC = () => {
     todayDeviceUsage,
     todayTotalUsageMs,
     refreshUsageStats,
+    usageError,
     unlockTrackedApp,
     removeTrackedApp,
     updateAppAllowance,
@@ -171,6 +173,7 @@ export const HomeScreen: React.FC = () => {
     if (!editingApp) return;
     const newLimitMs = (editHours * 60 + editMinutes) * 60 * 1000;
     if (newLimitMs < 60000) {
+      setEditingApp(null);
       setDialogConfig({
         visible: true,
         title: "Minimum limit required",
@@ -185,6 +188,7 @@ export const HomeScreen: React.FC = () => {
 
     const res = await updateAppAllowance(editingApp.packageName, newLimitMs, editScheduleType);
     if (!res.success) {
+      setEditingApp(null);
       setDialogConfig({
         visible: true,
         title: "Limit is locked today",
@@ -254,8 +258,6 @@ export const HomeScreen: React.FC = () => {
 
   useEffect(() => {
     refreshUsageStats();
-    const interval = setInterval(refreshUsageStats, 4000);
-    return () => clearInterval(interval);
   }, [refreshUsageStats]);
 
   // Aggregate total screen time
@@ -284,7 +286,7 @@ export const HomeScreen: React.FC = () => {
   // Donut chart slices using theme shade family (up to 10 segments, Finding 30)
   const donutSlices: DonutChartSlice[] = useMemo(() => {
     if (validDeviceApps.length === 0) {
-      if (totalUsedTodayMs > 60000) {
+      if (totalUsedTodayMs >= 30000) {
         return [{ key: "all", name: "Screen time", value: totalUsedTodayMs, color: tokens.shades[0] }];
       }
       return [];
@@ -293,7 +295,8 @@ export const HomeScreen: React.FC = () => {
     const topApps = validDeviceApps.slice(0, 9);
     const topSum = topApps.reduce((acc, curr) => acc + curr.usedMs, 0);
     const remainder = Math.max(0, totalUsedTodayMs - topSum);
-    const totalSlicesCount = remainder > 60000 ? topApps.length + 1 : topApps.length;
+    const hasRemainder = remainder > 0;
+    const totalSlicesCount = hasRemainder ? topApps.length + 1 : topApps.length;
     const palette = getDonutSegmentColors(colorTheme, totalSlicesCount, isDark);
 
     const result: DonutChartSlice[] = topApps.map((app, idx) => ({
@@ -303,7 +306,7 @@ export const HomeScreen: React.FC = () => {
       color: palette[idx] || tokens.shades[idx % tokens.shades.length],
     }));
 
-    if (remainder > 60000) {
+    if (hasRemainder) {
       result.push({
         key: "remaining",
         name: "Remaining apps",
@@ -352,7 +355,7 @@ export const HomeScreen: React.FC = () => {
           <Text
             style={{
               color: tokens.textPrimary,
-              fontFamily: "WorkSans_600SemiBold",
+              fontFamily: "Inter-SemiBold",
               fontSize: 20,
               lineHeight: 24,
               marginLeft: 10,
@@ -373,8 +376,7 @@ export const HomeScreen: React.FC = () => {
         {isInitialized &&
           (!permissions.usageStats ||
             !permissions.overlay ||
-            !permissions.accessibility ||
-            !permissions.deviceAdmin) && (
+            !permissions.accessibility) && (
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={() => setCurrentScreen("permissions")}
@@ -405,15 +407,17 @@ export const HomeScreen: React.FC = () => {
             </TouchableOpacity>
           )}
 
+        {usageError && <InlineNotice message={usageError} onRetry={() => { refreshUsageStats(); }} />}
+
         {/* 2. Screen-Time Hero (Horizontal layout: Metric Left, Donut Right) */}
-        <View className="mt-1 mb-1">
+        <View className="mt-1 mb-7">
           <View className="flex-row items-center justify-between">
             {/* Metric Column (Left) */}
             <View className="flex-1 pr-2 justify-center">
               <Text
                 style={{
                   color: tokens.textSecondary,
-                  fontFamily: "WorkSans_400Regular",
+                  fontFamily: "Inter-Regular",
                   fontSize: 14,
                   lineHeight: 18,
                 }}
@@ -425,7 +429,7 @@ export const HomeScreen: React.FC = () => {
                 adjustsFontSizeToFit
                 style={{
                   color: tokens.textPrimary,
-                  fontFamily: "WorkSans_600SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 42,
                   lineHeight: 48,
                   letterSpacing: -0.5,
@@ -437,7 +441,7 @@ export const HomeScreen: React.FC = () => {
               <Text
                 style={{
                   color: tokens.textSecondary,
-                  fontFamily: "WorkSans_400Regular",
+                  fontFamily: "Inter-Regular",
                   fontSize: 14,
                   lineHeight: 18,
                 }}
@@ -477,7 +481,7 @@ export const HomeScreen: React.FC = () => {
             <Text
               style={{
                 color: tokens.textPrimary,
-                fontFamily: "WorkSans_600SemiBold",
+                fontFamily: "Inter-SemiBold",
                 fontSize: 17,
                 lineHeight: 22,
               }}
@@ -496,7 +500,7 @@ export const HomeScreen: React.FC = () => {
               <Text
                 style={{
                   color: tokens.textSecondary,
-                  fontFamily: "WorkSans_400Regular",
+                  fontFamily: "Inter-Regular",
                   fontSize: 13,
                 }}
               >
@@ -528,7 +532,7 @@ export const HomeScreen: React.FC = () => {
             <View className="flex-col gap-1.5">
               {top3Apps.map((app, idx) => {
                 const isSelected = selectedSliceKey === app.packageName;
-                const shadeColor = tokens.shades[idx];
+                const shadeColor = donutSlices.find((s) => s.key === app.packageName)?.color || tokens.shades[idx];
                 const widthPercent = Math.max(6, Math.min(100, Math.round((app.usedMs / maxTop3Ms) * 100)));
 
                 return (
@@ -537,42 +541,14 @@ export const HomeScreen: React.FC = () => {
                     activeOpacity={0.75}
                     onPress={() => handleToggleAppRow(app.packageName)}
                     style={{
-                      backgroundColor: isSelected ? tokens.surface : "transparent",
+                      backgroundColor: isSelected ? tokens.surfaceMuted : "transparent",
                       borderRadius: 12,
                       paddingVertical: 6,
                       paddingHorizontal: isSelected ? 8 : 0,
                     }}
                     className="flex-row items-center"
                   >
-                    {/* App Icon */}
-                    <View className="mr-3 shrink-0">
-                      {app.iconBase64 ? (
-                        <Image
-                          source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
-                          style={{ width: 36, height: 36, borderRadius: 9 }}
-                          resizeMode="contain"
-                        />
-                      ) : app.iconUri ? (
-                        <Image
-                          source={{ uri: app.iconUri }}
-                          style={{ width: 36, height: 36, borderRadius: 9 }}
-                          resizeMode="contain"
-                        />
-                      ) : (
-                        <View
-                          style={{
-                            width: 36,
-                            height: 36,
-                            borderRadius: 9,
-                            backgroundColor: tokens.surfaceRaised,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                        >
-                          <Layers size={17} color={tokens.textSecondary} strokeWidth={1.8} />
-                        </View>
-                      )}
-                    </View>
+                    <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} style={{ marginRight: 12 }} />
 
                     {/* App Name and Normalized Usage Bar */}
                     <View className="flex-1 mr-3 justify-center">
@@ -580,7 +556,7 @@ export const HomeScreen: React.FC = () => {
                         numberOfLines={1}
                         style={{
                           color: tokens.textPrimary,
-                          fontFamily: "WorkSans_500Medium",
+                          fontFamily: "Inter-Medium",
                           fontSize: 15,
                           lineHeight: 19,
                           marginBottom: 4,
@@ -594,7 +570,7 @@ export const HomeScreen: React.FC = () => {
                         style={{
                           height: 4,
                           borderRadius: 2,
-                          backgroundColor: isDark ? "#333333" : "#E2E2DC",
+                          backgroundColor: tokens.chartTrack,
                           width: "100%",
                           overflow: "hidden",
                         }}
@@ -614,7 +590,7 @@ export const HomeScreen: React.FC = () => {
                     <Text
                       style={{
                         color: tokens.textPrimary,
-                        fontFamily: "WorkSans_400Regular",
+                        fontFamily: "Inter-Regular",
                         fontSize: 14,
                         textAlign: "right",
                       }}
@@ -633,7 +609,7 @@ export const HomeScreen: React.FC = () => {
           <Text
             style={{
               color: tokens.textPrimary,
-              fontFamily: "WorkSans_600SemiBold",
+              fontFamily: "Inter-SemiBold",
               fontSize: 17,
               lineHeight: 22,
               marginBottom: 8,
@@ -665,12 +641,12 @@ export const HomeScreen: React.FC = () => {
                       }}
                     />
                     <Text
-                      style={{ color: tokens.accentInk, fontFamily: "WorkSans_600SemiBold", fontSize: 13 }}
+                      style={{ color: tokens.accentInk, fontFamily: "Inter-SemiBold", fontSize: 13 }}
                     >
                       Focus active
                     </Text>
                   </View>
-                  <Text style={{ color: tokens.textSecondary, fontFamily: "WorkSans_400Regular", fontSize: 12 }}>
+                  <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 12 }}>
                     Non-essential apps locked
                   </Text>
                 </View>
@@ -679,9 +655,10 @@ export const HomeScreen: React.FC = () => {
                   <Text
                     style={{
                       color: tokens.accent,
-                      fontFamily: "WorkSans_600SemiBold",
+                      fontFamily: "Inter-SemiBold",
                       fontSize: 30,
                       lineHeight: 36,
+                      fontVariant: ["tabular-nums"],
                     }}
                   >
                     {formatSeconds(focusRemainingSeconds)}
@@ -689,7 +666,7 @@ export const HomeScreen: React.FC = () => {
                   <Text
                     style={{
                       color: tokens.textSecondary,
-                      fontFamily: "WorkSans_400Regular",
+                      fontFamily: "Inter-Regular",
                       fontSize: 13,
                     }}
                   >
@@ -697,35 +674,16 @@ export const HomeScreen: React.FC = () => {
                   </Text>
                 </View>
 
-                <View className="pt-1.5">
-                  <Button
-                    label="End focus session"
-                    variant="secondary"
-                    onPress={() => {
-                      HapticsService.stamp();
-                      setDialogConfig({
-                        visible: true,
-                        title: "End focus session?",
-                        description: "Ending this session early will unlock restricted apps.",
-                        variant: "warning",
-                        confirmLabel: "End session",
-                        cancelLabel: "Stay focused",
-                        onConfirm: () => {
-                          closeDialog();
-                          startFocusSession(0);
-                        },
-                        onCancel: closeDialog,
-                      });
-                    }}
-                  />
-                </View>
+                <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 12, lineHeight: 18 }}>
+                  Apps become available when this session ends. Daily locks stay in place until 12:00 AM.
+                </Text>
               </View>
             ) : (
               <View>
                 <Text
                   style={{
                     color: tokens.textSecondary,
-                    fontFamily: "WorkSans_400Regular",
+                    fontFamily: "Inter-Regular",
                     fontSize: 12,
                     marginBottom: 8,
                   }}
@@ -737,7 +695,7 @@ export const HomeScreen: React.FC = () => {
                   {/* Segmented Duration Selector */}
                   <View
                     style={{
-                      backgroundColor: isDark ? "#1E1E1E" : "#EFEFEB",
+                      backgroundColor: tokens.surfaceMuted,
                       borderColor: tokens.borderSubtle,
                       borderWidth: 1,
                       borderRadius: 12,
@@ -756,6 +714,7 @@ export const HomeScreen: React.FC = () => {
                         <TouchableOpacity
                           key={choice.value}
                           activeOpacity={0.7}
+                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                           onPress={() => {
                             HapticsService.tick();
                             setSelectedFocusDuration(choice.value);
@@ -764,13 +723,14 @@ export const HomeScreen: React.FC = () => {
                             backgroundColor: isSelected ? tokens.accent : "transparent",
                             borderRadius: 9,
                             paddingVertical: 7,
+                            minHeight: 44,
                           }}
                           className="flex-1 items-center justify-center"
                         >
                           <Text
                             style={{
                               color: isSelected ? tokens.onAccent : tokens.textSecondary,
-                              fontFamily: isSelected ? "WorkSans_600SemiBold" : "WorkSans_400Regular",
+                              fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
                               fontSize: 13,
                             }}
                           >
@@ -784,6 +744,7 @@ export const HomeScreen: React.FC = () => {
                   {/* Start Button */}
                   <TouchableOpacity
                     activeOpacity={0.8}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                     onPress={() => {
                       HapticsService.stamp();
                       startFocusSession(selectedFocusDuration);
@@ -792,7 +753,7 @@ export const HomeScreen: React.FC = () => {
                       backgroundColor: tokens.accent,
                       borderRadius: 12,
                       paddingHorizontal: 15,
-                      height: 38,
+                      minHeight: 44,
                       flexDirection: "row",
                       alignItems: "center",
                       justifyContent: "center",
@@ -803,7 +764,7 @@ export const HomeScreen: React.FC = () => {
                     <Text
                       style={{
                         color: tokens.onAccent,
-                        fontFamily: "WorkSans_600SemiBold",
+                        fontFamily: "Inter-SemiBold",
                         fontSize: 13.5,
                       }}
                     >
@@ -822,7 +783,7 @@ export const HomeScreen: React.FC = () => {
             <Text
               style={{
                 color: tokens.textPrimary,
-                fontFamily: "WorkSans_600SemiBold",
+                fontFamily: "Inter-SemiBold",
                 fontSize: 17,
                 lineHeight: 22,
               }}
@@ -874,7 +835,7 @@ export const HomeScreen: React.FC = () => {
                   <Text
                     style={{
                       color: tokens.textPrimary,
-                      fontFamily: "WorkSans_500Medium",
+                      fontFamily: "Inter-Medium",
                       fontSize: 15,
                     }}
                   >
@@ -883,7 +844,7 @@ export const HomeScreen: React.FC = () => {
                   <Text
                     style={{
                       color: tokens.textSecondary,
-                      fontFamily: "WorkSans_400Regular",
+                      fontFamily: "Inter-Regular",
                       fontSize: 13,
                       marginTop: 2,
                     }}
@@ -895,6 +856,7 @@ export const HomeScreen: React.FC = () => {
 
               <TouchableOpacity
                 activeOpacity={0.8}
+                hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                 onPress={() => {
                   HapticsService.tick();
                   setCurrentScreen("add_app");
@@ -926,9 +888,10 @@ export const HomeScreen: React.FC = () => {
             >
               {trackedApps.map((app, index) => {
                 const used = app.usedTodayMs || 0;
-                const limit = app.dailyLimitMs || 1;
+                const limit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs) || 1;
+                const scheduleActive = isScheduleActiveToday(app.scheduleType);
                 const progressPct = Math.min(100, (used / limit) * 100);
-                const isOver = app.isLocked || used >= limit;
+                const isOver = app.isLocked || (scheduleActive && used >= limit);
                 const isLast = index === trackedApps.length - 1;
 
                 return (
@@ -941,26 +904,7 @@ export const HomeScreen: React.FC = () => {
                       {/* Top Row: Icon + Name + Status */}
                       <View className="flex-row items-center justify-between mb-2">
                         <View className="flex-row items-center flex-1 pr-2 gap-3">
-                          {app.iconBase64 ? (
-                            <Image
-                              source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
-                              className="w-8 h-8 rounded-[8px]"
-                              resizeMode="contain"
-                            />
-                          ) : app.iconUri ? (
-                            <Image
-                              source={{ uri: app.iconUri }}
-                              className="w-8 h-8 rounded-[8px]"
-                              resizeMode="contain"
-                            />
-                          ) : (
-                            <View
-                              style={{ backgroundColor: tokens.surfaceMuted }}
-                              className="w-8 h-8 rounded-[8px] items-center justify-center"
-                            >
-                              <Lock size={16} color={tokens.textSecondary} />
-                            </View>
-                          )}
+                          <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} size={32} />
 
                           <View className="flex-1">
                             <Text
@@ -997,7 +941,7 @@ export const HomeScreen: React.FC = () => {
 
                           <TouchableOpacity
                             onPress={() => handleUnlockPress(app)}
-                            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                             className="p-1"
                             accessibilityRole="button"
                             accessibilityLabel={`Options for ${app.appName}`}
@@ -1050,12 +994,7 @@ export const HomeScreen: React.FC = () => {
                 >
                   <View className="flex-row items-center justify-between">
                     <View className="flex-row items-center gap-2.5 flex-1 pr-2">
-                      {editingApp.iconBase64 ? (
-                        <Image
-                          source={{ uri: `data:image/png;base64,${editingApp.iconBase64}` }}
-                          className="w-7 h-7 rounded-[6px]"
-                        />
-                      ) : null}
+                      <AppIcon iconUri={editingApp.iconUri} iconBase64={editingApp.iconBase64} size={28} />
                       <Text
                         numberOfLines={1}
                         style={{ color: tokens.textPrimary }}
@@ -1075,6 +1014,7 @@ export const HomeScreen: React.FC = () => {
                       {[
                         { label: "15m", h: 0, m: 15 },
                         { label: "30m", h: 0, m: 30 },
+                        { label: "45m", h: 0, m: 45 },
                         { label: "1h", h: 1, m: 0 },
                         { label: "2h", h: 2, m: 0 },
                       ].map((preset) => {
@@ -1141,7 +1081,7 @@ export const HomeScreen: React.FC = () => {
                           style={{ transform: [{ scale: hoursBumpAnim }] }}
                           className="w-10 h-10 items-center justify-center"
                         >
-                          <Text style={{ color: tokens.textPrimary }} className="font-mono-bold text-[18px] text-center">
+                          <Text style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }} className="font-mono-bold text-[18px] text-center">
                             {editHours}
                           </Text>
                         </Animated.View>
@@ -1190,7 +1130,7 @@ export const HomeScreen: React.FC = () => {
                           style={{ transform: [{ scale: minutesBumpAnim }] }}
                           className="w-10 h-10 items-center justify-center"
                         >
-                          <Text style={{ color: tokens.textPrimary }} className="font-mono-bold text-[18px] text-center">
+                          <Text style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }} className="font-mono-bold text-[18px] text-center">
                             {String(editMinutes).padStart(2, "0")}
                           </Text>
                         </Animated.View>
@@ -1210,6 +1150,53 @@ export const HomeScreen: React.FC = () => {
                           <Text style={{ color: tokens.textPrimary }} className="font-body text-[18px]">+</Text>
                         </TouchableOpacity>
                       </View>
+                    </View>
+                  </View>
+
+                  {/* Schedule Selector */}
+                  <View className="flex-col gap-1.5">
+                    <Text className="text-[12px] font-body" style={{ color: tokens.textSecondary }}>
+                      Active days
+                    </Text>
+                    <View
+                      className="flex-row rounded-[12px] overflow-hidden p-1 gap-1"
+                      style={{
+                        backgroundColor: tokens.surfaceMuted,
+                        borderColor: tokens.borderSubtle,
+                        borderWidth: 1,
+                      }}
+                    >
+                      {[
+                        { type: "everyday" as const, label: "Everyday" },
+                        { type: "weekdays" as const, label: "Weekdays" },
+                        { type: "weekends" as const, label: "Weekends" },
+                      ].map((sched) => {
+                        const isSchedSelected = editScheduleType === sched.type;
+                        return (
+                          <TouchableOpacity
+                            key={sched.type}
+                            activeOpacity={0.7}
+                            onPress={() => {
+                              HapticsService.tick();
+                              setEditScheduleType(sched.type);
+                            }}
+                            className="flex-1 py-2 rounded-[10px] items-center justify-center"
+                            style={{
+                              backgroundColor: isSchedSelected ? tokens.accent : "transparent",
+                            }}
+                          >
+                            <Text
+                              className="text-[12px]"
+                              style={{
+                                fontFamily: isSchedSelected ? "Inter-SemiBold" : "Inter-Regular",
+                                color: isSchedSelected ? tokens.onAccent : tokens.textSecondary,
+                              }}
+                            >
+                              {sched.label}
+                            </Text>
+                          </TouchableOpacity>
+                        );
+                      })}
                     </View>
                   </View>
 

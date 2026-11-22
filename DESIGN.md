@@ -39,9 +39,9 @@ themes:
     contrastRatio: '7.1:1 (AAA)'
 neutrals:
   dark:
-    background: '#151515'
-    surface: '#272727'
-    surfaceRaised: '#333333'
+    background: '#000000'
+    surface: '#000000'
+    surfaceRaised: '#000000'
     surfaceMuted: '#202020'
     textPrimary: '#F5F5F2'
     textSecondary: '#B8B8B5'
@@ -81,8 +81,8 @@ semantics:
     containerLight: '#F0F9F4'
     containerDark: '#1E3528'
 typography:
-  family: 'Work Sans, system-ui, -apple-system, sans-serif'
-  monoFamily: 'Space Mono, monospace'
+  family: 'Inter, system-ui, -apple-system, sans-serif'
+  monoFamily: 'Inter with tabular numerals, monospace'
   scale:
     screenTitle: '28 / 34, semibold'
     majorMetric: '36 / 44, semibold'
@@ -139,7 +139,7 @@ Blackout features five approved pastel themes. **Coral** is the default theme.
 - Appearance mode (`system`, `light`, `dark`) and color theme are independent orthogonal preferences.
 - Supporting surfaces use shared neutral palettes:
   - **Light Mode**: Ivory-white canvas (`#F7F7F3`), crisp white cards (`#FFFFFF`), subtle muted surfaces (`#EFEFEB`).
-  - **Dark Mode**: Neutral charcoal canvas (`#151515`), charcoal surfaces (`#272727`), raised panels (`#333333`).
+  - **Dark Mode**: Neutral charcoal canvas (`#000000`), charcoal surfaces (`#000000`), raised panels (`#000000`).
 - **Zero purple/lavender UI tint**: Secondary chart segments, non-selected bars, borders, and shadows use strictly neutral stone-gray tones (`#8F8D88`, `#9F9D98`, `#C8C7C3`, `#414141`).
 
 ---
@@ -157,8 +157,8 @@ Changing the theme (e.g. to Mint or Coral) never changes whether an app is locke
 
 ## 4. Typography Scale
 
-- **Family**: Work Sans / Android System Sans
-- **Monospace Family**: Space Mono (for numbers, timers, allowances, and charts)
+- **Family**: Inter / Android System Sans
+- **Monospace Family**: Inter with tabular numerals (for numbers, timers, allowances, and charts)
 
 | Level | Size / Line Height | Weight | Usage |
 | :--- | :--- | :--- | :--- |
@@ -212,7 +212,7 @@ Dynamic Type / Android font scaling is fully supported without truncation.
 
 ### Home Donut Chart
 - Preserves prominent circular progress visualization at the top of the Home screen.
-- Central total uses Space Mono with large, readable scale and period caption ("Today").
+- Central total uses Inter with tabular numerals with large, readable scale and period caption ("Today").
 - Main segment uses `tokens.accent`.
 - Secondary segments use stone-gray neutral ramp (`#8F8D88`, `#9F9D98`, `#C8C7C3`), strictly zero lavender/purple.
 - Accessible summary provided in text and TalkBack labels.
@@ -262,3 +262,8 @@ The TypeScript theme preferences synchronize atomically with Kotlin native stora
 - Clean, print-friendly light HTML and plain-text export formats.
 - Theme accent used sparingly on progress distribution bars.
 - High-contrast monochrome typography (`#202020` on `#FFFFFF`) for crystal-clear readability and physical printing.
+
+
+## Implementation update — 9 October 2026
+
+Inter is bundled in `assets/fonts` and native Android assets. Dark canvas and grouped surfaces are OLED black; borders define groups. The eclipse crescent follows theme contrast and its disc uses the exact theme accent. Daily locks persist until 12:00 AM, with no global suspension or early focus cancellation. Existing navigation is preserved. This implementation was not tested or visually verified, as requested. See `docs/implementation-2026-10-09.md`.

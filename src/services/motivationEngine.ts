@@ -61,8 +61,9 @@ export const renderMotivationMessage = (
     return "Focus is the preservation of your finite hours.";
   }
 
-  // Pick deterministically or by day-of-year/seed so it is consistent within a day
-  const index = Math.floor(Math.random() * matching.length);
+  // Pick deterministically by day seed so it is consistent within a day
+  const daySeed = Math.floor(Date.now() / 86400000);
+  const index = daySeed % matching.length;
   let template = matching[index].text;
 
   const delta = params.deltaText || "30m";
@@ -136,7 +137,7 @@ export const evaluateDailyBehavior = (
   // Classification rules:
   // Improved Major: >= 20% or >= 30m reduction
   if (diffYesterday <= -30 * 60 * 1000 || diffAvg <= -30 * 60 * 1000) {
-    const deltaMs = Math.abs(diffYesterday < 0 ? diffYesterday : diffAvg);
+    const deltaMs = Math.abs(Math.min(diffYesterday, diffAvg));
     const deltaText = formatDeltaDuration(deltaMs);
     const message = renderMotivationMessage("IMPROVED_MAJOR", { deltaText, appName });
     return {
@@ -152,7 +153,7 @@ export const evaluateDailyBehavior = (
 
   // Improved Minor: 5m to 30m reduction
   if (diffYesterday <= -5 * 60 * 1000 || diffAvg <= -10 * 60 * 1000) {
-    const deltaMs = Math.abs(diffYesterday < 0 ? diffYesterday : diffAvg);
+    const deltaMs = Math.abs(Math.min(diffYesterday, diffAvg));
     const deltaText = formatDeltaDuration(deltaMs);
     const message = renderMotivationMessage("IMPROVED_MINOR", { deltaText, appName });
     return {

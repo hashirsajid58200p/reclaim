@@ -23,6 +23,12 @@ object SecurityHelper {
     private const val KEY_LOCKED_APPS_JSON = "locked_apps_json"
     private const val KEY_LOCK_EXPIRATION = "lock_expiration_timestamp"
     private const val KEY_HAS_ACTIVE_LOCKS = "has_active_locks"
+    private const val KEY_LAST_RESET_DATE = "last_reset_date"
+    @Volatile private var cachedSecurePrefs: SharedPreferences? = null
+
+    fun getTodayDateString(): String {
+        return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+    }
 
     fun getAppPrefs(context: Context): SharedPreferences {
         val prefs = context.getSharedPreferences("BlackoutPrefs", Context.MODE_PRIVATE)
@@ -41,36 +47,67 @@ object SecurityHelper {
             }
             editor.apply()
         }
+        if (prefs.getBoolean("enforcement_paused", false)) {
+            prefs.edit().putBoolean("enforcement_paused", false).apply()
+        }
         return prefs
     }
 
     private fun getPreferences(context: Context): SharedPreferences {
-        return try {
-            val masterKey = MasterKey.Builder(context)
-                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
-                .build()
+        cachedSecurePrefs?.let { return it }
+        synchronized(this) {
+            cachedSecurePrefs?.let { return it }
+            val appCtx = context.applicationContext ?: context
+            val initialized = try {
+                val masterKey = MasterKey.Builder(appCtx)
+                    .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                    .build()
 
-            val prefs = EncryptedSharedPreferences.create(
-                context,
-                PREFS_FILE,
-                masterKey,
-                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-            )
+                val prefs = EncryptedSharedPreferences.create(
+                    appCtx,
+                    PREFS_FILE,
+                    masterKey,
+                    EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                    EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                )
 
-            // Migrate from legacy encrypted prefs if empty
-            if (prefs.all.isEmpty()) {
-                try {
-                    val legacyPrefs = EncryptedSharedPreferences.create(
-                        context,
-                        LEGACY_PREFS_FILE,
-                        masterKey,
-                        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-                        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
-                    )
-                    if (legacyPrefs.all.isNotEmpty()) {
+                // Migrate from legacy encrypted prefs if empty
+                if (prefs.all.isEmpty()) {
+                    try {
+                        val legacyPrefs = EncryptedSharedPreferences.create(
+                            appCtx,
+                            LEGACY_PREFS_FILE,
+                            masterKey,
+                            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+                        )
+                        if (legacyPrefs.all.isNotEmpty()) {
+                            val editor = prefs.edit()
+                            for ((key, value) in legacyPrefs.all) {
+                                when (value) {
+                                    is Boolean -> editor.putBoolean(key, value)
+                                    is Int -> editor.putInt(key, value)
+                                    is Long -> editor.putLong(key, value)
+                                    is Float -> editor.putFloat(key, value)
+                                    is String -> editor.putString(key, value)
+                                    is Set<*> -> @Suppress("UNCHECKED_CAST") editor.putStringSet(key, value as Set<String>)
+                                }
+                            }
+                            editor.apply()
+                        }
+                    } catch (_: Exception) {
+                        // Ignore legacy migration error
+                    }
+                }
+                prefs
+            } catch (e: Exception) {
+                Log.w(TAG, "EncryptedSharedPreferences init failed, falling back to private prefs", e)
+                val prefs = appCtx.getSharedPreferences("BlackoutPrivatePrefs", Context.MODE_PRIVATE)
+                if (prefs.all.isEmpty()) {
+                    val legacyPrivate = appCtx.getSharedPreferences("TimeCellPrivatePrefs", Context.MODE_PRIVATE)
+                    if (legacyPrivate.all.isNotEmpty()) {
                         val editor = prefs.edit()
-                        for ((key, value) in legacyPrefs.all) {
+                        for ((key, value) in legacyPrivate.all) {
                             when (value) {
                                 is Boolean -> editor.putBoolean(key, value)
                                 is Int -> editor.putInt(key, value)
@@ -82,33 +119,122 @@ object SecurityHelper {
                         }
                         editor.apply()
                     }
-                } catch (e: Exception) {
-                    // Ignore legacy migration error
                 }
+                prefs
             }
-            prefs
-        } catch (e: Exception) {
-            Log.w(TAG, "EncryptedSharedPreferences init failed, falling back to private prefs", e)
-            val prefs = context.getSharedPreferences("BlackoutPrivatePrefs", Context.MODE_PRIVATE)
-            if (prefs.all.isEmpty()) {
-                val legacyPrivate = context.getSharedPreferences("TimeCellPrivatePrefs", Context.MODE_PRIVATE)
-                if (legacyPrivate.all.isNotEmpty()) {
-                    val editor = prefs.edit()
-                    for ((key, value) in legacyPrivate.all) {
-                        when (value) {
-                            is Boolean -> editor.putBoolean(key, value)
-                            is Int -> editor.putInt(key, value)
-                            is Long -> editor.putLong(key, value)
-                            is Float -> editor.putFloat(key, value)
-                            is String -> editor.putString(key, value)
-                            is Set<*> -> @Suppress("UNCHECKED_CAST") editor.putStringSet(key, value as Set<String>)
-                        }
-                    }
-                    editor.apply()
-                }
-            }
-            prefs
+            cachedSecurePrefs = initialized
+            return initialized
         }
+    }
+
+    private val KNOWN_LAUNCHER_PACKAGES = setOf(
+        "com.transsion.XOSLauncher",
+        "com.transsion.hilauncher",
+        "com.android.launcher",
+        "com.android.launcher3",
+        "com.google.android.apps.nexuslauncher",
+        "com.sec.android.app.launcher",
+        "com.miui.home",
+        "com.oppo.launcher",
+        "com.huawei.android.launcher",
+        "org.lineageos.trebuchet",
+        "com.android.quickstep",
+        "bitpit.launcher"
+    )
+
+    fun getHomePackages(context: Context): Set<String> {
+        val result = KNOWN_LAUNCHER_PACKAGES.toMutableSet()
+        try {
+            val pm = context.packageManager
+            val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
+            val allHome = pm.queryIntentActivities(homeIntent, 0)
+            allHome.mapNotNullTo(result) { it.activityInfo?.packageName }
+            val defaultHome = pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
+            defaultHome.mapNotNullTo(result) { it.activityInfo?.packageName }
+        } catch (_: Exception) {}
+        return result
+    }
+
+    fun getImePackages(context: Context): Set<String> {
+        return try {
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
+            imm?.inputMethodList?.mapNotNull { it.packageName }?.toSet() ?: emptySet()
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
+    fun isIgnoredSystemPackage(pkg: String, imePackages: Set<String> = emptySet()): Boolean {
+        if (imePackages.contains(pkg)) return true
+        val lower = pkg.lowercase(java.util.Locale.US)
+        return lower == "android" ||
+                lower.contains("systemui") ||
+                lower.contains("navigationbar") ||
+                lower.contains("resolver") ||
+                lower.contains("permissioncontroller") ||
+                lower.contains("packageinstaller") ||
+                lower.contains("inputmethod") ||
+                lower.contains("keyboard")
+    }
+
+    fun isExcludedFromUsageTotal(
+        context: Context,
+        pkg: String,
+        homePackages: Set<String> = getHomePackages(context),
+        imePackages: Set<String> = getImePackages(context)
+    ): Boolean {
+        val selfPkg = context.packageName
+        if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
+            pkg == "com.timecell.app" || pkg.startsWith("com.timecell")) {
+            return true
+        }
+        if (homePackages.contains(pkg) || imePackages.contains(pkg)) return true
+        val lower = pkg.lowercase(java.util.Locale.US)
+        if (lower.contains("launcher") || lower.contains("trebuchet") || lower.contains("quickstep")) {
+            return true
+        }
+        return isIgnoredSystemPackage(pkg, imePackages)
+    }
+
+    fun inferAppCategory(context: Context, packageName: String, existingCategory: String? = null): String {
+        val upper = existingCategory?.trim()?.uppercase(java.util.Locale.US) ?: ""
+        if (upper in setOf("SOCIAL", "GAMES", "MEDIA", "BROWSERS", "TOOLS")) {
+            return upper
+        }
+        val lower = packageName.lowercase(java.util.Locale.US)
+        if (lower.contains("whatsapp") || lower.contains("instagram") || lower.contains("twitter") ||
+            lower.contains("facebook") || lower.contains("snapchat") || lower.contains("tiktok") ||
+            lower.contains("telegram") || lower.contains("reddit") || lower.contains("discord") ||
+            lower.contains("threads") || lower.contains("linkedin") || lower.contains("pinterest") ||
+            lower.contains("messenger")) {
+            return "SOCIAL"
+        }
+        if (lower.contains("youtube") || lower.contains("netflix") || lower.contains("spotify") ||
+            lower.contains("primevideo") || lower.contains("hotstar") || lower.contains("twitch") ||
+            lower.contains("vlc") || lower.contains("music") || lower.contains("video") ||
+            lower.contains("player")) {
+            return "MEDIA"
+        }
+        if (lower.contains("chrome") || lower.contains("firefox") || lower.contains("browser") ||
+            lower.contains("opera") || lower.contains("brave") || lower.contains("duckduckgo") ||
+            lower.contains("edge")) {
+            return "BROWSERS"
+        }
+        if (lower.contains("game")) {
+            return "GAMES"
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                val appInfo = context.packageManager.getApplicationInfo(packageName, 0)
+                when (appInfo.category) {
+                    android.content.pm.ApplicationInfo.CATEGORY_GAME -> return "GAMES"
+                    android.content.pm.ApplicationInfo.CATEGORY_SOCIAL -> return "SOCIAL"
+                    android.content.pm.ApplicationInfo.CATEGORY_VIDEO,
+                    android.content.pm.ApplicationInfo.CATEGORY_AUDIO -> return "MEDIA"
+                }
+            } catch (_: Exception) {}
+        }
+        return "TOOLS"
     }
 
     /**
@@ -125,25 +251,100 @@ object SecurityHelper {
         return calendar.timeInMillis
     }
 
+    @Synchronized
+    fun ensureDailyResetIfNeeded(context: Context): Boolean {
+        try {
+            val todayStr = getTodayDateString()
+            val now = System.currentTimeMillis()
+            val appPrefs = getAppPrefs(context)
+            val lastResetDate = appPrefs.getString(KEY_LAST_RESET_DATE, null)
+
+            var needsReset = lastResetDate != null && lastResetDate != todayStr
+            if (!needsReset) {
+                val jsonStr = appPrefs.getString("locked_apps_json", null)
+                    ?: getPreferences(context).getString(KEY_LOCKED_APPS_JSON, null)
+                if (jsonStr != null) {
+                    val arr = JSONArray(jsonStr)
+                    for (i in 0 until arr.length()) {
+                        val item = arr.optJSONObject(i) ?: continue
+                        val itemDate = item.optString("lockDate", "")
+                        val itemExp = item.optLong("lockExpirationTimestamp", 0L)
+                        if ((itemDate.isNotEmpty() && itemDate != todayStr) || (itemExp in 1..now)) {
+                            needsReset = true
+                            break
+                        }
+                    }
+                }
+            }
+
+            if (needsReset) {
+                Log.i(TAG, "Daily boundary crossed (lastResetDate=$lastResetDate, today=$todayStr). Executing resetMidnightLocks.")
+                resetMidnightLocks(context)
+                return true
+            } else if (lastResetDate == null) {
+                appPrefs.edit().putString(KEY_LAST_RESET_DATE, todayStr).apply()
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in ensureDailyResetIfNeeded", e)
+        }
+        return false
+    }
+
     /**
      * Safely stores locked apps and sets the 12:00 AM next day expiration timestamp.
      */
+    @Synchronized
     fun saveLockedApps(context: Context, jsonString: String) {
         try {
+            ensureDailyResetIfNeeded(context)
             val prefs = getPreferences(context)
             val nextMidnight = getNextMidnightTimestamp()
             val now = System.currentTimeMillis()
+            val todayStr = getTodayDateString()
+
+            // Native locks survive stale React snapshots, removals and restored backups.
+            val incoming = JSONArray(jsonString)
+            val canonical = JSONArray()
+            val retained = linkedMapOf<String, org.json.JSONObject>()
+            val previous = JSONArray(getAppPrefs(context).getString("locked_apps_json", "[]") ?: "[]")
+            for (i in 0 until incoming.length()) {
+                val item = incoming.optJSONObject(i) ?: continue
+                val pkg = item.optString("packageName")
+                if (pkg.isNotEmpty()) {
+                    val existingDate = item.optString("lockDate", "")
+                    if (existingDate.isEmpty() || existingDate != todayStr) {
+                        item.put("lockDate", todayStr)
+                    }
+                    item.put("category", inferAppCategory(context, pkg, item.optString("category", "")))
+                    retained[pkg] = item
+                }
+            }
+            for (i in 0 until previous.length()) {
+                val item = previous.optJSONObject(i) ?: continue
+                if (isPersistedDailyLockActive(item)) {
+                    val pkg = item.optString("packageName")
+                    val updated = retained[pkg]
+                    item.put("isLocked", true)
+                    item.put("lockDate", todayStr)
+                    item.put("category", inferAppCategory(context, pkg, item.optString("category", "")))
+                    item.put("usedTodayMs", Math.max(item.optDouble("usedTodayMs", 0.0), updated?.optDouble("usedTodayMs", 0.0) ?: 0.0))
+                    retained[pkg] = item
+                }
+            }
+            for (item in retained.values) canonical.put(item)
 
             val blockedSet = mutableSetOf<String>()
             try {
-                val jsonArray = JSONArray(jsonString)
+                val jsonArray = canonical
                 for (i in 0 until jsonArray.length()) {
                     val item = jsonArray.optJSONObject(i)
                     if (item != null) {
                         val pkg = item.optString("packageName")
                         val itemExpiration = item.optLong("lockExpirationTimestamp", 0L)
                         if (itemExpiration > 0L && now >= itemExpiration) {
-                            // Lock has expired; do not block
+                            // Lock has expired; clear stale expiration and do not block
+                            item.put("lockExpirationTimestamp", 0L)
+                            item.put("isLocked", false)
                             continue
                         }
                         val scheduleType = item.optString("scheduleType", "everyday")
@@ -160,6 +361,8 @@ object SecurityHelper {
                         val currentElapsed = Math.max(0.0, usedTodayMs)
                         if (pkg.isNotEmpty() && (isLocked || (effectiveLimitMs > 0 && currentElapsed >= effectiveLimitMs))) {
                             blockedSet.add(pkg)
+                        } else if (!isLocked && (effectiveLimitMs <= 0 || currentElapsed < effectiveLimitMs)) {
+                            item.put("lockExpirationTimestamp", 0L)
                         }
                     } else {
                         val pkg = jsonArray.optString(i)
@@ -172,15 +375,16 @@ object SecurityHelper {
                 Log.e(TAG, "Error parsing locked apps JSON", e)
             }
 
+            val canonicalJson = canonical.toString()
             val hasLocks = blockedSet.isNotEmpty()
             prefs.edit()
-                .putString(KEY_LOCKED_APPS_JSON, jsonString)
+                .putString(KEY_LOCKED_APPS_JSON, canonicalJson)
                 .putLong(KEY_LOCK_EXPIRATION, if (hasLocks) nextMidnight else 0L)
                 .putBoolean(KEY_HAS_ACTIVE_LOCKS, hasLocks)
                 .apply()
 
             val blackoutPrefs = getAppPrefs(context)
-            blackoutPrefs.edit().putString("locked_apps_json", jsonString).apply()
+            blackoutPrefs.edit().putString("locked_apps_json", canonicalJson).apply()
 
             BlackoutAccessibilityService.lockedPackages = blockedSet
             scheduleMidnightReset(context)
@@ -188,6 +392,44 @@ object SecurityHelper {
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save locked apps in SecurityHelper", e)
         }
+    }
+
+    fun isPersistedDailyLockActive(item: org.json.JSONObject): Boolean {
+        var expiration = item.optLong("lockExpirationTimestamp", 0L)
+        if (expiration <= 0L) {
+            val parts = item.optString("lockDate", "").split("-")
+            expiration = if (parts.size == 3) {
+                try {
+                    Calendar.getInstance().apply {
+                        set(parts[0].toInt(), parts[1].toInt() - 1, parts[2].toInt(), 0, 0, 0)
+                        set(Calendar.MILLISECOND, 0)
+                        add(Calendar.DAY_OF_YEAR, 1)
+                    }.timeInMillis
+                } catch (_: Exception) { getNextMidnightTimestamp() }
+            } else getNextMidnightTimestamp()
+        }
+        if (System.currentTimeMillis() >= expiration) return false
+        val limit = getEffectiveDailyLimitMs(item.optDouble("dailyLimitMs", 0.0), item.optDouble("weekendLimitMs", 0.0))
+        return item.optBoolean("isLocked", false) ||
+            (isScheduleActiveToday(item.optString("scheduleType", "everyday")) && limit > 0 && item.optDouble("usedTodayMs", 0.0) >= limit)
+    }
+
+    fun hasDailyLockForPackage(context: Context, packageName: String): Boolean {
+        ensureDailyResetIfNeeded(context)
+        val apps = JSONArray(getAppPrefs(context).getString("locked_apps_json", "[]") ?: "[]")
+        for (i in 0 until apps.length()) {
+            val item = apps.optJSONObject(i) ?: continue
+            if (item.optString("packageName") != packageName) continue
+            if (isPersistedDailyLockActive(item)) return true
+            if (!isScheduleActiveToday(item.optString("scheduleType", "everyday"))) return false
+            val limit = getEffectiveDailyLimitMs(item.optDouble("dailyLimitMs", 0.0), item.optDouble("weekendLimitMs", 0.0))
+            val liveUsage = getTodayPackageUsage(context, packageName).toDouble()
+            val rawInitial = item.optDouble("initialUsageMs", 0.0)
+            val effectiveInitial = if (liveUsage >= rawInitial) rawInitial else 0.0
+            val elapsed = Math.max(0.0, liveUsage - effectiveInitial)
+            return limit > 0 && elapsed >= limit
+        }
+        return false
     }
 
     fun restoreLockedApps(context: Context) {
@@ -259,10 +501,15 @@ object SecurityHelper {
     /**
      * Resets usedTodayMs and isLocked flags across all apps in SharedPreferences at midnight.
      */
-    fun resetMidnightLocks(context: Context) {
+    @Synchronized
+    fun resetMidnightLocks(context: Context): Int {
+        var resetCount = 0
         try {
             val prefs = getPreferences(context)
+            val blackoutPrefs = getAppPrefs(context)
+            val todayStr = getTodayDateString()
             val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null)
+                ?: blackoutPrefs.getString("locked_apps_json", null)
             var updatedJsonString: String? = null
             if (jsonString != null) {
                 val jsonArray = JSONArray(jsonString)
@@ -274,8 +521,10 @@ object SecurityHelper {
                         item.put("usedTodayMs", 0.0)
                         item.put("initialUsageMs", 0.0)
                         item.put("lockExpirationTimestamp", 0L)
+                        item.put("lockDate", todayStr)
                         item.remove("lockedAtTimestamp")
                         updatedArray.put(item)
+                        resetCount++
                     } else {
                         updatedArray.put(jsonArray.get(i))
                     }
@@ -293,26 +542,27 @@ object SecurityHelper {
                     .apply()
             }
 
-            val blackoutPrefs = getAppPrefs(context)
             val bEditor = blackoutPrefs.edit()
             val allEntries = blackoutPrefs.all
             for ((key, _) in allEntries) {
-                if (key.startsWith("realtime_usage_")) {
+                if (key.startsWith("realtime_usage_") || key.startsWith("category_locked_until_")) {
                     bEditor.remove(key)
                 }
             }
             if (updatedJsonString != null) {
                 bEditor.putString("locked_apps_json", updatedJsonString)
             }
+            bEditor.putString(KEY_LAST_RESET_DATE, todayStr)
             bEditor.apply()
 
             BlackoutAccessibilityService.lockedPackages.clear()
             BlackoutAccessibilityService.instance?.resetDailyUsage()
             BlackoutNotificationManager.resetDailyWarnings()
-            Log.d(TAG, "Midnight reset successfully completed: lock flags cleared.")
+            Log.d(TAG, "Midnight reset successfully completed: lock flags cleared ($resetCount apps).")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to reset midnight locks", e)
         }
+        return resetCount
     }
 
     /**
@@ -320,6 +570,7 @@ object SecurityHelper {
      */
     fun hasActiveLocks(context: Context): Boolean {
         return try {
+            ensureDailyResetIfNeeded(context)
             val prefs = getPreferences(context)
             val expiration = prefs.getLong(KEY_LOCK_EXPIRATION, 0L)
             val now = System.currentTimeMillis()
@@ -373,8 +624,9 @@ object SecurityHelper {
                     val initialUsageMs = item.optDouble("initialUsageMs", 0.0)
                     val pkg = item.optString("packageName")
                     if (effectiveLimitMs > 0 && pkg.isNotEmpty()) {
-                        val liveUsage = getTodayPackageUsage(context, pkg)
-                        val liveElapsed = Math.max(0.0, liveUsage.toDouble() - initialUsageMs)
+                        val liveUsage = getTodayPackageUsage(context, pkg).toDouble()
+                        val effectiveInitial = if (liveUsage >= initialUsageMs) initialUsageMs else 0.0
+                        val liveElapsed = Math.max(0.0, liveUsage - effectiveInitial)
                         if (liveElapsed > usedTodayMs) {
                             usedTodayMs = liveElapsed
                         }
@@ -400,46 +652,40 @@ object SecurityHelper {
      * Prevents session wipeouts during intra-app activity transitions and terminates counting
      * immediately upon activity pause, screen-off, or device lock.
      */
-    fun getTodayUsageEventsMap(context: Context): Pair<Map<String, Long>, Map<String, Int>> {
-        val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-            ?: return Pair(emptyMap(), emptyMap())
-        val usageMap = mutableMapOf<String, Long>()
-        val openCountMap = mutableMapOf<String, Int>()
+    private var cachedUsage: Pair<Map<String, Long>, Map<String, Int>>? = null
+    private var cachedUsageAt = 0L
+    private var cachedUsageDate = 0L
 
-        val calendar = Calendar.getInstance(TimeZone.getDefault()).apply {
+    @Synchronized
+    fun getTodayUsageEventsMap(context: Context): Pair<Map<String, Long>, Map<String, Int>> {
+        val start = Calendar.getInstance(TimeZone.getDefault()).apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
             set(Calendar.SECOND, 0)
             set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+        val now = System.currentTimeMillis()
+        val cached = cachedUsage
+        if (cached != null && cachedUsageDate == start && now >= cachedUsageAt && now - cachedUsageAt < 1000L) return cached
+        return getUsageEventsMap(context, start, now).also {
+            cachedUsage = it
+            cachedUsageAt = now
+            cachedUsageDate = start
         }
-        val todayMidnight = calendar.timeInMillis
-        // Look back up to 4 hours before midnight to reconstruct sessions active across midnight
-        val queryStart = todayMidnight - (4 * 3600 * 1000L)
-        val endTime = System.currentTimeMillis()
+    }
 
-        val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
-        val pm = context.packageManager
-        val homeApps = pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-        val homePackages = homeApps.mapNotNull { it.activityInfo?.packageName }.toMutableSet()
-        homePackages.addAll(listOf(
-            "com.transsion.XOSLauncher",
-            "com.android.launcher",
-            "com.android.launcher3",
-            "com.google.android.apps.nexuslauncher",
-            "com.sec.android.app.launcher",
-            "com.miui.home",
-            "com.oppo.launcher",
-            "com.huawei.android.launcher"
-        ))
+    fun getUsageEventsMap(context: Context, rangeStart: Long, rangeEnd: Long): Pair<Map<String, Long>, Map<String, Int>> {
+        val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: throw IllegalStateException("Usage tracking is unavailable")
+        val usageMap = mutableMapOf<String, Long>()
+        val openCountMap = mutableMapOf<String, Int>()
 
-        fun isIgnoredSystemPackage(pkg: String): Boolean {
-            val lower = pkg.lowercase()
-            return lower == "android" ||
-                    lower.contains("systemui") ||
-                    lower.contains("navigationbar") ||
-                    lower.contains("resolver") ||
-                    lower.contains("permissioncontroller")
-        }
+        val todayMidnight = rangeStart
+        val queryStart = rangeStart - (4 * 3600 * 1000L)
+        val endTime = rangeEnd
+
+        val homePackages = getHomePackages(context)
+        val imePackages = getImePackages(context)
 
         fun addDuration(pkg: String, start: Long, end: Long) {
             val effectiveStart = Math.max(start, todayMidnight)
@@ -451,40 +697,56 @@ object SecurityHelper {
         }
 
         try {
-            val events = usageStatsManager.queryEvents(queryStart, endTime) ?: return Pair(emptyMap(), emptyMap())
+            val events = usageStatsManager.queryEvents(queryStart, endTime)
+                ?: throw IllegalStateException("Usage tracking is unavailable")
             val event = UsageEvents.Event()
 
             var currentPkg: String? = null
             var currentStart = 0L
+            val activeClasses = mutableSetOf<String>()
             var isScreenInteractive = true
             var isKeyguardActive = false
             var lastClosedPkg: String? = null
             var lastClosedTime = 0L
             val lastOpenTimeMap = mutableMapOf<String, Long>()
 
+            fun closeCurrentSession(time: Long) {
+                if (currentPkg != null && currentStart > 0L) {
+                    addDuration(currentPkg!!, currentStart, time)
+                    lastClosedPkg = currentPkg
+                    lastClosedTime = time
+                }
+                currentPkg = null
+                currentStart = 0L
+                activeClasses.clear()
+            }
+
             while (events.hasNextEvent()) {
                 events.getNextEvent(event)
                 val type = event.eventType
                 val time = event.timeStamp
                 val pkg = event.packageName
+                val cls = event.className ?: ""
 
                 when (type) {
                     16 /* SCREEN_NON_INTERACTIVE */,
                     17 /* KEYGUARD_SHOWN */,
                     26 /* DEVICE_SHUTDOWN */ -> {
-                        if (currentPkg != null && currentStart > 0L) {
-                            addDuration(currentPkg!!, currentStart, time)
-                            lastClosedPkg = currentPkg
-                            lastClosedTime = time
-                            currentPkg = null
-                            currentStart = 0L
-                        }
+                        closeCurrentSession(time)
                         if (type == 16) isScreenInteractive = false
                         if (type == 17) isKeyguardActive = true
                         if (type == 26) {
                             isScreenInteractive = false
                             isKeyguardActive = true
                         }
+                    }
+
+                    27 /* DEVICE_STARTUP */ -> {
+                        currentPkg = null
+                        currentStart = 0L
+                        activeClasses.clear()
+                        isScreenInteractive = true
+                        isKeyguardActive = false
                     }
 
                     15 /* SCREEN_INTERACTIVE */ -> {
@@ -495,47 +757,47 @@ object SecurityHelper {
                         isKeyguardActive = false
                     }
 
-                    UsageEvents.Event.ACTIVITY_PAUSED -> {
+                    UsageEvents.Event.ACTIVITY_PAUSED,
+                    UsageEvents.Event.ACTIVITY_STOPPED,
+                    24 /* ACTIVITY_DESTROYED */ -> {
                         if (pkg != null && currentPkg == pkg && currentStart > 0L) {
-                            addDuration(currentPkg!!, currentStart, time)
-                            lastClosedPkg = currentPkg
-                            lastClosedTime = time
-                            currentPkg = null
-                            currentStart = 0L
-                        }
-                    }
-
-                    UsageEvents.Event.ACTIVITY_STOPPED -> {
-                        if (pkg != null && currentPkg == pkg && currentStart > 0L) {
-                            addDuration(currentPkg!!, currentStart, time)
-                            lastClosedPkg = currentPkg
-                            lastClosedTime = time
-                            currentPkg = null
-                            currentStart = 0L
+                            if (cls.isNotEmpty() && activeClasses.isNotEmpty()) {
+                                // Only close the package session if the stopping/pausing activity
+                                // is in activeClasses and no other resumed activity remains in this package.
+                                if (activeClasses.remove(cls) && activeClasses.isEmpty()) {
+                                    closeCurrentSession(time)
+                                }
+                            } else {
+                                closeCurrentSession(time)
+                            }
                         }
                     }
 
                     UsageEvents.Event.ACTIVITY_RESUMED -> {
-                        if (pkg == null || isIgnoredSystemPackage(pkg)) {
+                        if (pkg == null) continue
+                        if (isIgnoredSystemPackage(pkg, imePackages)) {
+                            // If a system resolver/permission dialog took foreground, close prior app session
+                            // unless it is a non-activity IME package.
+                            if (!imePackages.contains(pkg)) {
+                                closeCurrentSession(time)
+                            }
                             continue
                         }
 
                         if (currentPkg != null) {
                             if (currentPkg == pkg) {
-                                // Intra-app continuation
+                                // Intra-app activity transition: flush elapsed duration and register new activity class
                                 addDuration(currentPkg!!, currentStart, time)
                                 currentStart = time
+                                if (cls.isNotEmpty()) {
+                                    activeClasses.add(cls)
+                                }
                             } else {
-                                // Transition to different package
-                                addDuration(currentPkg!!, currentStart, time)
-                                lastClosedPkg = currentPkg
-                                lastClosedTime = time
-                                currentPkg = null
-                                currentStart = 0L
-
+                                closeCurrentSession(time)
                                 if (isScreenInteractive && !isKeyguardActive) {
                                     currentPkg = pkg
                                     currentStart = time
+                                    if (cls.isNotEmpty()) activeClasses.add(cls)
 
                                     val isSamePkgReopen = (lastClosedPkg == pkg && (time - lastClosedTime) < 2000L)
                                     val isRapidDuplicate = (time - (lastOpenTimeMap[pkg] ?: 0L)) < 2000L
@@ -549,6 +811,8 @@ object SecurityHelper {
                             if (isScreenInteractive && !isKeyguardActive) {
                                 currentPkg = pkg
                                 currentStart = time
+                                activeClasses.clear()
+                                if (cls.isNotEmpty()) activeClasses.add(cls)
 
                                 val isSamePkgReopen = (lastClosedPkg == pkg && (time - lastClosedTime) < 2000L)
                                 val isRapidDuplicate = (time - (lastOpenTimeMap[pkg] ?: 0L)) < 2000L
@@ -564,10 +828,21 @@ object SecurityHelper {
 
             // Close trailing session up to endTime ONLY if interactive and unlocked
             if (currentPkg != null && currentStart > 0L && isScreenInteractive && !isKeyguardActive) {
-                addDuration(currentPkg!!, currentStart, endTime)
+                val isLiveQuery = endTime >= System.currentTimeMillis() - 5000L
+                val liveInteractive = if (isLiveQuery) {
+                    val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+                    val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+                    (pm?.isInteractive ?: true) && !(km?.isKeyguardLocked ?: false)
+                } else {
+                    true
+                }
+                if (liveInteractive) {
+                    addDuration(currentPkg!!, currentStart, endTime)
+                }
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error in getTodayUsageEventsMap", e)
+            Log.e(TAG, "Error reading foreground usage events", e)
+            throw e
         }
 
         return Pair(usageMap, openCountMap)
@@ -583,10 +858,13 @@ object SecurityHelper {
      */
     fun lockPackage(context: Context, packageName: String) {
         try {
+            ensureDailyResetIfNeeded(context)
             val prefs = getPreferences(context)
             val nextMidnight = getNextMidnightTimestamp()
+            val todayStr = getTodayDateString()
 
             val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null)
+                ?: getAppPrefs(context).getString("locked_apps_json", null)
             val jsonArray = if (jsonString != null) JSONArray(jsonString) else JSONArray()
             val updated = JSONArray()
             var found = false
@@ -596,8 +874,17 @@ object SecurityHelper {
                 if (item != null) {
                     if (item.optString("packageName") == packageName) {
                         item.put("isLocked", true)
+                        item.put("lockDate", todayStr)
                         item.put("lockExpirationTimestamp", nextMidnight)
-                        item.put("lockedAtTimestamp", System.currentTimeMillis())
+                        val dailyLimitMs = item.optDouble("dailyLimitMs", 0.0)
+                        val weekendLimitMs = item.optDouble("weekendLimitMs", 0.0)
+                        val effectiveLimitMs = getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
+                        val liveUsage = getTodayPackageUsage(context, packageName).toDouble()
+                        val rawInitial = item.optDouble("initialUsageMs", 0.0)
+                        val effectiveInitial = if (liveUsage >= rawInitial) rawInitial else 0.0
+                        val liveElapsed = Math.max(0.0, liveUsage - effectiveInitial)
+                        item.put("usedTodayMs", Math.max(item.optDouble("usedTodayMs", 0.0), Math.max(liveElapsed, effectiveLimitMs)))
+                        if (item.optLong("lockedAtTimestamp", 0L) <= 0L) item.put("lockedAtTimestamp", System.currentTimeMillis())
                         updated.put(item)
                         found = true
                     } else {
@@ -761,12 +1048,15 @@ object SecurityHelper {
 
     fun isCategoryLimitExceeded(context: Context, category: String): Boolean {
         if (category.isEmpty()) return false
-        val limits = getCategoryLimits(context)
-        val capMs = limits[category.uppercase()] ?: return false
+        ensureDailyResetIfNeeded(context)
+        val prefs = getAppPrefs(context)
+        val key = "category_locked_until_${category.uppercase()}"
+        if (prefs.getLong(key, 0L) > System.currentTimeMillis()) return true
+        val capMs = getCategoryLimits(context)[category.uppercase()] ?: return false
         if (capMs <= 0) return false
-
-        val totalUsage = getCategoryTotalUsage(context, category)
-        return totalUsage >= capMs
+        val reached = getCategoryTotalUsage(context, category) >= capMs
+        if (reached) prefs.edit().putLong(key, getNextMidnightTimestamp()).apply()
+        return reached
     }
 
     fun getCategoryTotalUsage(context: Context, category: String): Long {
@@ -777,14 +1067,15 @@ object SecurityHelper {
             val jsonArray = JSONArray(jsonString)
             for (i in 0 until jsonArray.length()) {
                 val item = jsonArray.optJSONObject(i) ?: continue
-                val itemCategory = item.optString("category", "").uppercase()
-                if (itemCategory == category.uppercase()) {
-                    val pkg = item.optString("packageName")
+                val pkg = item.optString("packageName")
+                val itemCategory = inferAppCategory(context, pkg, item.optString("category", ""))
+                if (itemCategory == category.uppercase(java.util.Locale.US)) {
                     var usedTodayMs = item.optLong("usedTodayMs", 0L)
                     val initialUsageMs = item.optLong("initialUsageMs", 0L)
                     if (pkg.isNotEmpty()) {
                         val liveUsage = getTodayPackageUsage(context, pkg)
-                        val liveElapsed = Math.max(0L, liveUsage - initialUsageMs)
+                        val effectiveInitial = if (liveUsage >= initialUsageMs) initialUsageMs else 0L
+                        val liveElapsed = Math.max(0L, liveUsage - effectiveInitial)
                         if (liveElapsed > usedTodayMs) {
                             usedTodayMs = liveElapsed
                         }
@@ -804,6 +1095,8 @@ object SecurityHelper {
     private const val KEY_FOCUS_SESSION_DURATION = "focus_session_duration"
 
     fun startFocusSession(context: Context, durationMinutes: Int): Long {
+        if (isFocusSessionActive(context)) return getFocusSessionUntil(context)
+        require(durationMinutes in 1..180) { "Choose a focus duration between 1 and 180 minutes" }
         val prefs = getAppPrefs(context)
         val until = System.currentTimeMillis() + (durationMinutes * 60 * 1000L)
         prefs.edit()
@@ -865,14 +1158,14 @@ object SecurityHelper {
             val editor = prefs.edit()
             if (obj.has("locked_apps_json")) {
                 val appsJson = obj.getString("locked_apps_json")
-                editor.putString(KEY_LOCKED_APPS_JSON, appsJson)
                 saveLockedApps(context, appsJson)
             }
             if (obj.has("category_limits_json")) {
                 val catJson = obj.getString("category_limits_json")
                 editor.putString(KEY_CATEGORY_LIMITS_JSON, catJson)
             }
-            if (obj.has("downtime_enabled")) editor.putBoolean("downtime_enabled", obj.getBoolean("downtime_enabled"))
+            editor.putBoolean("downtime_enabled", false)
+            editor.putBoolean("enforcement_paused", false)
             if (obj.has("downtime_start_hour")) editor.putInt("downtime_start_hour", obj.getInt("downtime_start_hour"))
             if (obj.has("downtime_start_min")) editor.putInt("downtime_start_min", obj.getInt("downtime_start_min"))
             if (obj.has("downtime_end_hour")) editor.putInt("downtime_end_hour", obj.getInt("downtime_end_hour"))
@@ -894,8 +1187,12 @@ object SecurityHelper {
     fun isPackageExcludedFromEnforcement(context: Context, packageName: String): Boolean {
         return try {
             val prefs = getAppPrefs(context)
-            if (prefs.getBoolean("enforcement_paused", false)) {
-                return true
+            // Exclusions never override a reached daily allowance.
+            if (hasDailyLockForPackage(context, packageName)) return false
+            val apps = JSONArray(prefs.getString("locked_apps_json", "[]") ?: "[]")
+            for (i in 0 until apps.length()) {
+                val item = apps.optJSONObject(i) ?: continue
+                if (item.optString("packageName") == packageName && isCategoryLimitExceeded(context, item.optString("category"))) return false
             }
             val jsonString = prefs.getString("excluded_banking_packages", null) ?: return false
             val array = JSONArray(jsonString)

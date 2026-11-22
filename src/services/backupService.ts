@@ -142,8 +142,14 @@ export const BackupService = {
 
       const { settings, onboarding_completed, native_prefs, focus_streak } = parsed.data;
 
-      // 1. Write to AsyncStorage & sync native limits
-      await StorageService.saveTrackedApps(validTrackedApps);
+      const activeApps = await StorageService.getTrackedApps();
+      if (activeApps.some((app) => app.isLocked && (!app.lockExpirationTimestamp || app.lockExpirationTimestamp > Date.now()))) {
+        return { success: false, error: "A daily lock is active. Restore your backup after 12:00 AM to preserve today's limits." };
+      }
+
+      // 1. Normalize through midnight reset, write to AsyncStorage & sync native limits
+      const normalizedApps = await StorageService.applyMidnightResetIfNeeded(validTrackedApps);
+      await StorageService.saveTrackedApps(normalizedApps);
 
       if (settings && typeof settings === "object") {
         await StorageService.saveSettings(settings);
@@ -168,14 +174,17 @@ export const BackupService = {
         await NativeBridge.restoreNativePrefsSnapshot(native_prefs);
       }
 
-      // 4. Ensure native locked apps sync
-      NativeBridge.syncLockedAppsToNative(JSON.stringify(validTrackedApps));
+      await NativeBridge.resumeEnforcement();
+
+      // 4. Re-sync normalized apps after restoreNativePrefsSnapshot so stale snapshot locks are overwritten
+      NativeBridge.syncLockedAppsToNative(JSON.stringify(normalizedApps));
+      NativeBridge.syncLockedPackages(normalizedApps.filter((a) => a.isLocked).map((a) => a.packageName));
       if (settings?.categoryLimits) {
         NativeBridge.syncCategoryLimits(settings.categoryLimits);
       }
 
-      BlackoutLog.info("BackupService", `Restored ${validTrackedApps.length} tracked apps from backup`);
-      return { success: true, appCount: validTrackedApps.length };
+      BlackoutLog.info("BackupService", `Restored ${normalizedApps.length} tracked apps from backup`);
+      return { success: true, appCount: normalizedApps.length };
     } catch (e) {
       BlackoutLog.error("BackupService", "Restore backup failed", e);
       return { success: false, error: e instanceof Error ? e.message : String(e) };

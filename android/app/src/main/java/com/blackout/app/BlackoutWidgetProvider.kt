@@ -62,6 +62,7 @@ class BlackoutWidgetProvider : AppWidgetProvider() {
 
             // Read tracked apps
             try {
+                SecurityHelper.ensureDailyResetIfNeeded(context)
                 val prefs = SecurityHelper.getAppPrefs(context)
                 val jsonString = prefs.getString("locked_apps_json", null)
                 if (jsonString != null) {
@@ -76,8 +77,13 @@ class BlackoutWidgetProvider : AppWidgetProvider() {
                         val item = jsonArray.optJSONObject(i) ?: continue
                         val pkg = item.optString("packageName")
                         val appName = item.optString("appName", pkg)
+                        val scheduleType = item.optString("scheduleType", "everyday")
+                        if (!SecurityHelper.isScheduleActiveToday(scheduleType)) continue
+
                         val isLocked = item.optBoolean("isLocked", false)
                         val dailyLimitMs = item.optDouble("dailyLimitMs", 0.0)
+                        val weekendLimitMs = item.optDouble("weekendLimitMs", 0.0)
+                        val effectiveLimitMs = SecurityHelper.getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
                         val initialUsageMs = item.optDouble("initialUsageMs", 0.0)
                         val storedUsedMs = item.optDouble("usedTodayMs", 0.0)
 
@@ -87,12 +93,13 @@ class BlackoutWidgetProvider : AppWidgetProvider() {
                             break
                         }
 
-                        if (dailyLimitMs > 0) {
-                            val liveUsage = SecurityHelper.getTodayPackageUsage(context, pkg)
-                            val liveElapsed = Math.max(0.0, liveUsage.toDouble() - initialUsageMs)
+                        if (effectiveLimitMs > 0) {
+                            val liveUsage = SecurityHelper.getTodayPackageUsage(context, pkg).toDouble()
+                            val effectiveInitial = if (liveUsage >= initialUsageMs) initialUsageMs else 0.0
+                            val liveElapsed = Math.max(0.0, liveUsage - effectiveInitial)
                             val usedMs = Math.max(storedUsedMs, liveElapsed)
-                            val percent = Math.min(100, Math.round((usedMs / dailyLimitMs) * 100).toInt())
-                            val remainingMs = Math.max(0.0, dailyLimitMs - usedMs)
+                            val percent = Math.min(100, Math.round((usedMs / effectiveLimitMs) * 100).toInt())
+                            val remainingMs = Math.max(0.0, effectiveLimitMs - usedMs)
                             val remainingMins = Math.max(0, Math.round(remainingMs / 60000.0).toInt())
 
                             if (percent > highestPercent) {

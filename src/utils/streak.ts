@@ -56,6 +56,10 @@ export const updateDurableStreakRecord = (
   trackedApps: TrackedApp[],
   todayStr: string = getTodayDateString()
 ): FocusStreakRecord => {
+  if (!weeklyStats || weeklyStats.length < 2) {
+    return record;
+  }
+
   if (record.lastActiveDate === todayStr) {
     const weeklyStreak = calculateFocusStreak(weeklyStats, trackedApps);
     if (weeklyStreak > record.currentStreak) {
@@ -84,7 +88,7 @@ export const updateDurableStreakRecord = (
     const avgMs = weeklyStats.length > 0 ? total / weeklyStats.length : 0;
     const thresholdMs = Math.max(avgMs * 1.25, 5 * 3600 * 1000);
     const yesterdayUsage = weeklyStats.length >= 2 ? weeklyStats[weeklyStats.length - 2].totalUsageMs : 0;
-    const compliant = yesterdayUsage <= thresholdMs || trackedApps.length > 0;
+    const compliant = yesterdayUsage <= thresholdMs;
 
     const newStreak = compliant ? record.currentStreak + 1 : 1;
     return {

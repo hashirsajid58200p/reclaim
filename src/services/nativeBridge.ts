@@ -1,7 +1,8 @@
 import { NativeModules, Platform } from "react-native";
+import { TrackedApp } from "../types";
 import * as IntentLauncher from "expo-intent-launcher";
 
-const { BlackoutModule, TimeCellModule } = NativeModules;
+const { BlackoutModule, TimeCellModule } = NativeModules || {};
 const NativeBlackout = BlackoutModule || TimeCellModule;
 
 export interface NativePermissionsStatus {
@@ -117,62 +118,40 @@ export const NativeBridge = {
     }
   },
 
-  async getTodayUsageStats(packageName: string): Promise<number> {
-    if (Platform.OS === "android" && NativeBlackout?.getTodayUsage) {
+  async getLockedApps(): Promise<TrackedApp[]> {
+    if (Platform.OS === "android" && NativeBlackout?.getLockedApps) {
       try {
-        return await NativeBlackout.getTodayUsage(packageName);
-      } catch {
-        return 0;
+        const value = await NativeBlackout.getLockedApps();
+        const apps = JSON.parse(value);
+        return Array.isArray(apps) ? apps : [];
+      } catch (e) {
+        console.warn("NativeBridge.getLockedApps failed", e);
+        return [];
       }
     }
-    return 0;
+    return [];
+  },
+
+  async getTodayUsageStats(packageName: string): Promise<number> {
+    if (Platform.OS !== "android") return 0;
+    if (!NativeBlackout?.getTodayUsage) throw new Error("Android usage tracking is unavailable.");
+    return await NativeBlackout.getTodayUsage(packageName);
   },
 
   async getWeeklyUsageStats(): Promise<Array<{ day: string; dateStr: string; totalUsageMs: number }>> {
-    if (Platform.OS === "android" && NativeBlackout?.getWeeklyUsageStats) {
-      try {
-        const stats = await NativeBlackout.getWeeklyUsageStats();
-        if (Array.isArray(stats)) {
-          return stats;
-        }
-      } catch {
-        // fallback
-      }
-    }
-    // Dynamic fallback for the last 7 days (today is index 6)
-    const dayNames = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-    const fallback = [];
-    for (let i = 6; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      fallback.push({
-        day: dayNames[d.getDay()],
-        dateStr: `${d.getMonth() + 1}/${d.getDate()}`,
-        totalUsageMs: 0,
-      });
-    }
-    return fallback;
+    if (Platform.OS !== "android") return [];
+    if (!NativeBlackout?.getWeeklyUsageStats) throw new Error("Android usage tracking is unavailable.");
+    const stats = await NativeBlackout.getWeeklyUsageStats();
+    if (!Array.isArray(stats)) throw new Error("Weekly activity could not be loaded.");
+    return stats;
   },
 
   async getDayUsageStats(dayOffset: number): Promise<Array<{ packageName: string; appName: string; usedMs: number; openCount?: number; iconBase64?: string; iconUri?: string }>> {
-    if (Platform.OS === "android" && NativeBlackout?.getDayUsageStats) {
-      try {
-        const stats = await NativeBlackout.getDayUsageStats(dayOffset);
-        if (Array.isArray(stats)) {
-          return stats;
-        }
-      } catch {
-        // fallback
-      }
-    }
-    if (Platform.OS !== "android") {
-      return [
-        { packageName: "com.whatsapp", appName: "WhatsApp", usedMs: 3600000 },
-        { packageName: "com.instagram.android", appName: "Instagram", usedMs: 5400000 },
-        { packageName: "com.google.android.youtube", appName: "YouTube", usedMs: 7200000 },
-      ];
-    }
-    return [];
+    if (Platform.OS !== "android") return [];
+    if (!NativeBlackout?.getDayUsageStats) throw new Error("Android usage tracking is unavailable.");
+    const stats = await NativeBlackout.getDayUsageStats(dayOffset);
+    if (!Array.isArray(stats)) throw new Error("Daily activity could not be loaded.");
+    return stats;
   },
 
   async uninstallPackage(packageName: string): Promise<boolean> {
@@ -262,11 +241,9 @@ export const NativeBridge = {
   async resumeEnforcement(): Promise<boolean> {
     if (Platform.OS === "android" && NativeBlackout?.resumeEnforcement) {
       try {
-        await NativeBlackout.resumeEnforcement();
-        if (NativeBlackout.openAccessibilitySettings) {
-          NativeBlackout.openAccessibilitySettings();
-        }
-        return true;
+        // Startup, settings saves and foreground refreshes call this method.
+        // Permission settings must only open following an explicit user action.
+        return await NativeBlackout.resumeEnforcement();
       } catch (e) {
         console.error("NativeBridge.resumeEnforcement error:", e);
         return false;
@@ -491,33 +468,11 @@ export const NativeBridge = {
   },
 
   async getMonthlyUsageStats(): Promise<Array<{ day: string; dateStr: string; totalUsageMs: number; dayOfMonth?: number; month?: number; year?: number; timestamp?: number }>> {
-    if (Platform.OS === "android" && NativeBlackout?.getMonthlyUsageStats) {
-      try {
-        const stats = await NativeBlackout.getMonthlyUsageStats();
-        if (Array.isArray(stats)) {
-          return stats;
-        }
-      } catch (e) {
-        console.warn("Failed getMonthlyUsageStats", e);
-      }
-    }
-    // Fallback: 30 consecutive calendar days (today is last)
-    const dayNames = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
-    const fallback = [];
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      fallback.push({
-        day: dayNames[d.getDay()],
-        dateStr: `${d.getMonth() + 1}/${d.getDate()}`,
-        totalUsageMs: 0,
-        dayOfMonth: d.getDate(),
-        month: d.getMonth() + 1,
-        year: d.getFullYear(),
-        timestamp: d.getTime(),
-      });
-    }
-    return fallback;
+    if (Platform.OS !== "android") return [];
+    if (!NativeBlackout?.getMonthlyUsageStats) throw new Error("Android usage tracking is unavailable.");
+    const stats = await NativeBlackout.getMonthlyUsageStats();
+    if (!Array.isArray(stats)) throw new Error("Monthly activity could not be loaded.");
+    return stats;
   },
 
   async exportLogs(): Promise<string> {
@@ -573,4 +528,3 @@ export const NativeBridge = {
     return true;
   },
 };
-

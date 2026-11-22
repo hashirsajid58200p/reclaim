@@ -1,0 +1,145 @@
+{
+  "tool": "mobile-redesign-app",
+  "version": 1,
+  "date": "2026-10-09",
+  "designScore": null,
+  "slopScore": null,
+  "mode": "preserve navigation; user-directed Inter/OLED refresh",
+  "navRead": {
+    "entry": [
+      "onboarding",
+      "permissions",
+      "home"
+    ],
+    "tabs": [
+      "home",
+      "stats",
+      "settings"
+    ],
+    "secondary": [
+      "add_app"
+    ]
+  },
+  "verification": "Implementation only; user explicitly requested no tests or checks.",
+  "findings": [
+    {
+      "id": "FINDING-001",
+      "category": "notifications",
+      "summary": "Repeated lock alert and overlay feedback",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-002",
+      "category": "typography",
+      "summary": "Inconsistent type families and font registration",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-003",
+      "category": "color",
+      "summary": "Gray dark surfaces rather than OLED black",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-004",
+      "category": "navigation",
+      "summary": "Legacy admin requirement causes persistent Home warning",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-005",
+      "category": "layout",
+      "summary": "Donut hero crowding App activity",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-006",
+      "category": "charts",
+      "summary": "Calendar text alignment and floating bar labels",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-007",
+      "category": "enforcement",
+      "summary": "Global pause and sensitive-app exclusions bypassing daily locks",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-008",
+      "category": "enforcement",
+      "summary": "Stale snapshots and backup restores replacing immutable locks",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-009",
+      "category": "performance",
+      "summary": "Overlapping usage scans and unsynchronized settings writes",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-010",
+      "category": "states",
+      "summary": "Usage failures presented as empty reports",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-011",
+      "category": "charts",
+      "summary": "Historical totals and breakdowns using different accounting",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-012",
+      "category": "icons",
+      "summary": "Independent artwork fallbacks and emoji lock icon",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-013",
+      "category": "branding",
+      "summary": "Eclipse uses deeper ink instead of theme accent",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-014",
+      "category": "overlay",
+      "summary": "Countdown box and timing placement",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-015",
+      "category": "layout",
+      "summary": "Settings header ignoring safe area",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-016",
+      "category": "motion",
+      "summary": "Missing reduced-motion behavior and JS progress-width animation",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-017",
+      "category": "enforcement",
+      "summary": "Focus cancellation differs between Home and Quick Settings",
+      "status": "implemented_unverified"
+    },
+    {
+      "id": "FINDING-018",
+      "category": "export",
+      "summary": "Unavailable days and incorrect filename treated as successful report",
+      "status": "implemented_unverified"
+    }
+  ],
+  "unverified": [
+    "Compilation",
+    "Automated tests",
+    "Native build",
+    "Device notification behavior",
+    "Physical overlays/countdown",
+    "Font rendering and large text",
+    "Midnight and timezone transitions",
+    "Historical query completeness"
+  ],
+  "notes": "No numerical design score is assigned without rendered screens. See docs/implementation-2026-10-09.md."
+}

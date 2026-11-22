@@ -12,6 +12,9 @@ jest.mock("../services/nativeBridge", () => ({
     syncHapticSetting: jest.fn(),
     triggerHaptic: jest.fn(),
     requestIgnoreBatteryOptimization: jest.fn().mockResolvedValue(true),
+    resumeEnforcement: jest.fn().mockResolvedValue(true),
+    syncCategoryLimits: jest.fn(),
+    syncBankingExclusions: jest.fn(),
   },
 }));
 

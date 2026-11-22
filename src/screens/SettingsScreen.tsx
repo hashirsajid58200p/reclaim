@@ -7,9 +7,13 @@ import {
   Modal as RNModal,
   TouchableWithoutFeedback,
   TextInput,
-  Image,
   FlatList,
+  Platform,
+  StatusBar,
+  ActivityIndicator,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppIcon } from "../components/ui/AppIcon";
 import { useApp } from "../context/AppContext";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { Card } from "../components/ui/Card";
@@ -36,7 +40,6 @@ import {
   Battery,
   CreditCard,
   Search,
-  ShieldAlert,
 } from "lucide-react-native";
 import { ColorTheme, InstalledAppInfo } from "../types";
 import { COLOR_THEMES } from "../theme/tokens";
@@ -124,11 +127,9 @@ export const SettingsScreen: React.FC = () => {
     effectiveTheme,
     bankingExclusions,
     toggleBankingExclusion,
-    isEnforcementPaused,
-    pauseEnforcement,
-    resumeEnforcement,
   } = useApp();
 
+  const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
   const iconColor = tokens.textPrimary;
   const mutedIconColor = tokens.textSecondary;
@@ -149,22 +150,39 @@ export const SettingsScreen: React.FC = () => {
   // Banking & Sensitive Apps Exclusions State
   const [showBankingModal, setShowBankingModal] = useState<boolean>(false);
   const [installedApps, setInstalledApps] = useState<InstalledAppInfo[]>([]);
+  const [bankingLoading, setBankingLoading] = useState<boolean>(false);
   const [bankingSearch, setBankingSearch] = useState<string>("");
   const [deviceAdminNotice, setDeviceAdminNotice] = useState<string | null>(null);
 
   const handleOpenBankingModal = () => {
     if (isHapticEnabled) HapticsService.tick();
-    NativeBridge.getInstalledAppsResult().then((res) => {
-      setInstalledApps(res.apps);
-    });
     setShowBankingModal(true);
+    setBankingLoading(true);
+    NativeBridge.getInstalledAppsResult()
+      .then((res) => {
+        setInstalledApps(res.apps);
+      })
+      .finally(() => {
+        setBankingLoading(false);
+      });
+  };
+
+  const handleToggleNotification = async (
+    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
+    enabled: boolean
+  ) => {
+    if (enabled && !permissions.notifications) {
+      await NativeBridge.requestNotificationPermission();
+      await refreshPermissions();
+    }
+    await updateNotificationSetting(key, enabled);
   };
 
   const handleDeactivateDeviceAdmin = async () => {
     if (isHapticEnabled) HapticsService.stamp();
-    await NativeBridge.removeDeviceAdmin();
+    const removed = await NativeBridge.removeDeviceAdmin();
     await refreshPermissions();
-    setDeviceAdminNotice("Device administrator deactivated ✓");
+    setDeviceAdminNotice(removed ? "Device administrator deactivated" : "Could not deactivate. Try again in system settings.");
     setTimeout(() => setDeviceAdminNotice(null), 3000);
   };
 
@@ -232,15 +250,19 @@ export const SettingsScreen: React.FC = () => {
     <View className="flex-1" style={{ backgroundColor: tokens.background }}>
       {/* ── Header ────────────────────────────────────────────────────────────── */}
       <View
-        className="px-5 pt-12 pb-3"
+        className="px-5 pb-3"
         style={{
           backgroundColor: tokens.background,
+          paddingTop:
+            Platform.OS === "android"
+              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 12
+              : Math.max(insets.top, 16),
         }}
       >
         <Text
           className="text-[28px]"
           style={{
-            fontFamily: "WorkSans-Bold",
+            fontFamily: "Inter-Bold",
             color: tokens.textPrimary,
             letterSpacing: -0.5,
           }}
@@ -260,7 +282,7 @@ export const SettingsScreen: React.FC = () => {
           <Text
             className="text-[16px] px-0.5"
             style={{
-              fontFamily: "WorkSans-SemiBold",
+              fontFamily: "Inter-SemiBold",
               color: tokens.textPrimary,
             }}
           >
@@ -314,7 +336,7 @@ export const SettingsScreen: React.FC = () => {
                       numberOfLines={1}
                       className="text-[13px]"
                       style={{
-                        fontFamily: isSelected ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                        fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
                         color: isSelected ? tokens.textPrimary : tokens.textSecondary,
                       }}
                     >
@@ -330,7 +352,7 @@ export const SettingsScreen: React.FC = () => {
               <Text
                 className="text-[13px]"
                 style={{
-                  fontFamily: "WorkSans-Medium",
+                  fontFamily: "Inter-Medium",
                   color: tokens.textSecondary,
                 }}
               >
@@ -384,7 +406,7 @@ export const SettingsScreen: React.FC = () => {
                         numberOfLines={1}
                         style={{
                           color: isSelected ? tokens.textPrimary : tokens.textSecondary,
-                          fontFamily: isSelected ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                          fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
                           fontSize: 12,
                         }}
                       >
@@ -407,7 +429,7 @@ export const SettingsScreen: React.FC = () => {
               <Text
                 className="text-[13px]"
                 style={{
-                  fontFamily: "WorkSans-Medium",
+                  fontFamily: "Inter-Medium",
                   color: tokens.textSecondary,
                 }}
               >
@@ -439,7 +461,7 @@ export const SettingsScreen: React.FC = () => {
             <Text
               className="text-[16px]"
               style={{
-                fontFamily: "WorkSans-SemiBold",
+                fontFamily: "Inter-SemiBold",
                 color: tokens.textPrimary,
               }}
             >
@@ -448,7 +470,7 @@ export const SettingsScreen: React.FC = () => {
             <Text
               className="text-[13px] mt-0.5"
               style={{
-                fontFamily: "WorkSans-Regular",
+                fontFamily: "Inter-Regular",
                 color: tokens.textSecondary,
               }}
             >
@@ -488,7 +510,7 @@ export const SettingsScreen: React.FC = () => {
                     <Text
                       className="text-[15px] flex-1"
                       style={{
-                        fontFamily: "WorkSans-Medium",
+                        fontFamily: "Inter-Medium",
                         color: tokens.textPrimary,
                       }}
                     >
@@ -500,7 +522,7 @@ export const SettingsScreen: React.FC = () => {
                     <Text
                       className="text-[14px]"
                       style={{
-                        fontFamily: currentMs > 0 ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                        fontFamily: currentMs > 0 ? "Inter-SemiBold" : "Inter-Regular",
                         color: currentMs > 0 ? tokens.accentInk : tokens.textSecondary,
                       }}
                     >
@@ -519,7 +541,7 @@ export const SettingsScreen: React.FC = () => {
           <Text
             className="text-[16px] px-0.5"
             style={{
-              fontFamily: "WorkSans-SemiBold",
+              fontFamily: "Inter-SemiBold",
               color: tokens.textPrimary,
             }}
           >
@@ -547,7 +569,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[15px]"
                     style={{
-                      fontFamily: "WorkSans-Medium",
+                      fontFamily: "Inter-Medium",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -556,7 +578,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[12px] mt-0.5"
                     style={{
-                      fontFamily: "WorkSans-Regular",
+                      fontFamily: "Inter-Regular",
                       color: tokens.textSecondary,
                     }}
                   >
@@ -567,7 +589,7 @@ export const SettingsScreen: React.FC = () => {
 
               <Switch
                 value={isWarningNotifEnabled}
-                onValueChange={(val) => updateNotificationSetting("warningNotifications", val)}
+                onValueChange={(val) => handleToggleNotification("warningNotifications", val)}
                 accessibilityLabel="Toggle 5-minute warning notifications"
               />
             </View>
@@ -586,7 +608,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[15px]"
                     style={{
-                      fontFamily: "WorkSans-Medium",
+                      fontFamily: "Inter-Medium",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -595,7 +617,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[12px] mt-0.5"
                     style={{
-                      fontFamily: "WorkSans-Regular",
+                      fontFamily: "Inter-Regular",
                       color: tokens.textSecondary,
                     }}
                   >
@@ -606,7 +628,7 @@ export const SettingsScreen: React.FC = () => {
 
               <Switch
                 value={isLockoutNotifEnabled}
-                onValueChange={(val) => updateNotificationSetting("lockoutNotifications", val)}
+                onValueChange={(val) => handleToggleNotification("lockoutNotifications", val)}
                 accessibilityLabel="Toggle app blocked notifications"
               />
             </View>
@@ -625,7 +647,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[15px]"
                     style={{
-                      fontFamily: "WorkSans-Medium",
+                      fontFamily: "Inter-Medium",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -634,7 +656,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[12px] mt-0.5"
                     style={{
-                      fontFamily: "WorkSans-Regular",
+                      fontFamily: "Inter-Regular",
                       color: tokens.textSecondary,
                     }}
                   >
@@ -645,7 +667,7 @@ export const SettingsScreen: React.FC = () => {
 
               <Switch
                 value={isMidnightNotifEnabled}
-                onValueChange={(val) => updateNotificationSetting("midnightResetNotifications", val)}
+                onValueChange={(val) => handleToggleNotification("midnightResetNotifications", val)}
                 accessibilityLabel="Toggle daily reset notifications"
               />
             </View>
@@ -658,7 +680,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[15px]"
                     style={{
-                      fontFamily: "WorkSans-Medium",
+                      fontFamily: "Inter-Medium",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -667,7 +689,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[12px] mt-0.5"
                     style={{
-                      fontFamily: "WorkSans-Regular",
+                      fontFamily: "Inter-Regular",
                       color: tokens.textSecondary,
                     }}
                   >
@@ -678,7 +700,7 @@ export const SettingsScreen: React.FC = () => {
 
               <Switch
                 value={isStatusBarNotifEnabled}
-                onValueChange={(val) => updateNotificationSetting("statusBarNotification", val)}
+                onValueChange={(val) => handleToggleNotification("statusBarNotification", val)}
                 accessibilityLabel="Toggle status bar indicator"
               />
             </View>
@@ -690,7 +712,7 @@ export const SettingsScreen: React.FC = () => {
           <Text
             className="text-[16px] px-0.5"
             style={{
-              fontFamily: "WorkSans-SemiBold",
+              fontFamily: "Inter-SemiBold",
               color: tokens.textPrimary,
             }}
           >
@@ -712,7 +734,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[15px]"
                     style={{
-                      fontFamily: "WorkSans-Medium",
+                      fontFamily: "Inter-Medium",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -721,7 +743,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[12px] mt-0.5"
                     style={{
-                      fontFamily: "WorkSans-Regular",
+                      fontFamily: "Inter-Regular",
                       color: tokens.textSecondary,
                     }}
                   >
@@ -757,7 +779,7 @@ export const SettingsScreen: React.FC = () => {
               <Text
                 className="text-[14px]"
                 style={{
-                  fontFamily: "WorkSans-SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   color: isHapticEnabled ? tokens.accentInk : tokens.textSecondary,
                 }}
               >
@@ -769,7 +791,7 @@ export const SettingsScreen: React.FC = () => {
               <Text
                 className="text-[12px] text-center"
                 style={{
-                  fontFamily: "WorkSans-Medium",
+                  fontFamily: "Inter-Medium",
                   color: isHapticEnabled ? tokens.accentInk : tokens.textSecondary,
                 }}
               >
@@ -784,7 +806,7 @@ export const SettingsScreen: React.FC = () => {
           <Text
             className="text-[16px] px-0.5"
             style={{
-              fontFamily: "WorkSans-SemiBold",
+              fontFamily: "Inter-SemiBold",
               color: tokens.textPrimary,
             }}
           >
@@ -817,7 +839,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[15px]"
                     style={{
-                      fontFamily: "WorkSans-Medium",
+                      fontFamily: "Inter-Medium",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -826,7 +848,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[12px] mt-0.5"
                     style={{
-                      fontFamily: "WorkSans-Regular",
+                      fontFamily: "Inter-Regular",
                       color: tokens.textSecondary,
                     }}
                   >
@@ -839,7 +861,7 @@ export const SettingsScreen: React.FC = () => {
                 <Text
                   className="text-[13px]"
                   style={{
-                    fontFamily: "WorkSans-Regular",
+                    fontFamily: "Inter-Regular",
                     color: allPermissionsGranted ? tokens.accentInk : tokens.textSecondary,
                   }}
                 >
@@ -861,7 +883,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[15px]"
                     style={{
-                      fontFamily: "WorkSans-Medium",
+                      fontFamily: "Inter-Medium",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -870,7 +892,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[12px] mt-0.5"
                     style={{
-                      fontFamily: "WorkSans-Regular",
+                      fontFamily: "Inter-Regular",
                       color: tokens.textSecondary,
                     }}
                   >
@@ -879,7 +901,18 @@ export const SettingsScreen: React.FC = () => {
                 </View>
               </View>
 
-              <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
+              <View className="flex-row items-center gap-2">
+                <Text
+                  className="text-[13px]"
+                  style={{
+                    fontFamily: "Inter-Regular",
+                    color: permissions.batteryOptimization ? tokens.accentInk : tokens.textSecondary,
+                  }}
+                >
+                  {permissions.batteryOptimization ? "Unrestricted" : "Optimize"}
+                </Text>
+                <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
+              </View>
             </TouchableOpacity>
 
             {/* Banking & Sensitive Apps Exclusions */}
@@ -898,7 +931,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[15px]"
                     style={{
-                      fontFamily: "WorkSans-Medium",
+                      fontFamily: "Inter-Medium",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -907,11 +940,11 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[12px] mt-0.5"
                     style={{
-                      fontFamily: "WorkSans-Regular",
+                      fontFamily: "Inter-Regular",
                       color: tokens.textSecondary,
                     }}
                   >
-                    Exclude apps from enforcement & overlays
+                    Focus exclusions; daily limits still apply
                   </Text>
                 </View>
               </View>
@@ -920,7 +953,7 @@ export const SettingsScreen: React.FC = () => {
                 <Text
                   className="text-[13px]"
                   style={{
-                    fontFamily: "WorkSans-Regular",
+                    fontFamily: "Inter-Regular",
                     color: tokens.textSecondary,
                   }}
                 >
@@ -929,49 +962,6 @@ export const SettingsScreen: React.FC = () => {
                 <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
               </View>
             </TouchableOpacity>
-
-            {/* Pause Enforcement Switch */}
-            <View
-              className="flex-row items-center justify-between p-4"
-              style={{
-                borderTopWidth: 1,
-                borderTopColor: tokens.borderSubtle,
-              }}
-            >
-              <View className="flex-row items-center gap-3.5 flex-1 pr-2">
-                <ShieldAlert size={20} color={isEnforcementPaused ? tokens.warning : tokens.textPrimary} strokeWidth={2} />
-                <View className="flex-1">
-                  <Text
-                    className="text-[15px]"
-                    style={{
-                      fontFamily: "WorkSans-Medium",
-                      color: tokens.textPrimary,
-                    }}
-                  >
-                    Pause enforcement
-                  </Text>
-                  <Text
-                    className="text-[12px] mt-0.5"
-                    style={{
-                      fontFamily: "WorkSans-Regular",
-                      color: isEnforcementPaused ? tokens.warning : tokens.textSecondary,
-                    }}
-                  >
-                    {isEnforcementPaused ? "Blocking paused for banking" : "Temporarily suspend lockouts"}
-                  </Text>
-                </View>
-              </View>
-
-              <Switch
-                value={isEnforcementPaused}
-                onValueChange={(val) => {
-                  if (isHapticEnabled) HapticsService.tick();
-                  if (val) pauseEnforcement();
-                  else resumeEnforcement();
-                }}
-                accessibilityLabel="Toggle pause enforcement"
-              />
-            </View>
 
             {/* Legacy Device Administrator (Finding 11) */}
             {permissions.deviceAdmin && (
@@ -987,7 +977,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[14px]"
                     style={{
-                      fontFamily: "WorkSans-Medium",
+                      fontFamily: "Inter-Medium",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -996,7 +986,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[11px] mt-0.5 leading-relaxed"
                     style={{
-                      fontFamily: "WorkSans-Regular",
+                      fontFamily: "Inter-Regular",
                       color: tokens.textSecondary,
                     }}
                   >
@@ -1025,7 +1015,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[12px]"
                     style={{
-                      fontFamily: "WorkSans-SemiBold",
+                      fontFamily: "Inter-SemiBold",
                       color: tokens.danger,
                     }}
                   >
@@ -1042,7 +1032,7 @@ export const SettingsScreen: React.FC = () => {
           <Text
             className="text-[16px] px-0.5"
             style={{
-              fontFamily: "WorkSans-SemiBold",
+              fontFamily: "Inter-SemiBold",
               color: tokens.textPrimary,
             }}
           >
@@ -1060,7 +1050,7 @@ export const SettingsScreen: React.FC = () => {
               <Text
                 className="text-[16px]"
                 style={{
-                  fontFamily: "WorkSans-Bold",
+                  fontFamily: "Inter-Bold",
                   color: tokens.textPrimary,
                 }}
               >
@@ -1069,7 +1059,7 @@ export const SettingsScreen: React.FC = () => {
               <Text
                 className="text-[13px]"
                 style={{
-                  fontFamily: "WorkSans-Regular",
+                  fontFamily: "Inter-Regular",
                   color: tokens.textSecondary,
                 }}
               >
@@ -1080,7 +1070,7 @@ export const SettingsScreen: React.FC = () => {
             <Text
               className="text-[13px] mt-1"
               style={{
-                fontFamily: "WorkSans-Regular",
+                fontFamily: "Inter-Regular",
                 color: tokens.textSecondary,
               }}
             >
@@ -1089,7 +1079,7 @@ export const SettingsScreen: React.FC = () => {
             <Text
               className="text-[13px]"
               style={{
-                fontFamily: "WorkSans-Regular",
+                fontFamily: "Inter-Regular",
                 color: tokens.textSecondary,
               }}
             >
@@ -1115,6 +1105,7 @@ export const SettingsScreen: React.FC = () => {
                   backgroundColor: tokens.surface,
                   borderColor: tokens.borderSubtle,
                   borderTopWidth: 1,
+                  paddingBottom: Math.max(insets.bottom, 24),
                 }}
               >
                 {/* Drag Handle */}
@@ -1130,7 +1121,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[20px]"
                     style={{
-                      fontFamily: "WorkSans-Bold",
+                      fontFamily: "Inter-Bold",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -1151,7 +1142,7 @@ export const SettingsScreen: React.FC = () => {
                 <Text
                   className="text-[13px] mb-4 leading-relaxed"
                   style={{
-                    fontFamily: "WorkSans-Regular",
+                    fontFamily: "Inter-Regular",
                     color: tokens.textSecondary,
                   }}
                 >
@@ -1182,7 +1173,7 @@ export const SettingsScreen: React.FC = () => {
                         <Text
                           className="text-[14px]"
                           style={{
-                            fontFamily: isSelected ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                            fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
                             color: isSelected ? tokens.onAccent : tokens.textPrimary,
                           }}
                         >
@@ -1208,7 +1199,7 @@ export const SettingsScreen: React.FC = () => {
                     <Text
                       className="text-[15px]"
                       style={{
-                        fontFamily: "WorkSans-SemiBold",
+                        fontFamily: "Inter-SemiBold",
                         color: tokens.textSecondary,
                       }}
                     >
@@ -1228,7 +1219,7 @@ export const SettingsScreen: React.FC = () => {
                     <Text
                       className="text-[15px]"
                       style={{
-                        fontFamily: "WorkSans-SemiBold",
+                        fontFamily: "Inter-SemiBold",
                         color: tokens.onAccent,
                       }}
                     >
@@ -1256,6 +1247,7 @@ export const SettingsScreen: React.FC = () => {
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
               borderTopWidth: 1,
+              paddingBottom: Math.max(insets.bottom, 24),
             }}
           >
             {/* Header */}
@@ -1271,7 +1263,7 @@ export const SettingsScreen: React.FC = () => {
                   className="font-body text-[12px] mt-0.5"
                   style={{ color: tokens.textSecondary }}
                 >
-                  Excluded apps are never locked or intercepted.
+                  Excluded from Focus Sessions; daily limits still apply.
                 </Text>
               </View>
 
@@ -1302,88 +1294,94 @@ export const SettingsScreen: React.FC = () => {
                 className="flex-1 font-body text-[14px] py-2 px-2.5"
                 style={{ color: tokens.textPrimary }}
               />
+              {bankingSearch.length > 0 && (
+                <TouchableOpacity
+                  onPress={() => setBankingSearch("")}
+                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityLabel="Clear search"
+                >
+                  <X size={16} color={tokens.textSecondary} />
+                </TouchableOpacity>
+              )}
             </View>
 
             {/* Apps List */}
-            <FlatList
-              data={installedApps.filter(
-                (a) =>
-                  a.appName.toLowerCase().includes(bankingSearch.toLowerCase()) ||
-                  a.packageName.toLowerCase().includes(bankingSearch.toLowerCase())
-              )}
-              keyExtractor={(item) => item.packageName}
-              initialNumToRender={15}
-              maxToRenderPerBatch={10}
-              windowSize={5}
-              showsVerticalScrollIndicator={false}
-              renderItem={({ item }) => {
-                const isExcluded = bankingExclusions.includes(item.packageName);
-                return (
-                  <TouchableOpacity
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      if (isHapticEnabled) HapticsService.tick();
-                      toggleBankingExclusion(item.packageName);
-                    }}
-                    className="flex-row items-center justify-between py-3 border-b"
-                    style={{ borderBottomColor: tokens.borderSubtle }}
-                  >
-                    <View className="flex-row items-center gap-3 flex-1 pr-3">
-                      {item.iconUri ? (
-                        <Image
-                          source={{ uri: item.iconUri }}
-                          className="w-9 h-9 rounded-[10px]"
-                          resizeMode="contain"
-                        />
-                      ) : item.iconBase64 ? (
-                        <Image
-                          source={{ uri: `data:image/png;base64,${item.iconBase64}` }}
-                          className="w-9 h-9 rounded-[10px]"
-                          resizeMode="contain"
-                        />
-                      ) : (
-                        <View
-                          className="w-9 h-9 rounded-[10px] items-center justify-center"
-                          style={{ backgroundColor: tokens.surfaceMuted }}
-                        >
-                          <Text
-                            className="font-body-semibold text-[14px]"
-                            style={{ color: tokens.textPrimary }}
-                          >
-                            {item.appName.charAt(0).toUpperCase()}
-                          </Text>
-                        </View>
-                      )}
-                      <View className="flex-1">
-                        <Text
-                          numberOfLines={1}
-                          className="font-body-medium text-[15px]"
-                          style={{ color: tokens.textPrimary }}
-                        >
-                          {item.appName}
-                        </Text>
-                        <Text
-                          numberOfLines={1}
-                          className="font-body text-[11px]"
-                          style={{ color: tokens.textSecondary }}
-                        >
-                          {item.packageName}
-                        </Text>
-                      </View>
-                    </View>
-
-                    <Switch
-                      value={isExcluded}
-                      onValueChange={() => {
+            {bankingLoading ? (
+              <View className="py-12 items-center justify-center">
+                <ActivityIndicator size="small" color={tokens.accent} />
+                <Text
+                  className="font-body text-[13px] mt-3"
+                  style={{ color: tokens.textSecondary }}
+                >
+                  Loading installed apps...
+                </Text>
+              </View>
+            ) : (
+              <FlatList
+                data={installedApps.filter(
+                  (a) =>
+                    a.appName.toLowerCase().includes(bankingSearch.toLowerCase()) ||
+                    a.packageName.toLowerCase().includes(bankingSearch.toLowerCase())
+                )}
+                keyExtractor={(item) => item.packageName}
+                initialNumToRender={15}
+                maxToRenderPerBatch={10}
+                windowSize={5}
+                showsVerticalScrollIndicator={false}
+                ListEmptyComponent={
+                  <View className="py-10 items-center justify-center">
+                    <Text
+                      className="font-body text-[13px] text-center"
+                      style={{ color: tokens.textSecondary }}
+                    >
+                      No matching apps found.
+                    </Text>
+                  </View>
+                }
+                renderItem={({ item }) => {
+                  const isExcluded = bankingExclusions.includes(item.packageName);
+                  return (
+                    <TouchableOpacity
+                      activeOpacity={0.7}
+                      onPress={() => {
                         if (isHapticEnabled) HapticsService.tick();
                         toggleBankingExclusion(item.packageName);
                       }}
-                      accessibilityLabel={`Exclude ${item.appName}`}
-                    />
-                  </TouchableOpacity>
-                );
-              }}
-            />
+                      className="flex-row items-center justify-between py-3 border-b"
+                      style={{ borderBottomColor: tokens.borderSubtle }}
+                    >
+                      <View className="flex-row items-center gap-3 flex-1 pr-3">
+                        <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} />
+                        <View className="flex-1">
+                          <Text
+                            numberOfLines={1}
+                            className="font-body-medium text-[15px]"
+                            style={{ color: tokens.textPrimary }}
+                          >
+                            {item.appName}
+                          </Text>
+                          <Text
+                            numberOfLines={1}
+                            className="font-body text-[11px]"
+                            style={{ color: tokens.textSecondary }}
+                          >
+                            {item.packageName}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <Switch
+                        value={isExcluded}
+                        onValueChange={() => {
+                          toggleBankingExclusion(item.packageName);
+                        }}
+                        accessibilityLabel={`Exclude ${item.appName}`}
+                      />
+                    </TouchableOpacity>
+                  );
+                }}
+              />
+            )}
 
             <Button
               label="Done"

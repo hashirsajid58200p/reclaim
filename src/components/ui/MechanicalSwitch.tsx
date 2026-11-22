@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from "react";
 import { TouchableOpacity, Animated, View } from "react-native";
 import { HapticsService } from "../../services/haptics";
+import { useReducedMotion } from "../../utils/useReducedMotion";
 import { useApp } from "../../context/AppContext";
 
 interface SwitchProps {
@@ -20,18 +21,23 @@ export const Switch: React.FC<SwitchProps> = ({
 }) => {
   const { tokens, effectiveTheme } = useApp();
   const isDark = effectiveTheme === "dark";
+  const reduceMotion = useReducedMotion();
 
   // Track: 48px width, 28px height. Thumb: 24px diameter. Travel distance: 48 - 24 - 4 = 20px
   const translateX = useRef(new Animated.Value(value ? 20 : 0)).current;
 
   useEffect(() => {
-    Animated.spring(translateX, {
+    translateX.stopAnimation();
+    if (reduceMotion) { translateX.setValue(value ? 20 : 0); return; }
+    const animation = Animated.spring(translateX, {
       toValue: value ? 20 : 0,
       friction: 8,
       tension: 160,
       useNativeDriver: true,
-    }).start();
-  }, [value]);
+    });
+    animation.start();
+    return () => animation.stop();
+  }, [value, reduceMotion, translateX]);
 
   const handleToggle = () => {
     if (disabled) return;

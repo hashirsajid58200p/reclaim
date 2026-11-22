@@ -8,19 +8,6 @@ LogBox.ignoreLogs([
 ]);
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
-import {
-  Newsreader_400Regular,
-  Newsreader_500Medium,
-} from "@expo-google-fonts/newsreader";
-import {
-  WorkSans_400Regular,
-  WorkSans_500Medium,
-  WorkSans_600SemiBold,
-  WorkSans_700Bold,
-} from "@expo-google-fonts/work-sans";
-import {
-  SpaceMono_400Regular,
-} from "@expo-google-fonts/space-mono";
 import * as SystemUI from "expo-system-ui";
 import { AppProvider, useApp } from "./src/context/AppContext";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
@@ -52,7 +39,7 @@ const MainContent: React.FC = () => {
   const isDark = effectiveTheme === "dark";
 
   useEffect(() => {
-    const canvasColor = isDark ? "#151515" : "#F7F7F3";
+    const canvasColor = isDark ? "#000000" : "#F7F7F3";
     SystemUI.setBackgroundColorAsync(canvasColor).catch(() => {});
   }, [isDark]);
 
@@ -93,14 +80,14 @@ const MainContent: React.FC = () => {
   if (!isInitialized) {
     return (
       <View
-        className="flex-1 bg-[#F7F7F3] dark:bg-[#151515]"
-        style={{ backgroundColor: isDark ? "#151515" : "#F7F7F3" }}
+        className="flex-1 bg-[#F7F7F3] dark:bg-[#000000]"
+        style={{ backgroundColor: isDark ? "#000000" : "#F7F7F3" }}
       />
     );
   }
 
   return (
-    <View className="flex-1 bg-[#F7F7F3] dark:bg-[#151515]">
+    <View className="flex-1 bg-[#F7F7F3] dark:bg-[#000000]">
       <StatusBar
         translucent
         backgroundColor="transparent"
@@ -115,17 +102,10 @@ const MainContent: React.FC = () => {
 
 export default function App() {
   const [fontsLoaded, fontError] = useFonts({
-    Newsreader_400Regular,
-    Newsreader_500Medium,
-    WorkSans_400Regular,
-    WorkSans_500Medium,
-    WorkSans_600SemiBold,
-    WorkSans_700Bold,
-    SpaceMono_400Regular,
-    "WorkSans-Regular": WorkSans_400Regular,
-    "WorkSans-Medium": WorkSans_500Medium,
-    "WorkSans-SemiBold": WorkSans_600SemiBold,
-    "WorkSans-Bold": WorkSans_700Bold,
+    "Inter-Regular": require("./assets/fonts/Inter-Regular.otf"),
+    "Inter-Medium": require("./assets/fonts/Inter-Medium.otf"),
+    "Inter-SemiBold": require("./assets/fonts/Inter-SemiBold.otf"),
+    "Inter-Bold": require("./assets/fonts/Inter-Bold.otf"),
   });
 
   if (!fontsLoaded && !fontError) {

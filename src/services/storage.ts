@@ -14,6 +14,69 @@ export interface FocusStreakRecord {
   lastUpdatedTimestamp?: number;
 }
 
+export const inferAppCategory = (
+  packageName: string,
+  existingCategory?: string
+): "SOCIAL" | "GAMES" | "MEDIA" | "BROWSERS" | "TOOLS" => {
+  const upper = (existingCategory || "").trim().toUpperCase();
+  if (
+    upper === "SOCIAL" ||
+    upper === "GAMES" ||
+    upper === "MEDIA" ||
+    upper === "BROWSERS" ||
+    upper === "TOOLS"
+  ) {
+    return upper;
+  }
+  const lower = packageName.toLowerCase();
+  if (
+    lower.includes("whatsapp") ||
+    lower.includes("instagram") ||
+    lower.includes("twitter") ||
+    lower.includes("facebook") ||
+    lower.includes("snapchat") ||
+    lower.includes("tiktok") ||
+    lower.includes("telegram") ||
+    lower.includes("reddit") ||
+    lower.includes("discord") ||
+    lower.includes("threads") ||
+    lower.includes("linkedin") ||
+    lower.includes("pinterest") ||
+    lower.includes("messenger")
+  ) {
+    return "SOCIAL";
+  }
+  if (
+    lower.includes("youtube") ||
+    lower.includes("netflix") ||
+    lower.includes("spotify") ||
+    lower.includes("primevideo") ||
+    lower.includes("hotstar") ||
+    lower.includes("twitch") ||
+    lower.includes("vlc") ||
+    lower.includes("music") ||
+    lower.includes("video") ||
+    lower.includes("player")
+  ) {
+    return "MEDIA";
+  }
+  if (
+    lower.includes("chrome") ||
+    lower.includes("firefox") ||
+    lower.includes("browser") ||
+    lower.includes("opera") ||
+    lower.includes("brave") ||
+    lower.includes("duckduckgo") ||
+    lower.includes("edge")
+  ) {
+    return "BROWSERS";
+  }
+  if (lower.includes("game")) {
+    return "GAMES";
+  }
+  return "TOOLS";
+};
+
 export const isScheduleActiveToday = (
   scheduleType?: "everyday" | "weekdays" | "weekends",
   date: Date = new Date()
@@ -66,7 +129,7 @@ export const StorageService = {
         // Night Watch migration: safely disable legacy scheduled downtime
         if (parsed.downtime?.enabled) {
           parsed.downtime = { ...parsed.downtime, enabled: false };
-          NativeBridge.syncDowntimeSettings({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
+          NativeBridge.syncDowntimeSettings?.({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
           try {
             await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...parsed, downtime: { ...parsed.downtime, enabled: false } }));
           } catch {}
@@ -78,8 +141,8 @@ export const StorageService = {
           hapticFeedback: true,
           statusBarNotification: true,
           bankingExclusions: [],
-          enforcementPaused: false,
           ...parsed,
+          enforcementPaused: false,
           downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
           colorTheme: sanitizedTheme,
         };
@@ -104,27 +167,25 @@ export const StorageService = {
     const sanitizedTheme = validThemes.includes(settings.colorTheme as any) ? settings.colorTheme : "coral";
     const sanitizedSettings: Settings = {
       ...settings,
+      enforcementPaused: false,
       downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
       colorTheme: sanitizedTheme,
     };
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitizedSettings));
-    NativeBridge.syncNotificationSettings(
+    await NativeBridge.resumeEnforcement?.();
+    NativeBridge.syncNotificationSettings?.(
       settings.warningNotifications !== false,
       settings.lockoutNotifications !== false,
       settings.midnightResetNotifications !== false,
       settings.statusBarNotification !== false
     );
-    NativeBridge.syncDowntimeSettings({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
-    NativeBridge.syncHapticSetting(settings.hapticFeedback !== false);
+    NativeBridge.syncDowntimeSettings?.({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
+    NativeBridge.syncHapticSetting?.(settings.hapticFeedback !== false);
     if (settings.bankingExclusions) {
-      NativeBridge.syncBankingExclusions(settings.bankingExclusions);
+      NativeBridge.syncBankingExclusions?.(settings.bankingExclusions);
     }
-    if (settings.enforcementPaused !== undefined) {
-      if (settings.enforcementPaused) {
-        NativeBridge.pauseEnforcement();
-      } else {
-        NativeBridge.resumeEnforcement();
-      }
+    if (settings.categoryLimits) {
+      NativeBridge.syncCategoryLimits?.(settings.categoryLimits);
     }
   },
 
@@ -152,14 +213,94 @@ export const StorageService = {
   async getTrackedApps(): Promise<TrackedApp[]> {
     try {
       const data = await AsyncStorage.getItem(TRACKED_APPS_KEY);
+      const nativeApps = (await NativeBridge.getLockedApps?.()) || [];
       if (data) {
         const apps: TrackedApp[] = JSON.parse(data);
-        return await StorageService.applyMidnightResetIfNeeded(apps);
+        const today = getTodayDateString();
+        const now = Date.now();
+        let mergedChanged = false;
+
+        const byPackage = new Map<string, TrackedApp>();
+        for (const app of apps) {
+          const resolvedCategory = inferAppCategory(app.packageName, app.category);
+          if (!app.category || app.category !== resolvedCategory) {
+            mergedChanged = true;
+          }
+          byPackage.set(app.packageName, {
+            ...app,
+            category: resolvedCategory,
+          });
+        }
+
+        for (const nativeApp of nativeApps) {
+          const nativeIsFromToday =
+            nativeApp.lockDate === today ||
+            Boolean(nativeApp.lockExpirationTimestamp && nativeApp.lockExpirationTimestamp > now);
+          const existing = byPackage.get(nativeApp.packageName);
+
+          if (existing) {
+            const nextLocked = Boolean(existing.isLocked || (nativeIsFromToday && nativeApp.isLocked));
+            const nextUsed = nativeIsFromToday
+              ? Math.max(existing.usedTodayMs || 0, nativeApp.usedTodayMs || 0)
+              : existing.usedTodayMs;
+            const nextLockDate = nativeIsFromToday && nativeApp.isLocked ? today : existing.lockDate;
+            const nextExpiration =
+              nativeIsFromToday && nativeApp.isLocked
+                ? (nativeApp.lockExpirationTimestamp || getNextMidnightTimestamp())
+                : existing.lockExpirationTimestamp;
+            const nextCategory = inferAppCategory(
+              existing.packageName,
+              existing.category || nativeApp.category
+            );
+
+            if (
+              nextLocked !== existing.isLocked ||
+              nextUsed !== existing.usedTodayMs ||
+              nextLockDate !== existing.lockDate ||
+              nextExpiration !== existing.lockExpirationTimestamp ||
+              nextCategory !== existing.category
+            ) {
+              mergedChanged = true;
+              byPackage.set(nativeApp.packageName, {
+                ...existing,
+                isLocked: nextLocked,
+                usedTodayMs: nextUsed,
+                lockDate: nextLockDate,
+                lockExpirationTimestamp: nextExpiration,
+                lockedAtTimestamp:
+                  nextLocked && !existing.isLocked
+                    ? (nativeApp.lockedAtTimestamp || now)
+                    : existing.lockedAtTimestamp,
+                category: nextCategory,
+              });
+            }
+          } else if (nativeIsFromToday && nativeApp.isLocked) {
+            mergedChanged = true;
+            byPackage.set(nativeApp.packageName, {
+              ...nativeApp,
+              lockDate: today,
+              lockExpirationTimestamp: nativeApp.lockExpirationTimestamp || getNextMidnightTimestamp(),
+              category: inferAppCategory(nativeApp.packageName, nativeApp.category),
+            });
+          }
+        }
+
+        const mergedApps = [...byPackage.values()];
+        const currentApps = await StorageService.applyMidnightResetIfNeeded(mergedApps);
+        if (mergedChanged && currentApps === mergedApps) {
+          await StorageService.saveTrackedApps(currentApps);
+        }
+        return currentApps;
       }
+      const backfilledNative = nativeApps.map((app) => ({
+        ...app,
+        category: inferAppCategory(app.packageName, app.category),
+      }));
+      return await StorageService.applyMidnightResetIfNeeded(backfilledNative);
     } catch (e) {
       console.error("Error reading tracked apps", e);
+      throw new Error("Saved app limits could not be loaded. Your existing native locks remain active.");
     }
-    return [];
   },
 
   async saveTrackedApps(apps: TrackedApp[]): Promise<void> {
@@ -177,6 +318,9 @@ export const StorageService = {
     let modified = false;
 
     const updatedApps = apps.map((app) => {
+      const resolvedCategory = inferAppCategory(app.packageName, app.category);
+      const categoryChanged = !app.category || app.category !== resolvedCategory;
+
       // Backfill retroactive lockExpirationTimestamp if missing or 0 on locked app
       let expiration = app.lockExpirationTimestamp;
       if (app.isLocked && (!expiration || expiration <= 0)) {
@@ -194,6 +338,9 @@ export const StorageService = {
         } else {
           expiration = getNextMidnightTimestamp();
         }
+      } else if (!app.isLocked && expiration && expiration > 0) {
+        expiration = 0;
+        modified = true;
       }
 
       const isExpired = Boolean(expiration && now >= expiration);
@@ -203,6 +350,7 @@ export const StorageService = {
         modified = true;
         return {
           ...app,
+          category: resolvedCategory,
           usedTodayMs: 0,
           initialUsageMs: 0,
           isLocked: false,
@@ -212,10 +360,11 @@ export const StorageService = {
         };
       }
 
-      if (expiration && expiration !== app.lockExpirationTimestamp) {
+      if (categoryChanged || expiration !== app.lockExpirationTimestamp) {
         modified = true;
         return {
           ...app,
+          category: resolvedCategory,
           lockExpirationTimestamp: expiration,
         };
       }
@@ -225,9 +374,9 @@ export const StorageService = {
 
     if (modified) {
       await StorageService.saveTrackedApps(updatedApps);
-      NativeBridge.syncLockedAppsToNative(JSON.stringify(updatedApps));
+      NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updatedApps));
       const lockedPkgs = updatedApps.filter((a) => a.isLocked).map((a) => a.packageName);
-      NativeBridge.syncLockedPackages(lockedPkgs);
+      NativeBridge.syncLockedPackages?.(lockedPkgs);
       return updatedApps;
     }
     return apps;
@@ -285,33 +434,44 @@ export const StorageService = {
       try {
         initialUsage = await NativeBridge.getTodayUsageStats(packageName);
       } catch {
-        initialUsage = 0;
+        return { success: false, error: "Usage could not be read. Enable usage access and try again." };
       }
     }
 
+    const resolvedCategory = inferAppCategory(packageName, category);
+    const resolvedSchedule = scheduleType || "everyday";
+    const resolvedWeekendLimit = weekendLimitMs || 0;
+    const effectiveLimit = getEffectiveDailyLimitMs(dailyLimitMs, resolvedWeekendLimit);
+    const shouldLockImmediately =
+      isScheduleActiveToday(resolvedSchedule) &&
+      effectiveLimit > 0 &&
+      initialUsage >= effectiveLimit;
     const nextMidnight = getNextMidnightTimestamp();
 
-    // App begins in MONITORED / TIMER RUNNING state. Elapsed usage starts at 0.
     const newApp: TrackedApp = {
       packageName,
       appName,
       dailyLimitMs,
-      usedTodayMs: 0,
-      initialUsageMs: initialUsage,
-      isLocked: false,
+      usedTodayMs: initialUsage,
+      initialUsageMs: 0,
+      isLocked: shouldLockImmediately,
       lockDate: today,
-      lockExpirationTimestamp: nextMidnight,
-      category,
+      lockedAtTimestamp: shouldLockImmediately ? Date.now() : undefined,
+      lockExpirationTimestamp: shouldLockImmediately ? nextMidnight : 0,
+      category: resolvedCategory,
       iconName,
       iconBase64,
       iconUri,
-      scheduleType: scheduleType || "everyday",
-      weekendLimitMs: weekendLimitMs || 0,
+      scheduleType: resolvedSchedule,
+      weekendLimitMs: resolvedWeekendLimit,
     };
 
     const updated = [...apps, newApp];
     await StorageService.saveTrackedApps(updated);
-    NativeBridge.syncLockedAppsToNative(JSON.stringify(updated));
+    NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
+    if (shouldLockImmediately) {
+      NativeBridge.syncLockedPackages?.(updated.filter((a) => a.isLocked).map((a) => a.packageName));
+    }
     return { success: true };
   },
 
@@ -319,18 +479,20 @@ export const StorageService = {
     const apps = await StorageService.getTrackedApps();
     const updated = apps.map((app) => {
       if (app.packageName === packageName) {
-        const initial = app.initialUsageMs || 0;
-        const elapsed = Math.max(0, currentDeviceUsageMs - initial);
+        const rawInitial = app.initialUsageMs || 0;
+        const effectiveInitial = currentDeviceUsageMs >= rawInitial ? rawInitial : 0;
+        const elapsed = Math.max(app.usedTodayMs || 0, Math.max(0, currentDeviceUsageMs - effectiveInitial));
         const scheduleActive = isScheduleActiveToday(app.scheduleType);
         const effectiveLimit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
         const shouldLock = scheduleActive && effectiveLimit > 0 && elapsed >= effectiveLimit;
         const lockChanged = !app.isLocked && shouldLock;
+        const nextLocked = app.isLocked || shouldLock;
         return {
           ...app,
           usedTodayMs: elapsed,
-          isLocked: app.isLocked || shouldLock,
+          isLocked: nextLocked,
           lockedAtTimestamp: lockChanged ? Date.now() : app.lockedAtTimestamp,
-          lockExpirationTimestamp: app.lockExpirationTimestamp || getNextMidnightTimestamp(),
+          lockExpirationTimestamp: nextLocked ? (app.lockExpirationTimestamp || getNextMidnightTimestamp()) : 0,
         };
       }
       return app;
@@ -377,9 +539,9 @@ export const StorageService = {
     // Remove from tracked_apps and sync across systems
     const updated = apps.filter((a) => a.packageName !== packageName);
     await StorageService.saveTrackedApps(updated);
-    NativeBridge.syncLockedAppsToNative(JSON.stringify(updated));
+    NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
     const lockedPkgs = updated.filter((a) => a.isLocked).map((a) => a.packageName);
-    NativeBridge.syncLockedPackages(lockedPkgs);
+    NativeBridge.syncLockedPackages?.(lockedPkgs);
 
     return { success: true };
   },
@@ -397,17 +559,35 @@ export const StorageService = {
         return { success: false, error: "App is not tracked." };
       }
       const app = apps[existingIndex];
-      if (app.isLocked) {
-        return { success: false, error: "Locked apps cannot be modified until midnight." };
+      const liveUsage = await NativeBridge.getTodayUsageStats(packageName);
+      const rawInitial = app.initialUsageMs || 0;
+      const effectiveInitial = liveUsage >= rawInitial ? rawInitial : 0;
+      const elapsed = Math.max(app.usedTodayMs || 0, Math.max(0, liveUsage - effectiveInitial));
+      const effectiveLimit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
+      const exhausted = isScheduleActiveToday(app.scheduleType) &&
+        effectiveLimit > 0 && elapsed >= effectiveLimit;
+      if (app.isLocked || exhausted) {
+        return { success: false, error: "Locked apps cannot be modified until 12:00 AM." };
       }
+      const nextSchedule = scheduleType ?? app.scheduleType ?? "everyday";
+      const nextWeekendLimit = weekendLimitMs !== undefined ? weekendLimitMs : (app.weekendLimitMs ?? 0);
+      const nextEffectiveLimit = getEffectiveDailyLimitMs(newDailyLimitMs, nextWeekendLimit);
+      const nowLocked = isScheduleActiveToday(nextSchedule) && nextEffectiveLimit > 0 && elapsed >= nextEffectiveLimit;
       apps[existingIndex] = {
         ...app,
         dailyLimitMs: newDailyLimitMs,
-        scheduleType: scheduleType ?? app.scheduleType ?? "everyday",
-        weekendLimitMs: weekendLimitMs !== undefined ? weekendLimitMs : (app.weekendLimitMs ?? 0),
+        usedTodayMs: elapsed,
+        scheduleType: nextSchedule,
+        weekendLimitMs: nextWeekendLimit,
+        isLocked: nowLocked,
+        lockedAtTimestamp: nowLocked ? (app.lockedAtTimestamp || Date.now()) : undefined,
+        lockExpirationTimestamp: nowLocked ? getNextMidnightTimestamp() : 0,
       };
       await StorageService.saveTrackedApps(apps);
-      NativeBridge.syncLockedAppsToNative(JSON.stringify(apps));
+      NativeBridge.syncLockedAppsToNative?.(JSON.stringify(apps));
+      if (nowLocked) {
+        NativeBridge.syncLockedPackages?.(apps.filter((a) => a.isLocked).map((a) => a.packageName));
+      }
       return { success: true };
     } catch (e: any) {
       return { success: false, error: e?.message || "Failed to update allowance" };
@@ -427,7 +607,14 @@ export const StorageService = {
 
     const now = Date.now();
     const isExpired = Boolean(app.lockExpirationTimestamp && now >= app.lockExpirationTimestamp);
-    const currentlyLocked = app.isLocked && !isExpired;
+    const liveUsage = await NativeBridge.getTodayUsageStats(packageName);
+    const rawInitial = app.initialUsageMs || 0;
+    const effectiveInitial = liveUsage >= rawInitial ? rawInitial : 0;
+    const elapsed = Math.max(app.usedTodayMs || 0, Math.max(0, liveUsage - effectiveInitial));
+    const effectiveLimit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
+    const exhausted = isScheduleActiveToday(app.scheduleType) &&
+      effectiveLimit > 0 && elapsed >= effectiveLimit;
+    const currentlyLocked = !isExpired && (app.isLocked || exhausted);
 
     if (currentlyLocked) {
       return {
@@ -438,9 +625,9 @@ export const StorageService = {
 
     const updated = apps.filter((a) => a.packageName !== packageName);
     await StorageService.saveTrackedApps(updated);
-    NativeBridge.syncLockedAppsToNative(JSON.stringify(updated));
+    NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
     const lockedPkgs = updated.filter((a) => a.isLocked).map((a) => a.packageName);
-    NativeBridge.syncLockedPackages(lockedPkgs);
+    NativeBridge.syncLockedPackages?.(lockedPkgs);
 
     return { success: true };
   },
@@ -459,6 +646,7 @@ export const StorageService = {
       await AsyncStorage.setItem(ONBOARDING_COMPLETED_KEY, completed ? "true" : "false");
     } catch (e) {
       console.error("Error saving onboarding state", e);
+      throw e;
     }
   },
 };

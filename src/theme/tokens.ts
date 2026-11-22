@@ -12,7 +12,7 @@ import { ColorTheme } from "../types";
  * 
  * Paired with Shared Neutrals:
  * - Light Mode: Ivory-white canvas (#F7F7F3), clean white surfaces (#FFFFFF), stone gray charts
- * - Dark Mode: Charcoal canvas (#151515), refined charcoal surfaces (#272727), stone gray charts
+ * - Dark Mode: Charcoal canvas (#000000), refined charcoal surfaces (#080808), stone gray charts
  */
 
 export interface ThemeColors {
@@ -181,14 +181,14 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
 
   if (isDark) {
     return {
-      background: "#151515",
-      surface: "#272727",
-      surfaceRaised: "#333333",
-      surfaceMuted: "#202020",
+      background: "#000000",
+      surface: "#000000",
+      surfaceRaised: "#121212",
+      surfaceMuted: "#1A1A1A",
       textPrimary: "#F5F5F2",
       textSecondary: "#B8B8B5",
       textTertiary: "#999995",
-      borderSubtle: "#3B3B3B",
+      borderSubtle: "#242424",
       borderControl: "#777773",
       accent: accentDef.accentFill,
       accentInk: accentDef.darkModeAccentInk,
@@ -205,7 +205,7 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
       chartActive: accentDef.accentFill,
       chartSecondary: "#9F9D98",
       chartTertiary: "#C8C7C3",
-      chartTrack: "#414141",
+      chartTrack: "#2E2E2E",
       chartLocked: "#F0A6AF",
       shades: THEME_SHADES_DARK[resolved],
     };
@@ -280,46 +280,46 @@ export const typography = {
   screenTitle: {
     fontSize: 28,
     lineHeight: 34,
-    fontFamily: "WorkSans_600SemiBold",
+    fontFamily: "Inter-SemiBold",
   },
   majorMetric: {
     fontSize: 36,
     lineHeight: 44,
-    fontFamily: "WorkSans_600SemiBold",
+    fontFamily: "Inter-SemiBold",
   },
   heroUsage: {
     fontSize: 40,
     lineHeight: 48,
-    fontFamily: "WorkSans_600SemiBold",
+    fontFamily: "Inter-SemiBold",
   },
   sectionHeading: {
     fontSize: 18,
     lineHeight: 24,
-    fontFamily: "WorkSans_600SemiBold",
+    fontFamily: "Inter-SemiBold",
   },
   appName: {
     fontSize: 16,
     lineHeight: 22,
-    fontFamily: "WorkSans_500Medium",
+    fontFamily: "Inter-Medium",
   },
   body: {
     fontSize: 16,
     lineHeight: 24,
-    fontFamily: "WorkSans_400Regular",
+    fontFamily: "Inter-Regular",
   },
   supportingText: {
     fontSize: 14,
     lineHeight: 20,
-    fontFamily: "WorkSans_400Regular",
+    fontFamily: "Inter-Regular",
   },
   button: {
     fontSize: 15,
     lineHeight: 20,
-    fontFamily: "WorkSans_600SemiBold",
+    fontFamily: "Inter-SemiBold",
   },
   caption: {
     fontSize: 12,
     lineHeight: 16,
-    fontFamily: "WorkSans_400Regular",
+    fontFamily: "Inter-Regular",
   },
 };

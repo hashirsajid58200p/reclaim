@@ -1,18 +1,26 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { View, Text, ScrollView, TouchableOpacity, StatusBar, Platform, AppState } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { NativeBridge } from "../services/nativeBridge";
+import { StorageService } from "../services/storage";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
-import { Check, AppWindow, Eye, Bell, Zap, CircleAlert } from "lucide-react-native";
+import { Check, AppWindow, Eye, Bell, Zap, CircleAlert, ChevronLeft } from "lucide-react-native";
 import { HapticsService } from "../services/haptics";
 
 export const PermissionsScreen: React.FC = () => {
   const { permissions, refreshPermissions, setCurrentScreen, effectiveTheme, tokens } = useApp();
   const insets = useSafeAreaInsets();
+  const [canGoBack, setCanGoBack] = useState(false);
   const iconColor = tokens.textSecondary;
   const accentColor = tokens.accentInk;
+
+  useEffect(() => {
+    StorageService.isOnboardingCompleted()
+      .then(setCanGoBack)
+      .catch(() => setCanGoBack(false));
+  }, []);
 
   const topPadding =
     Platform.OS === "android"
@@ -151,12 +159,29 @@ export const PermissionsScreen: React.FC = () => {
       >
         {/* Header */}
         <View className="mb-6">
-          <Text
-            className="font-body-bold text-[26px]"
-            style={{ color: tokens.textPrimary }}
-          >
-            Permissions
-          </Text>
+          <View className="flex-row items-center">
+            {canGoBack && (
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={() => {
+                  HapticsService.tick();
+                  setCurrentScreen("settings");
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Go back"
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                className="w-10 h-10 -ml-2 mr-1 items-center justify-center rounded-[12px]"
+              >
+                <ChevronLeft size={24} color={tokens.textPrimary} strokeWidth={2} />
+              </TouchableOpacity>
+            )}
+            <Text
+              className="font-body-bold text-[26px]"
+              style={{ color: tokens.textPrimary }}
+            >
+              Permissions
+            </Text>
+          </View>
           <Text
             className="font-body text-[14px] mt-1 leading-relaxed"
             style={{ color: tokens.textSecondary }}
@@ -244,7 +269,7 @@ export const PermissionsScreen: React.FC = () => {
                           className="text-[13px]"
                           style={{
                             color: tokens.onAccent,
-                            fontFamily: "WorkSans-SemiBold",
+                            fontFamily: "Inter-SemiBold",
                           }}
                         >
                           Enable
@@ -339,7 +364,7 @@ export const PermissionsScreen: React.FC = () => {
                           className="text-[13px]"
                           style={{
                             color: tokens.textPrimary,
-                            fontFamily: "WorkSans-SemiBold",
+                            fontFamily: "Inter-SemiBold",
                           }}
                         >
                           Enable
@@ -365,7 +390,7 @@ export const PermissionsScreen: React.FC = () => {
             className="font-body text-[12px] text-center pt-2.5"
             style={{ color: tokens.textTertiary }}
           >
-            Notification access is optional.
+            Notifications and battery exemption are optional.
           </Text>
         </View>
       </ScrollView>

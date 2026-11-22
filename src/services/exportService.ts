@@ -1,5 +1,6 @@
 import { Share } from "react-native";
 import { TrackedApp, WeeklyStats } from "../types";
+import { getEffectiveDailyLimitMs } from "./storage";
 import * as Clipboard from "expo-clipboard";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
@@ -115,7 +116,7 @@ export const generateTextReport = (data: LedgerExportData): string => {
     content += `${subDivider}\n`;
     data.trackedApps.forEach((app) => {
       const name = (app.appName.length > 20 ? app.appName.substring(0, 19) + "…" : app.appName).padEnd(22);
-      const allowance = formatDuration(app.dailyLimitMs).padEnd(14);
+      const allowance = formatDuration(getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs)).padEnd(14);
       const used = formatDuration(app.usedTodayMs).padEnd(14);
       const status = app.isLocked ? "Locked" : "Active";
       content += `${name} ${allowance} ${used} ${status}\n`;
@@ -635,8 +636,7 @@ export const ExportService = {
       await FileSystem.copyAsync({ from: uri, to: targetUri });
       return targetUri;
     } catch (err) {
-      console.warn("Failed to copy with exact filename, falling back to temp URI", err);
-      return uri;
+      throw new Error("The activity report could not be saved with its filename. Please retry.");
     }
   },
 
@@ -659,7 +659,7 @@ export const ExportService = {
       return false;
     } catch (e) {
       console.error("ExportService.shareRangePdf error", e);
-      return false;
+      throw e;
     }
   },
 

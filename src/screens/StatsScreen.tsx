@@ -4,13 +4,17 @@ import {
   Text,
   ScrollView,
   TouchableOpacity,
-  Image,
   ActivityIndicator,
   Modal as RNModal,
   BackHandler,
+  Platform,
+  StatusBar,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
+import { InlineNotice } from "../components/ui/InlineNotice";
+import { getTodayDateString } from "../services/storage";
+import { AppIcon } from "../components/ui/AppIcon";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { NativeBridge } from "../services/nativeBridge";
 import { WeeklyStats } from "../types";
@@ -55,9 +59,22 @@ export const StatsScreen: React.FC = () => {
     todayTotalUsageMs,
     weeklyUsageStats,
     refreshUsageStats,
+    usageError,
   } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
+
+  const [localDay, setLocalDay] = useState(getTodayDateString);
+  const [dataRetry, setDataRetry] = useState(0);
+  const todayUsageRef = useRef(todayTotalUsageMs);
+  todayUsageRef.current = todayTotalUsageMs;
+  const [monthlyError, setMonthlyError] = useState<string | null>(null);
+  const [historicalError, setHistoricalError] = useState<string | null>(null);
+  const [calendarError, setCalendarError] = useState<string | null>(null);
+  useEffect(() => {
+    const timer = setInterval(() => setLocalDay(getTodayDateString()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   // 1. Internal Tab State: "overview" | "month"
   const [activeTab, setActiveTab] = useState<"overview" | "month">("overview");
@@ -120,35 +137,32 @@ export const StatsScreen: React.FC = () => {
   const [datePickerTarget, setDatePickerTarget] = useState<"from" | "to" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  // Load monthly 30-day stats
-  const fetchMonthlyData = () => {
-    NativeBridge.getMonthlyUsageStats().then((data) => {
-      if (data && data.length > 0) {
-        // Synchronize with today's live foreground usage for the last day
-        const synced = data.map((item, idx) => {
-          if (idx === data.length - 1 && todayTotalUsageMs > 0) {
-            return { ...item, totalUsageMs: todayTotalUsageMs };
-          }
-          return item;
-        });
-        setMonthlyStats(synced);
-      }
-    });
-  };
-
+  // Day boundaries and explicit retries refresh history; live today is synchronized separately.
   useEffect(() => {
-    fetchMonthlyData();
-  }, []);
+    let active = true;
+    setMonthlyError(null);
+    NativeBridge.getMonthlyUsageStats().then((data) => {
+      if (active && data.length) setMonthlyStats(data.map((item, index) =>
+        index === data.length - 1 ? { ...item, totalUsageMs: todayUsageRef.current } : item));
+    }).catch(() => {
+      if (active) setMonthlyError("Your activity history could not be loaded. Restore usage access and retry.");
+    });
+    return () => { active = false; };
+  }, [localDay, dataRetry]);
 
   useEffect(() => {
     refreshUsageStats();
-    const interval = setInterval(refreshUsageStats, 4000);
-    return () => clearInterval(interval);
   }, [refreshUsageStats]);
+
+  useEffect(() => {
+    setMonthlyStats((previous) => previous.map((item, index) =>
+      index === previous.length - 1 ? { ...item, totalUsageMs: todayTotalUsageMs } : item));
+  }, [todayTotalUsageMs]);
 
   // Load historical apps for Overview when selectedDayOffset changes
   useEffect(() => {
     setIsOverviewExpanded(false);
+    setHistoricalError(null);
     if (selectedDayOffset === 0) {
       setIsLoadingHistorical(false);
       return;
@@ -173,6 +187,7 @@ export const StatsScreen: React.FC = () => {
       .catch(() => {
         if (isMounted) {
           setHistoricalDayApps([]);
+          setHistoricalError("Activity for this date could not be loaded.");
           setIsLoadingHistorical(false);
         }
       });
@@ -180,7 +195,7 @@ export const StatsScreen: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [selectedDayOffset]);
+  }, [selectedDayOffset, localDay, dataRetry]);
 
   // Reset expanded state only when selected calendar day changes (Finding 24)
   useEffect(() => {
@@ -190,6 +205,7 @@ export const StatsScreen: React.FC = () => {
   // Load apps for Last 30 Days tab
   useEffect(() => {
     if (monthlyStats.length === 0) return;
+    setCalendarError(null);
 
     const offset = selectedCalendarIndex - (monthlyStats.length - 1);
     if (offset === 0) {
@@ -226,6 +242,7 @@ export const StatsScreen: React.FC = () => {
       .catch(() => {
         if (isMounted) {
           setCalendarDayApps([]);
+          setCalendarError("Activity for this date could not be loaded.");
           setIsLoadingCalendarApps(false);
         }
       });
@@ -233,6 +250,12 @@ export const StatsScreen: React.FC = () => {
     return () => {
       isMounted = false;
     };
+  }, [selectedCalendarIndex, monthlyStats.length, localDay, dataRetry]);
+
+  useEffect(() => {
+    if (selectedCalendarIndex === monthlyStats.length - 1) {
+      setCalendarDayApps(todayDeviceUsage);
+    }
   }, [selectedCalendarIndex, monthlyStats.length, todayDeviceUsage]);
 
   // Android Back Button handler for Export Sheet
@@ -299,7 +322,9 @@ export const StatsScreen: React.FC = () => {
 
   // Requirement 9: Only show apps whose actual selected-day usage is GREATER THAN 60,000 ms
   const qualifyingOverviewApps = useMemo(() => {
-    return currentOverviewApps.filter((a) => a.usedMs > 60000);
+    return currentOverviewApps.filter(
+      (a) => a.usedMs > 60000 && !a.packageName.startsWith("com.blackout.app")
+    );
   }, [currentOverviewApps]);
 
   const visibleOverviewApps = useMemo(() => {
@@ -422,7 +447,9 @@ export const StatsScreen: React.FC = () => {
 
   // Calendar Qualifying Apps (> 60s)
   const qualifyingCalendarApps = useMemo(() => {
-    return calendarDayApps.filter((a) => a.usedMs > 60000);
+    return calendarDayApps.filter(
+      (a) => a.usedMs > 60000 && !a.packageName.startsWith("com.blackout.app")
+    );
   }, [calendarDayApps]);
 
   const visibleCalendarApps = useMemo(() => {
@@ -492,6 +519,8 @@ export const StatsScreen: React.FC = () => {
   // Execute PDF generation & share
   const handleGeneratePdf = async () => {
     if (isGeneratingPdf) return;
+    if (usageError) { setExportError(usageError); return; }
+    setExportError(null);
     HapticsService.stamp();
     setIsGeneratingPdf(true);
 
@@ -549,15 +578,7 @@ export const StatsScreen: React.FC = () => {
               })),
             });
           } catch {
-            daysList.push({
-              date: new Date(currentDate),
-              dateStr,
-              shortDateStr,
-              dayName,
-              totalUsageMs: 0,
-              isUnavailable: true,
-              apps: [],
-            });
+            throw new Error(`Usage for ${shortDateStr} could not be loaded. Restore usage access and retry.`);
           }
         }
 
@@ -581,7 +602,11 @@ export const StatsScreen: React.FC = () => {
       }
     } catch (err) {
       console.error("Failed to generate PDF report", err);
-      setExportError("An unexpected error occurred while exporting PDF.");
+      setExportError(
+        err instanceof Error && err.message
+          ? err.message
+          : "An unexpected error occurred while exporting PDF."
+      );
     } finally {
       setIsGeneratingPdf(false);
     }
@@ -592,7 +617,10 @@ export const StatsScreen: React.FC = () => {
       {/* 1. Header: "Your activity" */}
       <View
         style={{
-          paddingTop: Math.max(insets.top, 16) + 4,
+          paddingTop:
+            Platform.OS === "android"
+              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 12
+              : Math.max(insets.top, 16),
           paddingHorizontal: 20,
           paddingBottom: 8,
           backgroundColor: tokens.background,
@@ -601,7 +629,7 @@ export const StatsScreen: React.FC = () => {
         <Text
           style={{
             color: tokens.textPrimary,
-            fontFamily: "WorkSans-Bold",
+            fontFamily: "Inter-Bold",
             fontSize: 28,
             letterSpacing: -0.5,
           }}
@@ -609,11 +637,18 @@ export const StatsScreen: React.FC = () => {
           Your activity
         </Text>
 
+        {(usageError || monthlyError || (activeTab === "overview" ? historicalError : calendarError)) && (
+          <InlineNotice
+            message={usageError || monthlyError || (activeTab === "overview" ? historicalError : calendarError) || "Activity unavailable"}
+            onRetry={() => { setDataRetry((value) => value + 1); refreshUsageStats(); }}
+          />
+        )}
+
         {/* 2. Internal Segmented Tabs: Overview | Last 30 days */}
         <View
           style={{
             flexDirection: "row",
-            backgroundColor: isDark ? "#222222" : tokens.surfaceMuted,
+            backgroundColor: tokens.surfaceMuted,
             borderRadius: 14,
             padding: 4,
             marginTop: 14,
@@ -644,7 +679,7 @@ export const StatsScreen: React.FC = () => {
           >
             <Text
               style={{
-                fontFamily: activeTab === "overview" ? "WorkSans-SemiBold" : "WorkSans-Medium",
+                fontFamily: activeTab === "overview" ? "Inter-SemiBold" : "Inter-Medium",
                 fontSize: 14,
                 color: activeTab === "overview" ? tokens.onAccentContainer : tokens.textSecondary,
               }}
@@ -676,7 +711,7 @@ export const StatsScreen: React.FC = () => {
           >
             <Text
               style={{
-                fontFamily: activeTab === "month" ? "WorkSans-SemiBold" : "WorkSans-Medium",
+                fontFamily: activeTab === "month" ? "Inter-SemiBold" : "Inter-Medium",
                 fontSize: 14,
                 color: activeTab === "month" ? tokens.onAccentContainer : tokens.textSecondary,
               }}
@@ -712,10 +747,10 @@ export const StatsScreen: React.FC = () => {
             >
               <TouchableOpacity
                 activeOpacity={0.7}
-                disabled={selectedDayOffset <= -29}
+                disabled={selectedDayOffset <= -6}
                 onPress={() => {
                   HapticsService.tick();
-                  setSelectedDayOffset((prev) => Math.max(-29, prev - 1));
+                  setSelectedDayOffset((prev) => Math.max(-6, prev - 1));
                 }}
                 accessibilityRole="button"
                 accessibilityLabel="Previous day"
@@ -725,8 +760,8 @@ export const StatsScreen: React.FC = () => {
                   borderRadius: 8,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: selectedDayOffset <= -29 ? "transparent" : tokens.surfaceMuted,
-                  opacity: selectedDayOffset <= -29 ? 0.3 : 1,
+                  backgroundColor: selectedDayOffset <= -6 ? "transparent" : tokens.surfaceMuted,
+                  opacity: selectedDayOffset <= -6 ? 0.3 : 1,
                 }}
               >
                 <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={2} />
@@ -734,7 +769,7 @@ export const StatsScreen: React.FC = () => {
 
               <Text
                 style={{
-                  fontFamily: "WorkSans-SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 15,
                   color: tokens.textPrimary,
                 }}
@@ -781,7 +816,7 @@ export const StatsScreen: React.FC = () => {
               <View style={{ flex: 1, alignItems: "center" }}>
                 <Text
                   style={{
-                    fontFamily: "WorkSans-Regular",
+                    fontFamily: "Inter-Regular",
                     fontSize: 12,
                     color: tokens.textSecondary,
                     marginBottom: 4,
@@ -791,7 +826,7 @@ export const StatsScreen: React.FC = () => {
                 </Text>
                 <Text
                   style={{
-                    fontFamily: "WorkSans-Bold",
+                    fontFamily: "Inter-Bold",
                     fontSize: 26,
                     color: tokens.textPrimary,
                     letterSpacing: -0.5,
@@ -812,7 +847,7 @@ export const StatsScreen: React.FC = () => {
               <View style={{ flex: 1, alignItems: "center" }}>
                 <Text
                   style={{
-                    fontFamily: "WorkSans-Regular",
+                    fontFamily: "Inter-Regular",
                     fontSize: 12,
                     color: tokens.textSecondary,
                     marginBottom: 4,
@@ -822,7 +857,7 @@ export const StatsScreen: React.FC = () => {
                 </Text>
                 <Text
                   style={{
-                    fontFamily: "WorkSans-Bold",
+                    fontFamily: "Inter-Bold",
                     fontSize: 26,
                     color: tokens.textPrimary,
                     letterSpacing: -0.5,
@@ -854,7 +889,7 @@ export const StatsScreen: React.FC = () => {
               >
                 <Text
                   style={{
-                    fontFamily: "WorkSans-SemiBold",
+                    fontFamily: "Inter-SemiBold",
                     fontSize: 15,
                     color: tokens.textPrimary,
                   }}
@@ -863,7 +898,7 @@ export const StatsScreen: React.FC = () => {
                 </Text>
                 <Text
                   style={{
-                    fontFamily: "WorkSans-Regular",
+                    fontFamily: "Inter-Regular",
                     fontSize: 13,
                     color: tokens.textSecondary,
                   }}
@@ -884,13 +919,13 @@ export const StatsScreen: React.FC = () => {
                     paddingRight: 6,
                   }}
                 >
-                  <Text style={{ fontFamily: "WorkSans-Regular", fontSize: 10, color: tokens.textSecondary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 10, color: tokens.textSecondary }}>
                     {scaleMaxHours}h
                   </Text>
-                  <Text style={{ fontFamily: "WorkSans-Regular", fontSize: 10, color: tokens.textSecondary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 10, color: tokens.textSecondary }}>
                     {scaleMidHours}h
                   </Text>
-                  <Text style={{ fontFamily: "WorkSans-Regular", fontSize: 10, color: tokens.textSecondary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 10, color: tokens.textSecondary }}>
                     0
                   </Text>
                 </View>
@@ -906,10 +941,10 @@ export const StatsScreen: React.FC = () => {
                 >
                   {activeWeeklyStats.map((item, idx) => {
                     const isSelected = idx === selectedIndex;
-                    const maxBarPx = 72;
+                    const maxBarPx = 112;
                     const barHeightPx = Math.min(
                       maxBarPx,
-                      Math.max(6, Math.round((item.totalUsageMs / (scaleMaxHours * 3600 * 1000)) * maxBarPx))
+                      Math.max(item.totalUsageMs > 0 ? 16 : 4, Math.round((item.totalUsageMs / (scaleMaxHours * 3600 * 1000)) * maxBarPx))
                     );
                     const dayOffset = idx - 6;
                     const dayLabel = item.day ? (item.day.charAt(0).toUpperCase() + item.day.slice(1).toLowerCase()) : "";
@@ -931,31 +966,13 @@ export const StatsScreen: React.FC = () => {
                           justifyContent: "flex-end",
                         }}
                       >
-                        {/* Time Label Above Bar (only when barHeightPx < 44) */}
-                        <Text
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                          minimumFontScale={0.75}
-                          style={{
-                            fontSize: 9,
-                            fontFamily: isSelected ? "WorkSans-SemiBold" : "WorkSans-Regular",
-                            color: isSelected ? tokens.textPrimary : tokens.textSecondary,
-                            marginBottom: 4,
-                            textAlign: "center",
-                            paddingHorizontal: 1,
-                            opacity: barHeightPx >= 44 ? 0 : 1,
-                          }}
-                        >
-                          {item.totalUsageMs > 0 && barHeightPx < 44 ? formatDuration(item.totalUsageMs) : ""}
-                        </Text>
-
                         {/* Bar Body */}
                         <View
                           style={{
                             width: "70%",
                             maxWidth: 24,
                             height: barHeightPx,
-                            backgroundColor: isSelected ? tokens.accent : isDark ? tokens.accent + "66" : tokens.accent + "44",
+                            backgroundColor: isSelected ? tokens.accent : tokens.chartSecondary,
                             borderRadius: 4,
                             borderWidth: isSelected ? 1.5 : 0,
                             borderColor: isSelected ? (isDark ? "#FFFFFF" : tokens.textPrimary) : "transparent",
@@ -964,16 +981,23 @@ export const StatsScreen: React.FC = () => {
                             overflow: "hidden",
                           }}
                         >
-                          {barHeightPx >= 44 && item.totalUsageMs > 0 && (
+                          {item.totalUsageMs > 0 && barHeightPx >= 44 && (
                             <Text
                               numberOfLines={1}
                               adjustsFontSizeToFit
                               minimumFontScale={0.7}
                               style={{
                                 fontSize: 9,
-                                fontFamily: "WorkSans-SemiBold",
-                                color: isSelected ? tokens.onAccent : tokens.textPrimary,
+                                fontFamily: "Inter-SemiBold",
+                                color: isSelected ? tokens.onAccent : (isDark ? "#121212" : "#FFFFFF"),
+                                position: "absolute",
+                                width: barHeightPx - 6,
+                                height: 14,
+                                lineHeight: 14,
+                                includeFontPadding: false,
                                 textAlign: "center",
+                                textAlignVertical: "center",
+                                fontVariant: ["tabular-nums"],
                                 transform: [{ rotate: "-90deg" }],
                               }}
                             >
@@ -985,7 +1009,7 @@ export const StatsScreen: React.FC = () => {
                         {/* Weekday Label */}
                         <Text
                           style={{
-                            fontFamily: isSelected ? "WorkSans-SemiBold" : "WorkSans-Regular",
+                            fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
                             fontSize: 11,
                             color: isSelected ? tokens.textPrimary : tokens.textSecondary,
                             marginTop: 6,
@@ -1004,7 +1028,7 @@ export const StatsScreen: React.FC = () => {
             <View style={{ marginBottom: 20 }}>
               <Text
                 style={{
-                  fontFamily: "WorkSans-SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 16,
                   color: tokens.textPrimary,
                   marginBottom: 10,
@@ -1037,9 +1061,9 @@ export const StatsScreen: React.FC = () => {
                     alignItems: "center",
                   }}
                 >
-                  <Text style={{ fontFamily: "WorkSans-Regular", fontSize: 13, color: tokens.textSecondary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 13, color: tokens.textSecondary }}>
                     {selectedDayTotalMs > 0
-                      ? "No apps used for more than a minute."
+                      ? "No app activity recorded for this date."
                       : "No app usage recorded for this date"}
                   </Text>
                 </View>
@@ -1072,43 +1096,14 @@ export const StatsScreen: React.FC = () => {
                           borderBottomColor: tokens.borderSubtle,
                         }}
                       >
-                        {/* App Icon */}
-                        {app.iconUri ? (
-                          <Image
-                            source={{ uri: app.iconUri }}
-                            style={{ width: 36, height: 36, borderRadius: 8, marginRight: 12 }}
-                            resizeMode="contain"
-                          />
-                        ) : app.iconBase64 ? (
-                          <Image
-                            source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
-                            style={{ width: 36, height: 36, borderRadius: 8, marginRight: 12 }}
-                            resizeMode="contain"
-                          />
-                        ) : (
-                          <View
-                            style={{
-                              width: 36,
-                              height: 36,
-                              borderRadius: 8,
-                              backgroundColor: tokens.surfaceMuted,
-                              alignItems: "center",
-                              justifyContent: "center",
-                              marginRight: 12,
-                            }}
-                          >
-                            <Text style={{ fontFamily: "WorkSans-Bold", color: tokens.textPrimary, fontSize: 14 }}>
-                              {app.appName.charAt(0).toUpperCase()}
-                            </Text>
-                          </View>
-                        )}
+                        <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} style={{ marginRight: 12 }} />
 
                         {/* App Name and Proportional Bar */}
                         <View style={{ flex: 1, marginRight: 14 }}>
                           <Text
                             numberOfLines={1}
                             style={{
-                              fontFamily: "WorkSans-SemiBold",
+                              fontFamily: "Inter-SemiBold",
                               fontSize: 14.5,
                               color: tokens.textPrimary,
                             }}
@@ -1121,7 +1116,7 @@ export const StatsScreen: React.FC = () => {
                             style={{
                               width: "100%",
                               height: 4,
-                              backgroundColor: tokens.surfaceMuted,
+                              backgroundColor: tokens.chartTrack,
                               borderRadius: 2,
                               marginTop: 6,
                               overflow: "hidden",
@@ -1141,7 +1136,7 @@ export const StatsScreen: React.FC = () => {
                         {/* Right-aligned Duration */}
                         <Text
                           style={{
-                            fontFamily: "SpaceMono-Regular",
+                            fontFamily: "Inter-Regular",
                             fontSize: 13,
                             color: tokens.textPrimary,
                           }}
@@ -1172,7 +1167,7 @@ export const StatsScreen: React.FC = () => {
                     >
                       <Text
                         style={{
-                          fontFamily: "WorkSans-SemiBold",
+                          fontFamily: "Inter-SemiBold",
                           fontSize: 13,
                           color: tokens.accent,
                         }}
@@ -1212,7 +1207,7 @@ export const StatsScreen: React.FC = () => {
               <Download size={18} color={tokens.accent} strokeWidth={2} />
               <Text
                 style={{
-                  fontFamily: "WorkSans-SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 15,
                   color: tokens.accent,
                 }}
@@ -1240,9 +1235,7 @@ export const StatsScreen: React.FC = () => {
             >
               <TouchableOpacity
                 activeOpacity={0.7}
-                onPress={() => {
-                  HapticsService.tick();
-                }}
+                disabled={true}
                 accessibilityRole="button"
                 accessibilityLabel="Previous range"
                 style={{
@@ -1251,7 +1244,8 @@ export const StatsScreen: React.FC = () => {
                   borderRadius: 8,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: tokens.surfaceMuted,
+                  backgroundColor: "transparent",
+                  opacity: 0.3,
                 }}
               >
                 <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={2} />
@@ -1259,7 +1253,7 @@ export const StatsScreen: React.FC = () => {
 
               <Text
                 style={{
-                  fontFamily: "WorkSans-SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 15,
                   color: tokens.textPrimary,
                 }}
@@ -1303,7 +1297,7 @@ export const StatsScreen: React.FC = () => {
                 <View>
                   <Text
                     style={{
-                      fontFamily: "WorkSans-SemiBold",
+                      fontFamily: "Inter-SemiBold",
                       fontSize: 15,
                       color: tokens.textPrimary,
                     }}
@@ -1312,7 +1306,7 @@ export const StatsScreen: React.FC = () => {
                   </Text>
                   <Text
                     style={{
-                      fontFamily: "WorkSans-Regular",
+                      fontFamily: "Inter-Regular",
                       fontSize: 11,
                       color: tokens.textSecondary,
                       marginTop: 1,
@@ -1327,7 +1321,7 @@ export const StatsScreen: React.FC = () => {
               <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 8 }}>
                 {["S", "M", "T", "W", "T", "F", "S"].map((d, idx) => (
                   <View key={`cal-dow-${idx}`} style={{ width: "13%", alignItems: "center" }}>
-                    <Text style={{ fontFamily: "WorkSans-Medium", fontSize: 11, color: tokens.textSecondary }}>
+                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 11, color: tokens.textSecondary }}>
                       {d}
                     </Text>
                   </View>
@@ -1374,6 +1368,9 @@ export const StatsScreen: React.FC = () => {
                   return (
                     <TouchableOpacity
                       key={`day-${idx}`}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${cell.date?.toLocaleDateString()}: ${formatDuration(cell.totalUsageMs || 0)}`}
+                      accessibilityState={{ selected: isSelected }}
                       activeOpacity={0.7}
                       onPress={() => {
                         HapticsService.tick();
@@ -1398,8 +1395,13 @@ export const StatsScreen: React.FC = () => {
                     >
                       <Text
                         style={{
-                          fontFamily: isSelected ? "WorkSans-Bold" : "WorkSans-Medium",
+                          fontFamily: isSelected ? "Inter-Bold" : "Inter-Medium",
                           fontSize: 12,
+                          lineHeight: 16,
+                          includeFontPadding: false,
+                          textAlign: "center",
+                          textAlignVertical: "center",
+                          fontVariant: ["tabular-nums"],
                           color: cellText,
                         }}
                       >
@@ -1423,17 +1425,17 @@ export const StatsScreen: React.FC = () => {
                   borderTopColor: tokens.borderSubtle,
                 }}
               >
-                <Text style={{ fontFamily: "WorkSans-Regular", fontSize: 11, color: tokens.textSecondary }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 11, color: tokens.textSecondary }}>
                   Less
                 </Text>
                 <View style={{ flexDirection: "row", gap: 5, alignItems: "center" }}>
                   <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: tokens.surfaceMuted, borderWidth: 1, borderColor: tokens.borderSubtle }} />
                   <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: tokens.accentContainer }} />
-                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: tokens.accent + "66" }} />
-                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: tokens.accent + "B3" }} />
+                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: isDark ? tokens.accent + "66" : tokens.accent + "88" }} />
+                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: isDark ? tokens.accent + "B3" : tokens.accent + "CC" }} />
                   <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: tokens.accent }} />
                 </View>
-                <Text style={{ fontFamily: "WorkSans-Regular", fontSize: 11, color: tokens.textSecondary }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 11, color: tokens.textSecondary }}>
                   More
                 </Text>
               </View>
@@ -1443,7 +1445,7 @@ export const StatsScreen: React.FC = () => {
             <View style={{ marginBottom: 14 }}>
               <Text
                 style={{
-                  fontFamily: "WorkSans-SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 16,
                   color: tokens.textPrimary,
                 }}
@@ -1452,7 +1454,7 @@ export const StatsScreen: React.FC = () => {
               </Text>
               <Text
                 style={{
-                  fontFamily: "WorkSans-Bold",
+                  fontFamily: "Inter-Bold",
                   fontSize: 28,
                   color: tokens.textPrimary,
                   letterSpacing: -0.5,
@@ -1467,7 +1469,7 @@ export const StatsScreen: React.FC = () => {
             <View style={{ marginBottom: 20 }}>
               <Text
                 style={{
-                  fontFamily: "WorkSans-SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 15,
                   color: tokens.textPrimary,
                   marginBottom: 10,
@@ -1500,9 +1502,9 @@ export const StatsScreen: React.FC = () => {
                     alignItems: "center",
                   }}
                 >
-                  <Text style={{ fontFamily: "WorkSans-Regular", fontSize: 13, color: tokens.textSecondary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 13, color: tokens.textSecondary }}>
                     {(selectedCalendarDay?.totalUsageMs || 0) > 0
-                      ? "No apps used for more than a minute."
+                      ? "No app activity recorded for this date."
                       : "No app usage recorded for this date"}
                   </Text>
                 </View>
@@ -1535,43 +1537,14 @@ export const StatsScreen: React.FC = () => {
                           borderBottomColor: tokens.borderSubtle,
                         }}
                       >
-                        {/* Icon */}
-                        {app.iconUri ? (
-                          <Image
-                            source={{ uri: app.iconUri }}
-                            style={{ width: 36, height: 36, borderRadius: 8, marginRight: 12 }}
-                            resizeMode="contain"
-                          />
-                        ) : app.iconBase64 ? (
-                          <Image
-                            source={{ uri: `data:image/png;base64,${app.iconBase64}` }}
-                            style={{ width: 36, height: 36, borderRadius: 8, marginRight: 12 }}
-                            resizeMode="contain"
-                          />
-                        ) : (
-                          <View
-                            style={{
-                              width: 36,
-                              height: 36,
-                              borderRadius: 8,
-                              backgroundColor: tokens.surfaceMuted,
-                              alignItems: "center",
-                              justifyContent: "center",
-                              marginRight: 12,
-                            }}
-                          >
-                            <Text style={{ fontFamily: "WorkSans-Bold", color: tokens.textPrimary, fontSize: 14 }}>
-                              {app.appName.charAt(0).toUpperCase()}
-                            </Text>
-                          </View>
-                        )}
+                        <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} style={{ marginRight: 12 }} />
 
                         {/* Name & Usage Bar */}
                         <View style={{ flex: 1, marginRight: 14 }}>
                           <Text
                             numberOfLines={1}
                             style={{
-                              fontFamily: "WorkSans-SemiBold",
+                              fontFamily: "Inter-SemiBold",
                               fontSize: 14.5,
                               color: tokens.textPrimary,
                             }}
@@ -1583,7 +1556,7 @@ export const StatsScreen: React.FC = () => {
                             style={{
                               width: "100%",
                               height: 4,
-                              backgroundColor: tokens.surfaceMuted,
+                              backgroundColor: tokens.chartTrack,
                               borderRadius: 2,
                               marginTop: 6,
                               overflow: "hidden",
@@ -1603,7 +1576,7 @@ export const StatsScreen: React.FC = () => {
                         {/* Duration */}
                         <Text
                           style={{
-                            fontFamily: "SpaceMono-Regular",
+                            fontFamily: "Inter-Regular",
                             fontSize: 13,
                             color: tokens.textPrimary,
                           }}
@@ -1634,7 +1607,7 @@ export const StatsScreen: React.FC = () => {
                     >
                       <Text
                         style={{
-                          fontFamily: "WorkSans-SemiBold",
+                          fontFamily: "Inter-SemiBold",
                           fontSize: 13,
                           color: tokens.accent,
                         }}
@@ -1674,7 +1647,7 @@ export const StatsScreen: React.FC = () => {
               <Download size={18} color={tokens.accent} strokeWidth={2} />
               <Text
                 style={{
-                  fontFamily: "WorkSans-SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 15,
                   color: tokens.accent,
                 }}
@@ -1694,7 +1667,10 @@ export const StatsScreen: React.FC = () => {
         transparent
         visible={showExportSheet}
         animationType="slide"
-        onRequestClose={() => setShowExportSheet(false)}
+        onRequestClose={() => {
+          if (datePickerTarget) setDatePickerTarget(null);
+          else setShowExportSheet(false);
+        }}
       >
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}>
           <View
@@ -1733,7 +1709,7 @@ export const StatsScreen: React.FC = () => {
             >
               <Text
                 style={{
-                  fontFamily: "WorkSans-Bold",
+                  fontFamily: "Inter-Bold",
                   fontSize: 20,
                   color: tokens.textPrimary,
                 }}
@@ -1760,7 +1736,7 @@ export const StatsScreen: React.FC = () => {
 
             <Text
               style={{
-                fontFamily: "WorkSans-Regular",
+                fontFamily: "Inter-Regular",
                 fontSize: 13,
                 color: tokens.textSecondary,
                 marginBottom: 16,
@@ -1781,7 +1757,7 @@ export const StatsScreen: React.FC = () => {
                 <Text
                   style={{
                     color: tokens.danger,
-                    fontFamily: "WorkSans-Medium",
+                    fontFamily: "Inter-Medium",
                     fontSize: 13,
                   }}
                 >
@@ -1805,12 +1781,12 @@ export const StatsScreen: React.FC = () => {
                   padding: 10,
                 }}
               >
-                <Text style={{ fontFamily: "WorkSans-Regular", fontSize: 11, color: tokens.textSecondary, marginBottom: 4 }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 11, color: tokens.textSecondary, marginBottom: 4 }}>
                   From
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <CalendarIcon size={14} color={tokens.accent} />
-                  <Text style={{ fontFamily: "WorkSans-SemiBold", fontSize: 13, color: tokens.textPrimary }}>
+                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 13, color: tokens.textPrimary }}>
                     {exportFrom.getDate()} {MONTH_NAMES_SHORT[exportFrom.getMonth()]} {exportFrom.getFullYear()}
                   </Text>
                 </View>
@@ -1829,12 +1805,12 @@ export const StatsScreen: React.FC = () => {
                   padding: 10,
                 }}
               >
-                <Text style={{ fontFamily: "WorkSans-Regular", fontSize: 11, color: tokens.textSecondary, marginBottom: 4 }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 11, color: tokens.textSecondary, marginBottom: 4 }}>
                   To
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
                   <CalendarIcon size={14} color={tokens.accent} />
-                  <Text style={{ fontFamily: "WorkSans-SemiBold", fontSize: 13, color: tokens.textPrimary }}>
+                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 13, color: tokens.textPrimary }}>
                     {exportTo.getDate()} {MONTH_NAMES_SHORT[exportTo.getMonth()]} {exportTo.getFullYear()}
                   </Text>
                 </View>
@@ -1844,7 +1820,7 @@ export const StatsScreen: React.FC = () => {
             {/* Day Count */}
             <Text
               style={{
-                fontFamily: "WorkSans-Regular",
+                fontFamily: "Inter-Regular",
                 fontSize: 12,
                 color: tokens.textSecondary,
                 textAlign: "center",
@@ -1878,9 +1854,9 @@ export const StatsScreen: React.FC = () => {
                   >
                     <Text
                       style={{
-                        fontFamily: isSelected ? "WorkSans-SemiBold" : "WorkSans-Medium",
+                        fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
                         fontSize: 12.5,
-                        color: isSelected ? tokens.onAccent : tokens.textPrimary,
+                        color: isSelected ? tokens.onAccent : tokens.textSecondary,
                       }}
                     >
                       {label}
@@ -1903,7 +1879,7 @@ export const StatsScreen: React.FC = () => {
             >
               <Text
                 style={{
-                  fontFamily: "WorkSans-SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 13,
                   color: tokens.textPrimary,
                   marginBottom: 10,
@@ -1931,7 +1907,7 @@ export const StatsScreen: React.FC = () => {
                   >
                     <Check size={12} color={tokens.onAccent} strokeWidth={3} />
                   </View>
-                  <Text style={{ fontFamily: "WorkSans-Regular", fontSize: 12.5, color: tokens.textPrimary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 12.5, color: tokens.textPrimary }}>
                     {item}
                   </Text>
                 </View>
@@ -1939,7 +1915,7 @@ export const StatsScreen: React.FC = () => {
 
               <Text
                 style={{
-                  fontFamily: "WorkSans-Regular",
+                  fontFamily: "Inter-Regular",
                   fontSize: 11,
                   color: tokens.textSecondary,
                   marginTop: 6,
@@ -1953,7 +1929,7 @@ export const StatsScreen: React.FC = () => {
             <View style={{ marginBottom: 18 }}>
               <Text
                 style={{
-                  fontFamily: "WorkSans-SemiBold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 12.5,
                   color: tokens.textSecondary,
                   marginBottom: 6,
@@ -1978,7 +1954,7 @@ export const StatsScreen: React.FC = () => {
                 <Text
                   numberOfLines={1}
                   style={{
-                    fontFamily: "WorkSans-Medium",
+                    fontFamily: "Inter-Medium",
                     fontSize: 13,
                     color: tokens.textPrimary,
                     flex: 1,
@@ -2014,7 +1990,7 @@ export const StatsScreen: React.FC = () => {
                   <Download size={18} color={tokens.onAccent} strokeWidth={2.5} />
                   <Text
                     style={{
-                      fontFamily: "WorkSans-Bold",
+                      fontFamily: "Inter-Bold",
                       fontSize: 15,
                       color: tokens.onAccent,
                     }}
@@ -2027,91 +2003,97 @@ export const StatsScreen: React.FC = () => {
           </View>
         </View>
 
-        {/* Date Picker Sub-Modal for From/To */}
+        {/* Date Picker Sub-Overlay for From/To */}
         {datePickerTarget && (
-          <RNModal
-            transparent
-            visible={true}
-            animationType="fade"
-            onRequestClose={() => setDatePickerTarget(null)}
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              zIndex: 100,
+              backgroundColor: "rgba(0,0,0,0.7)",
+              justifyContent: "center",
+              alignItems: "center",
+              padding: 24,
+            }}
           >
-            <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.7)", justifyContent: "center", alignItems: "center", padding: 24 }}>
-              <View
-                style={{
-                  width: "100%",
-                  maxHeight: 400,
-                  backgroundColor: tokens.surface,
-                  borderRadius: 18,
-                  borderWidth: 1,
-                  borderColor: tokens.borderSubtle,
-                  padding: 18,
-                }}
-              >
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                  <Text style={{ fontFamily: "WorkSans-Bold", fontSize: 16, color: tokens.textPrimary }}>
-                    Select {datePickerTarget === "from" ? "Start" : "End"} Date
-                  </Text>
-                  <TouchableOpacity onPress={() => setDatePickerTarget(null)}>
-                    <X size={18} color={tokens.textSecondary} />
-                  </TouchableOpacity>
-                </View>
+            <View
+              style={{
+                width: "100%",
+                maxHeight: 400,
+                backgroundColor: tokens.surface,
+                borderRadius: 18,
+                borderWidth: 1,
+                borderColor: tokens.borderSubtle,
+                padding: 18,
+              }}
+            >
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <Text style={{ fontFamily: "Inter-Bold", fontSize: 16, color: tokens.textPrimary }}>
+                  Select {datePickerTarget === "from" ? "Start" : "End"} Date
+                </Text>
+                <TouchableOpacity onPress={() => setDatePickerTarget(null)}>
+                  <X size={18} color={tokens.textSecondary} />
+                </TouchableOpacity>
+              </View>
 
-                <ScrollView style={{ maxHeight: 300 }}>
-                  {Array.from({ length: 30 }).map((_, i) => {
-                    const d = new Date();
-                    d.setDate(d.getDate() - i);
-                    d.setHours(datePickerTarget === "from" ? 0 : 23, datePickerTarget === "from" ? 0 : 59, 59, 999);
+              <ScrollView style={{ maxHeight: 300 }}>
+                {Array.from({ length: 30 }).map((_, i) => {
+                  const d = new Date();
+                  d.setDate(d.getDate() - i);
+                  d.setHours(datePickerTarget === "from" ? 0 : 23, datePickerTarget === "from" ? 0 : 59, 59, 999);
 
-                    const label = `${WEEKDAY_NAMES_SHORT[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES_SHORT[d.getMonth()]} ${d.getFullYear()}`;
-                    const currentSelected = datePickerTarget === "from" ? exportFrom : exportTo;
-                    const isSelectedDate = d.toDateString() === currentSelected.toDateString();
+                  const label = `${WEEKDAY_NAMES_SHORT[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+                  const currentSelected = datePickerTarget === "from" ? exportFrom : exportTo;
+                  const isSelectedDate = d.toDateString() === currentSelected.toDateString();
 
-                    return (
-                      <TouchableOpacity
-                        key={`picker-date-${i}`}
-                        activeOpacity={0.7}
-                        onPress={() => {
-                          HapticsService.tick();
-                          if (datePickerTarget === "from") {
-                            // Ensure From <= To
-                            if (d.getTime() > exportTo.getTime()) {
-                              setExportTo(new Date(d));
-                            }
-                            setExportFrom(new Date(d));
-                          } else {
-                            // Ensure To >= From
-                            if (d.getTime() < exportFrom.getTime()) {
-                              setExportFrom(new Date(d));
-                            }
+                  return (
+                    <TouchableOpacity
+                      key={`picker-date-${i}`}
+                      activeOpacity={0.7}
+                      onPress={() => {
+                        HapticsService.tick();
+                        if (datePickerTarget === "from") {
+                          // Ensure From <= To
+                          if (d.getTime() > exportTo.getTime()) {
                             setExportTo(new Date(d));
                           }
-                          setExportPreset("custom");
-                          setDatePickerTarget(null);
-                        }}
+                          setExportFrom(new Date(d));
+                        } else {
+                          // Ensure To >= From
+                          if (d.getTime() < exportFrom.getTime()) {
+                            setExportFrom(new Date(d));
+                          }
+                          setExportTo(new Date(d));
+                        }
+                        setExportPreset("custom");
+                        setDatePickerTarget(null);
+                      }}
+                      style={{
+                        paddingVertical: 10,
+                        paddingHorizontal: 12,
+                        borderRadius: 8,
+                        backgroundColor: isSelectedDate ? tokens.accentContainer : "transparent",
+                        marginBottom: 4,
+                      }}
+                    >
+                      <Text
                         style={{
-                          paddingVertical: 10,
-                          paddingHorizontal: 12,
-                          borderRadius: 8,
-                          backgroundColor: isSelectedDate ? tokens.accentContainer : "transparent",
-                          marginBottom: 4,
+                          fontFamily: isSelectedDate ? "Inter-Bold" : "Inter-Regular",
+                          fontSize: 13.5,
+                          color: isSelectedDate ? tokens.textPrimary : tokens.textSecondary,
                         }}
                       >
-                        <Text
-                          style={{
-                            fontFamily: isSelectedDate ? "WorkSans-Bold" : "WorkSans-Regular",
-                            fontSize: 13.5,
-                            color: isSelectedDate ? tokens.textPrimary : tokens.textSecondary,
-                          }}
-                        >
-                          {i === 0 ? `Today (${label})` : label}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
+                        {i === 0 ? `Today (${label})` : label}
+                      </Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </ScrollView>
             </View>
-          </RNModal>
+          </View>
         )}
       </RNModal>
     </View>
