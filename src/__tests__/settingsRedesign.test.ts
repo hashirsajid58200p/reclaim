@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { StorageService, inferAppCategory } from "../services/storage";
 import { NativeBridge } from "../services/nativeBridge";
 import { HapticsService } from "../services/haptics";
@@ -112,6 +114,16 @@ describe("Settings Redesign Verification", () => {
     it("triggers selection feedback for theme changes", () => {
       HapticsService.selection();
       expect(NativeBridge.triggerHaptic).toHaveBeenCalledWith("selection");
+    });
+
+    it("removes 'Test vibration' from SettingsScreen while keeping 'Protection status' toggle", () => {
+      const settingsPath = path.resolve(__dirname, "../screens/SettingsScreen.tsx");
+      const settingsSrc = fs.readFileSync(settingsPath, "utf-8");
+
+      expect(settingsSrc).not.toContain("Test vibration");
+      expect(settingsSrc).not.toContain("handleTestVibration");
+      expect(settingsSrc).toContain("Protection status");
+      expect(settingsSrc).toContain("Toggle protection status notification");
     });
   });
 

@@ -346,7 +346,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                   color: tokens.textPrimary,
                   fontSize: 11.5,
                   lineHeight: 15,
-                  fontFamily: "Inter-SemiBold",
+                  fontFamily: "Inter-Medium",
                   textAlign: "center",
                   includeFontPadding: false,
                 }}
@@ -403,13 +403,21 @@ export const DonutChart: React.FC<DonutChartProps> = ({
               />
               <Text
                 numberOfLines={1}
-                style={{ color: tokens.textSecondary }}
-                className="font-body text-[12px]"
+                style={{
+                  color: tokens.textSecondary,
+                  fontFamily: "Inter-Regular",
+                  fontSize: 12,
+                  lineHeight: 16,
+                }}
               >
                 {slice.name}{" "}
                 <Text
-                  style={{ color: tokens.textPrimary }}
-                  className="font-body-semibold"
+                  style={{
+                    color: tokens.textPrimary,
+                    fontFamily: "SpaceMono_400Regular",
+                    fontSize: 11.5,
+                    fontVariant: ["tabular-nums"],
+                  }}
                 >
                   {formatMs(slice.value)}
                 </Text>

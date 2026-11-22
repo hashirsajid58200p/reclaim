@@ -185,7 +185,7 @@ export const StatsScreen: React.FC = () => {
       .catch(() => {
         if (isMounted) {
           setHistoricalDayApps([]);
-          setHistoricalError("Activity for this date could not be loaded.");
+          setHistoricalError("Activity for this date could not be loaded");
           setIsLoadingHistorical(false);
         }
       });
@@ -239,7 +239,7 @@ export const StatsScreen: React.FC = () => {
       .catch(() => {
         if (isMounted) {
           setCalendarDayApps([]);
-          setCalendarError("Activity for this date could not be loaded.");
+          setCalendarError("Activity for this date could not be loaded");
           setIsLoadingCalendarApps(false);
         }
       });
@@ -642,7 +642,7 @@ export const StatsScreen: React.FC = () => {
       setExportError(
         err instanceof Error && err.message
           ? err.message
-          : "An unexpected error occurred while exporting PDF."
+          : "An unexpected error occurred while exporting PDF"
       );
     } finally {
       setIsGeneratingPdf(false);
@@ -735,7 +735,9 @@ export const StatsScreen: React.FC = () => {
                   borderRadius: 8,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: selectedDayOffset <= -6 ? "transparent" : tokens.surfaceMuted,
+                  backgroundColor: "transparent",
+                  borderWidth: 1,
+                  borderColor: selectedDayOffset <= -6 ? "transparent" : tokens.borderSubtle,
                   opacity: selectedDayOffset <= -6 ? 0.3 : 1,
                 }}
               >
@@ -765,7 +767,9 @@ export const StatsScreen: React.FC = () => {
                   borderRadius: 8,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: selectedDayOffset >= 0 ? "transparent" : tokens.surfaceMuted,
+                  backgroundColor: "transparent",
+                  borderWidth: 1,
+                  borderColor: selectedDayOffset >= 0 ? "transparent" : tokens.borderSubtle,
                   opacity: selectedDayOffset >= 0 ? 0.3 : 1,
                 }}
               >
@@ -1135,7 +1139,9 @@ export const StatsScreen: React.FC = () => {
                           width: 28,
                           height: 28,
                           borderRadius: 6,
-                          backgroundColor: tokens.surfaceMuted,
+                          backgroundColor: "transparent",
+                          borderWidth: 1,
+                          borderColor: tokens.borderSubtle,
                           alignItems: "center",
                           justifyContent: "center",
                           marginRight: 10,
@@ -1318,7 +1324,7 @@ export const StatsScreen: React.FC = () => {
                       const isSelected = cell.index === selectedCalendarIndex;
                       const ratio = (cell.totalUsageMs || 0) / maxMonthUsage;
 
-                      let cellBg = tokens.surfaceMuted;
+                      let cellBg = isDark ? "rgba(255,255,255,0.03)" : "transparent";
                       let cellText = tokens.textSecondary;
 
                       if ((cell.totalUsageMs || 0) > 0) {
@@ -1398,7 +1404,7 @@ export const StatsScreen: React.FC = () => {
                   Less
                 </Text>
                 <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }}>
-                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: tokens.surfaceMuted, borderWidth: 1, borderColor: tokens.borderSubtle }} />
+                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: isDark ? "rgba(255,255,255,0.03)" : "transparent", borderWidth: 1, borderColor: tokens.borderSubtle }} />
                   <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: tokens.accentContainer }} />
                   <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: isDark ? tokens.accent + "66" : tokens.accent + "88" }} />
                   <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: isDark ? tokens.accent + "B3" : tokens.accent + "CC" }} />
@@ -1572,7 +1578,9 @@ export const StatsScreen: React.FC = () => {
                           width: 28,
                           height: 28,
                           borderRadius: 6,
-                          backgroundColor: tokens.surfaceMuted,
+                          backgroundColor: "transparent",
+                          borderWidth: 1,
+                          borderColor: tokens.borderSubtle,
                           alignItems: "center",
                           justifyContent: "center",
                           marginRight: 10,
@@ -1768,7 +1776,9 @@ export const StatsScreen: React.FC = () => {
                   borderRadius: 8,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: tokens.surfaceMuted,
+                  backgroundColor: "transparent",
+                  borderWidth: 1,
+                  borderColor: tokens.borderSubtle,
                 }}
               >
                 <X size={15} color={tokens.textSecondary} strokeWidth={1.65} />

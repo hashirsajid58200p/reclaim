@@ -44,7 +44,9 @@ class AccessibilityWatchdogWorker(
                 BlackoutNotificationManager.sendWatchdogAlert(applicationContext)
             } else {
                 BlackoutLogger.d(applicationContext, "Watchdog", "Accessibility service verified active.")
-                BlackoutNotificationManager.updateStatusBarNotification(applicationContext, true)
+                val statusEnabled = SecurityHelper.getAppPrefs(applicationContext).getBoolean("notif_status_enabled", true)
+                BlackoutAccessibilityService.instance?.refreshNotificationPreferences()
+                BlackoutNotificationManager.updateStatusBarNotification(applicationContext, statusEnabled)
                 SecurityHelper.scheduleMidnightReset(applicationContext)
             }
 

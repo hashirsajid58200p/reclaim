@@ -497,9 +497,26 @@ object SecurityHelper {
                         val dailyLimitMs = item.optDouble("dailyLimitMs", 0.0)
                         val weekendLimitMs = item.optDouble("weekendLimitMs", 0.0)
                         val effectiveLimitMs = getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
-                        val currentElapsed = Math.max(0.0, usedTodayMs)
+                        val rawInitial = item.optDouble("initialUsageMs", 0.0)
+                        val liveElapsed = if (effectiveLimitMs > 0 && pkg.isNotEmpty()) {
+                            try {
+                                val liveUsage = getTodayPackageUsage(context, pkg).toDouble()
+                                val effectiveInitial = if (liveUsage >= rawInitial) rawInitial else 0.0
+                                Math.max(0.0, liveUsage - effectiveInitial)
+                            } catch (_: Exception) {
+                                0.0
+                            }
+                        } else {
+                            0.0
+                        }
+                        val currentElapsed = Math.max(0.0, Math.max(usedTodayMs, liveElapsed))
                         if (pkg.isNotEmpty() && (isLocked || (effectiveLimitMs > 0 && currentElapsed >= effectiveLimitMs))) {
                             blockedSet.add(pkg)
+                            if (effectiveLimitMs > 0 && currentElapsed >= effectiveLimitMs) {
+                                item.put("isLocked", true)
+                                item.put("usedTodayMs", currentElapsed)
+                                if (itemExpiration <= 0L) item.put("lockExpirationTimestamp", nextMidnight)
+                            }
                         } else if (!isLocked && (effectiveLimitMs <= 0 || currentElapsed < effectiveLimitMs)) {
                             item.put("lockExpirationTimestamp", 0L)
                         }
@@ -1103,6 +1120,41 @@ object SecurityHelper {
     }
 
     /**
+     * Queries UsageEvents for the most recent non-ignored resumed package without reading window content.
+     */
+    fun getLatestForegroundPackage(
+        context: Context,
+        minTimestampMs: Long = 0L,
+        lookbackMs: Long = 30_000L
+    ): String? {
+        return try {
+            val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                ?: return null
+            val now = System.currentTimeMillis()
+            val queryStart = Math.max(now - lookbackMs, minTimestampMs)
+            if (queryStart >= now) return null
+            val events = usageStatsManager.queryEvents(queryStart, now) ?: return null
+            val imePackages = getImePackages(context)
+            val event = UsageEvents.Event()
+            var latestPkg: String? = null
+            var latestTime = 0L
+            while (events.hasNextEvent()) {
+                events.getNextEvent(event)
+                if (event.eventType == EVENT_ACTIVITY_RESUMED && event.timeStamp >= latestTime) {
+                    val pkg = event.packageName
+                    if (!pkg.isNullOrEmpty() && !isIgnoredSystemPackage(pkg, imePackages)) {
+                        latestPkg = pkg
+                        latestTime = event.timeStamp
+                    }
+                }
+            }
+            latestPkg
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /**
      * Locks a package immediately by updating SharedPreferences and in-memory set.
      */
     fun lockPackage(context: Context, packageName: String) {
@@ -1521,9 +1573,26 @@ object SecurityHelper {
         }
     }
 
+    private fun createDefaultAmplitudeEffect(type: String): android.os.VibrationEffect {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            when (type) {
+                "tick", "selection" -> android.os.VibrationEffect.createOneShot(25L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                "pulse", "toggle" -> android.os.VibrationEffect.createOneShot(35L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                "stamp", "heavy" -> android.os.VibrationEffect.createOneShot(50L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                "test" -> android.os.VibrationEffect.createWaveform(longArrayOf(0L, 45L, 60L, 55L), -1)
+                "success" -> android.os.VibrationEffect.createWaveform(longArrayOf(0L, 35L, 50L, 45L), -1)
+                "strike" -> android.os.VibrationEffect.createWaveform(longArrayOf(0L, 45L, 55L, 60L), -1)
+                else -> android.os.VibrationEffect.createOneShot(30L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+            }
+        } else {
+            throw UnsupportedOperationException("VibrationEffect requires API 26+")
+        }
+    }
+
     /**
-     * Triggers crisp haptic feedback using explicit one-shot / waveform timings and
-     * USAGE_ALARM so vibrations are felt even when system touch-haptics are disabled.
+     * Triggers crisp haptic feedback using predefined hardware-backed effects on API 29+
+     * (falling back to DEFAULT_AMPLITUDE waveforms/one-shots when amplitude control is absent)
+     * and USAGE_HARDWARE_FEEDBACK on API 33+ to match system haptic behavior.
      */
     fun performHaptic(context: Context, type: String) {
         try {
@@ -1543,33 +1612,37 @@ object SecurityHelper {
             if (!vibrator.hasVibrator()) return
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val effect = when (type) {
-                    "tick", "selection" -> android.os.VibrationEffect.createOneShot(20L, 180)
-                    "pulse", "toggle" -> android.os.VibrationEffect.createOneShot(32L, 220)
-                    "stamp", "heavy" -> android.os.VibrationEffect.createOneShot(48L, 255)
-                    "test" -> android.os.VibrationEffect.createWaveform(
-                        longArrayOf(0L, 40L, 65L, 50L),
-                        intArrayOf(0, 220, 0, 255),
-                        -1
-                    )
-                    "success" -> android.os.VibrationEffect.createWaveform(
-                        longArrayOf(0L, 28L, 50L, 42L),
-                        intArrayOf(0, 190, 0, 240),
-                        -1
-                    )
-                    "strike" -> android.os.VibrationEffect.createWaveform(
-                        longArrayOf(0L, 40L, 50L, 60L),
-                        intArrayOf(0, 220, 0, 255),
-                        -1
-                    )
-                    else -> android.os.VibrationEffect.createOneShot(20L, 180)
+                val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val predefinedId = when (type) {
+                        "tick", "selection" -> android.os.VibrationEffect.EFFECT_TICK
+                        "pulse", "toggle" -> android.os.VibrationEffect.EFFECT_CLICK
+                        "stamp", "heavy" -> android.os.VibrationEffect.EFFECT_HEAVY_CLICK
+                        "success", "strike", "test" -> android.os.VibrationEffect.EFFECT_DOUBLE_CLICK
+                        else -> android.os.VibrationEffect.EFFECT_TICK
+                    }
+                    val predefinedSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        vibrator.areAllEffectsSupported(predefinedId) == android.os.Vibrator.VIBRATION_EFFECT_SUPPORT_YES
+                    } else {
+                        true
+                    }
+                    if (predefinedSupported) {
+                        android.os.VibrationEffect.createPredefined(predefinedId)
+                    } else {
+                        createDefaultAmplitudeEffect(type)
+                    }
+                } else {
+                    createDefaultAmplitudeEffect(type)
                 }
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    val attrs = android.os.VibrationAttributes.Builder()
-                        .setUsage(android.os.VibrationAttributes.USAGE_ALARM)
-                        .build()
-                    vibrator.vibrate(effect, attrs)
+                    try {
+                        val attrs = android.os.VibrationAttributes.Builder()
+                            .setUsage(android.os.VibrationAttributes.USAGE_HARDWARE_FEEDBACK)
+                            .build()
+                        vibrator.vibrate(effect, attrs)
+                    } catch (_: Exception) {
+                        vibrator.vibrate(effect)
+                    }
                 } else {
                     try {
                         val audioAttrs = android.media.AudioAttributes.Builder()
@@ -1585,13 +1658,13 @@ object SecurityHelper {
             } else {
                 @Suppress("DEPRECATION")
                 val duration = when (type) {
-                    "tick", "selection" -> 20L
-                    "pulse", "toggle" -> 32L
-                    "stamp", "heavy" -> 48L
-                    "test" -> 155L
-                    "success" -> 120L
-                    "strike" -> 150L
-                    else -> 20L
+                    "tick", "selection" -> 25L
+                    "pulse", "toggle" -> 35L
+                    "stamp", "heavy" -> 50L
+                    "test" -> 160L
+                    "success" -> 130L
+                    "strike" -> 160L
+                    else -> 30L
                 }
                 @Suppress("DEPRECATION")
                 vibrator.vibrate(duration)

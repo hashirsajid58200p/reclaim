@@ -227,7 +227,11 @@ export const PermissionsScreen: React.FC = () => {
                     <View className="flex-row items-center gap-2.5 flex-1 pr-2.5">
                       <View
                         className="w-8 h-8 rounded-[8px] items-center justify-center shrink-0"
-                        style={{ backgroundColor: tokens.surfaceMuted }}
+                        style={{
+                          backgroundColor: item.isGranted ? tokens.accentContainer : tokens.background,
+                          borderColor: item.isGranted ? `${tokens.accent}44` : tokens.borderSubtle,
+                          borderWidth: 1,
+                        }}
                       >
                         <IconComponent
                           size={16}
@@ -339,7 +343,11 @@ export const PermissionsScreen: React.FC = () => {
                     <View className="flex-row items-center gap-2.5 flex-1 pr-2.5">
                       <View
                         className="w-8 h-8 rounded-[8px] items-center justify-center shrink-0"
-                        style={{ backgroundColor: tokens.surfaceMuted }}
+                        style={{
+                          backgroundColor: item.isGranted ? tokens.accentContainer : tokens.background,
+                          borderColor: item.isGranted ? `${tokens.accent}44` : tokens.borderSubtle,
+                          borderWidth: 1,
+                        }}
                       >
                         <IconComponent
                           size={16}
@@ -398,7 +406,7 @@ export const PermissionsScreen: React.FC = () => {
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         className="px-3 py-1 rounded-[8px] items-center justify-center"
                         style={{
-                          backgroundColor: tokens.surfaceMuted,
+                          backgroundColor: tokens.surface,
                           borderColor: tokens.borderSubtle,
                           borderWidth: 1,
                           minHeight: 30,

@@ -11,8 +11,8 @@ import { ColorTheme } from "../types";
  * - Apricot
  * 
  * Paired with Shared Neutrals:
- * - Light Mode: Warm cream canvas (#FAF9F5), clean white surfaces (#FFFFFF), warm stone muted (#F2F0E9)
- * - Dark Mode: Pure black canvas (#000000), refined dark surfaces (#0A0A0A / #141413), warm stone neutrals
+ * - Light Mode: Warm cream canvas (#FAF9F5), clean white surfaces (#FFFFFF), warm stone muted (#F4F2EC)
+ * - Dark Mode: Pure black canvas (#000000), crisp dark surfaces (#080808 / #0C0C0B), hairline borders (#222220)
  */
 
 export interface ThemeColors {
@@ -182,13 +182,13 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
   if (isDark) {
     return {
       background: "#000000",
-      surface: "#0A0A0A",
-      surfaceRaised: "#141413",
-      surfaceMuted: "#1B1B19",
+      surface: "#080808",
+      surfaceRaised: "#0C0C0B",
+      surfaceMuted: "#121211",
       textPrimary: "#F5F4F0",
       textSecondary: "#A6A49E",
       textTertiary: "#787670",
-      borderSubtle: "#232320",
+      borderSubtle: "#222220",
       borderControl: "#6E6C66",
       accent: accentDef.accentFill,
       accentInk: accentDef.darkModeAccentInk,
@@ -201,11 +201,11 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
       warningContainer: "#3D321A",
       success: "#A2CFB3",
       successContainer: "#1E3827",
-      chartNeutral: "#2A2A27",
+      chartNeutral: "#222220",
       chartActive: accentDef.accentFill,
       chartSecondary: "#9F9D98",
       chartTertiary: "#A6A49E",
-      chartTrack: "#232320",
+      chartTrack: "#222220",
       chartLocked: accentDef.accentFill,
       shades: THEME_SHADES_DARK[resolved],
     };
@@ -215,7 +215,7 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
     background: "#FAF9F5",
     surface: "#FFFFFF",
     surfaceRaised: "#FFFFFF",
-    surfaceMuted: "#F2F0E9",
+    surfaceMuted: "#F4F2EC",
     textPrimary: "#181715",
     textSecondary: "#5F5D57",
     textTertiary: "#838079",
@@ -271,8 +271,8 @@ export const radii = {
 export const motion = {
   pressResponseMs: 90,
   selectionTransitionMs: 160,
-  dialogTransitionMs: 220,
-  screenTransitionMs: 220,
+  dialogTransitionMs: 180,
+  screenTransitionMs: 160,
   chartUpdateMs: 260,
 };
 

@@ -157,17 +157,25 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 return
             }
 
-            // Service is enabled in Settings but instance is null (either cold-starting or in Crashed services).
-            // Wait briefly off the main thread for onServiceConnected; if still null, service is crashed/unbound.
+            // Service is enabled in Settings; wait briefly (up to 800ms) for onServiceConnected while rebinding.
             Thread {
                 var attempts = 0
-                while (attempts < 6 && BlackoutAccessibilityService.instance == null) {
+                while (attempts < 8 && BlackoutAccessibilityService.instance == null) {
                     try { Thread.sleep(100) } catch (_: InterruptedException) { break }
                     attempts++
                 }
                 val isBound = BlackoutAccessibilityService.instance != null
-                Log.d(TAG, "hasAccessibilityPermission: settingEnabled=true, isBound=$isBound")
-                promise.resolve(isBound)
+                val latestEnabledInAm = try {
+                    val latestAm = reactApplicationContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+                    latestAm?.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)?.any {
+                        it.resolveInfo?.serviceInfo?.packageName == reactApplicationContext.packageName
+                    } == true
+                } catch (_: Exception) {
+                    isEnabledInAm
+                }
+                val result = isBound || latestEnabledInAm
+                Log.d(TAG, "hasAccessibilityPermission: settingEnabled=true, isBound=$isBound, isEnabledInAm=$latestEnabledInAm, result=$result")
+                promise.resolve(result)
             }.start()
         } catch (e: Exception) {
             Log.e(TAG, "hasAccessibilityPermission error", e)

@@ -412,9 +412,9 @@ export const HomeScreen: React.FC = () => {
               <Text
                 style={{
                   color: tokens.textSecondary,
-                  fontFamily: "Inter-Regular",
-                  fontSize: 12,
-                  lineHeight: 16,
+                  fontFamily: "Inter-Medium",
+                  fontSize: 11.5,
+                  lineHeight: 15,
                 }}
               >
                 Today
@@ -438,8 +438,8 @@ export const HomeScreen: React.FC = () => {
                 style={{
                   color: tokens.textSecondary,
                   fontFamily: "Inter-Regular",
-                  fontSize: 12,
-                  lineHeight: 16,
+                  fontSize: 11.5,
+                  lineHeight: 15,
                 }}
               >
                 Screen time
@@ -460,7 +460,7 @@ export const HomeScreen: React.FC = () => {
             >
               <DonutChart
                 size={116}
-                strokeWidth={16}
+                strokeWidth={14}
                 totalMs={totalUsedTodayMs}
                 slices={donutSlices}
                 tokens={tokens}
@@ -526,76 +526,104 @@ export const HomeScreen: React.FC = () => {
               </Text>
             </View>
           ) : (
-            <View className="flex-col">
+            <View
+              style={{
+                backgroundColor: tokens.surface,
+                borderColor: tokens.borderSubtle,
+                borderWidth: 1,
+                borderRadius: 12,
+                overflow: "hidden",
+              }}
+            >
               {top3Apps.map((app, idx) => {
                 const isSelected = selectedSliceKey === app.packageName;
+                const isFirst = idx === 0;
+                const isLast = idx === top3Apps.length - 1;
                 const shadeColor = donutSlices.find((s) => s.key === app.packageName)?.color || tokens.shades[idx];
                 const widthPercent = Math.max(6, Math.min(100, Math.round((app.usedMs / maxTop3Ms) * 100)));
 
                 return (
-                  <SpringPressable
-                    key={app.packageName}
-                    haptic="none"
-                    scaleTo={0.985}
-                    onPress={() => handleToggleAppRow(app.packageName)}
-                    style={{
-                      backgroundColor: isSelected ? tokens.surfaceMuted : "transparent",
-                      borderRadius: 10,
-                      paddingHorizontal: isSelected ? 8 : 0,
-                    }}
-                    className="flex-row items-center py-2"
-                  >
-                    <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} size={28} style={{ marginRight: 10 }} />
-
-                    {/* App Name and Normalized Usage Bar */}
-                    <View className="flex-1 mr-3 justify-center">
-                      <Text
-                        numberOfLines={1}
-                        style={{
-                          color: tokens.textPrimary,
-                          fontFamily: "Inter-Medium",
-                          fontSize: 13,
-                          lineHeight: 17,
-                          marginBottom: 4,
-                        }}
-                      >
-                        {app.appName}
-                      </Text>
-
-                      {/* Usage bar track */}
-                      <View
-                        style={{
-                          height: 3,
-                          borderRadius: 1.5,
-                          backgroundColor: tokens.chartTrack,
-                          width: "100%",
-                          overflow: "hidden",
-                        }}
-                      >
-                        <View
-                          style={{
-                            height: 3,
-                            borderRadius: 1.5,
-                            backgroundColor: shadeColor,
-                            width: `${widthPercent}%`,
-                          }}
-                        />
-                      </View>
-                    </View>
-
-                    {/* Formatted Usage Time */}
-                    <Text
+                  <View key={app.packageName}>
+                    <SpringPressable
+                      haptic="none"
+                      scaleTo={0.985}
+                      onPress={() => handleToggleAppRow(app.packageName)}
                       style={{
-                        color: tokens.textPrimary,
-                        fontFamily: "SpaceMono_400Regular",
-                        fontSize: 12,
-                        fontVariant: ["tabular-nums"],
-                        textAlign: "right",
+                        backgroundColor: isSelected ? tokens.accentContainer : "transparent",
+                        borderColor: isSelected ? tokens.accent : "transparent",
+                        borderWidth: 1,
+                        borderTopLeftRadius: isFirst ? 11 : 0,
+                        borderTopRightRadius: isFirst ? 11 : 0,
+                        borderBottomLeftRadius: isLast ? 11 : 0,
+                        borderBottomRightRadius: isLast ? 11 : 0,
+                        paddingHorizontal: 11,
+                        paddingVertical: 9,
+                        flexDirection: "row",
+                        alignItems: "center",
                       }}
                     >
-                      {formatMs(app.usedMs)}
-                    </Text>
-                  </SpringPressable>
+                      <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} size={28} style={{ marginRight: 10 }} />
+
+                      {/* App Name and Normalized Usage Bar */}
+                      <View className="flex-1 mr-3 justify-center">
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: tokens.textPrimary,
+                            fontFamily: "Inter-Medium",
+                            fontSize: 13.5,
+                            lineHeight: 18,
+                            marginBottom: 4,
+                          }}
+                        >
+                          {app.appName}
+                        </Text>
+
+                        {/* Usage bar track */}
+                        <View
+                          style={{
+                            height: 2.5,
+                            borderRadius: 1.25,
+                            backgroundColor: tokens.chartTrack,
+                            width: "100%",
+                            overflow: "hidden",
+                          }}
+                        >
+                          <View
+                            style={{
+                              height: 2.5,
+                              borderRadius: 1.25,
+                              backgroundColor: shadeColor,
+                              width: `${widthPercent}%`,
+                            }}
+                          />
+                        </View>
+                      </View>
+
+                      {/* Formatted Usage Time */}
+                      <Text
+                        style={{
+                          color: tokens.textPrimary,
+                          fontFamily: "SpaceMono_400Regular",
+                          fontSize: 12,
+                          fontVariant: ["tabular-nums"],
+                          textAlign: "right",
+                        }}
+                      >
+                        {formatMs(app.usedMs)}
+                      </Text>
+                    </SpringPressable>
+
+                    {!isLast && !isSelected && top3Apps[idx + 1]?.packageName !== selectedSliceKey && (
+                      <View
+                        style={{
+                          height: 1,
+                          backgroundColor: tokens.borderSubtle,
+                          marginLeft: 50,
+                        }}
+                      />
+                    )}
+                  </View>
                 );
               })}
             </View>
@@ -653,7 +681,7 @@ export const HomeScreen: React.FC = () => {
                   <Text
                     style={{
                       color: tokens.accent,
-                      fontFamily: "SpaceMono_700Bold",
+                      fontFamily: "SpaceMono_400Regular",
                       fontSize: 24,
                       lineHeight: 28,
                       fontVariant: ["tabular-nums"],
@@ -874,8 +902,8 @@ export const HomeScreen: React.FC = () => {
                               style={{
                                 color: tokens.textPrimary,
                                 fontFamily: "Inter-Medium",
-                                fontSize: 13,
-                                lineHeight: 17,
+                                fontSize: 13.5,
+                                lineHeight: 18,
                               }}
                             >
                               {app.appName}
@@ -883,7 +911,7 @@ export const HomeScreen: React.FC = () => {
                             <Text
                               style={{
                                 color: tokens.textSecondary,
-                                fontFamily: "Inter-Regular",
+                                fontFamily: "SpaceMono_400Regular",
                                 fontSize: 11.5,
                                 lineHeight: 15,
                                 fontVariant: ["tabular-nums"],
@@ -1008,7 +1036,7 @@ export const HomeScreen: React.FC = () => {
                             }}
                             style={{
                               borderColor: isCurrent ? tokens.accent : tokens.borderSubtle,
-                              backgroundColor: isCurrent ? tokens.accentContainer : tokens.surfaceMuted,
+                              backgroundColor: isCurrent ? tokens.accentContainer : tokens.background,
                               borderWidth: 1,
                               borderRadius: 8,
                               paddingVertical: 5,
@@ -1034,7 +1062,7 @@ export const HomeScreen: React.FC = () => {
                   <View
                     style={{
                       borderColor: tokens.borderSubtle,
-                      backgroundColor: tokens.surfaceMuted,
+                      backgroundColor: tokens.background,
                       borderWidth: 1,
                       borderRadius: 10,
                       padding: 10,

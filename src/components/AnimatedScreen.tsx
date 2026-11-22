@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, StyleSheet } from "react-native";
+import { Animated, Easing, StyleSheet } from "react-native";
 import { useReducedMotion } from "../utils/useReducedMotion";
 
 interface AnimatedScreenProps {
@@ -8,7 +8,7 @@ interface AnimatedScreenProps {
 
 export const AnimatedScreen: React.FC<AnimatedScreenProps> = ({ children }) => {
   const opacityAnim = useRef(new Animated.Value(0)).current;
-  const translateYAnim = useRef(new Animated.Value(8)).current;
+  const translateYAnim = useRef(new Animated.Value(6)).current;
   const reduceMotion = useReducedMotion();
   const hasPlayedRef = useRef(false);
 
@@ -23,18 +23,19 @@ export const AnimatedScreen: React.FC<AnimatedScreenProps> = ({ children }) => {
     hasPlayedRef.current = true;
 
     opacityAnim.setValue(0);
-    translateYAnim.setValue(8);
+    translateYAnim.setValue(6);
 
     const animation = Animated.parallel([
       Animated.timing(opacityAnim, {
         toValue: 1,
-        duration: 180,
+        duration: 160,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
-      Animated.spring(translateYAnim, {
+      Animated.timing(translateYAnim, {
         toValue: 0,
-        tension: 260,
-        friction: 24,
+        duration: 160,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]);

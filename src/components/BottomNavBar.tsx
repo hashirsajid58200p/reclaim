@@ -71,10 +71,14 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
         </View>
         <Text
           numberOfLines={1}
-          className={`text-[10px] leading-[13px] mt-0.5 ${
-            isActive ? "font-body-semibold" : "font-body-medium"
-          }`}
-          style={{ color, includeFontPadding: false }}
+          style={{
+            color,
+            fontFamily: isActive ? "Inter-SemiBold" : "Inter-Medium",
+            fontSize: 10,
+            lineHeight: 13,
+            marginTop: 2,
+            includeFontPadding: false,
+          }}
         >
           {item.label}
         </Text>
@@ -131,7 +135,7 @@ export const BottomNavBar: React.FC = () => {
       style={{
         paddingTop: 6,
         paddingBottom: Math.max(insets.bottom, 6),
-        backgroundColor: tokens.surface,
+        backgroundColor: tokens.background,
         borderTopColor: tokens.borderSubtle,
         borderTopWidth: 1,
         elevation: 0,

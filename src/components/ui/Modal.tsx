@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Modal as RNModal, Text, TouchableWithoutFeedback, View } from "react-native";
+import { Animated, Easing, Modal as RNModal, Text, TouchableWithoutFeedback, View } from "react-native";
 import { Button } from "./Button";
 import { useApp } from "../../context/AppContext";
 import { useReducedMotion } from "../../utils/useReducedMotion";
@@ -40,7 +40,7 @@ export const Modal: React.FC<ModalProps> = ({
   const { tokens } = useApp();
   const reduceMotion = useReducedMotion();
 
-  const scaleAnim = useRef(new Animated.Value(0.94)).current;
+  const scaleAnim = useRef(new Animated.Value(0.96)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
   const backdropOpacity = useRef(new Animated.Value(0)).current;
 
@@ -53,7 +53,7 @@ export const Modal: React.FC<ModalProps> = ({
         return;
       }
 
-      scaleAnim.setValue(0.94);
+      scaleAnim.setValue(0.96);
       opacityAnim.setValue(0);
       backdropOpacity.setValue(0);
 
@@ -61,11 +61,13 @@ export const Modal: React.FC<ModalProps> = ({
         Animated.timing(backdropOpacity, {
           toValue: 1,
           duration: 180,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.timing(opacityAnim, {
           toValue: 1,
           duration: 180,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
         Animated.spring(scaleAnim, {

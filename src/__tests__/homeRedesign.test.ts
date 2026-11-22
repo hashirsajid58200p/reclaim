@@ -164,7 +164,7 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     expect(donutSrc).toContain("zIndex: 80");
 
     expect(homeSrc).toContain("size={116}");
-    expect(homeSrc).toContain("strokeWidth={16}");
+    expect(homeSrc).toContain("strokeWidth={14}");
     expect(homeSrc).toContain("zIndex: 50");
 
     expect(statsSrc).toContain("height: 34");

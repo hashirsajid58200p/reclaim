@@ -102,13 +102,13 @@ export const AddAppScreen: React.FC = () => {
     NativeBridge.getInstalledAppsResult()
       .then((res) => {
         if (res.status !== "success") {
-          setLoadError(res.errorMessage || "Installed apps could not be loaded.");
+          setLoadError(res.errorMessage || "Installed apps could not be loaded");
         }
         setAppsList(res.apps);
         setLoading(false);
       })
       .catch(() => {
-        setLoadError("Installed apps could not be loaded.");
+        setLoadError("Installed apps could not be loaded");
         setLoading(false);
       });
   }, []);
@@ -299,14 +299,24 @@ export const AddAppScreen: React.FC = () => {
             <View className="flex-1">
               <Text
                 numberOfLines={1}
-                className="font-body-medium text-[13px] leading-[17px]"
-                style={{ color: tokens.textPrimary }}
+                style={{
+                  color: tokens.textPrimary,
+                  fontFamily: "Inter-Medium",
+                  fontSize: 13.5,
+                  lineHeight: 18,
+                }}
               >
                 {item.appName}
               </Text>
               <Text
-                className="font-body text-[11.5px] leading-[15px] mt-0.5"
-                style={{ color: tokens.textSecondary, fontVariant: ["tabular-nums"] }}
+                style={{
+                  color: tokens.textSecondary,
+                  fontFamily: "SpaceMono_400Regular",
+                  fontSize: 11.5,
+                  lineHeight: 15,
+                  marginTop: 2,
+                  fontVariant: ["tabular-nums"],
+                }}
               >
                 {formatUsage()}
               </Text>
@@ -318,8 +328,12 @@ export const AddAppScreen: React.FC = () => {
             <View className="flex-row items-center gap-2">
               {configuredLimitMs > 0 && (
                 <Text
-                  className="font-body text-[11.5px]"
-                  style={{ color: tokens.textSecondary, fontVariant: ["tabular-nums"] }}
+                  style={{
+                    color: tokens.textSecondary,
+                    fontFamily: "SpaceMono_400Regular",
+                    fontSize: 11.5,
+                    fontVariant: ["tabular-nums"],
+                  }}
                 >
                   {formatAllowance(configuredLimitMs)}
                 </Text>
@@ -332,7 +346,7 @@ export const AddAppScreen: React.FC = () => {
                 width: 28,
                 height: 28,
                 borderRadius: 14,
-                backgroundColor: tokens.surfaceMuted,
+                backgroundColor: "transparent",
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
                 alignItems: "center",
@@ -368,8 +382,13 @@ export const AddAppScreen: React.FC = () => {
             onChangeText={setSearchQuery}
             placeholder="Search apps"
             placeholderTextColor={tokens.textSecondary}
-            className="flex-1 font-body px-2"
-            style={{ color: tokens.textPrimary, fontSize: 13, paddingVertical: 6 }}
+            className="flex-1 px-2"
+            style={{
+              color: tokens.textPrimary,
+              fontFamily: "Inter-Regular",
+              fontSize: 13,
+              paddingVertical: 6,
+            }}
           />
           {searchQuery.length > 0 && (
             <SpringPressable haptic="tick" scaleTo={0.9} onPress={() => setSearchQuery("")}>
@@ -429,8 +448,11 @@ export const AddAppScreen: React.FC = () => {
             }}
           >
             <Text
-              className="font-body-medium text-[11.5px]"
-              style={{ color: tokens.textSecondary }}
+              style={{
+                color: tokens.textSecondary,
+                fontFamily: "Inter-Medium",
+                fontSize: 11.5,
+              }}
             >
               {sortMode === "alpha" ? "A – Z" : "Most used"}
             </Text>
@@ -458,16 +480,19 @@ export const AddAppScreen: React.FC = () => {
               }}
               className="py-1.5 px-2 rounded-[7px] flex-row items-center justify-between"
               style={{
-                backgroundColor: sortMode === "alpha" ? tokens.surfaceMuted : "transparent",
+                backgroundColor: sortMode === "alpha" ? tokens.accentContainer : "transparent",
               }}
             >
               <Text
-                className="font-body text-[12px]"
-                style={{ color: tokens.textPrimary }}
+                style={{
+                  color: sortMode === "alpha" ? tokens.onAccentContainer : tokens.textPrimary,
+                  fontFamily: sortMode === "alpha" ? "Inter-Medium" : "Inter-Regular",
+                  fontSize: 12,
+                }}
               >
                 A – Z
               </Text>
-              {sortMode === "alpha" && <Check size={13} color={tokens.accent} strokeWidth={1.8} />}
+              {sortMode === "alpha" && <Check size={13} color={tokens.accentInk} strokeWidth={1.8} />}
             </SpringPressable>
             <SpringPressable
               haptic="tick"
@@ -478,16 +503,19 @@ export const AddAppScreen: React.FC = () => {
               }}
               className="py-1.5 px-2 rounded-[7px] flex-row items-center justify-between"
               style={{
-                backgroundColor: sortMode === "usage" ? tokens.surfaceMuted : "transparent",
+                backgroundColor: sortMode === "usage" ? tokens.accentContainer : "transparent",
               }}
             >
               <Text
-                className="font-body text-[12px]"
-                style={{ color: tokens.textPrimary }}
+                style={{
+                  color: sortMode === "usage" ? tokens.onAccentContainer : tokens.textPrimary,
+                  fontFamily: sortMode === "usage" ? "Inter-Medium" : "Inter-Regular",
+                  fontSize: 12,
+                }}
               >
                 Most used
               </Text>
-              {sortMode === "usage" && <Check size={13} color={tokens.accent} strokeWidth={1.8} />}
+              {sortMode === "usage" && <Check size={13} color={tokens.accentInk} strokeWidth={1.8} />}
             </SpringPressable>
           </View>
         )}
@@ -519,8 +547,11 @@ export const AddAppScreen: React.FC = () => {
         <View className="py-14 items-center justify-center flex-col gap-3 flex-1">
           <ActivityIndicator size="small" color={tokens.accentInk} />
           <Text
-            className="font-body text-[12px]"
-            style={{ color: tokens.textSecondary }}
+            style={{
+              color: tokens.textSecondary,
+              fontFamily: "Inter-Regular",
+              fontSize: 12,
+            }}
           >
             Loading apps
           </Text>
@@ -546,8 +577,12 @@ export const AddAppScreen: React.FC = () => {
               }}
             >
               <Text
-                className="font-body text-[12.5px] text-center"
-                style={{ color: tokens.textSecondary }}
+                style={{
+                  color: tokens.textSecondary,
+                  fontFamily: "Inter-Regular",
+                  fontSize: 12.5,
+                  textAlign: "center",
+                }}
               >
                 {searchQuery.trim().length > 0
                   ? `No installed apps match "${searchQuery.trim()}"`
@@ -580,10 +615,23 @@ export const AddAppScreen: React.FC = () => {
               <View className="flex-row items-center gap-2.5 flex-1 pr-2">
                 <AppIcon iconUri={selectedApp?.iconUri} iconBase64={selectedApp?.iconBase64} size={32} />
                 <View className="flex-1">
-                  <Text numberOfLines={1} className="font-body-semibold text-[15px]" style={{ color: tokens.textPrimary }}>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: tokens.textPrimary,
+                      fontFamily: "Inter-SemiBold",
+                      fontSize: 15,
+                    }}
+                  >
                     {selectedApp?.appName}
                   </Text>
-                  <Text className="font-body text-[11.5px]" style={{ color: tokens.textSecondary }}>
+                  <Text
+                    style={{
+                      color: tokens.textSecondary,
+                      fontFamily: "Inter-Regular",
+                      fontSize: 11.5,
+                    }}
+                  >
                     Set daily allowance
                   </Text>
                 </View>
@@ -594,7 +642,11 @@ export const AddAppScreen: React.FC = () => {
                 scaleTo={0.9}
                 onPress={() => setShowConfigModal(false)}
                 className="w-7 h-7 rounded-[8px] items-center justify-center"
-                style={{ backgroundColor: tokens.surfaceMuted }}
+                style={{
+                  backgroundColor: "transparent",
+                  borderColor: tokens.borderSubtle,
+                  borderWidth: 1,
+                }}
               >
                 <X size={15} color={tokens.textSecondary} strokeWidth={1.65} />
               </SpringPressable>
@@ -619,7 +671,7 @@ export const AddAppScreen: React.FC = () => {
 
             {/* Quick Presets */}
             <View className="flex-col gap-1">
-              <Text className="text-[11.5px] font-body" style={{ color: tokens.textSecondary }}>
+              <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 11.5 }}>
                 Presets
               </Text>
               <View className="flex-row gap-1.5 justify-between">
@@ -644,15 +696,15 @@ export const AddAppScreen: React.FC = () => {
                       }}
                       className="flex-1 py-1.5 rounded-[8px] items-center justify-center"
                       style={{
-                        backgroundColor: isCurrent ? tokens.accent : tokens.surfaceMuted,
+                        backgroundColor: isCurrent ? tokens.accent : tokens.background,
                         borderColor: isCurrent ? tokens.accent : tokens.borderSubtle,
                         borderWidth: 1,
                       }}
                     >
                       <Text
-                        className="text-[11.5px]"
                         style={{
                           fontFamily: isCurrent ? "Inter-SemiBold" : "Inter-Regular",
+                          fontSize: 11.5,
                           color: isCurrent ? tokens.onAccent : tokens.textPrimary,
                         }}
                       >
@@ -668,14 +720,21 @@ export const AddAppScreen: React.FC = () => {
             <View
               className="flex-row items-center justify-center gap-3 p-2.5 rounded-[10px]"
               style={{
-                backgroundColor: tokens.surfaceMuted,
+                backgroundColor: tokens.background,
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
               }}
             >
               {/* Hours */}
               <View className="flex-col items-center flex-1">
-                <Text className="text-[10.5px] font-body mb-1" style={{ color: tokens.textSecondary }}>
+                <Text
+                  style={{
+                    color: tokens.textSecondary,
+                    fontFamily: "Inter-Regular",
+                    fontSize: 10.5,
+                    marginBottom: 4,
+                  }}
+                >
                   Hours
                 </Text>
                 <View className="flex-row items-center justify-center gap-1.5 w-full">
@@ -689,17 +748,18 @@ export const AddAppScreen: React.FC = () => {
                     className="w-9 h-9 rounded-[8px] items-center justify-center"
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
-                    <Text style={{ fontSize: 16, color: tokens.textPrimary }}>−</Text>
+                    <Text style={{ fontFamily: "Inter-Regular", fontSize: 16, color: tokens.textPrimary }}>−</Text>
                   </SpringPressable>
                   <Animated.View
                     style={{ transform: [{ scale: hoursBumpAnim }] }}
                     className="w-8 h-9 items-center justify-center"
                   >
                     <Text
-                      className="text-[16px] text-center"
+                      className="text-center"
                       style={{
                         color: tokens.textPrimary,
                         fontFamily: "SpaceMono_400Regular",
+                        fontSize: 16,
                         fontVariant: ["tabular-nums"],
                       }}
                     >
@@ -716,7 +776,7 @@ export const AddAppScreen: React.FC = () => {
                     className="w-9 h-9 rounded-[8px] items-center justify-center"
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
-                    <Text style={{ fontSize: 16, color: tokens.textPrimary }}>+</Text>
+                    <Text style={{ fontFamily: "Inter-Regular", fontSize: 16, color: tokens.textPrimary }}>+</Text>
                   </SpringPressable>
                 </View>
               </View>
@@ -727,7 +787,14 @@ export const AddAppScreen: React.FC = () => {
 
               {/* Minutes (1-minute steps) */}
               <View className="flex-col items-center flex-1">
-                <Text className="text-[10.5px] font-body mb-1" style={{ color: tokens.textSecondary }}>
+                <Text
+                  style={{
+                    color: tokens.textSecondary,
+                    fontFamily: "Inter-Regular",
+                    fontSize: 10.5,
+                    marginBottom: 4,
+                  }}
+                >
                   Minutes
                 </Text>
                 <View className="flex-row items-center justify-center gap-1.5 w-full">
@@ -741,17 +808,18 @@ export const AddAppScreen: React.FC = () => {
                     className="w-9 h-9 rounded-[8px] items-center justify-center"
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
-                    <Text style={{ fontSize: 16, color: tokens.textPrimary }}>−</Text>
+                    <Text style={{ fontFamily: "Inter-Regular", fontSize: 16, color: tokens.textPrimary }}>−</Text>
                   </SpringPressable>
                   <Animated.View
                     style={{ transform: [{ scale: minutesBumpAnim }] }}
                     className="w-8 h-9 items-center justify-center"
                   >
                     <Text
-                      className="text-[16px] text-center"
+                      className="text-center"
                       style={{
                         color: tokens.textPrimary,
                         fontFamily: "SpaceMono_400Regular",
+                        fontSize: 16,
                         fontVariant: ["tabular-nums"],
                       }}
                     >
@@ -768,7 +836,7 @@ export const AddAppScreen: React.FC = () => {
                     className="w-9 h-9 rounded-[8px] items-center justify-center"
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
-                    <Text style={{ fontSize: 16, color: tokens.textPrimary }}>+</Text>
+                    <Text style={{ fontFamily: "Inter-Regular", fontSize: 16, color: tokens.textPrimary }}>+</Text>
                   </SpringPressable>
                 </View>
               </View>
@@ -776,7 +844,7 @@ export const AddAppScreen: React.FC = () => {
 
             {/* Schedule Selector */}
             <View className="flex-col gap-1">
-              <Text className="text-[11.5px] font-body" style={{ color: tokens.textSecondary }}>
+              <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 11.5 }}>
                 Active days
               </Text>
               <SlidingSegmentedControl

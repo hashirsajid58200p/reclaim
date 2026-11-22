@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { StorageService } from "../services/storage";
 import { getDonutSegmentColors, THEME_DONUT_SHADES_DARK, THEME_DONUT_SHADES_LIGHT } from "../theme/tokens";
 import { ExportService } from "../services/exportService";
@@ -191,6 +193,37 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
         expect.any(String),
         expect.stringContaining('"dailyLimitMs":60000')
       );
+    });
+  });
+
+  describe("Accessibility Privacy & Banking Compatibility", () => {
+    it("disables window content retrieval and interactive window flags in XML and config plugin", () => {
+      const projectRoot = path.resolve(__dirname, "../..");
+      const xmlPath = path.join(
+        projectRoot,
+        "android/app/src/main/res/xml/accessibility_service_config.xml"
+      );
+      const pluginPath = path.join(projectRoot, "plugins/withBlackoutNativeModule.js");
+      const servicePath = path.join(
+        projectRoot,
+        "android/app/src/main/java/com/blackout/app/BlackoutAccessibilityService.kt"
+      );
+
+      const xmlSrc = fs.readFileSync(xmlPath, "utf-8");
+      const pluginSrc = fs.readFileSync(pluginPath, "utf-8");
+      const serviceSrc = fs.readFileSync(servicePath, "utf-8");
+
+      expect(xmlSrc).toContain('android:canRetrieveWindowContent="false"');
+      expect(xmlSrc).toContain('android:accessibilityFlags="flagDefault"');
+      expect(xmlSrc).not.toContain("flagRetrieveInteractiveWindows");
+      expect(xmlSrc).not.toContain('canRetrieveWindowContent="true"');
+
+      expect(pluginSrc).toContain('android:canRetrieveWindowContent="false"');
+      expect(pluginSrc).toContain('android:accessibilityFlags="flagDefault"');
+      expect(pluginSrc).not.toContain("flagRetrieveInteractiveWindows");
+      expect(pluginSrc).not.toContain('canRetrieveWindowContent="true"');
+
+      expect(serviceSrc).not.toContain("rootInActiveWindow");
     });
   });
 });

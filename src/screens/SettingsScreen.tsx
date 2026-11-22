@@ -129,7 +129,6 @@ export const SettingsScreen: React.FC = () => {
     permissions,
     refreshPermissions,
     setCurrentScreen,
-    effectiveTheme,
     bankingExclusions,
     toggleBankingExclusion,
     todayDeviceUsage,
@@ -137,7 +136,6 @@ export const SettingsScreen: React.FC = () => {
   } = useApp();
 
   const insets = useSafeAreaInsets();
-  const isDark = effectiveTheme === "dark";
   const iconColor = tokens.textPrimary;
   const mutedIconColor = tokens.textSecondary;
 
@@ -153,9 +151,6 @@ export const SettingsScreen: React.FC = () => {
 
   // Notification permission feedback
   const [notificationNotice, setNotificationNotice] = useState<string | null>(null);
-
-  // Vibration Test State
-  const [vibrationNotice, setVibrationNotice] = useState<string | null>(null);
 
   // Banking & Sensitive Apps Exclusions State
   const [showBankingModal, setShowBankingModal] = useState<boolean>(false);
@@ -260,13 +255,6 @@ export const SettingsScreen: React.FC = () => {
     setEditingCategory(null);
   };
 
-  const handleTestVibration = () => {
-    if (!isHapticEnabled) return;
-    HapticsService.test();
-    setVibrationNotice("Test sent");
-    setTimeout(() => setVibrationNotice(null), 2500);
-  };
-
   const themeOptions: Array<{ mode: "system" | "light" | "dark"; label: string; icon: LucideIcon }> = [
     { mode: "system", label: "System", icon: Monitor },
     { mode: "light", label: "Light", icon: Sun },
@@ -345,7 +333,7 @@ export const SettingsScreen: React.FC = () => {
                   icon: (
                     <IconComp
                       size={14}
-                      color={isSelected ? tokens.textPrimary : tokens.textSecondary}
+                      color={isSelected ? tokens.onAccentContainer : tokens.textSecondary}
                       strokeWidth={1.65}
                     />
                   ),
@@ -353,8 +341,8 @@ export const SettingsScreen: React.FC = () => {
               })}
               value={settings.themeMode}
               onChange={(mode) => updateThemeMode(mode)}
-              activeColor={isDark ? tokens.surfaceRaised : tokens.surface}
-              activeTextColor={tokens.textPrimary}
+              activeColor={tokens.accentContainer}
+              activeTextColor={tokens.onAccentContainer}
               inactiveTextColor={tokens.textSecondary}
               height={34}
               borderRadius={8}
@@ -497,7 +485,7 @@ export const SettingsScreen: React.FC = () => {
                         <Text
                           className="mt-0.5"
                           style={{
-                            fontFamily: "Inter-Regular",
+                            fontFamily: "SpaceMono_400Regular",
                             fontSize: 11.5,
                             fontVariant: ["tabular-nums"],
                             color: tokens.textSecondary,
@@ -736,7 +724,6 @@ export const SettingsScreen: React.FC = () => {
               borderRadius: 12,
               padding: 12,
             }}
-            className="flex-col gap-2.5"
           >
             {/* Toggle Row */}
             <View className="flex-row items-center justify-between gap-3">
@@ -771,53 +758,6 @@ export const SettingsScreen: React.FC = () => {
                 accessibilityLabel="Toggle vibration feedback"
               />
             </View>
-
-            {/* Test Vibration Button */}
-            <SpringPressable
-              haptic="none"
-              scaleTo={0.97}
-              disabled={!isHapticEnabled}
-              onPress={handleTestVibration}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !isHapticEnabled }}
-              className="w-full px-3 flex-row items-center justify-center gap-1.5 mt-0.5"
-              style={{
-                height: 36,
-                borderRadius: 8,
-                borderColor: isHapticEnabled ? tokens.accent : tokens.borderSubtle,
-                borderWidth: 1,
-                backgroundColor: "transparent",
-                opacity: isHapticEnabled ? 1 : 0.4,
-              }}
-            >
-              <Smartphone
-                size={14}
-                color={isHapticEnabled ? tokens.accentInk : tokens.textSecondary}
-                strokeWidth={1.65}
-              />
-              <Text
-                style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 12.5,
-                  color: isHapticEnabled ? tokens.accentInk : tokens.textSecondary,
-                }}
-              >
-                Test vibration
-              </Text>
-            </SpringPressable>
-
-            {vibrationNotice && (
-              <Text
-                className="text-center"
-                style={{
-                  fontFamily: "Inter-Medium",
-                  fontSize: 11.5,
-                  color: tokens.accentInk,
-                }}
-              >
-                {vibrationNotice}
-              </Text>
-            )}
           </Card>
         </View>
 
@@ -881,7 +821,7 @@ export const SettingsScreen: React.FC = () => {
               <View className="flex-row items-center gap-1.5">
                 <Text
                   style={{
-                    fontFamily: "Inter-Regular",
+                    fontFamily: "SpaceMono_400Regular",
                     fontSize: 12,
                     fontVariant: ["tabular-nums"],
                     color: allRequiredGranted ? tokens.accentInk : tokens.warning,
@@ -928,7 +868,7 @@ export const SettingsScreen: React.FC = () => {
               <View className="flex-row items-center gap-1.5">
                 <Text
                   style={{
-                    fontFamily: "Inter-Regular",
+                    fontFamily: bankingExclusions.length > 0 ? "SpaceMono_400Regular" : "Inter-Regular",
                     fontSize: 12,
                     fontVariant: ["tabular-nums"],
                     color: tokens.textSecondary,
@@ -1091,7 +1031,7 @@ export const SettingsScreen: React.FC = () => {
                         onPress={() => setSelectedCategoryMs(preset.ms)}
                         className="py-2 px-3 rounded-[8px] items-center justify-center"
                         style={{
-                          backgroundColor: isSelected ? tokens.accent : tokens.surfaceMuted,
+                          backgroundColor: isSelected ? tokens.accent : tokens.background,
                           borderColor: isSelected ? tokens.accent : tokens.borderSubtle,
                           borderWidth: 1,
                           minWidth: "22%",
@@ -1180,19 +1120,28 @@ export const SettingsScreen: React.FC = () => {
             }}
           >
             {/* Header */}
-            <View className="flex-row items-center justify-between">
-              <View className="flex-1 pr-2">
+            <View className="flex-row items-start justify-between">
+              <View className="flex-1 pr-3">
                 <Text
-                  className="font-body-semibold text-[16px]"
-                  style={{ color: tokens.textPrimary }}
+                  style={{
+                    color: tokens.textPrimary,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 16,
+                    lineHeight: 21,
+                  }}
                 >
                   Banking & sensitive apps
                 </Text>
                 <Text
-                  className="font-body text-[11.5px] mt-0.5"
-                  style={{ color: tokens.textSecondary }}
+                  style={{
+                    color: tokens.textSecondary,
+                    fontFamily: "Inter-Regular",
+                    fontSize: 11.5,
+                    lineHeight: 16,
+                    marginTop: 4,
+                  }}
                 >
-                  Excluded from focus sessions; daily limits still apply
+                  Excludes apps from Focus sessions; daily limits still apply. Note: banking apps with OS-level accessibility checks may require temporarily pausing Accessibility in Android settings.
                 </Text>
               </View>
 
@@ -1201,7 +1150,11 @@ export const SettingsScreen: React.FC = () => {
                 scaleTo={0.9}
                 onPress={closeBankingModal}
                 className="w-7 h-7 rounded-[8px] items-center justify-center"
-                style={{ backgroundColor: tokens.surfaceMuted }}
+                style={{
+                  backgroundColor: "transparent",
+                  borderColor: tokens.borderSubtle,
+                  borderWidth: 1,
+                }}
               >
                 <X size={15} color={tokens.textSecondary} strokeWidth={1.65} />
               </SpringPressable>
@@ -1224,8 +1177,13 @@ export const SettingsScreen: React.FC = () => {
                 onChangeText={setBankingSearch}
                 placeholder="Search apps"
                 placeholderTextColor={tokens.textSecondary}
-                className="flex-1 font-body px-2"
-                style={{ color: tokens.textPrimary, fontSize: 13, paddingVertical: 6 }}
+                className="flex-1 px-2"
+                style={{
+                  color: tokens.textPrimary,
+                  fontFamily: "Inter-Regular",
+                  fontSize: 13,
+                  paddingVertical: 6,
+                }}
               />
               {bankingSearch.length > 0 && (
                 <SpringPressable
@@ -1249,8 +1207,12 @@ export const SettingsScreen: React.FC = () => {
               <View className="py-10 items-center justify-center">
                 <ActivityIndicator size="small" color={tokens.accent} />
                 <Text
-                  className="font-body text-[12px] mt-2.5"
-                  style={{ color: tokens.textSecondary }}
+                  style={{
+                    color: tokens.textSecondary,
+                    fontFamily: "Inter-Regular",
+                    fontSize: 12,
+                    marginTop: 10,
+                  }}
                 >
                   Loading apps
                 </Text>
@@ -1270,8 +1232,12 @@ export const SettingsScreen: React.FC = () => {
                 ListEmptyComponent={
                   <View className="py-8 items-center justify-center">
                     <Text
-                      className="font-body text-[12.5px] text-center"
-                      style={{ color: tokens.textSecondary }}
+                      style={{
+                        color: tokens.textSecondary,
+                        fontFamily: "Inter-Regular",
+                        fontSize: 12.5,
+                        textAlign: "center",
+                      }}
                     >
                       No matching apps
                     </Text>
@@ -1292,15 +1258,21 @@ export const SettingsScreen: React.FC = () => {
                         <View className="flex-1">
                           <Text
                             numberOfLines={1}
-                            className="font-body-medium text-[13px]"
-                            style={{ color: tokens.textPrimary }}
+                            style={{
+                              color: tokens.textPrimary,
+                              fontFamily: "Inter-Medium",
+                              fontSize: 13,
+                            }}
                           >
                             {item.appName}
                           </Text>
                           <Text
                             numberOfLines={1}
-                            className="font-body text-[11px]"
-                            style={{ color: tokens.textSecondary }}
+                            style={{
+                              color: tokens.textSecondary,
+                              fontFamily: "Inter-Regular",
+                              fontSize: 11,
+                            }}
                           >
                             {item.packageName}
                           </Text>

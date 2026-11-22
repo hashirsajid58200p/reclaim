@@ -51,7 +51,7 @@ export const StatusPill: React.FC<StatusPillProps> = ({
 
     case "idle":
     default:
-      backgroundColor = tokens.surfaceMuted;
+      backgroundColor = "transparent";
       borderColor = tokens.borderSubtle;
       textColor = tokens.textSecondary;
       break;

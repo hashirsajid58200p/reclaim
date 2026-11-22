@@ -43,7 +43,7 @@ describe("Theme System & Tokens", () => {
       expect(lightTokens.background).toBe("#FAF9F5");
       expect(lightTokens.surface).toBe("#FFFFFF");
       expect(lightTokens.surfaceRaised).toBe("#FFFFFF");
-      expect(lightTokens.surfaceMuted).toBe("#F2F0E9");
+      expect(lightTokens.surfaceMuted).toBe("#F4F2EC");
       expect(lightTokens.textPrimary).toBe("#181715");
       expect(lightTokens.textSecondary).toBe("#5F5D57");
       expect(lightTokens.textTertiary).toBe("#838079");
@@ -51,13 +51,13 @@ describe("Theme System & Tokens", () => {
 
       // Dark mode neutrals (Pure black minimalism)
       expect(darkTokens.background).toBe("#000000");
-      expect(darkTokens.surface).toBe("#0A0A0A");
-      expect(darkTokens.surfaceRaised).toBe("#141413");
-      expect(darkTokens.surfaceMuted).toBe("#1B1B19");
+      expect(darkTokens.surface).toBe("#080808");
+      expect(darkTokens.surfaceRaised).toBe("#0C0C0B");
+      expect(darkTokens.surfaceMuted).toBe("#121211");
       expect(darkTokens.textPrimary).toBe("#F5F4F0");
       expect(darkTokens.textSecondary).toBe("#A6A49E");
       expect(darkTokens.textTertiary).toBe("#787670");
-      expect(darkTokens.borderSubtle).toBe("#232320");
+      expect(darkTokens.borderSubtle).toBe("#222220");
 
       // Shared chart secondary is strictly neutral stone-gray (no purple/lavender)
       expect(lightTokens.chartSecondary).toBe("#8F8D88");

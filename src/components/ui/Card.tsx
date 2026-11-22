@@ -20,7 +20,7 @@ export const Card: React.FC<CardProps> = ({
   const { tokens } = useApp();
 
   let backgroundColor = tokens.surface;
-  if (variant === "muted" || variant === "locked") {
+  if (variant === "muted") {
     backgroundColor = tokens.surfaceMuted;
   } else if (variant === "raised") {
     backgroundColor = tokens.surfaceRaised;
@@ -50,15 +50,20 @@ export const Card: React.FC<CardProps> = ({
       {frameHeader ? (
         <View
           style={{
-            backgroundColor: tokens.surfaceMuted,
+            backgroundColor: tokens.surface,
             borderBottomColor: tokens.borderSubtle,
             borderBottomWidth: 1,
           }}
           className="px-3 py-2"
         >
           <Text
-            style={{ color: tokens.textSecondary }}
-            className="font-body-semibold text-[12px]"
+            style={{
+              color: tokens.textSecondary,
+              fontFamily: "Inter-SemiBold",
+              fontSize: 12,
+              lineHeight: 16,
+              includeFontPadding: false,
+            }}
           >
             {frameHeader}
           </Text>

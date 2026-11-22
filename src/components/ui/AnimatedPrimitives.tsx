@@ -149,7 +149,7 @@ export function SlidingSegmentedControl<T extends string | number>({
     translateX.stopAnimation();
     const anim = Animated.spring(translateX, {
       toValue: targetX,
-      tension: 300,
+      tension: 260,
       friction: 26,
       useNativeDriver: true,
     });
@@ -157,11 +157,13 @@ export function SlidingSegmentedControl<T extends string | number>({
     return () => anim.stop();
   }, [activeIndex, segmentWidth, reduceMotion, translateX]);
 
-  const resolvedActiveColor =
-    activeColor ?? (isDark ? tokens.surfaceRaised : tokens.surface);
+  const resolvedActiveColor = activeColor ?? tokens.surface;
   const resolvedActiveTextColor = activeTextColor ?? tokens.textPrimary;
   const resolvedInactiveTextColor = inactiveTextColor ?? tokens.textSecondary;
   const pillRadius = Math.max(4, borderRadius - 2);
+  const showPillBorder =
+    resolvedActiveColor !== "transparent" &&
+    (!activeColor || resolvedActiveColor === tokens.surface || resolvedActiveColor === tokens.background);
 
   return (
     <View
@@ -170,7 +172,7 @@ export function SlidingSegmentedControl<T extends string | number>({
         {
           height,
           borderRadius,
-          backgroundColor: tokens.surfaceMuted,
+          backgroundColor: "transparent",
           borderWidth: 1,
           borderColor: tokens.borderSubtle,
           padding: 2,
@@ -200,7 +202,7 @@ export function SlidingSegmentedControl<T extends string | number>({
               width: segmentWidth,
               borderRadius: pillRadius,
               backgroundColor: resolvedActiveColor,
-              borderWidth: 1,
+              borderWidth: showPillBorder ? 1 : 0,
               borderColor: tokens.borderSubtle,
               zIndex: 0,
               transform: [{ translateX }],

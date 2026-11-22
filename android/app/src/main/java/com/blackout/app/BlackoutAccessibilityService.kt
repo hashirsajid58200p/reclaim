@@ -22,6 +22,7 @@ import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.app.NotificationManagerCompat
 import org.json.JSONArray
 import java.util.Calendar
 
@@ -108,9 +109,8 @@ class BlackoutAccessibilityService : AccessibilityService() {
                     SecurityHelper.lockPackage(applicationContext, targetPkg)
                     val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
                     val isInteractive = pm?.isInteractive ?: true
-                    val activePkg = currentForegroundPackage ?: try {
-                        rootInActiveWindow?.packageName?.toString()
-                    } catch (_: Exception) { null }
+                    val activePkg = currentForegroundPackage
+                        ?: SecurityHelper.getLatestForegroundPackage(applicationContext)
                     if (isInteractive && activePkg == targetPkg) {
                         enforceBlock(targetPkg, BlockMode.DAILY_LIMIT)
                     }
@@ -151,23 +151,33 @@ class BlackoutAccessibilityService : AccessibilityService() {
                     return
                 }
 
-                val rawRootPkg = try {
-                    rootInActiveWindow?.packageName?.toString()
-                } catch (_: Exception) { null }
+                val minTs = if (currentSessionStartTime > 0L) currentSessionStartTime + 1L else 0L
+                val latestResumedPkg = SecurityHelper.getLatestForegroundPackage(
+                    this@BlackoutAccessibilityService,
+                    minTimestampMs = minTs
+                )
 
                 // Never self-block or re-trigger while Blackout or BlockedAppActivity is active
+                val effectiveCandidate = latestResumedPkg ?: currentForegroundPackage
                 if (BlockedAppActivity.isVisible ||
-                    rawRootPkg == packageName ||
-                    rawRootPkg == "com.blackout.app" ||
-                    (rawRootPkg != null && rawRootPkg.startsWith("com.blackout"))
+                    effectiveCandidate == packageName ||
+                    effectiveCandidate == "com.blackout.app" ||
+                    (effectiveCandidate != null && effectiveCandidate.startsWith("com.blackout"))
                 ) {
+                    if (latestResumedPkg != null) {
+                        currentForegroundPackage = latestResumedPkg
+                        currentSessionStartTime = System.currentTimeMillis()
+                    }
                     if (isCountdownShowing) removeCountdownOverlay()
                     return
                 }
 
-                val rootPkg = rawRootPkg?.takeIf { !isIgnoredPackage(it) }
-                val activePkg = rootPkg ?: currentForegroundPackage
-                if (rootPkg != null) currentForegroundPackage = rootPkg
+                val filteredLatest = latestResumedPkg?.takeIf { !isIgnoredPackage(it) }
+                val activePkg = filteredLatest ?: currentForegroundPackage
+                if (filteredLatest != null) {
+                    currentForegroundPackage = filteredLatest
+                    currentSessionStartTime = System.currentTimeMillis()
+                }
 
                 if (activePkg != null && !isIgnoredPackage(activePkg)) {
                     // Sensitive banking exclusion check
@@ -210,31 +220,71 @@ class BlackoutAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         instance = this
         windowManager = getSystemService(WINDOW_SERVICE) as? WindowManager
-        BlackoutNotificationManager.initChannels(this)
-        (getSystemService(NotificationManager::class.java))?.cancel(1001)
-        SecurityHelper.ensureDailyResetIfNeeded(this)
-        SecurityHelper.restoreLockedApps(this)
-        SecurityHelper.scheduleMidnightReset(this)
-        AccessibilityWatchdogWorker.schedule(this)
-        promoteToForegroundIfAllowed()
-        mainHandler.removeCallbacks(safetyNetRunnable)
-        mainHandler.post(safetyNetRunnable)
+        lastBlockedPackage = null
+        lastBlockedMode = null
+        lastBlockLaunchedAt = 0L
+        try {
+            BlackoutNotificationManager.initChannels(this)
+            (getSystemService(NotificationManager::class.java))?.cancel(1001)
+            SecurityHelper.ensureDailyResetIfNeeded(this)
+            SecurityHelper.restoreLockedApps(this)
+            SecurityHelper.scheduleMidnightReset(this)
+            AccessibilityWatchdogWorker.schedule(this)
+            promoteToForegroundIfAllowed()
+        } catch (e: Exception) {
+            Log.e(TAG, "Error during onServiceConnected initialization", e)
+        }
+        try {
+            mainHandler.removeCallbacks(safetyNetRunnable)
+            mainHandler.post(safetyNetRunnable)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error starting safetyNetRunnable", e)
+        }
         Log.i(TAG, "BlackoutAccessibilityService connected successfully")
     }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        SecurityHelper.ensureDailyResetIfNeeded(this)
-        SecurityHelper.restoreLockedApps(this)
-        SecurityHelper.scheduleMidnightReset(this)
-        promoteToForegroundIfAllowed()
+        try {
+            SecurityHelper.ensureDailyResetIfNeeded(this)
+            SecurityHelper.restoreLockedApps(this)
+            SecurityHelper.scheduleMidnightReset(this)
+            AccessibilityWatchdogWorker.schedule(this)
+            promoteToForegroundIfAllowed()
+            mainHandler.removeCallbacks(safetyNetRunnable)
+            mainHandler.post(safetyNetRunnable)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error in onTaskRemoved", e)
+        }
+    }
+
+    private fun stopForegroundStatusNotification() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+            } else {
+                @Suppress("DEPRECATION")
+                stopForeground(true)
+            }
+        } catch (_: Exception) {}
+        try {
+            NotificationManagerCompat.from(this).cancel(BlackoutNotificationManager.STATUS_BAR_NOTIFICATION_ID)
+        } catch (_: Exception) {}
+        BlackoutNotificationManager.updateStatusBarNotification(this, false)
     }
 
     private fun promoteToForegroundIfAllowed() {
+        val statusEnabled = try {
+            SecurityHelper.getAppPrefs(this).getBoolean("notif_status_enabled", true)
+        } catch (_: Exception) {
+            true
+        }
+        if (!statusEnabled) {
+            stopForegroundStatusNotification()
+            return
+        }
         val summary = BlackoutNotificationManager.buildActiveSummary(this)
         try {
-            val statusEnabled = SecurityHelper.getAppPrefs(this).getBoolean("notif_status_enabled", true)
-            if (!statusEnabled) return
             val notification = BlackoutNotificationManager.buildStatusBarNotification(this, summary) ?: return
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 startForeground(
@@ -247,7 +297,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
             }
         } catch (e: Exception) {
             Log.w(TAG, "startForeground fallback to standard ongoing notification", e)
-            BlackoutNotificationManager.updateStatusBarNotification(this, true, summary)
+            BlackoutNotificationManager.updateStatusBarNotification(this, statusEnabled, summary)
         }
     }
 
@@ -255,7 +305,9 @@ class BlackoutAccessibilityService : AccessibilityService() {
         super.onDestroy()
         instance = null
         mainHandler.removeCallbacksAndMessages(null)
-        countdownToneGen?.release()
+        try {
+            countdownToneGen?.release()
+        } catch (_: Exception) {}
         countdownToneGen = null
         if (countdownOverlayView != null) {
             try {
@@ -273,68 +325,75 @@ class BlackoutAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
-        val eventPkg = event.packageName?.toString() ?: return
+        try {
+            if (event == null) return
+            val eventPkg = event.packageName?.toString() ?: return
 
-        // 1. Banking / sensitive-app exclusion check
-        if (SecurityHelper.isPackageExcludedFromEnforcement(this, eventPkg)) {
-            if (isCountdownShowing && countdownPackage == eventPkg) {
-                removeCountdownOverlay()
-            }
-            return
-        }
-
-        // 2. Self-package handling (including BlockedAppActivity)
-        if (eventPkg == packageName || eventPkg == "com.blackout.app" || eventPkg.startsWith("com.blackout")) {
-            removeCountdownOverlay()
-            currentForegroundPackage = eventPkg
-            return
-        }
-
-        // 3. Ignore IME (keyboards) and non-app system packages before mutating foreground state
-        if (isIgnoredPackage(eventPkg)) return
-
-        // 4. User changed foreground package: dismiss countdown for prior package
-        if (isCountdownShowing && countdownPackage != eventPkg) {
-            removeCountdownOverlay()
-        }
-
-        currentForegroundPackage = eventPkg
-        currentSessionStartTime = System.currentTimeMillis()
-
-        // 5. User arrived at Launcher/Home
-        if (isLauncherOrHome(eventPkg)) {
-            Log.i(TAG, "Arrived at launcher: $eventPkg")
-            removeCountdownOverlay()
-            lastBlockedPackage = null
-            lastBlockedMode = null
-            lastBlockLaunchedAt = 0L
-            return
-        }
-
-        // 6. Check if Focus Session is active
-        if (SecurityHelper.isFocusSessionActive(this)) {
-            if (!isIgnoredPackage(eventPkg) && !isLauncherOrHome(eventPkg) && !isDialerOrEmergency(eventPkg)) {
-                Log.i(TAG, "Focus session active, blocking package: $eventPkg")
-                enforceBlock(eventPkg, BlockMode.FOCUS_SESSION)
+            // 1. Banking / sensitive-app exclusion check
+            if (SecurityHelper.isPackageExcludedFromEnforcement(this, eventPkg)) {
+                if (isCountdownShowing && countdownPackage == eventPkg) {
+                    removeCountdownOverlay()
+                }
+                currentForegroundPackage = eventPkg
+                currentSessionStartTime = System.currentTimeMillis()
                 return
             }
-        }
 
-        // 7. Check Category Bundle Limit
-        val appCategory = getPackageCategory(eventPkg)
-        if (appCategory.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(this, appCategory)) {
-            Log.i(TAG, "Category bundle limit reached for $appCategory, blocking $eventPkg")
-            enforceBlock(eventPkg, BlockMode.CATEGORY_LIMIT, appCategory)
-            return
-        }
+            // 2. Self-package handling (including BlockedAppActivity)
+            if (eventPkg == packageName || eventPkg == "com.blackout.app" || eventPkg.startsWith("com.blackout")) {
+                removeCountdownOverlay()
+                currentForegroundPackage = eventPkg
+                currentSessionStartTime = System.currentTimeMillis()
+                return
+            }
 
-        // 8. Check Daily App Limit
-        if (isAppBlocked(eventPkg)) {
-            Log.i(TAG, "App is blocked: $eventPkg, triggering enforceBlock")
-            enforceBlock(eventPkg, BlockMode.DAILY_LIMIT)
-        } else {
-            checkCountdownIfAboutToBlock(eventPkg)
+            // 3. Ignore IME (keyboards) and non-app system packages before mutating foreground state
+            if (isIgnoredPackage(eventPkg)) return
+
+            // 4. User changed foreground package: dismiss countdown for prior package
+            if (isCountdownShowing && countdownPackage != eventPkg) {
+                removeCountdownOverlay()
+            }
+
+            currentForegroundPackage = eventPkg
+            currentSessionStartTime = System.currentTimeMillis()
+
+            // 5. User arrived at Launcher/Home
+            if (isLauncherOrHome(eventPkg)) {
+                Log.i(TAG, "Arrived at launcher: $eventPkg")
+                removeCountdownOverlay()
+                lastBlockedPackage = null
+                lastBlockedMode = null
+                lastBlockLaunchedAt = 0L
+                return
+            }
+
+            // 6. Check if Focus Session is active
+            if (SecurityHelper.isFocusSessionActive(this)) {
+                if (!isIgnoredPackage(eventPkg) && !isLauncherOrHome(eventPkg) && !isDialerOrEmergency(eventPkg)) {
+                    Log.i(TAG, "Focus session active, blocking package: $eventPkg")
+                    enforceBlock(eventPkg, BlockMode.FOCUS_SESSION)
+                    return
+                }
+            }
+
+            // 7. Check Category Bundle Limit
+            val appCategory = getPackageCategory(eventPkg)
+            if (appCategory.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(this, appCategory)) {
+                Log.i(TAG, "Category bundle limit reached for $appCategory, blocking $eventPkg")
+                enforceBlock(eventPkg, BlockMode.CATEGORY_LIMIT, appCategory)
+                return
+            }
+
+            // 8. Check Daily App Limit
+            if (isAppBlocked(eventPkg)) {
+                Log.i(TAG, "App is blocked: $eventPkg, triggering enforceBlock")
+                enforceBlock(eventPkg, BlockMode.DAILY_LIMIT)
+            } else {
+                checkCountdownIfAboutToBlock(eventPkg)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error handling accessibility event", e)
         }
     }
 
@@ -752,7 +811,9 @@ class BlackoutAccessibilityService : AccessibilityService() {
         isCountdownShowing = false
         countdownPackage = null
         countdownTv = null
-        countdownToneGen?.release()
+        try {
+            countdownToneGen?.release()
+        } catch (_: Exception) {}
         countdownToneGen = null
         val action = Runnable {
             try {
@@ -763,7 +824,9 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 isCountdownShowing = false
                 countdownPackage = null
                 countdownAppName = null
-                countdownToneGen?.release()
+                try {
+                    countdownToneGen?.release()
+                } catch (_: Exception) {}
                 countdownToneGen = null
             } catch (e: Exception) {
                 Log.w(TAG, "Error removing countdown overlay", e)
@@ -779,15 +842,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
     fun refreshNotificationPreferences() {
         val enabled = SecurityHelper.getAppPrefs(this).getBoolean("notif_status_enabled", true)
         if (!enabled) {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    stopForeground(STOP_FOREGROUND_REMOVE)
-                } else {
-                    @Suppress("DEPRECATION")
-                    stopForeground(true)
-                }
-            } catch (_: Exception) {}
-            BlackoutNotificationManager.updateStatusBarNotification(this, false)
+            stopForegroundStatusNotification()
         } else {
             promoteToForegroundIfAllowed()
         }

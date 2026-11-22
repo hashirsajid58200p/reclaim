@@ -31,7 +31,8 @@ class MidnightResetReceiver : BroadcastReceiver() {
             SecurityHelper.scheduleMidnightReset(context)
             AccessibilityWatchdogWorker.schedule(context)
             WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(context)
-            BlackoutNotificationManager.updateStatusBarNotification(context, true)
+            val statusEnabled = prefs.getBoolean("notif_status_enabled", true)
+            BlackoutNotificationManager.updateStatusBarNotification(context, statusEnabled)
             BlackoutWidgetProvider.updateAllWidgets(context)
             if (didReset) {
                 val appsCount = try {

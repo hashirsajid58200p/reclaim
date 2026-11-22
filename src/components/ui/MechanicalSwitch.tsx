@@ -71,8 +71,7 @@ export const Switch: React.FC<SwitchProps> = ({
   };
 
   const trackBgActive = tokens.accent;
-  const trackBgInactive = tokens.borderSubtle;
-  const thumbBg = value ? tokens.onAccent : isDark ? tokens.textPrimary : "#FFFFFF";
+  const thumbBg = value ? tokens.onAccent : tokens.textTertiary;
 
   return (
     <TouchableOpacity
@@ -93,8 +92,10 @@ export const Switch: React.FC<SwitchProps> = ({
           width: 40,
           height: 22,
           borderRadius: 11,
-          backgroundColor: value ? trackBgActive : trackBgInactive,
-          padding: 3,
+          backgroundColor: value ? trackBgActive : "transparent",
+          borderWidth: 1.5,
+          borderColor: value ? trackBgActive : tokens.borderControl,
+          padding: 1.5,
           justifyContent: "center",
         }}
       >
@@ -105,11 +106,6 @@ export const Switch: React.FC<SwitchProps> = ({
             borderRadius: 8,
             backgroundColor: thumbBg,
             transform: [{ translateX }, { scale: thumbScale }],
-            shadowColor: "#000",
-            shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: isDark ? 0.25 : 0.12,
-            shadowRadius: 1.5,
-            elevation: 1,
           }}
         />
       </View>
