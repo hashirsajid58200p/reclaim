@@ -566,8 +566,8 @@ export const generateRangePdfHtml = (
       <div class="brand-row">
         <div class="brand-left">
           <svg width="18" height="18" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-            <path d="M128 28C73 28 28 73 28 128C28 183 73 228 128 228C150 228 172 221 189 208C126 211 81 177 81 128C81 79 126 45 189 48C172 35 150 28 128 28Z" fill="${safeAccentHex}" />
-            <path d="M227 128A62 62 0 1 1 103 128A62 62 0 1 1 227 128Z" fill="${safeAccentHex}" />
+            <path fill-rule="evenodd" d="M23.68 155.95Q38.74 142.6 52.89 148.13A80 80 0 0 1 203.02 107.89Q212.5 100.16 232.32 100.05Q217.26 113.4 203.11 107.87A80 80 0 0 1 52.98 148.11Q43.5 155.84 23.68 155.95Z M71.98 132.68A58 58 0 0 1 180.84 103.51L160.19 109.04A36 36 0 0 0 92.63 127.14Z M184.02 123.32A58 58 0 0 1 75.16 152.49L95.81 146.96A36 36 0 0 0 163.37 128.86Z" fill="#181715" />
+            <path d="M164.2 128A36.2 36.2 0 1 1 91.8 128A36.2 36.2 0 1 1 164.2 128Z" fill="${safeAccentHex}" />
           </svg>
           <h1 class="brand-name">Blackout</h1>
         </div>

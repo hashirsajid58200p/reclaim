@@ -1,9 +1,9 @@
-# Blackout — Balanced eclipse
+# Blackout — Pure Event Horizon
 
-Approved direction: B, Balanced eclipse. Prepared 7 October 2026.
+Approved direction: B, Pure Event Horizon (Gargantua). Updated 22 November 2026.
 
 ## Identity
-The crescent and centred opaque core express choosing what remains visible and deliberately closing out distraction. Use the symbol as a consistent identifier, without adding clocks, stars, locks or interface controls.
+The gravitational Einstein photon halo, tilted accretion beam, and central dark singularity express shutting out distractions into quiet focus. Use the symbol as a consistent identifier, without adding clocks, stars, locks or interface controls.
 
 ## Files
 - `svg/`: editable, filled vector masters. Symbol, outlined wordmark, horizontal and stacked lockups; black, white and five theme variants.
@@ -35,7 +35,7 @@ Keep at least 24 units of clear space around the visible symbol on its 256-unit 
 Recommended display minimum: 24 px for general UI symbol use; 16 px export is supplied for favicons and constrained contexts and should be inspected at actual device scale. Horizontal wordmark minimum: 120 px total width. Below that, use symbol alone. Print sizes need physical proofing; start at 8 mm symbol height. No Pantone matching or press-proofed CMYK values are supplied.
 
 ## Android assets
-The adaptive foreground and monochrome canvas is 108 × 108 dp. Essential geometry is centred using a 0.29 scale from the 256-unit master, keeping it within the central 66 dp safe circle. Foreground has no tile, shadow or baked launcher mask. Background is full-bleed Coral. PNG layers are 432 × 432 px (xxxhdpi). Android XML is supplied in addition to SVG; SVG itself is not an Android drawable resource.
+The adaptive foreground and monochrome canvas is 108 × 108 dp. Essential geometry is centred using a 0.265 scale from the 256-unit master, keeping it within the central 66 dp safe circle. Foreground has no tile, shadow or baked launcher mask. Background is full-bleed Coral. PNG layers are 432 × 432 px (xxxhdpi). Android XML is supplied in addition to SVG; SVG itself is not an Android drawable resource.
 
 `mipmap-anydpi-v26/ic_blackout.xml` provides background and foreground. `mipmap-anydpi-v33/ic_blackout.xml` adds the monochrome layer. Legacy density icons are included. The resource package is not connected to the app manifest. Integration requires referencing `@mipmap/ic_blackout` and selecting the supplied notification drawable, or configuring equivalent Expo assets. Existing app assets have not been replaced.
 

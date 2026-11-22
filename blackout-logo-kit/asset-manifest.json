@@ -1,7 +1,27 @@
 [
   {
     "file": "USAGE-GUIDE.md",
-    "bytes": 5532
+    "bytes": 5577
+  },
+  {
+    "file": "android/res/drawable-hdpi/blackout_notification_bitmap.png",
+    "bytes": 999
+  },
+  {
+    "file": "android/res/drawable-mdpi/blackout_notification_bitmap.png",
+    "bytes": 631
+  },
+  {
+    "file": "android/res/drawable-xhdpi/blackout_notification_bitmap.png",
+    "bytes": 1470
+  },
+  {
+    "file": "android/res/drawable-xxhdpi/blackout_notification_bitmap.png",
+    "bytes": 2385
+  },
+  {
+    "file": "android/res/drawable-xxxhdpi/blackout_notification_bitmap.png",
+    "bytes": 3365
   },
   {
     "file": "android/res/drawable/blackout_background.xml",
@@ -9,35 +29,15 @@
   },
   {
     "file": "android/res/drawable/blackout_foreground.xml",
-    "bytes": 586
+    "bytes": 706
   },
   {
     "file": "android/res/drawable/blackout_monochrome.xml",
-    "bytes": 586
+    "bytes": 706
   },
   {
     "file": "android/res/drawable/blackout_notification.xml",
-    "bytes": 471
-  },
-  {
-    "file": "android/res/drawable-hdpi/blackout_notification_bitmap.png",
-    "bytes": 861
-  },
-  {
-    "file": "android/res/drawable-mdpi/blackout_notification_bitmap.png",
-    "bytes": 488
-  },
-  {
-    "file": "android/res/drawable-xhdpi/blackout_notification_bitmap.png",
-    "bytes": 1177
-  },
-  {
-    "file": "android/res/drawable-xxhdpi/blackout_notification_bitmap.png",
-    "bytes": 1966
-  },
-  {
-    "file": "android/res/drawable-xxxhdpi/blackout_notification_bitmap.png",
-    "bytes": 2880
+    "bytes": 589
   },
   {
     "file": "android/res/mipmap-anydpi-v26/ic_blackout.xml",
@@ -49,23 +49,23 @@
   },
   {
     "file": "android/res/mipmap-hdpi/ic_blackout.png",
-    "bytes": 2779
+    "bytes": 2916
   },
   {
     "file": "android/res/mipmap-mdpi/ic_blackout.png",
-    "bytes": 1820
+    "bytes": 1738
   },
   {
     "file": "android/res/mipmap-xhdpi/ic_blackout.png",
-    "bytes": 3987
+    "bytes": 4154
   },
   {
     "file": "android/res/mipmap-xxhdpi/ic_blackout.png",
-    "bytes": 6313
+    "bytes": 6584
   },
   {
     "file": "android/res/mipmap-xxxhdpi/ic_blackout.png",
-    "bytes": 8593
+    "bytes": 8672
   },
   {
     "file": "licenses/Work-Sans-OFL.txt",
@@ -76,88 +76,116 @@
     "bytes": 1713
   },
   {
+    "file": "png/blackout-adaptive-background.png",
+    "bytes": 1832
+  },
+  {
     "file": "png/blackout-adaptive-foreground-432.png",
-    "bytes": 15698
+    "bytes": 15538
+  },
+  {
+    "file": "png/blackout-adaptive-foreground.png",
+    "bytes": 12075
   },
   {
     "file": "png/blackout-google-play-512.png",
-    "bytes": 20842
+    "bytes": 25284
   },
   {
     "file": "png/blackout-lockup-horizontal-apricot-1024.png",
-    "bytes": 56785
+    "bytes": 32121
   },
   {
     "file": "png/blackout-lockup-horizontal-apricot-2048.png",
-    "bytes": 122028
+    "bytes": 71284
   },
   {
     "file": "png/blackout-lockup-horizontal-apricot-512.png",
-    "bytes": 27431
+    "bytes": 14731
+  },
+  {
+    "file": "png/blackout-lockup-horizontal-apricot.png",
+    "bytes": 14731
   },
   {
     "file": "png/blackout-lockup-horizontal-black-1024.png",
-    "bytes": 28615
+    "bytes": 22933
   },
   {
     "file": "png/blackout-lockup-horizontal-black-2048.png",
-    "bytes": 66301
+    "bytes": 52051
   },
   {
     "file": "png/blackout-lockup-horizontal-black-512.png",
-    "bytes": 13109
+    "bytes": 10510
   },
   {
     "file": "png/blackout-lockup-horizontal-black.png",
-    "bytes": 50641
+    "bytes": 10510
   },
   {
     "file": "png/blackout-lockup-horizontal-coral-1024.png",
-    "bytes": 56690
+    "bytes": 32120
   },
   {
     "file": "png/blackout-lockup-horizontal-coral-2048.png",
-    "bytes": 122330
+    "bytes": 71224
   },
   {
     "file": "png/blackout-lockup-horizontal-coral-512.png",
-    "bytes": 27437
+    "bytes": 14708
+  },
+  {
+    "file": "png/blackout-lockup-horizontal-coral.png",
+    "bytes": 14708
   },
   {
     "file": "png/blackout-lockup-horizontal-glacier-1024.png",
-    "bytes": 56889
+    "bytes": 32064
   },
   {
     "file": "png/blackout-lockup-horizontal-glacier-2048.png",
-    "bytes": 121947
+    "bytes": 70967
   },
   {
     "file": "png/blackout-lockup-horizontal-glacier-512.png",
-    "bytes": 27395
+    "bytes": 14672
+  },
+  {
+    "file": "png/blackout-lockup-horizontal-glacier.png",
+    "bytes": 14672
   },
   {
     "file": "png/blackout-lockup-horizontal-mint-1024.png",
-    "bytes": 57287
+    "bytes": 32234
   },
   {
     "file": "png/blackout-lockup-horizontal-mint-2048.png",
-    "bytes": 123138
+    "bytes": 71236
   },
   {
     "file": "png/blackout-lockup-horizontal-mint-512.png",
-    "bytes": 27722
+    "bytes": 14748
+  },
+  {
+    "file": "png/blackout-lockup-horizontal-mint.png",
+    "bytes": 14748
   },
   {
     "file": "png/blackout-lockup-horizontal-ocean-1024.png",
-    "bytes": 56966
+    "bytes": 32200
   },
   {
     "file": "png/blackout-lockup-horizontal-ocean-2048.png",
-    "bytes": 122558
+    "bytes": 71393
   },
   {
     "file": "png/blackout-lockup-horizontal-ocean-512.png",
-    "bytes": 27286
+    "bytes": 14734
+  },
+  {
+    "file": "png/blackout-lockup-horizontal-ocean.png",
+    "bytes": 14734
   },
   {
     "file": "png/blackout-lockup-horizontal-white-1024.png",
@@ -172,6 +200,14 @@
     "bytes": 15228
   },
   {
+    "file": "png/blackout-lockup-horizontal-white.png",
+    "bytes": 11331
+  },
+  {
+    "file": "png/blackout-lockup-horizontal.png",
+    "bytes": 13440
+  },
+  {
     "file": "png/blackout-lockup-stacked-apricot-1024.png",
     "bytes": 88839
   },
@@ -182,6 +218,10 @@
   {
     "file": "png/blackout-lockup-stacked-apricot-512.png",
     "bytes": 42883
+  },
+  {
+    "file": "png/blackout-lockup-stacked-apricot.png",
+    "bytes": 20799
   },
   {
     "file": "png/blackout-lockup-stacked-black-1024.png",
@@ -197,7 +237,7 @@
   },
   {
     "file": "png/blackout-lockup-stacked-black.png",
-    "bytes": 66456
+    "bytes": 14416
   },
   {
     "file": "png/blackout-lockup-stacked-coral-1024.png",
@@ -212,6 +252,10 @@
     "bytes": 42720
   },
   {
+    "file": "png/blackout-lockup-stacked-coral.png",
+    "bytes": 20819
+  },
+  {
     "file": "png/blackout-lockup-stacked-glacier-1024.png",
     "bytes": 88849
   },
@@ -222,6 +266,10 @@
   {
     "file": "png/blackout-lockup-stacked-glacier-512.png",
     "bytes": 42943
+  },
+  {
+    "file": "png/blackout-lockup-stacked-glacier.png",
+    "bytes": 20685
   },
   {
     "file": "png/blackout-lockup-stacked-mint-1024.png",
@@ -236,6 +284,10 @@
     "bytes": 43508
   },
   {
+    "file": "png/blackout-lockup-stacked-mint.png",
+    "bytes": 20875
+  },
+  {
     "file": "png/blackout-lockup-stacked-ocean-1024.png",
     "bytes": 89139
   },
@@ -246,6 +298,10 @@
   {
     "file": "png/blackout-lockup-stacked-ocean-512.png",
     "bytes": 42702
+  },
+  {
+    "file": "png/blackout-lockup-stacked-ocean.png",
+    "bytes": 20919
   },
   {
     "file": "png/blackout-lockup-stacked-white-1024.png",
@@ -260,8 +316,28 @@
     "bytes": 24549
   },
   {
+    "file": "png/blackout-lockup-stacked-white.png",
+    "bytes": 15735
+  },
+  {
+    "file": "png/blackout-lockup-stacked.png",
+    "bytes": 18943
+  },
+  {
     "file": "png/blackout-monochrome-432.png",
-    "bytes": 10284
+    "bytes": 7955
+  },
+  {
+    "file": "png/blackout-monochrome.png",
+    "bytes": 8697
+  },
+  {
+    "file": "png/blackout-notification.png",
+    "bytes": 13323
+  },
+  {
+    "file": "png/blackout-store-icon.png",
+    "bytes": 12324
   },
   {
     "file": "png/blackout-symbol-apricot-1024.png",
@@ -298,6 +374,10 @@
   {
     "file": "png/blackout-symbol-apricot-64.png",
     "bytes": 3571
+  },
+  {
+    "file": "png/blackout-symbol-apricot.png",
+    "bytes": 17429
   },
   {
     "file": "png/blackout-symbol-black-1024.png",
@@ -337,7 +417,7 @@
   },
   {
     "file": "png/blackout-symbol-black.png",
-    "bytes": 57573
+    "bytes": 12303
   },
   {
     "file": "png/blackout-symbol-coral-1024.png",
@@ -376,6 +456,10 @@
     "bytes": 3533
   },
   {
+    "file": "png/blackout-symbol-coral.png",
+    "bytes": 17508
+  },
+  {
     "file": "png/blackout-symbol-glacier-1024.png",
     "bytes": 73518
   },
@@ -410,6 +494,10 @@
   {
     "file": "png/blackout-symbol-glacier-64.png",
     "bytes": 3549
+  },
+  {
+    "file": "png/blackout-symbol-glacier.png",
+    "bytes": 17431
   },
   {
     "file": "png/blackout-symbol-mint-1024.png",
@@ -448,6 +536,10 @@
     "bytes": 3601
   },
   {
+    "file": "png/blackout-symbol-mint.png",
+    "bytes": 17448
+  },
+  {
     "file": "png/blackout-symbol-ocean-1024.png",
     "bytes": 72847
   },
@@ -482,6 +574,10 @@
   {
     "file": "png/blackout-symbol-ocean-64.png",
     "bytes": 3564
+  },
+  {
+    "file": "png/blackout-symbol-ocean.png",
+    "bytes": 17504
   },
   {
     "file": "png/blackout-symbol-white-1024.png",
@@ -520,6 +616,14 @@
     "bytes": 1705
   },
   {
+    "file": "png/blackout-symbol-white.png",
+    "bytes": 13323
+  },
+  {
+    "file": "png/blackout-symbol.png",
+    "bytes": 16282
+  },
+  {
     "file": "png/blackout-wordmark-apricot-1024.png",
     "bytes": 49228
   },
@@ -530,6 +634,10 @@
   {
     "file": "png/blackout-wordmark-apricot-512.png",
     "bytes": 24358
+  },
+  {
+    "file": "png/blackout-wordmark-apricot.png",
+    "bytes": 13531
   },
   {
     "file": "png/blackout-wordmark-black-1024.png",
@@ -545,7 +653,7 @@
   },
   {
     "file": "png/blackout-wordmark-black.png",
-    "bytes": 47946
+    "bytes": 9503
   },
   {
     "file": "png/blackout-wordmark-coral-1024.png",
@@ -560,6 +668,10 @@
     "bytes": 24142
   },
   {
+    "file": "png/blackout-wordmark-coral.png",
+    "bytes": 13476
+  },
+  {
     "file": "png/blackout-wordmark-glacier-1024.png",
     "bytes": 49242
   },
@@ -570,6 +682,10 @@
   {
     "file": "png/blackout-wordmark-glacier-512.png",
     "bytes": 24262
+  },
+  {
+    "file": "png/blackout-wordmark-glacier.png",
+    "bytes": 13470
   },
   {
     "file": "png/blackout-wordmark-mint-1024.png",
@@ -584,6 +700,10 @@
     "bytes": 24717
   },
   {
+    "file": "png/blackout-wordmark-mint.png",
+    "bytes": 13542
+  },
+  {
     "file": "png/blackout-wordmark-ocean-1024.png",
     "bytes": 49335
   },
@@ -594,6 +714,10 @@
   {
     "file": "png/blackout-wordmark-ocean-512.png",
     "bytes": 24157
+  },
+  {
+    "file": "png/blackout-wordmark-ocean.png",
+    "bytes": 13565
   },
   {
     "file": "png/blackout-wordmark-white-1024.png",
@@ -608,8 +732,20 @@
     "bytes": 13308
   },
   {
+    "file": "png/blackout-wordmark-white.png",
+    "bytes": 10279
+  },
+  {
+    "file": "png/blackout-wordmark.png",
+    "bytes": 12100
+  },
+  {
+    "file": "presentation/blackout-brand-board.html",
+    "bytes": 83969
+  },
+  {
     "file": "presentation/blackout-brand-board.png",
-    "bytes": 97918
+    "bytes": 60429
   },
   {
     "file": "presentation/blackout-brand-board.svg",
@@ -625,111 +761,111 @@
   },
   {
     "file": "svg/blackout-lockup-horizontal-apricot.svg",
-    "bytes": 6629
+    "bytes": 6761
   },
   {
     "file": "svg/blackout-lockup-horizontal-black.svg",
-    "bytes": 6627
+    "bytes": 6759
   },
   {
     "file": "svg/blackout-lockup-horizontal-coral.svg",
-    "bytes": 6627
+    "bytes": 6759
   },
   {
     "file": "svg/blackout-lockup-horizontal-glacier.svg",
-    "bytes": 6629
+    "bytes": 6761
   },
   {
     "file": "svg/blackout-lockup-horizontal-mint.svg",
-    "bytes": 6626
+    "bytes": 6758
   },
   {
     "file": "svg/blackout-lockup-horizontal-ocean.svg",
-    "bytes": 6627
+    "bytes": 6759
   },
   {
     "file": "svg/blackout-lockup-horizontal-white.svg",
-    "bytes": 6627
+    "bytes": 6759
   },
   {
     "file": "svg/blackout-lockup-horizontal.svg",
-    "bytes": 6621
+    "bytes": 6753
   },
   {
     "file": "svg/blackout-lockup-stacked-apricot.svg",
-    "bytes": 6657
+    "bytes": 6799
   },
   {
     "file": "svg/blackout-lockup-stacked-black.svg",
-    "bytes": 6655
+    "bytes": 6797
   },
   {
     "file": "svg/blackout-lockup-stacked-coral.svg",
-    "bytes": 6655
+    "bytes": 6797
   },
   {
     "file": "svg/blackout-lockup-stacked-glacier.svg",
-    "bytes": 6657
+    "bytes": 6799
   },
   {
     "file": "svg/blackout-lockup-stacked-mint.svg",
-    "bytes": 6654
+    "bytes": 6796
   },
   {
     "file": "svg/blackout-lockup-stacked-ocean.svg",
-    "bytes": 6655
+    "bytes": 6797
   },
   {
     "file": "svg/blackout-lockup-stacked-white.svg",
-    "bytes": 6655
+    "bytes": 6797
   },
   {
     "file": "svg/blackout-lockup-stacked.svg",
-    "bytes": 6649
+    "bytes": 6791
   },
   {
     "file": "svg/blackout-monochrome.svg",
-    "bytes": 435
+    "bytes": 590
   },
   {
     "file": "svg/blackout-notification.svg",
-    "bytes": 384
+    "bytes": 529
   },
   {
     "file": "svg/blackout-store-icon.svg",
-    "bytes": 495
+    "bytes": 627
   },
   {
     "file": "svg/blackout-symbol-apricot.svg",
-    "bytes": 386
+    "bytes": 545
   },
   {
     "file": "svg/blackout-symbol-black.svg",
-    "bytes": 384
+    "bytes": 543
   },
   {
     "file": "svg/blackout-symbol-coral.svg",
-    "bytes": 384
+    "bytes": 543
   },
   {
     "file": "svg/blackout-symbol-glacier.svg",
-    "bytes": 386
+    "bytes": 545
   },
   {
     "file": "svg/blackout-symbol-mint.svg",
-    "bytes": 383
+    "bytes": 542
   },
   {
     "file": "svg/blackout-symbol-ocean.svg",
-    "bytes": 384
+    "bytes": 543
   },
   {
     "file": "svg/blackout-symbol-white.svg",
-    "bytes": 384
+    "bytes": 543
   },
   {
     "file": "svg/blackout-symbol.svg",
-    "bytes": 378
+    "bytes": 535
   },
   {
     "file": "svg/blackout-wordmark-apricot.svg",
