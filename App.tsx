@@ -48,7 +48,11 @@ const MainContent: React.FC = () => {
 
   const isDark = effectiveTheme === "dark";
   const activeBackground =
-    currentScreen === "welcome" ? (isDark ? "#1C1B1B" : "#FAF1EC") : tokens.background;
+    currentScreen === "welcome" || currentScreen === "onboarding"
+      ? isDark
+        ? "#1C1B1B"
+        : "#FAF1EC"
+      : tokens.background;
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(activeBackground).catch(() => {});
