@@ -1,8 +1,9 @@
 import React from "react";
-import { View, Text, TouchableOpacity, StatusBar, Platform } from "react-native";
+import { Platform, StatusBar, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useApp } from "../context/AppContext";
 import { ChevronLeft } from "lucide-react-native";
+import { useApp } from "../context/AppContext";
+import { SpringPressable } from "./ui/AnimatedPrimitives";
 
 interface NavigationHeaderProps {
   title?: string;
@@ -45,34 +46,37 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
       }}
       className="z-40"
     >
-      <View className="px-5 pb-3 pt-1 flex-row items-center justify-between">
-        <View className="flex-row items-center flex-1 pr-3">
+      <View className="px-5 pb-3 pt-1 min-h-[48px] flex-row items-center justify-between">
+        <View className="flex-row items-center flex-1 min-w-0 pr-2">
           {showBack && (
-            <TouchableOpacity
-              activeOpacity={0.7}
+            <SpringPressable
               onPress={handleBack}
+              scaleTo={0.92}
+              haptic="tick"
               accessibilityRole="button"
               accessibilityLabel="Go back"
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              className="w-12 h-12 -ml-2 mr-2 items-center justify-center rounded-[12px]"
+              className="w-10 h-10 -ml-1.5 mr-2 items-center justify-center rounded-[10px]"
             >
-              <ChevronLeft size={24} color={tokens.textPrimary} strokeWidth={2} />
-            </TouchableOpacity>
+              <ChevronLeft size={22} color={tokens.textPrimary} strokeWidth={2.1} />
+            </SpringPressable>
           )}
 
-          <View className="flex-1">
+          <View className="flex-1 min-w-0 justify-center">
             <Text
               numberOfLines={1}
+              ellipsizeMode="tail"
               style={{ color: tokens.textPrimary }}
-              className="font-body-semibold text-[26px] leading-[32px] tracking-tight"
+              className="font-body-semibold text-[22px] leading-[28px] tracking-tight"
             >
               {title}
             </Text>
             {subtitle ? (
               <Text
                 numberOfLines={1}
+                ellipsizeMode="tail"
                 style={{ color: tokens.textSecondary }}
-                className="font-body text-[14px] leading-[20px] mt-0.5"
+                className="font-body text-[13px] leading-[18px] mt-0.5"
               >
                 {subtitle}
               </Text>
@@ -81,7 +85,7 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
         </View>
 
         {rightAction ? (
-          <View className="items-center justify-center min-w-[48px] min-h-[48px]">
+          <View className="items-center justify-center min-w-[40px] min-h-[40px] shrink-0">
             {rightAction}
           </View>
         ) : null}

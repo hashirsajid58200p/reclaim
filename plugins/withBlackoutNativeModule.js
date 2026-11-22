@@ -162,6 +162,31 @@ const withBlackoutNativeModule = (config) => {
       }
     }
 
+    if (!mainApplication["activity"]) {
+      mainApplication["activity"] = [];
+    }
+    const blockedActivityName = ".BlockedAppActivity";
+    const existingBlockedActivity = mainApplication["activity"].find(
+      (a) =>
+        a["$"]["android:name"] === blockedActivityName ||
+        a["$"]["android:name"] === "com.blackout.app.BlockedAppActivity"
+    );
+    const blockedActivityAttrs = {
+      "android:name": blockedActivityName,
+      "android:exported": "false",
+      "android:excludeFromRecents": "true",
+      "android:noHistory": "true",
+      "android:launchMode": "singleTop",
+      "android:taskAffinity": "",
+      "android:screenOrientation": "portrait",
+      "android:theme": "@style/Theme.AppCompat.DayNight.NoActionBar",
+    };
+    if (!existingBlockedActivity) {
+      mainApplication["activity"].push({ $: blockedActivityAttrs });
+    } else {
+      Object.assign(existingBlockedActivity["$"], blockedActivityAttrs);
+    }
+
     return config;
   });
 

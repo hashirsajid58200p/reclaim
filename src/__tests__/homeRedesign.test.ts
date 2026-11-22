@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import { getThemeTokens, getThemeShades, COLOR_THEMES } from "../theme/tokens";
 import { ColorTheme } from "../types";
 
@@ -102,5 +104,50 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     let topAngle = Math.atan2(topDy, topDx) + Math.PI / 2;
     if (topAngle < 0) topAngle += 2 * Math.PI;
     expect(topAngle).toBeCloseTo(0, 2); // exactly 12 o'clock
+  });
+
+  test("1-minute stepper arithmetic supports 1m/2m/3m limits and clamps 0..59", () => {
+    const stepDown = (m: number) => Math.max(0, m - 1);
+    const stepUp = (m: number) => Math.min(59, m + 1);
+
+    // Stepping down from 5m reaches 1m, then 0m, and clamps at 0
+    expect(stepDown(5)).toBe(4);
+    expect(stepDown(2)).toBe(1);
+    expect(stepDown(1)).toBe(0);
+    expect(stepDown(0)).toBe(0);
+
+    // Stepping up from 0 reaches 1m, 2m, and clamps at 59
+    expect(stepUp(0)).toBe(1);
+    expect(stepUp(1)).toBe(2);
+    expect(stepUp(58)).toBe(59);
+    expect(stepUp(59)).toBe(59);
+
+    // 1m daily limit produces 60,000 ms
+    const limitMs = (0 * 60 + stepUp(0)) * 60 * 1000;
+    expect(limitMs).toBe(60000);
+  });
+
+  test("screens and navigation header enforce 1m steppers, SlidingSegmentedControl, and aligned header", () => {
+    const srcRoot = path.resolve(__dirname, "..");
+    const homeSrc = fs.readFileSync(path.join(srcRoot, "screens/HomeScreen.tsx"), "utf-8");
+    const addAppSrc = fs.readFileSync(path.join(srcRoot, "screens/AddAppScreen.tsx"), "utf-8");
+    const statsSrc = fs.readFileSync(path.join(srcRoot, "screens/StatsScreen.tsx"), "utf-8");
+    const settingsSrc = fs.readFileSync(path.join(srcRoot, "screens/SettingsScreen.tsx"), "utf-8");
+    const navHeaderSrc = fs.readFileSync(path.join(srcRoot, "components/NavigationHeader.tsx"), "utf-8");
+
+    expect(homeSrc).toContain("Math.max(0, editMinutes - 1)");
+    expect(homeSrc).toContain("Math.min(59, editMinutes + 1)");
+    expect(addAppSrc).toContain("Math.max(0, minutes - 1)");
+    expect(addAppSrc).toContain("Math.min(59, minutes + 1)");
+    expect(addAppSrc).not.toContain("minutes - 5");
+    expect(addAppSrc).not.toContain("minutes + 5");
+
+    [homeSrc, addAppSrc, statsSrc, settingsSrc].forEach((src) => {
+      expect(src).toContain("SlidingSegmentedControl");
+      expect(src).toContain("SpringPressable");
+    });
+
+    expect(navHeaderSrc).toContain("w-10 h-10 -ml-1.5 mr-2");
+    expect(navHeaderSrc).toContain("text-[22px]");
   });
 });

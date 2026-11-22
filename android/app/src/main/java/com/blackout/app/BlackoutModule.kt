@@ -22,10 +22,6 @@ import android.util.Base64
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import android.os.Vibrator
-import android.os.VibrationEffect
-import android.os.VibratorManager
-import android.os.VibrationAttributes
 import com.facebook.react.bridge.*
 import java.io.ByteArrayOutputStream
 import java.util.*
@@ -678,90 +674,7 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
 
     @ReactMethod
     fun triggerHaptic(type: String) {
-        try {
-            val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
-            if (!prefs.getBoolean("haptic_feedback_enabled", true)) {
-                return
-            }
-
-            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vm = reactApplicationContext.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                vm?.defaultVibrator ?: (reactApplicationContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator)
-            } else {
-                @Suppress("DEPRECATION")
-                reactApplicationContext.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            } ?: return
-
-            if (!vibrator.hasVibrator()) return
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                val effect = when (type) {
-                    "tick", "selection" -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            try {
-                                VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)
-                            } catch (e: Exception) {
-                                VibrationEffect.createOneShot(35L, 190)
-                            }
-                        } else {
-                            VibrationEffect.createOneShot(35L, 190)
-                        }
-                    }
-                    "pulse", "toggle" -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                            try {
-                                VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK)
-                            } catch (e: Exception) {
-                                VibrationEffect.createOneShot(50L, 230)
-                            }
-                        } else {
-                            VibrationEffect.createOneShot(50L, 230)
-                        }
-                    }
-                    "stamp", "heavy" -> VibrationEffect.createOneShot(70L, 255)
-                    "test" -> {
-                        val timings = longArrayOf(0, 50, 60, 50)
-                        val amplitudes = intArrayOf(0, 220, 0, 255)
-                        VibrationEffect.createWaveform(timings, amplitudes, -1)
-                    }
-                    "success" -> {
-                        val timings = longArrayOf(0, 35, 45, 45)
-                        val amplitudes = intArrayOf(0, 180, 0, 240)
-                        VibrationEffect.createWaveform(timings, amplitudes, -1)
-                    }
-                    "strike" -> {
-                        val timings = longArrayOf(0, 50, 50, 80)
-                        val amplitudes = intArrayOf(0, 220, 0, 255)
-                        VibrationEffect.createWaveform(timings, amplitudes, -1)
-                    }
-                    else -> VibrationEffect.createOneShot(35L, 190)
-                }
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    val attrs = VibrationAttributes.Builder()
-                        .setUsage(VibrationAttributes.USAGE_TOUCH)
-                        .build()
-                    vibrator.vibrate(effect, attrs)
-                } else {
-                    vibrator.vibrate(effect)
-                }
-            } else {
-                @Suppress("DEPRECATION")
-                val duration = when (type) {
-                    "tick", "selection" -> 35L
-                    "pulse", "toggle" -> 50L
-                    "stamp", "heavy" -> 70L
-                    "test" -> 110L
-                    "success" -> 80L
-                    "strike" -> 130L
-                    else -> 35L
-                }
-                @Suppress("DEPRECATION")
-                vibrator.vibrate(duration)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "triggerHaptic error", e)
-        }
+        SecurityHelper.performHaptic(reactApplicationContext, type)
     }
 
     @ReactMethod

@@ -8,8 +8,17 @@ LogBox.ignoreLogs([
 ]);
 import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
+import {
+  SpaceMono_400Regular,
+  SpaceMono_700Bold,
+} from "@expo-google-fonts/space-mono";
+import {
+  Newsreader_500Medium,
+  Newsreader_600SemiBold,
+} from "@expo-google-fonts/newsreader";
 import * as SystemUI from "expo-system-ui";
 import { AppProvider, useApp } from "./src/context/AppContext";
+import { HapticsService } from "./src/services/haptics";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { PermissionsScreen } from "./src/screens/PermissionsScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -21,7 +30,11 @@ import { AnimatedScreen } from "./src/components/AnimatedScreen";
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const MainContent: React.FC = () => {
-  const { currentScreen, setCurrentScreen, effectiveTheme, isInitialized, tokens } = useApp();
+  const { currentScreen, setCurrentScreen, effectiveTheme, isInitialized, tokens, settings } = useApp();
+
+  useEffect(() => {
+    HapticsService.setEnabled(settings.hapticFeedback !== false);
+  }, [settings.hapticFeedback]);
 
   useEffect(() => {
     const onBackPress = () => {
@@ -105,6 +118,10 @@ export default function App() {
     "Inter-Medium": require("./assets/fonts/Inter-Medium.otf"),
     "Inter-SemiBold": require("./assets/fonts/Inter-SemiBold.otf"),
     "Inter-Bold": require("./assets/fonts/Inter-Bold.otf"),
+    SpaceMono_400Regular,
+    SpaceMono_700Bold,
+    Newsreader_500Medium,
+    Newsreader_600SemiBold,
   });
 
   if (!fontsLoaded && !fontError) {

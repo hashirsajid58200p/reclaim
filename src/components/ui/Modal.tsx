@@ -1,9 +1,8 @@
 import React, { useEffect, useRef } from "react";
-import { Modal as RNModal, View, Text, Animated, TouchableWithoutFeedback } from "react-native";
+import { Animated, Modal as RNModal, Text, TouchableWithoutFeedback, View } from "react-native";
 import { Button } from "./Button";
 import { useApp } from "../../context/AppContext";
 import { useReducedMotion } from "../../utils/useReducedMotion";
-import { motion } from "../../theme/tokens";
 
 export type ModalVariant = "default" | "danger" | "warning" | "info" | "success";
 
@@ -41,29 +40,49 @@ export const Modal: React.FC<ModalProps> = ({
   const { tokens } = useApp();
   const reduceMotion = useReducedMotion();
 
-  const translateYAnim = useRef(new Animated.Value(8)).current;
+  const scaleAnim = useRef(new Animated.Value(0.94)).current;
   const opacityAnim = useRef(new Animated.Value(0)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
     if (visible) {
-      if (reduceMotion) { translateYAnim.setValue(0); opacityAnim.setValue(1); return; }
-      translateYAnim.setValue(8);
+      if (reduceMotion) {
+        scaleAnim.setValue(1);
+        opacityAnim.setValue(1);
+        backdropOpacity.setValue(1);
+        return;
+      }
+
+      scaleAnim.setValue(0.94);
       opacityAnim.setValue(0);
-      Animated.parallel([
-        Animated.timing(translateYAnim, {
-          toValue: 0,
-          duration: motion.dialogTransitionMs,
+      backdropOpacity.setValue(0);
+
+      const anim = Animated.parallel([
+        Animated.timing(backdropOpacity, {
+          toValue: 1,
+          duration: 180,
           useNativeDriver: true,
         }),
         Animated.timing(opacityAnim, {
           toValue: 1,
-          duration: motion.dialogTransitionMs,
+          duration: 180,
           useNativeDriver: true,
         }),
-      ]).start();
+        Animated.spring(scaleAnim, {
+          toValue: 1,
+          tension: 280,
+          friction: 22,
+          useNativeDriver: true,
+        }),
+      ]);
+      anim.start();
+      return () => anim.stop();
     }
-    return () => { translateYAnim.stopAnimation(); opacityAnim.stopAnimation(); };
-  }, [visible, opacityAnim, translateYAnim, reduceMotion]);
+
+    scaleAnim.stopAnimation();
+    opacityAnim.stopAnimation();
+    backdropOpacity.stopAnimation();
+  }, [visible, opacityAnim, scaleAnim, backdropOpacity, reduceMotion]);
 
   const resolvedConfirmVariant =
     confirmVariant || (variant === "danger" ? "danger" : "primary");
@@ -76,12 +95,15 @@ export const Modal: React.FC<ModalProps> = ({
       onRequestClose={onCancel}
     >
       <TouchableWithoutFeedback onPress={onCancel}>
-        <View className="flex-1 bg-black/60 justify-center items-center px-5">
+        <Animated.View
+          style={{ opacity: backdropOpacity }}
+          className="flex-1 bg-black/60 justify-center items-center px-5"
+        >
           <TouchableWithoutFeedback>
             <Animated.View
               style={{
                 opacity: opacityAnim,
-                transform: [{ translateY: translateYAnim }],
+                transform: [{ scale: scaleAnim }],
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
@@ -147,7 +169,7 @@ export const Modal: React.FC<ModalProps> = ({
               </View>
             </Animated.View>
           </TouchableWithoutFeedback>
-        </View>
+        </Animated.View>
       </TouchableWithoutFeedback>
     </RNModal>
   );

@@ -1,0 +1,256 @@
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Animated,
+  GestureResponderEvent,
+  StyleProp,
+  Text,
+  TouchableOpacity,
+  TouchableOpacityProps,
+  View,
+  ViewStyle,
+} from "react-native";
+import { useApp } from "../../context/AppContext";
+import { HapticsService } from "../../services/haptics";
+import { useReducedMotion } from "../../utils/useReducedMotion";
+
+const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
+
+export type SpringHapticType = "none" | "tick" | "pulse" | "stamp";
+
+export type SpringPressableProps = {
+  style?: StyleProp<ViewStyle>;
+  scaleTo?: number;
+  haptic?: SpringHapticType;
+  children: React.ReactNode;
+} & Omit<TouchableOpacityProps, "style">;
+
+export const SpringPressable: React.FC<SpringPressableProps> = ({
+  style,
+  scaleTo = 0.97,
+  haptic = "none",
+  children,
+  onPressIn,
+  onPressOut,
+  onPress,
+  disabled,
+  activeOpacity = 0.92,
+  ...rest
+}) => {
+  const reduceMotion = useReducedMotion();
+  const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  const handlePressIn = (e: GestureResponderEvent) => {
+    if (!disabled && !reduceMotion) {
+      scaleAnim.stopAnimation();
+      Animated.spring(scaleAnim, {
+        toValue: scaleTo,
+        tension: 280,
+        friction: 20,
+        useNativeDriver: true,
+      }).start();
+    }
+    onPressIn?.(e);
+  };
+
+  const handlePressOut = (e: GestureResponderEvent) => {
+    if (!reduceMotion) {
+      scaleAnim.stopAnimation();
+      Animated.spring(scaleAnim, {
+        toValue: 1,
+        tension: 280,
+        friction: 20,
+        useNativeDriver: true,
+      }).start();
+    }
+    onPressOut?.(e);
+  };
+
+  const handlePress = (e: GestureResponderEvent) => {
+    if (disabled) return;
+    if (haptic === "tick") {
+      HapticsService.tick();
+    } else if (haptic === "pulse") {
+      HapticsService.pulse();
+    } else if (haptic === "stamp") {
+      HapticsService.stamp();
+    }
+    onPress?.(e);
+  };
+
+  return (
+    <AnimatedTouchableOpacity
+      activeOpacity={activeOpacity}
+      disabled={disabled}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      onPress={handlePress}
+      style={[style, { transform: [{ scale: scaleAnim }] }]}
+      {...rest}
+    >
+      {children}
+    </AnimatedTouchableOpacity>
+  );
+};
+
+export interface SlidingSegmentedOption<T extends string | number> {
+  label: string;
+  value: T;
+  icon?: React.ReactNode;
+}
+
+export interface SlidingSegmentedControlProps<T extends string | number> {
+  options: Array<{ label: string; value: T; icon?: React.ReactNode }>;
+  value: T;
+  onChange: (value: T) => void;
+  containerStyle?: StyleProp<ViewStyle>;
+  activeColor?: string;
+  activeTextColor?: string;
+  inactiveTextColor?: string;
+  height?: number;
+  borderRadius?: number;
+}
+
+export function SlidingSegmentedControl<T extends string | number>({
+  options,
+  value,
+  onChange,
+  containerStyle,
+  activeColor,
+  activeTextColor,
+  inactiveTextColor,
+  height = 40,
+  borderRadius = 10,
+}: SlidingSegmentedControlProps<T>) {
+  const { tokens, effectiveTheme } = useApp();
+  const isDark = effectiveTheme === "dark";
+  const reduceMotion = useReducedMotion();
+
+  const [trackWidth, setTrackWidth] = useState(0);
+  const translateX = useRef(new Animated.Value(0)).current;
+  const hasInitializedRef = useRef(false);
+
+  const segmentCount = Math.max(1, options.length);
+  const activeIndex = Math.max(
+    0,
+    options.findIndex((opt) => opt.value === value)
+  );
+  const segmentWidth = trackWidth > 0 ? trackWidth / segmentCount : 0;
+
+  useEffect(() => {
+    if (segmentWidth <= 0) return;
+    const targetX = activeIndex * segmentWidth;
+
+    if (!hasInitializedRef.current || reduceMotion) {
+      hasInitializedRef.current = true;
+      translateX.setValue(targetX);
+      return;
+    }
+
+    translateX.stopAnimation();
+    const anim = Animated.spring(translateX, {
+      toValue: targetX,
+      tension: 300,
+      friction: 26,
+      useNativeDriver: true,
+    });
+    anim.start();
+    return () => anim.stop();
+  }, [activeIndex, segmentWidth, reduceMotion, translateX]);
+
+  const resolvedActiveColor =
+    activeColor ?? (isDark ? tokens.surfaceRaised : tokens.surface);
+  const resolvedActiveTextColor = activeTextColor ?? tokens.textPrimary;
+  const resolvedInactiveTextColor = inactiveTextColor ?? tokens.textSecondary;
+  const pillRadius = Math.max(4, borderRadius - 3);
+
+  return (
+    <View
+      accessibilityRole="tablist"
+      style={[
+        {
+          height,
+          borderRadius,
+          backgroundColor: tokens.surfaceMuted,
+          borderWidth: 1,
+          borderColor: tokens.borderSubtle,
+          padding: 3,
+          flexDirection: "row",
+          alignItems: "center",
+        },
+        containerStyle,
+      ]}
+    >
+      <View
+        onLayout={(e) => setTrackWidth(e.nativeEvent.layout.width)}
+        style={{
+          flex: 1,
+          height: "100%",
+          flexDirection: "row",
+          position: "relative",
+        }}
+      >
+        {segmentWidth > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              left: 0,
+              width: segmentWidth,
+              borderRadius: pillRadius,
+              backgroundColor: resolvedActiveColor,
+              borderWidth: 1,
+              borderColor: tokens.borderSubtle,
+              zIndex: 0,
+              transform: [{ translateX }],
+            }}
+          />
+        )}
+
+        {options.map((opt) => {
+          const isActive = opt.value === value;
+          return (
+            <TouchableOpacity
+              key={String(opt.value)}
+              activeOpacity={0.8}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: isActive }}
+              accessibilityLabel={opt.label}
+              onPress={() => {
+                if (opt.value !== value) {
+                  HapticsService.selection();
+                  onChange(opt.value);
+                }
+              }}
+              style={{
+                flex: 1,
+                height: "100%",
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                paddingHorizontal: 6,
+                gap: 5,
+                zIndex: 1,
+              }}
+            >
+              {opt.icon ? <View>{opt.icon}</View> : null}
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: isActive
+                    ? resolvedActiveTextColor
+                    : resolvedInactiveTextColor,
+                  fontFamily: isActive ? "Inter-SemiBold" : "Inter-Medium",
+                  fontSize: 13,
+                }}
+              >
+                {opt.label}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}

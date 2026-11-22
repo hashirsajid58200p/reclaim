@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { TouchableOpacity, Animated, View } from "react-native";
+import { Animated, TouchableOpacity, View } from "react-native";
 import { HapticsService } from "../../services/haptics";
 import { useReducedMotion } from "../../utils/useReducedMotion";
 import { useApp } from "../../context/AppContext";
@@ -25,19 +25,43 @@ export const Switch: React.FC<SwitchProps> = ({
 
   // Track: 48px width, 28px height. Thumb: 24px diameter. Travel distance: 48 - 24 - 4 = 20px
   const translateX = useRef(new Animated.Value(value ? 20 : 0)).current;
+  const thumbScale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     translateX.stopAnimation();
-    if (reduceMotion) { translateX.setValue(value ? 20 : 0); return; }
+    if (reduceMotion) {
+      translateX.setValue(value ? 20 : 0);
+      return;
+    }
     const animation = Animated.spring(translateX, {
       toValue: value ? 20 : 0,
-      friction: 8,
-      tension: 160,
+      tension: 280,
+      friction: 20,
       useNativeDriver: true,
     });
     animation.start();
     return () => animation.stop();
   }, [value, reduceMotion, translateX]);
+
+  const handlePressIn = () => {
+    if (disabled || reduceMotion) return;
+    Animated.spring(thumbScale, {
+      toValue: 0.92,
+      tension: 280,
+      friction: 20,
+      useNativeDriver: true,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    if (disabled || reduceMotion) return;
+    Animated.spring(thumbScale, {
+      toValue: 1,
+      tension: 280,
+      friction: 20,
+      useNativeDriver: true,
+    }).start();
+  };
 
   const handleToggle = () => {
     if (disabled) return;
@@ -48,12 +72,14 @@ export const Switch: React.FC<SwitchProps> = ({
 
   const trackBgActive = tokens.accent;
   const trackBgInactive = tokens.borderSubtle;
-  const thumbBg = value ? tokens.onAccent : (isDark ? "#F5F5F2" : "#FFFFFF");
+  const thumbBg = value ? tokens.onAccent : isDark ? tokens.textPrimary : "#FFFFFF";
 
   return (
     <TouchableOpacity
-      activeOpacity={0.85}
+      activeOpacity={0.9}
       onPress={handleToggle}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityState={{ checked: value, disabled }}
@@ -78,10 +104,10 @@ export const Switch: React.FC<SwitchProps> = ({
             height: 24,
             borderRadius: 12,
             backgroundColor: thumbBg,
-            transform: [{ translateX }],
+            transform: [{ translateX }, { scale: thumbScale }],
             shadowColor: "#000",
             shadowOffset: { width: 0, height: 1 },
-            shadowOpacity: 0.12,
+            shadowOpacity: isDark ? 0.25 : 0.12,
             shadowRadius: 1.5,
             elevation: 1,
           }}

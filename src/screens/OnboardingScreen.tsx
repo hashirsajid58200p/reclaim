@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, TouchableOpacity, ScrollView, StatusBar, Platform, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from "react-native";
+import { View, Text, ScrollView, StatusBar, Platform, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, G } from "react-native-svg";
 import { Camera, Globe, Video, ShieldCheck, HardDrive, Lock, Check, Sun, Moon, Smartphone } from "lucide-react-native";
@@ -8,6 +8,7 @@ import { StorageService } from "../services/storage";
 import { Button } from "../components/ui/Button";
 import { BlackoutLogo } from "../components/ui/BlackoutLogo";
 import { InlineNotice } from "../components/ui/InlineNotice";
+import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { HapticsService } from "../services/haptics";
 import { useReducedMotion } from "../utils/useReducedMotion";
 import { COLOR_THEMES, getThemeShades } from "../theme/tokens";
@@ -204,21 +205,37 @@ export const OnboardingScreen: React.FC = () => {
               <View style={{ marginTop: 34, gap: 24 }}>
                 <View>
                   <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, lineHeight: 24, includeFontPadding: false, color: tokens.textPrimary, marginBottom: 12 }}>Appearance</Text>
-                  <View style={{ flexDirection: "row", borderWidth: 1, borderColor: tokens.borderControl, borderRadius: 10, overflow: "hidden" }}>
-                    {([
-                      { mode: "system", label: "System", Icon: Smartphone },
-                      { mode: "light", label: "Light", Icon: Sun },
-                      { mode: "dark", label: "Dark", Icon: Moon },
-                    ] as const).map(({ mode, label, Icon }, optionIndex) => {
-                      const selected = settings.themeMode === mode;
-                      return (
-                        <TouchableOpacity activeOpacity={0.7} key={mode} disabled={updatingPreference || saving} onPress={() => changePreference("mode", mode)} accessibilityRole="button" accessibilityLabel={`${label} appearance`} accessibilityState={{ selected, disabled: updatingPreference || saving }} style={{ flex: 1, minHeight: 60, alignItems: "center", justifyContent: "center", gap: 7, borderWidth: 0, borderRightWidth: optionIndex < 2 ? 1 : 0, borderColor: tokens.borderControl, backgroundColor: selected ? tokens.accentContainer : tokens.background, opacity: updatingPreference || saving ? 0.6 : 1 }}>
-                          <Icon size={20} strokeWidth={1.7} color={selected ? tokens.onAccentContainer : tokens.textSecondary} accessible={false} />
-                          <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 13, lineHeight: 18, includeFontPadding: false, color: selected ? tokens.onAccentContainer : tokens.textSecondary }}>{label}</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
+                  <SlidingSegmentedControl
+                    options={[
+                      {
+                        label: "System",
+                        value: "system" as const,
+                        icon: <Smartphone size={16} strokeWidth={1.8} color={settings.themeMode === "system" ? tokens.onAccentContainer : tokens.textSecondary} />,
+                      },
+                      {
+                        label: "Light",
+                        value: "light" as const,
+                        icon: <Sun size={16} strokeWidth={1.8} color={settings.themeMode === "light" ? tokens.onAccentContainer : tokens.textSecondary} />,
+                      },
+                      {
+                        label: "Dark",
+                        value: "dark" as const,
+                        icon: <Moon size={16} strokeWidth={1.8} color={settings.themeMode === "dark" ? tokens.onAccentContainer : tokens.textSecondary} />,
+                      },
+                    ]}
+                    value={settings.themeMode}
+                    onChange={(mode) => {
+                      if (!updatingPreference && !saving) {
+                        changePreference("mode", mode);
+                      }
+                    }}
+                    containerStyle={{ opacity: updatingPreference || saving ? 0.6 : 1 }}
+                    activeColor={tokens.accentContainer}
+                    activeTextColor={tokens.onAccentContainer}
+                    inactiveTextColor={tokens.textSecondary}
+                    height={46}
+                    borderRadius={12}
+                  />
                 </View>
                 <View>
                   <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, lineHeight: 24, includeFontPadding: false, color: tokens.textPrimary, marginBottom: 12 }}>Color theme</Text>
@@ -229,13 +246,23 @@ export const OnboardingScreen: React.FC = () => {
                           const selected = theme === colorTheme;
                           const shades = getThemeShades(theme, effectiveTheme === "dark");
                           return (
-                            <TouchableOpacity activeOpacity={0.7} key={theme} disabled={updatingPreference || saving} onPress={() => changePreference("color", theme)} accessibilityRole="button" accessibilityLabel={`${COLOR_THEMES[theme].displayName} color theme`} accessibilityState={{ selected, disabled: updatingPreference || saving }} style={{ flex: 1, minWidth: 0, padding: 10, gap: 10, borderRadius: 10, borderWidth: 1.5, borderColor: selected ? tokens.accent : tokens.borderControl, backgroundColor: tokens.background, opacity: updatingPreference || saving ? 0.6 : 1 }}>
-                              <View style={{ flexDirection: "row", height: 30, borderRadius: 3, overflow: "hidden" }}>
+                            <SpringPressable
+                              key={theme}
+                              haptic="none"
+                              scaleTo={0.96}
+                              disabled={updatingPreference || saving}
+                              onPress={() => changePreference("color", theme)}
+                              accessibilityRole="button"
+                              accessibilityLabel={`${COLOR_THEMES[theme].displayName} color theme`}
+                              accessibilityState={{ selected, disabled: updatingPreference || saving }}
+                              style={{ flex: 1, minWidth: 0, padding: 10, gap: 10, borderRadius: 12, borderWidth: 1.5, borderColor: selected ? tokens.accent : tokens.borderSubtle, backgroundColor: tokens.surface, opacity: updatingPreference || saving ? 0.6 : 1 }}
+                            >
+                              <View style={{ flexDirection: "row", height: 30, borderRadius: 4, overflow: "hidden" }}>
                                 {shades.map(shade => <View key={shade} style={{ flex: 1, backgroundColor: shade }} />)}
                               </View>
                               <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 15, lineHeight: 20, includeFontPadding: false, color: tokens.textPrimary }}>{COLOR_THEMES[theme].displayName}</Text>
-                              {selected && <View style={{ position: "absolute", top: 4, right: 4, width: 22, height: 22, borderRadius: 11, backgroundColor: tokens.accent, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: tokens.background }}><Check size={14} strokeWidth={2.5} color={tokens.onAccent} accessible={false} /></View>}
-                            </TouchableOpacity>
+                              {selected && <View style={{ position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: tokens.accent, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: tokens.surface }}><Check size={14} strokeWidth={2.5} color={tokens.onAccent} accessible={false} /></View>}
+                            </SpringPressable>
                           );
                         })}
                         {row.length === 1 && <View style={{ flex: 1 }} />}

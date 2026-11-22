@@ -279,4 +279,139 @@ class SecurityHelperTest {
         assertFalse(SecurityHelper.shouldClearCategoryLock(1_800_000L, 1_800_000L))
         assertFalse(SecurityHelper.shouldClearCategoryLock(1_500_000L, 1_800_000L))
     }
+
+    @Test
+    fun testComputeUsageEventsMap_appCloseStopsClockToMillisecond() {
+        val midnight = 1_000_000_000L
+        val endTime = midnight + 3_600_000L
+        val ig = "com.instagram.android"
+
+        val events = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 10_000L, ig, "MainActivity", 42),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 52_345L, ig, "MainActivity", 42),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_STOPPED, midnight + 52_900L, ig, "MainActivity", 42),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_DESTROYED, midnight + 53_500L, ig, "MainActivity", 42)
+        )
+
+        val (usage, opens) = SecurityHelper.computeUsageEventsMap(
+            events = events,
+            rangeStart = midnight,
+            rangeEnd = endTime,
+            homePackages = emptySet(),
+            imePackages = emptySet(),
+            useInstanceId = true,
+            liveInteractive = true
+        )
+
+        assertEquals(42_345L, usage[ig])
+        assertEquals(1, opens[ig])
+    }
+
+    @Test
+    fun testComputeUsageEventsMap_swipeAwayAndZeroInstanceFallbackStopClockImmediately() {
+        val midnight = 1_000_000_000L
+        val endTime = midnight + 3_600_000L
+        val tiktok = "com.zhiliaoapp.musically"
+
+        val events = listOf(
+            // Session 1: swiped away from recents emitting ACTIVITY_DESTROYED directly
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 10_000L, tiktok, "SplashActivity", 11),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_DESTROYED, midnight + 28_765L, tiktok, "SplashActivity", 11),
+            // Session 2: reopened 30s later, closed with instanceId=0 fallback on PAUSED
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 60_000L, tiktok, "SplashActivity", 99),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 65_432L, tiktok, "SplashActivity", 0)
+        )
+
+        val (usage, opens) = SecurityHelper.computeUsageEventsMap(
+            events = events,
+            rangeStart = midnight,
+            rangeEnd = endTime,
+            homePackages = emptySet(),
+            imePackages = emptySet(),
+            useInstanceId = true,
+            liveInteractive = true
+        )
+
+        assertEquals(18_765L + 5_432L, usage[tiktok])
+        assertEquals(2, opens[tiktok])
+    }
+
+    @Test
+    fun testComputeUsageEventsMap_screenOffKeyguardAndShutdownStopClockImmediately() {
+        val midnight = 1_000_000_000L
+        val endTime = midnight + 3_600_000L
+        val yt = "com.google.android.youtube"
+
+        val events = listOf(
+            // Session 1: screen off
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 10_000L, yt, "WatchActivity", 1),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_SCREEN_NON_INTERACTIVE, midnight + 22_345L, null, null),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_SCREEN_INTERACTIVE, midnight + 100_000L, null, null),
+            // Session 2: keyguard shown stops clock immediately; paused before unlock
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 110_000L, yt, "WatchActivity", 2),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_KEYGUARD_SHOWN, midnight + 117_655L, null, null),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 117_700L, yt, "WatchActivity", 2),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_KEYGUARD_HIDDEN, midnight + 200_000L, null, null),
+            // Session 3: device shutdown (must NOT resume or trail to endTime)
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 300_000L, yt, "WatchActivity", 3),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_DEVICE_SHUTDOWN, midnight + 303_000L, null, null)
+        )
+
+        val (usage, _) = SecurityHelper.computeUsageEventsMap(
+            events = events,
+            rangeStart = midnight,
+            rangeEnd = endTime,
+            homePackages = emptySet(),
+            imePackages = emptySet(),
+            useInstanceId = true,
+            liveInteractive = true
+        )
+
+        assertEquals(12_345L + 7_655L + 3_000L, usage[yt])
+
+        // Session ending in KEYGUARD_SHOWN (phone still locked at rangeEnd) must not trail
+        val lockedEvents = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 10_000L, yt, "WatchActivity", 4),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_KEYGUARD_SHOWN, midnight + 15_250L, null, null)
+        )
+        val (lockedUsage, _) = SecurityHelper.computeUsageEventsMap(
+            events = lockedEvents,
+            rangeStart = midnight,
+            rangeEnd = endTime,
+            homePackages = emptySet(),
+            imePackages = emptySet(),
+            useInstanceId = true,
+            liveInteractive = true
+        )
+        assertEquals(5_250L, lockedUsage[yt])
+    }
+
+    @Test
+    fun testCategoryTotalsAcrossAllFourBundlesIncludeUntrackedApps() {
+        assertEquals("BROWSERS", SecurityHelper.inferAppCategoryFromPackage("com.transsion.phoenix"))
+        assertEquals("SOCIAL", SecurityHelper.inferAppCategoryFromPackage("com.vkontakte.android"))
+        assertEquals("MEDIA", SecurityHelper.inferAppCategoryFromPackage("com.peacocktv.peacockandroid"))
+
+        val usageMap = mapOf(
+            "com.instagram.android" to 600_000L, // tracked SOCIAL
+            "com.vkontakte.android" to 300_000L, // untracked SOCIAL
+            "com.supercell.clashroyale" to 900_000L, // untracked GAMES
+            "com.google.android.youtube" to 1_200_000L, // untracked MEDIA
+            "com.peacocktv.peacockandroid" to 300_000L, // untracked MEDIA
+            "com.android.chrome" to 450_000L, // untracked BROWSERS
+            "com.transsion.phoenix" to 150_000L, // untracked BROWSERS
+            "com.blackout.app" to 500_000L // excluded
+        )
+
+        val resolver: (String, String?) -> String = { pkg, overrideCat ->
+            SecurityHelper.inferAppCategoryFromPackage(pkg, overrideCat) ?: "TOOLS"
+        }
+        val excluded = setOf("com.blackout.app")
+        val overrides = mapOf("com.instagram.android" to "SOCIAL")
+
+        assertEquals(900_000L, SecurityHelper.computeCategoryTotalUsage(usageMap, overrides, excluded, "SOCIAL", resolver))
+        assertEquals(900_000L, SecurityHelper.computeCategoryTotalUsage(usageMap, overrides, excluded, "GAMES", resolver))
+        assertEquals(1_500_000L, SecurityHelper.computeCategoryTotalUsage(usageMap, overrides, excluded, "MEDIA", resolver))
+        assertEquals(600_000L, SecurityHelper.computeCategoryTotalUsage(usageMap, overrides, excluded, "BROWSERS", resolver))
+    }
 }

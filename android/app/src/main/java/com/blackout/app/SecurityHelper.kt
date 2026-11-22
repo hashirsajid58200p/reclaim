@@ -221,7 +221,13 @@ object SecurityHelper {
         "com.bumble.app",
         "co.hinge.app",
         "com.kakao.talk",
-        "org.joinmastodon.android"
+        "org.joinmastodon.android",
+        "com.vkontakte.android",
+        "com.imo.android.imoim",
+        "com.sina.weibo",
+        "com.zhihu.android",
+        "com.badoo.mobile",
+        "com.grindrapp.android"
     )
 
     private val MEDIA_EXACT_PACKAGES = setOf(
@@ -243,7 +249,17 @@ object SecurityHelper {
         "com.dailymotion.dailymotion",
         "com.vimeo.android.videoapp",
         "com.audible.application",
-        "com.amazon.kindle"
+        "com.amazon.kindle",
+        "com.peacocktv.peacockandroid",
+        "com.tubitv",
+        "tv.pluto.android",
+        "com.jiocinema.app",
+        "com.sonyliv",
+        "com.zee5.international",
+        "au.com.shiftyjelly.pocketcasts",
+        "com.google.android.apps.podcasts",
+        "com.bandcamp.android",
+        "com.bambuna.podcastaddict"
     )
 
     private val BROWSER_EXACT_PACKAGES = setOf(
@@ -256,7 +272,11 @@ object SecurityHelper {
         "com.kiwibrowser.browser",
         "com.vivaldi.browser",
         "com.yandex.browser",
-        "com.sec.android.app.sbrowser"
+        "com.sec.android.app.sbrowser",
+        "com.transsion.phoenix",
+        "com.naver.whale",
+        "org.cromite.cromite",
+        "com.cloudmosa.puffinfree"
     )
 
     private val GAME_PACKAGE_PREFIXES = listOf(
@@ -338,6 +358,24 @@ object SecurityHelper {
         return "TOOLS"
     }
 
+    fun getPackageCategory(context: Context, packageName: String): String {
+        try {
+            val prefs = getAppPrefs(context)
+            val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null)
+            if (!jsonString.isNullOrEmpty()) {
+                val jsonArray = JSONArray(jsonString)
+                for (i in 0 until jsonArray.length()) {
+                    val item = jsonArray.optJSONObject(i) ?: continue
+                    if (item.optString("packageName") == packageName) {
+                        val overrideCat = if (item.isNull("category")) "" else item.optString("category", "")
+                        return inferAppCategory(context, packageName, overrideCat)
+                    }
+                }
+            }
+        } catch (_: Exception) {}
+        return inferAppCategory(context, packageName, null)
+    }
+
     /**
      * Calculates the exact millisecond epoch for 12:00:00 AM the following day.
      */
@@ -416,7 +454,7 @@ object SecurityHelper {
                     if (existingDate.isEmpty() || existingDate != todayStr) {
                         item.put("lockDate", todayStr)
                     }
-                    item.put("category", inferAppCategory(context, pkg, item.optString("category", "")))
+                    item.put("category", inferAppCategory(context, pkg, if (item.isNull("category")) "" else item.optString("category", "")))
                     retained[pkg] = item
                 }
             }
@@ -427,7 +465,7 @@ object SecurityHelper {
                     val updated = retained[pkg]
                     item.put("isLocked", true)
                     item.put("lockDate", todayStr)
-                    item.put("category", inferAppCategory(context, pkg, item.optString("category", "")))
+                    item.put("category", inferAppCategory(context, pkg, if (item.isNull("category")) "" else item.optString("category", "")))
                     item.put("usedTodayMs", Math.max(item.optDouble("usedTodayMs", 0.0), updated?.optDouble("usedTodayMs", 0.0) ?: 0.0))
                     retained[pkg] = item
                 }
@@ -921,7 +959,10 @@ object SecurityHelper {
                         val set = activeInstances[pkg] ?: continue
                         val key = "$cls#${ev.instanceId}"
                         if (cls.isNotEmpty() || ev.instanceId != 0) {
-                            set.remove(key)
+                            val removed = set.remove(key)
+                            if (!removed && ev.instanceId == 0 && cls.isNotEmpty()) {
+                                set.removeAll { it.startsWith("$cls#") }
+                            }
                         } else {
                             set.clear()
                         }
@@ -1341,8 +1382,12 @@ object SecurityHelper {
             }
             val homePackages = getHomePackages(context)
             val imePackages = getImePackages(context)
+            val selfPkg = context.packageName
             val excludedPackages = usageMap.keys.filterTo(mutableSetOf()) { pkg ->
-                isExcludedFromUsageTotal(context, pkg, homePackages, imePackages)
+                pkg == selfPkg ||
+                    pkg == "com.blackout.app" ||
+                    pkg.startsWith("com.blackout") ||
+                    isExcludedFromUsageTotal(context, pkg, homePackages, imePackages)
             }
             computeCategoryTotalUsage(
                 usageMap = usageMap,
@@ -1473,6 +1518,86 @@ object SecurityHelper {
             false
         } catch (e: Exception) {
             false
+        }
+    }
+
+    /**
+     * Triggers crisp haptic feedback using explicit one-shot / waveform timings and
+     * USAGE_ALARM so vibrations are felt even when system touch-haptics are disabled.
+     */
+    fun performHaptic(context: Context, type: String) {
+        try {
+            val prefs = getAppPrefs(context)
+            if (!prefs.getBoolean("haptic_feedback_enabled", true)) {
+                return
+            }
+
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? android.os.VibratorManager
+                vm?.defaultVibrator ?: (context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator)
+            } else {
+                @Suppress("DEPRECATION")
+                context.getSystemService(Context.VIBRATOR_SERVICE) as? android.os.Vibrator
+            } ?: return
+
+            if (!vibrator.hasVibrator()) return
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val effect = when (type) {
+                    "tick", "selection" -> android.os.VibrationEffect.createOneShot(20L, 180)
+                    "pulse", "toggle" -> android.os.VibrationEffect.createOneShot(32L, 220)
+                    "stamp", "heavy" -> android.os.VibrationEffect.createOneShot(48L, 255)
+                    "test" -> android.os.VibrationEffect.createWaveform(
+                        longArrayOf(0L, 40L, 65L, 50L),
+                        intArrayOf(0, 220, 0, 255),
+                        -1
+                    )
+                    "success" -> android.os.VibrationEffect.createWaveform(
+                        longArrayOf(0L, 28L, 50L, 42L),
+                        intArrayOf(0, 190, 0, 240),
+                        -1
+                    )
+                    "strike" -> android.os.VibrationEffect.createWaveform(
+                        longArrayOf(0L, 40L, 50L, 60L),
+                        intArrayOf(0, 220, 0, 255),
+                        -1
+                    )
+                    else -> android.os.VibrationEffect.createOneShot(20L, 180)
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val attrs = android.os.VibrationAttributes.Builder()
+                        .setUsage(android.os.VibrationAttributes.USAGE_ALARM)
+                        .build()
+                    vibrator.vibrate(effect, attrs)
+                } else {
+                    try {
+                        val audioAttrs = android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                        @Suppress("DEPRECATION")
+                        vibrator.vibrate(effect, audioAttrs)
+                    } catch (_: Exception) {
+                        vibrator.vibrate(effect)
+                    }
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                val duration = when (type) {
+                    "tick", "selection" -> 20L
+                    "pulse", "toggle" -> 32L
+                    "stamp", "heavy" -> 48L
+                    "test" -> 155L
+                    "success" -> 120L
+                    "strike" -> 150L
+                    else -> 20L
+                }
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(duration)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "performHaptic error", e)
         }
     }
 }

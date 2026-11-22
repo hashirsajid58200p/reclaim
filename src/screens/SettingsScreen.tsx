@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   Modal as RNModal,
   TouchableWithoutFeedback,
   TextInput,
@@ -21,6 +20,7 @@ import { Switch } from "../components/ui/MechanicalSwitch";
 import { Button } from "../components/ui/Button";
 import { StatusPill } from "../components/ui/StatusPill";
 import { InlineNotice } from "../components/ui/InlineNotice";
+import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { NativeBridge } from "../services/nativeBridge";
 import { inferAppCategory } from "../services/storage";
 import {
@@ -330,58 +330,33 @@ export const SettingsScreen: React.FC = () => {
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
             }}
-            className="p-3.5 rounded-[16px] flex-col gap-4"
+            className="p-4 rounded-[16px] flex-col gap-4"
           >
             {/* Segmented Mode: System | Light | Dark */}
-            <View
-              className="flex-row rounded-[12px] overflow-hidden p-1 gap-1"
-              style={{
-                backgroundColor: tokens.surfaceMuted,
-                borderColor: tokens.borderSubtle,
-                borderWidth: 1,
-              }}
-            >
-              {themeOptions.map((item) => {
-                const isSelected = settings.themeMode === item.mode;
+            <SlidingSegmentedControl
+              options={themeOptions.map((item) => {
                 const IconComp = item.icon;
-
-                return (
-                  <TouchableOpacity
-                    key={item.mode}
-                    activeOpacity={0.7}
-                    onPress={() => {
-                      if (isHapticEnabled) HapticsService.selection();
-                      updateThemeMode(item.mode);
-                    }}
-                    className="flex-1 py-2 px-2 rounded-[10px] flex-row items-center justify-center gap-1.5"
-                    style={{
-                      backgroundColor: isSelected
-                        ? isDark
-                          ? "rgba(255, 255, 255, 0.12)"
-                          : tokens.surface
-                        : "transparent",
-                      minHeight: 44,
-                    }}
-                  >
+                const isSelected = settings.themeMode === item.mode;
+                return {
+                  label: item.label,
+                  value: item.mode,
+                  icon: (
                     <IconComp
                       size={15}
                       color={isSelected ? tokens.textPrimary : tokens.textSecondary}
                       strokeWidth={2}
                     />
-                    <Text
-                      numberOfLines={1}
-                      className="text-[13px]"
-                      style={{
-                        fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
-                        color: isSelected ? tokens.textPrimary : tokens.textSecondary,
-                      }}
-                    >
-                      {item.label}
-                    </Text>
-                  </TouchableOpacity>
-                );
+                  ),
+                };
               })}
-            </View>
+              value={settings.themeMode}
+              onChange={(mode) => updateThemeMode(mode)}
+              activeColor={isDark ? tokens.surfaceRaised : tokens.surface}
+              activeTextColor={tokens.textPrimary}
+              inactiveTextColor={tokens.textSecondary}
+              height={44}
+              borderRadius={12}
+            />
 
             {/* Color Theme Swatches */}
             <View className="flex-col gap-2">
@@ -401,13 +376,11 @@ export const SettingsScreen: React.FC = () => {
                   const isSelected = colorTheme === key;
 
                   return (
-                    <TouchableOpacity
+                    <SpringPressable
                       key={key}
-                      activeOpacity={0.8}
-                      onPress={() => {
-                        if (isHapticEnabled) HapticsService.selection();
-                        updateColorTheme(key);
-                      }}
+                      haptic={isHapticEnabled ? "tick" : "none"}
+                      scaleTo={0.93}
+                      onPress={() => updateColorTheme(key)}
                       accessibilityRole="button"
                       accessibilityLabel={`${themeDef.displayName} color theme`}
                       accessibilityState={{ selected: isSelected }}
@@ -443,7 +416,7 @@ export const SettingsScreen: React.FC = () => {
                       >
                         {themeDef.displayName}
                       </Text>
-                    </TouchableOpacity>
+                    </SpringPressable>
                   );
                 })}
               </View>
@@ -489,9 +462,10 @@ export const SettingsScreen: React.FC = () => {
               const isLast = idx === CATEGORIES.length - 1;
 
               return (
-                <TouchableOpacity
+                <SpringPressable
                   key={cat.key}
-                  activeOpacity={0.7}
+                  haptic="none"
+                  scaleTo={0.985}
                   onPress={() => handleOpenCategoryEditor(cat)}
                   className="flex-row items-center justify-between p-4"
                   style={
@@ -535,9 +509,9 @@ export const SettingsScreen: React.FC = () => {
                       <StatusPill isLocked={true} label="Locked" />
                     ) : (
                       <Text
-                        className="text-[14px]"
+                        className="text-[13.5px]"
                         style={{
-                          fontFamily: currentMs > 0 ? "Inter-SemiBold" : "Inter-Regular",
+                          fontFamily: currentMs > 0 ? "SpaceMono_400Regular" : "Inter-Regular",
                           fontVariant: ["tabular-nums"],
                           color: currentMs > 0 ? tokens.accentInk : tokens.textSecondary,
                         }}
@@ -547,7 +521,7 @@ export const SettingsScreen: React.FC = () => {
                     )}
                     <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
                   </View>
-                </TouchableOpacity>
+                </SpringPressable>
               );
             })}
           </Card>
@@ -784,8 +758,9 @@ export const SettingsScreen: React.FC = () => {
             </View>
 
             {/* Test Vibration Button */}
-            <TouchableOpacity
-              activeOpacity={0.7}
+            <SpringPressable
+              haptic="none"
+              scaleTo={0.97}
               disabled={!isHapticEnabled}
               onPress={handleTestVibration}
               accessibilityRole="button"
@@ -793,7 +768,7 @@ export const SettingsScreen: React.FC = () => {
               className="w-full py-3 px-4 rounded-[12px] flex-row items-center justify-center gap-2 mt-1"
               style={{
                 borderColor: isHapticEnabled ? tokens.accent : tokens.borderSubtle,
-                borderWidth: 1.5,
+                borderWidth: 1,
                 backgroundColor: "transparent",
                 opacity: isHapticEnabled ? 1 : 0.4,
               }}
@@ -812,7 +787,7 @@ export const SettingsScreen: React.FC = () => {
               >
                 Test vibration
               </Text>
-            </TouchableOpacity>
+            </SpringPressable>
 
             {vibrationNotice && (
               <Text
@@ -848,12 +823,10 @@ export const SettingsScreen: React.FC = () => {
             className="rounded-[16px] overflow-hidden"
           >
             {/* App Permissions */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                if (isHapticEnabled) HapticsService.tick();
-                setCurrentScreen("permissions");
-              }}
+            <SpringPressable
+              haptic={isHapticEnabled ? "tick" : "none"}
+              scaleTo={0.985}
+              onPress={() => setCurrentScreen("permissions")}
               className="flex-row items-center justify-between p-4"
               style={{
                 borderBottomWidth: 1,
@@ -897,11 +870,12 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
                 <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
               </View>
-            </TouchableOpacity>
+            </SpringPressable>
 
             {/* Banking & Sensitive Apps Exclusions */}
-            <TouchableOpacity
-              activeOpacity={0.7}
+            <SpringPressable
+              haptic="none"
+              scaleTo={0.985}
               onPress={handleOpenBankingModal}
               className="flex-row items-center justify-between p-4"
             >
@@ -942,7 +916,7 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
                 <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
               </View>
-            </TouchableOpacity>
+            </SpringPressable>
           </Card>
         </View>
 
@@ -1038,7 +1012,9 @@ export const SettingsScreen: React.FC = () => {
                   >
                     {editingCategory?.label}
                   </Text>
-                  <TouchableOpacity
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.9}
                     onPress={() => setEditingCategory(null)}
                     className="w-8 h-8 rounded-full items-center justify-center"
                     style={{
@@ -1047,7 +1023,7 @@ export const SettingsScreen: React.FC = () => {
                     }}
                   >
                     <X size={16} color={iconColor} />
-                  </TouchableOpacity>
+                  </SpringPressable>
                 </View>
 
                 {(() => {
@@ -1081,13 +1057,11 @@ export const SettingsScreen: React.FC = () => {
                     const isSelected = selectedCategoryMs === preset.ms;
 
                     return (
-                      <TouchableOpacity
+                      <SpringPressable
                         key={preset.label}
-                        activeOpacity={0.7}
-                        onPress={() => {
-                          if (isHapticEnabled) HapticsService.tick();
-                          setSelectedCategoryMs(preset.ms);
-                        }}
+                        haptic={isHapticEnabled ? "tick" : "none"}
+                        scaleTo={0.94}
+                        onPress={() => setSelectedCategoryMs(preset.ms)}
                         className="py-2.5 px-4 rounded-[12px] items-center justify-center"
                         style={{
                           backgroundColor: isSelected ? tokens.accent : tokens.surfaceMuted,
@@ -1105,15 +1079,16 @@ export const SettingsScreen: React.FC = () => {
                         >
                           {preset.label}
                         </Text>
-                      </TouchableOpacity>
+                      </SpringPressable>
                     );
                   })}
                 </View>
 
                 {/* Actions: Save / Cancel */}
                 <View className="flex-row gap-3">
-                  <TouchableOpacity
-                    activeOpacity={0.7}
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.96}
                     onPress={() => setEditingCategory(null)}
                     className="flex-1 py-3 rounded-[12px] items-center justify-center"
                     style={{
@@ -1131,10 +1106,11 @@ export const SettingsScreen: React.FC = () => {
                     >
                       Cancel
                     </Text>
-                  </TouchableOpacity>
+                  </SpringPressable>
 
-                  <TouchableOpacity
-                    activeOpacity={0.7}
+                  <SpringPressable
+                    haptic="none"
+                    scaleTo={0.96}
                     onPress={handleSaveCategoryLimit}
                     className="flex-1 py-3 rounded-[12px] items-center justify-center"
                     style={{
@@ -1151,7 +1127,7 @@ export const SettingsScreen: React.FC = () => {
                     >
                       Save
                     </Text>
-                  </TouchableOpacity>
+                  </SpringPressable>
                 </View>
               </View>
             </TouchableWithoutFeedback>
@@ -1193,13 +1169,15 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
               </View>
 
-              <TouchableOpacity
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.9}
                 onPress={closeBankingModal}
                 className="w-8 h-8 rounded-full items-center justify-center"
                 style={{ backgroundColor: tokens.surfaceMuted }}
               >
                 <X size={18} color={tokens.textSecondary} />
-              </TouchableOpacity>
+              </SpringPressable>
             </View>
 
             {/* Search */}
@@ -1221,13 +1199,15 @@ export const SettingsScreen: React.FC = () => {
                 style={{ color: tokens.textPrimary }}
               />
               {bankingSearch.length > 0 && (
-                <TouchableOpacity
+                <SpringPressable
+                  haptic="tick"
+                  scaleTo={0.9}
                   onPress={() => setBankingSearch("")}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityLabel="Clear search"
                 >
                   <X size={16} color={tokens.textSecondary} />
-                </TouchableOpacity>
+                </SpringPressable>
               )}
             </View>
 
@@ -1271,12 +1251,10 @@ export const SettingsScreen: React.FC = () => {
                 renderItem={({ item }) => {
                   const isExcluded = bankingExclusions.includes(item.packageName);
                   return (
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        if (isHapticEnabled) HapticsService.tick();
-                        toggleBankingExclusion(item.packageName);
-                      }}
+                    <SpringPressable
+                      haptic={isHapticEnabled ? "tick" : "none"}
+                      scaleTo={0.985}
+                      onPress={() => toggleBankingExclusion(item.packageName)}
                       className="flex-row items-center justify-between py-3 border-b"
                       style={{ borderBottomColor: tokens.borderSubtle }}
                     >
@@ -1307,7 +1285,7 @@ export const SettingsScreen: React.FC = () => {
                         }}
                         accessibilityLabel={`Exclude ${item.appName}`}
                       />
-                    </TouchableOpacity>
+                    </SpringPressable>
                   );
                 }}
               />

@@ -11,8 +11,8 @@ import { ColorTheme } from "../types";
  * - Apricot
  * 
  * Paired with Shared Neutrals:
- * - Light Mode: Ivory-white canvas (#F7F7F3), clean white surfaces (#FFFFFF), stone gray charts
- * - Dark Mode: Charcoal canvas (#000000), refined charcoal surfaces (#080808), stone gray charts
+ * - Light Mode: Warm cream canvas (#FAF9F5), clean white surfaces (#FFFFFF), warm stone muted (#F2F0E9)
+ * - Dark Mode: Pure black canvas (#000000), refined dark surfaces (#0A0A0A / #141413), warm stone neutrals
  */
 
 export interface ThemeColors {
@@ -111,7 +111,7 @@ export const COLOR_THEMES: Record<ColorTheme, AccentDefinition> = {
     lightModeAccentInk: "#965043",
     onAccentText: "#2A1714",
     darkModeAccentInk: "#E8A08F",
-    containerLight: "#FCEEEB",
+    containerLight: "#F9EBE7",
     containerDark: "#3B231E",
     onContainerLight: "#965043",
     onContainerDark: "#F5CBC1",
@@ -123,7 +123,7 @@ export const COLOR_THEMES: Record<ColorTheme, AccentDefinition> = {
     lightModeAccentInk: "#276862",
     onAccentText: "#102D2A",
     darkModeAccentInk: "#8ED3CC",
-    containerLight: "#E2F6F4",
+    containerLight: "#E5F4F2",
     containerDark: "#1A3B37",
     onContainerLight: "#276862",
     onContainerDark: "#BBE8E3",
@@ -135,7 +135,7 @@ export const COLOR_THEMES: Record<ColorTheme, AccentDefinition> = {
     lightModeAccentInk: "#315D94",
     onAccentText: "#142438",
     darkModeAccentInk: "#9CBFF0",
-    containerLight: "#E6F0FC",
+    containerLight: "#E8F0FA",
     containerDark: "#1F3147",
     onContainerLight: "#315D94",
     onContainerDark: "#C7DCF8",
@@ -147,7 +147,7 @@ export const COLOR_THEMES: Record<ColorTheme, AccentDefinition> = {
     lightModeAccentInk: "#326343",
     onAccentText: "#193322",
     darkModeAccentInk: "#A9D8B2",
-    containerLight: "#EBF7EE",
+    containerLight: "#E9F5EC",
     containerDark: "#1F3826",
     onContainerLight: "#326343",
     onContainerDark: "#CEECD4",
@@ -159,7 +159,7 @@ export const COLOR_THEMES: Record<ColorTheme, AccentDefinition> = {
     lightModeAccentInk: "#8B4C1F",
     onAccentText: "#302113",
     darkModeAccentInk: "#EDB075",
-    containerLight: "#FCF0E3",
+    containerLight: "#FAF0E4",
     containerDark: "#402816",
     onContainerLight: "#8B4C1F",
     onContainerDark: "#F5D2AD",
@@ -182,14 +182,14 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
   if (isDark) {
     return {
       background: "#000000",
-      surface: "#000000",
-      surfaceRaised: "#121212",
-      surfaceMuted: "#1A1A1A",
-      textPrimary: "#F5F5F2",
-      textSecondary: "#B8B8B5",
-      textTertiary: "#999995",
-      borderSubtle: "#242424",
-      borderControl: "#777773",
+      surface: "#0A0A0A",
+      surfaceRaised: "#141413",
+      surfaceMuted: "#1B1B19",
+      textPrimary: "#F5F4F0",
+      textSecondary: "#A6A49E",
+      textTertiary: "#787670",
+      borderSubtle: "#232320",
+      borderControl: "#6E6C66",
       accent: accentDef.accentFill,
       accentInk: accentDef.darkModeAccentInk,
       onAccent: accentDef.onAccentText,
@@ -201,26 +201,26 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
       warningContainer: "#3D321A",
       success: "#A2CFB3",
       successContainer: "#1E3827",
-      chartNeutral: "#3B3B3B",
+      chartNeutral: "#2A2A27",
       chartActive: accentDef.accentFill,
       chartSecondary: "#9F9D98",
-      chartTertiary: "#C8C7C3",
-      chartTrack: "#2E2E2E",
+      chartTertiary: "#A6A49E",
+      chartTrack: "#232320",
       chartLocked: accentDef.accentFill,
       shades: THEME_SHADES_DARK[resolved],
     };
   }
 
   return {
-    background: "#F7F7F3",
+    background: "#FAF9F5",
     surface: "#FFFFFF",
     surfaceRaised: "#FFFFFF",
-    surfaceMuted: "#EFEFEB",
-    textPrimary: "#202020",
-    textSecondary: "#626260",
-    textTertiary: "#74746F",
-    borderSubtle: "#E3E3DE",
-    borderControl: "#858580",
+    surfaceMuted: "#F2F0E9",
+    textPrimary: "#181715",
+    textSecondary: "#5F5D57",
+    textTertiary: "#838079",
+    borderSubtle: "#E6E3DA",
+    borderControl: "#838079",
     accent: accentDef.accentFill,
     accentInk: accentDef.lightModeAccentInk,
     onAccent: accentDef.onAccentText,
@@ -232,11 +232,11 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
     warningContainer: "#FAF2DC",
     success: "#35694F",
     successContainer: "#E5F5EB",
-    chartNeutral: "#E3E3DE",
+    chartNeutral: "#E6E3DA",
     chartActive: accentDef.accentFill,
     chartSecondary: "#8F8D88",
-    chartTertiary: "#C8C7C3",
-    chartTrack: "#E0E0DC",
+    chartTertiary: "#C8C5BC",
+    chartTrack: "#EAE7DF",
     chartLocked: accentDef.lightModeAccentInk,
     shades: THEME_SHADES_LIGHT[resolved],
   };

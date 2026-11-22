@@ -3,7 +3,6 @@ import {
   View,
   Text,
   TextInput,
-  TouchableOpacity,
   ActivityIndicator,
   FlatList,
   Animated,
@@ -17,6 +16,7 @@ import { InlineNotice } from "../components/ui/InlineNotice";
 import { Modal } from "../components/ui/Modal";
 import { Button } from "../components/ui/Button";
 import { StatusPill } from "../components/ui/StatusPill";
+import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { NativeBridge } from "../services/nativeBridge";
 import { inferAppCategory, getEffectiveDailyLimitMs } from "../services/storage";
 import { Search, Plus, X, ChevronDown, Check } from "lucide-react-native";
@@ -283,11 +283,12 @@ export const AddAppScreen: React.FC = () => {
       };
 
       return (
-        <TouchableOpacity
-          activeOpacity={0.7}
+        <SpringPressable
+          haptic="none"
+          scaleTo={0.985}
           disabled={isAlreadyTracked}
           onPress={() => openLimitModal(item)}
-          className="flex-row items-center justify-between py-3 px-1 border-b"
+          className="flex-row items-center justify-between py-3.5 border-b"
           style={{
             borderBottomColor: tokens.borderSubtle,
             opacity: isAlreadyTracked ? 0.6 : 1,
@@ -306,7 +307,7 @@ export const AddAppScreen: React.FC = () => {
               </Text>
               <Text
                 className="font-body text-[13px] mt-0.5"
-                style={{ color: tokens.textSecondary }}
+                style={{ color: tokens.textSecondary, fontVariant: ["tabular-nums"] }}
               >
                 {formatUsage()}
               </Text>
@@ -338,7 +339,7 @@ export const AddAppScreen: React.FC = () => {
               <Plus size={16} color={tokens.accent} strokeWidth={2.5} />
             </View>
           )}
-        </TouchableOpacity>
+        </SpringPressable>
       );
     },
     [openLimitModal, tokens, trackedMap]
@@ -366,9 +367,9 @@ export const AddAppScreen: React.FC = () => {
             style={{ color: tokens.textPrimary }}
           />
           {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery("")}>
+            <SpringPressable haptic="tick" scaleTo={0.9} onPress={() => setSearchQuery("")}>
               <X size={16} color={tokens.textSecondary} />
-            </TouchableOpacity>
+            </SpringPressable>
           )}
         </View>
 
@@ -377,13 +378,11 @@ export const AddAppScreen: React.FC = () => {
           {CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat;
             return (
-              <TouchableOpacity
+              <SpringPressable
                 key={cat}
-                activeOpacity={0.7}
-                onPress={() => {
-                  HapticsService.tick();
-                  setSelectedCategory(cat);
-                }}
+                haptic="tick"
+                scaleTo={0.95}
+                onPress={() => setSelectedCategory(cat)}
                 className="py-1.5 px-3.5 rounded-[10px] items-center justify-center"
                 style={{
                   backgroundColor: isSelected ? tokens.accent : tokens.surface,
@@ -401,7 +400,7 @@ export const AddAppScreen: React.FC = () => {
                 >
                   {cat}
                 </Text>
-              </TouchableOpacity>
+              </SpringPressable>
             );
           })}
         </View>
@@ -415,12 +414,10 @@ export const AddAppScreen: React.FC = () => {
             Installed apps
           </Text>
 
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={() => {
-              HapticsService.tick();
-              setShowSortDropdown(!showSortDropdown);
-            }}
+          <SpringPressable
+            haptic="tick"
+            scaleTo={0.95}
+            onPress={() => setShowSortDropdown(!showSortDropdown)}
             className="flex-row items-center gap-1 py-1 px-2.5 rounded-[8px]"
             style={{
               backgroundColor: tokens.surface,
@@ -435,7 +432,7 @@ export const AddAppScreen: React.FC = () => {
               {sortMode === "alpha" ? "A – Z" : "Most used"}
             </Text>
             <ChevronDown size={14} color={tokens.textSecondary} />
-          </TouchableOpacity>
+          </SpringPressable>
         </View>
 
         {/* Sort Dropdown Menu */}
@@ -449,11 +446,12 @@ export const AddAppScreen: React.FC = () => {
               width: 140,
             }}
           >
-            <TouchableOpacity
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.96}
               onPress={() => {
                 setSortMode("alpha");
                 setShowSortDropdown(false);
-                HapticsService.tick();
               }}
               className="py-1.5 px-2 rounded-[8px] flex-row items-center justify-between"
               style={{
@@ -467,12 +465,13 @@ export const AddAppScreen: React.FC = () => {
                 A – Z
               </Text>
               {sortMode === "alpha" && <Check size={14} color={tokens.accent} />}
-            </TouchableOpacity>
-            <TouchableOpacity
+            </SpringPressable>
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.96}
               onPress={() => {
                 setSortMode("usage");
                 setShowSortDropdown(false);
-                HapticsService.tick();
               }}
               className="py-1.5 px-2 rounded-[8px] flex-row items-center justify-between"
               style={{
@@ -486,7 +485,7 @@ export const AddAppScreen: React.FC = () => {
                 Most used
               </Text>
               {sortMode === "usage" && <Check size={14} color={tokens.accent} />}
-            </TouchableOpacity>
+            </SpringPressable>
           </View>
         )}
       </View>
@@ -503,8 +502,7 @@ export const AddAppScreen: React.FC = () => {
   return (
     <View className="flex-1" style={{ backgroundColor: tokens.background }}>
       <NavigationHeader
-        title="Add app"
-        subtitle="Choose an app to set a daily limit"
+        title="Add app limit"
         showBack
       />
 
@@ -588,13 +586,15 @@ export const AddAppScreen: React.FC = () => {
                 </View>
               </View>
 
-              <TouchableOpacity
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.9}
                 onPress={() => setShowConfigModal(false)}
                 className="w-8 h-8 rounded-full items-center justify-center"
                 style={{ backgroundColor: tokens.surfaceMuted }}
               >
                 <X size={18} color={tokens.textSecondary} />
-              </TouchableOpacity>
+              </SpringPressable>
             </View>
 
             {/* Total Duration Display */}
@@ -602,7 +602,14 @@ export const AddAppScreen: React.FC = () => {
               className="py-3 px-4 rounded-[14px] items-center justify-center"
               style={{ backgroundColor: tokens.accentContainer }}
             >
-              <Text className="font-mono-semibold text-[24px]" style={{ color: tokens.accentInk, fontVariant: ["tabular-nums"] }}>
+              <Text
+                className="text-[24px]"
+                style={{
+                  color: tokens.accentInk,
+                  fontFamily: "SpaceMono_400Regular",
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
                 {hours > 0 ? `${hours}h ` : ""}{minutes}m / day
               </Text>
             </View>
@@ -614,19 +621,19 @@ export const AddAppScreen: React.FC = () => {
               </Text>
               <View className="flex-row gap-2 justify-between">
                 {[
+                  { label: "5m", h: 0, m: 5 },
                   { label: "15m", h: 0, m: 15 },
                   { label: "30m", h: 0, m: 30 },
-                  { label: "45m", h: 0, m: 45 },
                   { label: "1h", h: 1, m: 0 },
                   { label: "2h", h: 2, m: 0 },
                 ].map((preset) => {
                   const isCurrent = hours === preset.h && minutes === preset.m;
                   return (
-                    <TouchableOpacity
+                    <SpringPressable
                       key={preset.label}
-                      activeOpacity={0.7}
+                      haptic="tick"
+                      scaleTo={0.94}
                       onPress={() => {
-                        HapticsService.tick();
                         bumpHours();
                         bumpMinutes();
                         setHours(preset.h);
@@ -648,7 +655,7 @@ export const AddAppScreen: React.FC = () => {
                       >
                         {preset.label}
                       </Text>
-                    </TouchableOpacity>
+                    </SpringPressable>
                   );
                 })}
               </View>
@@ -669,10 +676,10 @@ export const AddAppScreen: React.FC = () => {
                   Hours
                 </Text>
                 <View className="flex-row items-center justify-center gap-2 w-full">
-                  <TouchableOpacity
-                    activeOpacity={0.7}
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.9}
                     onPress={() => {
-                      HapticsService.tick();
                       bumpHours();
                       setHours(Math.max(0, hours - 1));
                     }}
@@ -680,19 +687,26 @@ export const AddAppScreen: React.FC = () => {
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
                     <Text style={{ fontSize: 18, color: tokens.textPrimary }}>−</Text>
-                  </TouchableOpacity>
+                  </SpringPressable>
                   <Animated.View
                     style={{ transform: [{ scale: hoursBumpAnim }] }}
                     className="w-10 h-10 items-center justify-center"
                   >
-                    <Text className="font-mono-semibold text-[18px] text-center" style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }}>
+                    <Text
+                      className="text-[18px] text-center"
+                      style={{
+                        color: tokens.textPrimary,
+                        fontFamily: "SpaceMono_400Regular",
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
                       {hours}
                     </Text>
                   </Animated.View>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.9}
                     onPress={() => {
-                      HapticsService.tick();
                       bumpHours();
                       setHours(Math.min(12, hours + 1));
                     }}
@@ -700,52 +714,59 @@ export const AddAppScreen: React.FC = () => {
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
                     <Text style={{ fontSize: 18, color: tokens.textPrimary }}>+</Text>
-                  </TouchableOpacity>
+                  </SpringPressable>
                 </View>
               </View>
 
-              <Text className="font-mono text-[18px] self-center" style={{ color: tokens.textSecondary }}>
+              <Text style={{ fontSize: 18, color: tokens.textSecondary, fontFamily: "SpaceMono_400Regular" }} className="self-center">
                 :
               </Text>
 
-              {/* Minutes */}
+              {/* Minutes (1-minute steps) */}
               <View className="flex-col items-center flex-1">
                 <Text className="text-[11px] font-body mb-1" style={{ color: tokens.textSecondary }}>
                   Minutes
                 </Text>
                 <View className="flex-row items-center justify-center gap-2 w-full">
-                  <TouchableOpacity
-                    activeOpacity={0.7}
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.9}
                     onPress={() => {
-                      HapticsService.tick();
                       bumpMinutes();
-                      setMinutes(Math.max(0, minutes - 5));
+                      setMinutes(Math.max(0, minutes - 1));
                     }}
                     className="w-10 h-10 rounded-[10px] items-center justify-center"
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
                     <Text style={{ fontSize: 18, color: tokens.textPrimary }}>−</Text>
-                  </TouchableOpacity>
+                  </SpringPressable>
                   <Animated.View
                     style={{ transform: [{ scale: minutesBumpAnim }] }}
                     className="w-10 h-10 items-center justify-center"
                   >
-                    <Text className="font-mono-semibold text-[18px] text-center" style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }}>
+                    <Text
+                      className="text-[18px] text-center"
+                      style={{
+                        color: tokens.textPrimary,
+                        fontFamily: "SpaceMono_400Regular",
+                        fontVariant: ["tabular-nums"],
+                      }}
+                    >
                       {String(minutes).padStart(2, "0")}
                     </Text>
                   </Animated.View>
-                  <TouchableOpacity
-                    activeOpacity={0.7}
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.9}
                     onPress={() => {
-                      HapticsService.tick();
                       bumpMinutes();
-                      setMinutes(Math.min(55, minutes + 5));
+                      setMinutes(Math.min(59, minutes + 1));
                     }}
                     className="w-10 h-10 rounded-[10px] items-center justify-center"
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
                     <Text style={{ fontSize: 18, color: tokens.textPrimary }}>+</Text>
-                  </TouchableOpacity>
+                  </SpringPressable>
                 </View>
               </View>
             </View>
@@ -755,46 +776,20 @@ export const AddAppScreen: React.FC = () => {
               <Text className="text-[12px] font-body" style={{ color: tokens.textSecondary }}>
                 Active days
               </Text>
-              <View
-                className="flex-row rounded-[12px] overflow-hidden p-1 gap-1"
-                style={{
-                  backgroundColor: tokens.surfaceMuted,
-                  borderColor: tokens.borderSubtle,
-                  borderWidth: 1,
-                }}
-              >
-                {[
-                  { type: "everyday" as const, label: "Everyday" },
-                  { type: "weekdays" as const, label: "Weekdays" },
-                  { type: "weekends" as const, label: "Weekends" },
-                ].map((sched) => {
-                  const isSchedSelected = scheduleType === sched.type;
-                  return (
-                    <TouchableOpacity
-                      key={sched.type}
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        HapticsService.tick();
-                        setScheduleType(sched.type);
-                      }}
-                      className="flex-1 py-2 rounded-[10px] items-center justify-center"
-                      style={{
-                        backgroundColor: isSchedSelected ? tokens.accent : "transparent",
-                      }}
-                    >
-                      <Text
-                        className="text-[12px]"
-                        style={{
-                          fontFamily: isSchedSelected ? "Inter-SemiBold" : "Inter-Regular",
-                          color: isSchedSelected ? tokens.onAccent : tokens.textSecondary,
-                        }}
-                      >
-                        {sched.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
+              <SlidingSegmentedControl
+                options={[
+                  { label: "Everyday", value: "everyday" as const },
+                  { label: "Weekdays", value: "weekdays" as const },
+                  { label: "Weekends", value: "weekends" as const },
+                ]}
+                value={scheduleType}
+                onChange={setScheduleType}
+                activeColor={tokens.accent}
+                activeTextColor={tokens.onAccent}
+                inactiveTextColor={tokens.textSecondary}
+                height={38}
+                borderRadius={10}
+              />
             </View>
 
             {/* Save Button */}

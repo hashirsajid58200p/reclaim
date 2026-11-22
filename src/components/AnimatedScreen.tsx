@@ -1,6 +1,5 @@
 import React, { useEffect, useRef } from "react";
 import { Animated, StyleSheet } from "react-native";
-import { motion } from "../theme/tokens";
 import { useReducedMotion } from "../utils/useReducedMotion";
 
 interface AnimatedScreenProps {
@@ -8,22 +7,41 @@ interface AnimatedScreenProps {
 }
 
 export const AnimatedScreen: React.FC<AnimatedScreenProps> = ({ children }) => {
-  const opacityAnim = useRef(new Animated.Value(0.9)).current;
+  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const translateYAnim = useRef(new Animated.Value(8)).current;
   const reduceMotion = useReducedMotion();
+  const hasPlayedRef = useRef(false);
 
   useEffect(() => {
     if (reduceMotion) {
       opacityAnim.setValue(1);
+      translateYAnim.setValue(0);
       return;
     }
-    const animation = Animated.timing(opacityAnim, {
-      toValue: 1,
-      duration: motion.screenTransitionMs,
-      useNativeDriver: true,
-    });
+
+    if (hasPlayedRef.current) return;
+    hasPlayedRef.current = true;
+
+    opacityAnim.setValue(0);
+    translateYAnim.setValue(8);
+
+    const animation = Animated.parallel([
+      Animated.timing(opacityAnim, {
+        toValue: 1,
+        duration: 180,
+        useNativeDriver: true,
+      }),
+      Animated.spring(translateYAnim, {
+        toValue: 0,
+        tension: 260,
+        friction: 24,
+        useNativeDriver: true,
+      }),
+    ]);
+
     animation.start();
     return () => animation.stop();
-  }, [opacityAnim, reduceMotion]);
+  }, [opacityAnim, translateYAnim, reduceMotion]);
 
   return (
     <Animated.View
@@ -31,6 +49,7 @@ export const AnimatedScreen: React.FC<AnimatedScreenProps> = ({ children }) => {
         styles.container,
         {
           opacity: opacityAnim,
+          transform: [{ translateY: translateYAnim }],
         },
       ]}
     >

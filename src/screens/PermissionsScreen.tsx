@@ -1,16 +1,17 @@
 import React, { useEffect, useState } from "react";
-import { View, Text, ScrollView, TouchableOpacity, StatusBar, Platform, AppState } from "react-native";
+import { View, Text, ScrollView, StatusBar, Platform, AppState } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { NativeBridge } from "../services/nativeBridge";
 import { StorageService } from "../services/storage";
 import { Button } from "../components/ui/Button";
 import { Card } from "../components/ui/Card";
+import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { Check, AppWindow, Eye, Bell, Zap, CircleAlert, ChevronLeft } from "lucide-react-native";
 import { HapticsService } from "../services/haptics";
 
 export const PermissionsScreen: React.FC = () => {
-  const { permissions, refreshPermissions, setCurrentScreen, effectiveTheme, tokens } = useApp();
+  const { permissions, refreshPermissions, setCurrentScreen, tokens } = useApp();
   const insets = useSafeAreaInsets();
   const [canGoBack, setCanGoBack] = useState(false);
   const iconColor = tokens.textSecondary;
@@ -24,8 +25,8 @@ export const PermissionsScreen: React.FC = () => {
 
   const topPadding =
     Platform.OS === "android"
-      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 12
-      : Math.max(insets.top, 16);
+      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
+      : Math.max(insets.top, 20);
 
   useEffect(() => {
     refreshPermissions();
@@ -161,23 +162,21 @@ export const PermissionsScreen: React.FC = () => {
         <View className="mb-6">
           <View className="flex-row items-center">
             {canGoBack && (
-              <TouchableOpacity
-                activeOpacity={0.7}
-                onPress={() => {
-                  HapticsService.tick();
-                  setCurrentScreen("settings");
-                }}
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.92}
+                onPress={() => setCurrentScreen("settings")}
                 accessibilityRole="button"
                 accessibilityLabel="Go back"
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 className="w-10 h-10 -ml-2 mr-1 items-center justify-center rounded-[12px]"
               >
                 <ChevronLeft size={24} color={tokens.textPrimary} strokeWidth={2} />
-              </TouchableOpacity>
+              </SpringPressable>
             )}
             <Text
               className="font-body-semibold text-[26px]"
-              style={{ color: tokens.textPrimary }}
+              style={{ color: tokens.textPrimary, letterSpacing: -0.5 }}
             >
               Permissions
             </Text>
@@ -255,8 +254,9 @@ export const PermissionsScreen: React.FC = () => {
                         </Text>
                       </View>
                     ) : (
-                      <TouchableOpacity
-                        activeOpacity={0.7}
+                      <SpringPressable
+                        haptic="none"
+                        scaleTo={0.94}
                         onPress={item.onGrant}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         className="px-3.5 py-1.5 rounded-[10px] items-center justify-center"
@@ -274,7 +274,7 @@ export const PermissionsScreen: React.FC = () => {
                         >
                           Enable
                         </Text>
-                      </TouchableOpacity>
+                      </SpringPressable>
                     )}
                   </View>
                 </Card>
@@ -348,8 +348,9 @@ export const PermissionsScreen: React.FC = () => {
                         </Text>
                       </View>
                     ) : (
-                      <TouchableOpacity
-                        activeOpacity={0.7}
+                      <SpringPressable
+                        haptic="none"
+                        scaleTo={0.94}
                         onPress={item.onGrant}
                         hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                         className="px-3.5 py-1.5 rounded-[10px] items-center justify-center"
@@ -369,7 +370,7 @@ export const PermissionsScreen: React.FC = () => {
                         >
                           Enable
                         </Text>
-                      </TouchableOpacity>
+                      </SpringPressable>
                     )}
                   </View>
                 </Card>

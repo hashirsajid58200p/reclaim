@@ -245,9 +245,10 @@ export const DonutChart: React.FC<DonutChartProps> = ({
               numberOfLines={1}
               style={{
                 color: tokens.textPrimary,
-                fontSize: 30,
-                lineHeight: 36,
+                fontSize: 28,
+                lineHeight: 34,
                 fontFamily: "Inter-SemiBold",
+                fontVariant: ["tabular-nums"],
                 textAlign: "center",
               }}
             >
@@ -328,7 +329,8 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 style={{
                   color: tokens.textSecondary,
                   fontSize: 12,
-                  fontFamily: "Inter-Regular",
+                  fontFamily: "SpaceMono_400Regular",
+                  fontVariant: ["tabular-nums"],
                   textAlign: "center",
                   marginTop: 1,
                 }}

@@ -1,5 +1,5 @@
 import React, { useRef } from "react";
-import { TouchableWithoutFeedback, Animated, Text, View, ActivityIndicator } from "react-native";
+import { ActivityIndicator, Animated, Text, TouchableWithoutFeedback, View } from "react-native";
 import { HapticsService } from "../../services/haptics";
 import { useReducedMotion } from "../../utils/useReducedMotion";
 import { useApp } from "../../context/AppContext";
@@ -37,18 +37,22 @@ export const Button: React.FC<ButtonProps> = ({
 
   const handlePressIn = () => {
     if (isDisabled || reduceMotion) return;
-    Animated.timing(scaleAnim, {
-      toValue: 0.985,
-      duration: 90,
+    scaleAnim.stopAnimation();
+    Animated.spring(scaleAnim, {
+      toValue: 0.97,
+      tension: 280,
+      friction: 20,
       useNativeDriver: true,
     }).start();
   };
 
   const handlePressOut = () => {
     if (isDisabled || reduceMotion) return;
-    Animated.timing(scaleAnim, {
+    scaleAnim.stopAnimation();
+    Animated.spring(scaleAnim, {
       toValue: 1,
-      duration: 120,
+      tension: 280,
+      friction: 20,
       useNativeDriver: true,
     }).start();
   };
@@ -133,6 +137,7 @@ export const Button: React.FC<ButtonProps> = ({
           <>
             {icon && <View className="mr-2">{icon}</View>}
             <Text
+              numberOfLines={1}
               style={{ color: textColor, textAlign: "center", paddingVertical: 12 }}
               className="font-body-semibold text-[15px]"
             >

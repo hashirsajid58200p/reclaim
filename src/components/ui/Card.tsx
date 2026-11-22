@@ -1,10 +1,10 @@
 import React from "react";
-import { View, Text, ViewProps } from "react-native";
+import { Animated, Text, View, ViewProps } from "react-native";
 import { useApp } from "../../context/AppContext";
 
 interface CardProps extends ViewProps {
   children: React.ReactNode;
-  variant?: "default" | "locked" | "muted";
+  variant?: "default" | "locked" | "muted" | "raised";
   frameHeader?: string;
   className?: string;
 }
@@ -22,6 +22,8 @@ export const Card: React.FC<CardProps> = ({
   let backgroundColor = tokens.surface;
   if (variant === "muted" || variant === "locked") {
     backgroundColor = tokens.surfaceMuted;
+  } else if (variant === "raised") {
+    backgroundColor = tokens.surfaceRaised;
   }
 
   return (

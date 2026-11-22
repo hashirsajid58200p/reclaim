@@ -3,7 +3,6 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
   ActivityIndicator,
   Modal as RNModal,
   BackHandler,
@@ -16,6 +15,7 @@ import { InlineNotice } from "../components/ui/InlineNotice";
 import { getTodayDateString } from "../services/storage";
 import { AppIcon } from "../components/ui/AppIcon";
 import { BottomNavBar } from "../components/BottomNavBar";
+import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { NativeBridge } from "../services/nativeBridge";
 import { WeeklyStats } from "../types";
 import {
@@ -692,88 +692,27 @@ export const StatsScreen: React.FC = () => {
         )}
 
         {/* 2. Internal Segmented Tabs: Overview | Last 30 days */}
-        <View
-          style={{
-            flexDirection: "row",
-            backgroundColor: tokens.surfaceMuted,
-            borderRadius: 14,
-            padding: 4,
-            marginTop: 14,
-            borderWidth: 1,
-            borderColor: tokens.borderSubtle,
-          }}
-        >
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => {
-              HapticsService.tick();
-              setActiveTab("overview");
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === "overview" }}
-            accessibilityLabel="Overview tab"
-            style={{
-              flex: 1,
-              paddingVertical: 9,
-              borderRadius: 10,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor:
-                activeTab === "overview"
-                  ? tokens.accentContainer
-                  : "transparent",
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: activeTab === "overview" ? "Inter-SemiBold" : "Inter-Medium",
-                fontSize: 14,
-                color: activeTab === "overview" ? tokens.onAccentContainer : tokens.textSecondary,
-              }}
-            >
-              Overview
-            </Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => {
-              HapticsService.tick();
-              setActiveTab("month");
-            }}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: activeTab === "month" }}
-            accessibilityLabel="Last 30 days tab"
-            style={{
-              flex: 1,
-              paddingVertical: 9,
-              borderRadius: 10,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor:
-                activeTab === "month"
-                  ? tokens.accentContainer
-                  : "transparent",
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: activeTab === "month" ? "Inter-SemiBold" : "Inter-Medium",
-                fontSize: 14,
-                color: activeTab === "month" ? tokens.onAccentContainer : tokens.textSecondary,
-              }}
-            >
-              Last 30 days
-            </Text>
-          </TouchableOpacity>
-        </View>
+        <SlidingSegmentedControl
+          options={[
+            { label: "Overview", value: "overview" as const },
+            { label: "Last 30 days", value: "month" as const },
+          ]}
+          value={activeTab}
+          onChange={setActiveTab}
+          containerStyle={{ marginTop: 14 }}
+          activeColor={tokens.accentContainer}
+          activeTextColor={tokens.onAccentContainer}
+          inactiveTextColor={tokens.textSecondary}
+          height={42}
+          borderRadius={12}
+        />
       </View>
 
       {/* Main Content Area */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 110, paddingHorizontal: 20, paddingTop: 10 }}
+        contentContainerStyle={{ paddingBottom: 110, paddingHorizontal: 20, paddingTop: 12 }}
         className="flex-1"
       >
         {activeTab === "overview" ? (
@@ -792,13 +731,11 @@ export const StatsScreen: React.FC = () => {
                 marginBottom: 14,
               }}
             >
-              <TouchableOpacity
-                activeOpacity={0.7}
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.92}
                 disabled={selectedDayOffset <= -6}
-                onPress={() => {
-                  HapticsService.tick();
-                  setSelectedDayOffset((prev) => Math.max(-6, prev - 1));
-                }}
+                onPress={() => setSelectedDayOffset((prev) => Math.max(-6, prev - 1))}
                 accessibilityRole="button"
                 accessibilityLabel="Previous day"
                 style={{
@@ -812,7 +749,7 @@ export const StatsScreen: React.FC = () => {
                 }}
               >
                 <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={2} />
-              </TouchableOpacity>
+              </SpringPressable>
 
               <Text
                 style={{
@@ -824,13 +761,11 @@ export const StatsScreen: React.FC = () => {
                 {getOverviewDateLabel()}
               </Text>
 
-              <TouchableOpacity
-                activeOpacity={0.7}
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.92}
                 disabled={selectedDayOffset >= 0}
-                onPress={() => {
-                  HapticsService.tick();
-                  setSelectedDayOffset((prev) => Math.min(0, prev + 1));
-                }}
+                onPress={() => setSelectedDayOffset((prev) => Math.min(0, prev + 1))}
                 accessibilityRole="button"
                 accessibilityLabel="Next day"
                 style={{
@@ -844,7 +779,7 @@ export const StatsScreen: React.FC = () => {
                 }}
               >
                 <ChevronRight size={18} color={tokens.textPrimary} strokeWidth={2} />
-              </TouchableOpacity>
+              </SpringPressable>
             </View>
 
             {/* OVERVIEW: Screen Time & Daily Average Summary */}
@@ -999,13 +934,11 @@ export const StatsScreen: React.FC = () => {
                     const dayLabel = item.day ? (item.day.charAt(0).toUpperCase() + item.day.slice(1).toLowerCase()) : "";
 
                     return (
-                      <TouchableOpacity
+                      <SpringPressable
                         key={`bar-${idx}`}
-                        activeOpacity={0.7}
-                        onPress={() => {
-                          HapticsService.tick();
-                          setSelectedDayOffset(dayOffset);
-                        }}
+                        haptic="tick"
+                        scaleTo={0.95}
+                        onPress={() => setSelectedDayOffset(dayOffset)}
                         accessibilityRole="button"
                         accessibilityLabel={`${dayLabel}: ${formatDuration(item.totalUsageMs)}`}
                         style={{
@@ -1064,7 +997,7 @@ export const StatsScreen: React.FC = () => {
                         >
                           {dayLabel}
                         </Text>
-                      </TouchableOpacity>
+                      </SpringPressable>
                     );
                   })}
                 </View>
@@ -1181,8 +1114,8 @@ export const StatsScreen: React.FC = () => {
                         {/* Right-aligned Duration */}
                         <Text
                           style={{
-                            fontFamily: "Inter-Regular",
-                            fontSize: 13,
+                            fontFamily: "SpaceMono_400Regular",
+                            fontSize: 12.5,
                             fontVariant: ["tabular-nums"],
                             color: tokens.textPrimary,
                           }}
@@ -1251,8 +1184,8 @@ export const StatsScreen: React.FC = () => {
 
                       <Text
                         style={{
-                          fontFamily: "Inter-Regular",
-                          fontSize: 13,
+                          fontFamily: "SpaceMono_400Regular",
+                          fontSize: 12.5,
                           fontVariant: ["tabular-nums"],
                           color: tokens.textPrimary,
                         }}
@@ -1264,12 +1197,10 @@ export const StatsScreen: React.FC = () => {
 
                   {/* Show Remaining Apps Button */}
                   {qualifyingOverviewApps.length > 6 && (
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        HapticsService.tick();
-                        setIsOverviewExpanded(!isOverviewExpanded);
-                      }}
+                    <SpringPressable
+                      haptic="tick"
+                      scaleTo={0.98}
+                      onPress={() => setIsOverviewExpanded(!isOverviewExpanded)}
                       style={{
                         flexDirection: "row",
                         alignItems: "center",
@@ -1284,25 +1215,26 @@ export const StatsScreen: React.FC = () => {
                         style={{
                           fontFamily: "Inter-SemiBold",
                           fontSize: 13,
-                          color: tokens.accent,
+                          color: tokens.accentInk,
                         }}
                       >
                         {isOverviewExpanded ? "Show fewer apps" : "Show remaining apps"}
                       </Text>
                       {isOverviewExpanded ? (
-                        <ChevronUp size={16} color={tokens.accent} />
+                        <ChevronUp size={16} color={tokens.accentInk} />
                       ) : (
-                        <ChevronDown size={16} color={tokens.accent} />
+                        <ChevronDown size={16} color={tokens.accentInk} />
                       )}
-                    </TouchableOpacity>
+                    </SpringPressable>
                   )}
                 </View>
               )}
             </View>
 
             {/* OVERVIEW: Bottom Export Action */}
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.97}
               onPress={handleOpenExport}
               accessibilityRole="button"
               accessibilityLabel="Export activity report"
@@ -1312,24 +1244,25 @@ export const StatsScreen: React.FC = () => {
                 justifyContent: "center",
                 paddingVertical: 14,
                 borderRadius: 14,
-                borderWidth: 1.5,
-                borderColor: tokens.accent,
+                borderWidth: 1,
+                borderColor: tokens.borderSubtle,
+                backgroundColor: tokens.surface,
                 gap: 8,
                 marginTop: 6,
                 marginBottom: 20,
               }}
             >
-              <Download size={18} color={tokens.accent} strokeWidth={2} />
+              <Download size={18} color={tokens.accentInk} strokeWidth={2} />
               <Text
                 style={{
                   fontFamily: "Inter-SemiBold",
                   fontSize: 15,
-                  color: tokens.accent,
+                  color: tokens.textPrimary,
                 }}
               >
                 Export activity report
               </Text>
-            </TouchableOpacity>
+            </SpringPressable>
           </>
         ) : (
           /* LAST 30 DAYS TAB */
@@ -1410,14 +1343,14 @@ export const StatsScreen: React.FC = () => {
                       }
 
                       return (
-                        <TouchableOpacity
+                        <SpringPressable
                           key={`day-${weekIdx}-${colIdx}`}
+                          haptic="tick"
+                          scaleTo={0.92}
                           accessibilityRole="button"
                           accessibilityLabel={`${cell.date?.toLocaleDateString()}: ${formatDuration(cell.totalUsageMs || 0)}`}
                           accessibilityState={{ selected: isSelected }}
-                          activeOpacity={0.7}
                           onPress={() => {
-                            HapticsService.tick();
                             if (cell.index !== undefined) {
                               setSelectedCalendarIndex(cell.index);
                             }
@@ -1446,7 +1379,7 @@ export const StatsScreen: React.FC = () => {
                           >
                             {cell.dayOfMonth}
                           </Text>
-                        </TouchableOpacity>
+                        </SpringPressable>
                       );
                     })}
                   </View>
@@ -1616,8 +1549,8 @@ export const StatsScreen: React.FC = () => {
                         {/* Duration */}
                         <Text
                           style={{
-                            fontFamily: "Inter-Regular",
-                            fontSize: 13,
+                            fontFamily: "SpaceMono_400Regular",
+                            fontSize: 12.5,
                             fontVariant: ["tabular-nums"],
                             color: tokens.textPrimary,
                           }}
@@ -1686,8 +1619,8 @@ export const StatsScreen: React.FC = () => {
 
                       <Text
                         style={{
-                          fontFamily: "Inter-Regular",
-                          fontSize: 13,
+                          fontFamily: "SpaceMono_400Regular",
+                          fontSize: 12.5,
                           fontVariant: ["tabular-nums"],
                           color: tokens.textPrimary,
                         }}
@@ -1699,12 +1632,10 @@ export const StatsScreen: React.FC = () => {
 
                   {/* Show Remaining Apps Button */}
                   {qualifyingCalendarApps.length > 3 && (
-                    <TouchableOpacity
-                      activeOpacity={0.7}
-                      onPress={() => {
-                        HapticsService.tick();
-                        setIsCalendarAppsExpanded(!isCalendarAppsExpanded);
-                      }}
+                    <SpringPressable
+                      haptic="tick"
+                      scaleTo={0.98}
+                      onPress={() => setIsCalendarAppsExpanded(!isCalendarAppsExpanded)}
                       style={{
                         flexDirection: "row",
                         alignItems: "center",
@@ -1719,25 +1650,26 @@ export const StatsScreen: React.FC = () => {
                         style={{
                           fontFamily: "Inter-SemiBold",
                           fontSize: 13,
-                          color: tokens.accent,
+                          color: tokens.accentInk,
                         }}
                       >
                         {isCalendarAppsExpanded ? "Show fewer apps" : "Show remaining apps"}
                       </Text>
                       {isCalendarAppsExpanded ? (
-                        <ChevronUp size={16} color={tokens.accent} />
+                        <ChevronUp size={16} color={tokens.accentInk} />
                       ) : (
-                        <ChevronDown size={16} color={tokens.accent} />
+                        <ChevronDown size={16} color={tokens.accentInk} />
                       )}
-                    </TouchableOpacity>
+                    </SpringPressable>
                   )}
                 </View>
               )}
             </View>
 
             {/* LAST 30 DAYS: Bottom Export Action */}
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.97}
               onPress={handleOpenExport}
               accessibilityRole="button"
               accessibilityLabel="Export activity report"
@@ -1747,24 +1679,25 @@ export const StatsScreen: React.FC = () => {
                 justifyContent: "center",
                 paddingVertical: 14,
                 borderRadius: 14,
-                borderWidth: 1.5,
-                borderColor: tokens.accent,
+                borderWidth: 1,
+                borderColor: tokens.borderSubtle,
+                backgroundColor: tokens.surface,
                 gap: 8,
                 marginTop: 6,
                 marginBottom: 20,
               }}
             >
-              <Download size={18} color={tokens.accent} strokeWidth={2} />
+              <Download size={18} color={tokens.accentInk} strokeWidth={2} />
               <Text
                 style={{
                   fontFamily: "Inter-SemiBold",
                   fontSize: 15,
-                  color: tokens.accent,
+                  color: tokens.textPrimary,
                 }}
               >
                 Export activity report
               </Text>
-            </TouchableOpacity>
+            </SpringPressable>
           </>
         )}
       </ScrollView>
@@ -1826,8 +1759,9 @@ export const StatsScreen: React.FC = () => {
               >
                 Export PDF
               </Text>
-              <TouchableOpacity
-                activeOpacity={0.7}
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.9}
                 onPress={() => setShowExportSheet(false)}
                 accessibilityRole="button"
                 accessibilityLabel="Close export sheet"
@@ -1841,7 +1775,7 @@ export const StatsScreen: React.FC = () => {
                 }}
               >
                 <X size={18} color={tokens.textSecondary} />
-              </TouchableOpacity>
+              </SpringPressable>
             </View>
 
             {exportError && (
@@ -1866,47 +1800,28 @@ export const StatsScreen: React.FC = () => {
             )}
 
             {/* Quick Presets */}
-            <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
-              {(["today", "7days", "30days"] as const).map((preset) => {
-                const isSelected = exportPreset === preset;
-                const label = preset === "today" ? "Today" : preset === "7days" ? "Last 7 days" : "Last 30 days";
-
-                return (
-                  <TouchableOpacity
-                    key={`preset-${preset}`}
-                    activeOpacity={0.7}
-                    onPress={() => handleSelectPreset(preset)}
-                    style={{
-                      flex: 1,
-                      minHeight: 40,
-                      paddingVertical: 8,
-                      borderRadius: 10,
-                      alignItems: "center",
-                      justifyContent: "center",
-                      backgroundColor: isSelected ? tokens.accent : tokens.surfaceMuted,
-                      borderWidth: 1,
-                      borderColor: isSelected ? tokens.accent : tokens.borderSubtle,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
-                        fontSize: 13,
-                        color: isSelected ? tokens.onAccent : tokens.textSecondary,
-                      }}
-                    >
-                      {label}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+            <SlidingSegmentedControl
+              options={[
+                { label: "Today", value: "today" as const },
+                { label: "7 days", value: "7days" as const },
+                { label: "30 days", value: "30days" as const },
+              ]}
+              value={exportPreset as "today" | "7days" | "30days"}
+              onChange={(preset) => handleSelectPreset(preset)}
+              containerStyle={{ marginBottom: 14 }}
+              activeColor={exportPreset === "custom" ? "transparent" : tokens.accent}
+              activeTextColor={exportPreset === "custom" ? tokens.textSecondary : tokens.onAccent}
+              inactiveTextColor={tokens.textSecondary}
+              height={40}
+              borderRadius={10}
+            />
 
             {/* From & To Fields */}
             <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
               {/* From Field */}
-              <TouchableOpacity
-                activeOpacity={0.7}
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.97}
                 onPress={() => setDatePickerTarget("from")}
                 style={{
                   flex: 1,
@@ -1926,11 +1841,12 @@ export const StatsScreen: React.FC = () => {
                     {exportFrom.getDate()} {MONTH_NAMES_SHORT[exportFrom.getMonth()]} {exportFrom.getFullYear()}
                   </Text>
                 </View>
-              </TouchableOpacity>
+              </SpringPressable>
 
               {/* To Field */}
-              <TouchableOpacity
-                activeOpacity={0.7}
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.97}
                 onPress={() => setDatePickerTarget("to")}
                 style={{
                   flex: 1,
@@ -1950,7 +1866,7 @@ export const StatsScreen: React.FC = () => {
                     {exportTo.getDate()} {MONTH_NAMES_SHORT[exportTo.getMonth()]} {exportTo.getFullYear()}
                   </Text>
                 </View>
-              </TouchableOpacity>
+              </SpringPressable>
             </View>
 
             {/* Single Muted Summary Line */}
@@ -1968,8 +1884,9 @@ export const StatsScreen: React.FC = () => {
             </Text>
 
             {/* Primary Action Button: Export PDF */}
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <SpringPressable
+              haptic="none"
+              scaleTo={0.97}
               disabled={isGeneratingPdf}
               onPress={handleGeneratePdf}
               accessibilityRole="button"
@@ -2001,7 +1918,7 @@ export const StatsScreen: React.FC = () => {
                   </Text>
                 </>
               )}
-            </TouchableOpacity>
+            </SpringPressable>
           </View>
         </View>
 
@@ -2036,9 +1953,9 @@ export const StatsScreen: React.FC = () => {
                 <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, color: tokens.textPrimary }}>
                   Select {datePickerTarget === "from" ? "start" : "end"} date
                 </Text>
-                <TouchableOpacity onPress={() => setDatePickerTarget(null)}>
+                <SpringPressable haptic="tick" scaleTo={0.9} onPress={() => setDatePickerTarget(null)}>
                   <X size={18} color={tokens.textSecondary} />
-                </TouchableOpacity>
+                </SpringPressable>
               </View>
 
               <ScrollView style={{ maxHeight: 300 }}>
@@ -2052,11 +1969,11 @@ export const StatsScreen: React.FC = () => {
                   const isSelectedDate = d.toDateString() === currentSelected.toDateString();
 
                   return (
-                    <TouchableOpacity
+                    <SpringPressable
                       key={`picker-date-${i}`}
-                      activeOpacity={0.7}
+                      haptic="tick"
+                      scaleTo={0.98}
                       onPress={() => {
-                        HapticsService.tick();
                         if (datePickerTarget === "from") {
                           // Ensure From <= To
                           if (d.getTime() > exportTo.getTime()) {
@@ -2090,7 +2007,7 @@ export const StatsScreen: React.FC = () => {
                       >
                         {i === 0 ? `Today (${label})` : label}
                       </Text>
-                    </TouchableOpacity>
+                    </SpringPressable>
                   );
                 })}
               </ScrollView>

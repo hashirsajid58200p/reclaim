@@ -24,6 +24,7 @@ jest.mock("../services/nativeBridge", () => ({
     isDeviceAdminActive: jest.fn().mockResolvedValue(false),
     hasNotificationPermission: jest.fn().mockResolvedValue(true),
     isBatteryOptimizationIgnored: jest.fn().mockResolvedValue(true),
+    getTodayUsageStats: jest.fn().mockResolvedValue(0),
   },
 }));
 
@@ -169,6 +170,27 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
         "com.paypal.android.p2pmobile",
       ]);
       expect(loaded.enforcementPaused).toBe(false);
+    });
+  });
+
+  describe("1-Minute Limit Storage Enforcement", () => {
+    it("accepts a 1-minute (60,000 ms) daily limit without rounding up and locks at 60,000 ms", async () => {
+      const { NativeBridge } = require("../services/nativeBridge");
+      (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify([]));
+      (NativeBridge.getTodayUsageStats as jest.Mock).mockResolvedValueOnce(30000);
+
+      const res = await StorageService.addTrackedApp(
+        "com.example.shortlimit",
+        "Short Limit",
+        60 * 1000,
+        "SOCIAL"
+      );
+
+      expect(res.success).toBe(true);
+      expect(AsyncStorage.setItem).toHaveBeenCalledWith(
+        expect.any(String),
+        expect.stringContaining('"dailyLimitMs":60000')
+      );
     });
   });
 });

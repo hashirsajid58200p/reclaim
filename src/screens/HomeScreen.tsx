@@ -3,12 +3,11 @@ import {
   View,
   Text,
   ScrollView,
-  TouchableOpacity,
-  TouchableWithoutFeedback,
   Animated,
   Modal as RNModal,
   Platform,
   StatusBar,
+  TouchableWithoutFeedback,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
@@ -20,6 +19,7 @@ import { ProgressBar } from "../components/ui/ProgressBar";
 import { StatusPill } from "../components/ui/StatusPill";
 import { Modal } from "../components/ui/Modal";
 import { Button } from "../components/ui/Button";
+import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { DonutChart, DonutChartSlice } from "../components/DonutChart";
 import { getDonutSegmentColors } from "../theme/tokens";
 import {
@@ -372,16 +372,17 @@ export const HomeScreen: React.FC = () => {
           (!permissions.usageStats ||
             !permissions.overlay ||
             !permissions.accessibility) && (
-            <TouchableOpacity
-              activeOpacity={0.8}
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.98}
               onPress={() => setCurrentScreen("permissions")}
               style={{
                 borderColor: `${tokens.warning}50`,
                 backgroundColor: tokens.warningContainer,
                 borderWidth: 1,
-                padding: 12,
-                marginBottom: 16,
-                borderRadius: 12,
+                padding: 14,
+                marginBottom: 18,
+                borderRadius: 14,
               }}
               className="flex-col"
             >
@@ -400,7 +401,7 @@ export const HomeScreen: React.FC = () => {
               >
                 Tap to grant permissions so Blackout can track and enforce daily limits
               </Text>
-            </TouchableOpacity>
+            </SpringPressable>
           )}
 
         {usageError && <InlineNotice message={usageError} onRetry={() => { refreshUsageStats(); }} />}
@@ -429,6 +430,7 @@ export const HomeScreen: React.FC = () => {
                   fontSize: 42,
                   lineHeight: 48,
                   letterSpacing: -0.5,
+                  fontVariant: ["tabular-nums"],
                   marginVertical: 2,
                 }}
               >
@@ -472,24 +474,23 @@ export const HomeScreen: React.FC = () => {
         </View>
 
         {/* 3. App Activity Section */}
-        <View className="mb-4">
-          <View className="flex-row items-center justify-between mb-2 px-0.5">
+        <View className="mb-5">
+          <View className="flex-row items-center justify-between mb-2.5 px-0.5">
             <Text
               style={{
                 color: tokens.textPrimary,
                 fontFamily: "Inter-SemiBold",
                 fontSize: 17,
                 lineHeight: 22,
+                letterSpacing: -0.2,
               }}
             >
               App activity
             </Text>
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => {
-                HapticsService.tick();
-                setCurrentScreen("stats");
-              }}
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.96}
+              onPress={() => setCurrentScreen("stats")}
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               className="flex-row items-center gap-1"
             >
@@ -503,7 +504,7 @@ export const HomeScreen: React.FC = () => {
                 View more apps
               </Text>
               <ChevronRight size={15} color={tokens.textSecondary} strokeWidth={2} />
-            </TouchableOpacity>
+            </SpringPressable>
           </View>
 
           {/* Top 3 App Activity Rows */}
@@ -532,14 +533,15 @@ export const HomeScreen: React.FC = () => {
                 const widthPercent = Math.max(6, Math.min(100, Math.round((app.usedMs / maxTop3Ms) * 100)));
 
                 return (
-                  <TouchableOpacity
+                  <SpringPressable
                     key={app.packageName}
-                    activeOpacity={0.75}
+                    haptic="none"
+                    scaleTo={0.985}
                     onPress={() => handleToggleAppRow(app.packageName)}
                     style={{
                       backgroundColor: isSelected ? tokens.surfaceMuted : "transparent",
                       borderRadius: 12,
-                      paddingVertical: 6,
+                      paddingVertical: 7,
                       paddingHorizontal: isSelected ? 8 : 0,
                     }}
                     className="flex-row items-center"
@@ -586,14 +588,15 @@ export const HomeScreen: React.FC = () => {
                     <Text
                       style={{
                         color: tokens.textPrimary,
-                        fontFamily: "Inter-Regular",
-                        fontSize: 14,
+                        fontFamily: "SpaceMono_400Regular",
+                        fontSize: 13,
+                        fontVariant: ["tabular-nums"],
                         textAlign: "right",
                       }}
                     >
                       {formatMs(app.usedMs)}
                     </Text>
-                  </TouchableOpacity>
+                  </SpringPressable>
                 );
               })}
             </View>
@@ -601,13 +604,14 @@ export const HomeScreen: React.FC = () => {
         </View>
 
         {/* 4. Focus Session Section */}
-        <View className="mb-4">
+        <View className="mb-5">
           <Text
             style={{
               color: tokens.textPrimary,
               fontFamily: "Inter-SemiBold",
               fontSize: 17,
               lineHeight: 22,
+              letterSpacing: -0.2,
               marginBottom: 8,
               paddingHorizontal: 2,
             }}
@@ -621,7 +625,7 @@ export const HomeScreen: React.FC = () => {
               borderColor: tokens.borderSubtle,
               borderWidth: 1,
               borderRadius: 16,
-              padding: 14,
+              padding: 16,
             }}
           >
             {focusSession?.active && focusRemainingSeconds > 0 ? (
@@ -647,11 +651,11 @@ export const HomeScreen: React.FC = () => {
                   </Text>
                 </View>
 
-                <View className="flex-row items-baseline gap-2 py-1">
+                <View className="flex-row items-baseline gap-2.5 py-1.5">
                   <Text
                     style={{
                       color: tokens.accent,
-                      fontFamily: "Inter-SemiBold",
+                      fontFamily: "SpaceMono_400Regular",
                       fontSize: 30,
                       lineHeight: 36,
                       fontVariant: ["tabular-nums"],
@@ -681,74 +685,41 @@ export const HomeScreen: React.FC = () => {
                     color: tokens.textSecondary,
                     fontFamily: "Inter-Regular",
                     fontSize: 12,
-                    marginBottom: 8,
+                    marginBottom: 10,
                   }}
                 >
                   Choose a duration
                 </Text>
 
                 <View className="flex-row items-center gap-2.5">
-                  {/* Segmented Duration Selector */}
-                  <View
-                    style={{
-                      backgroundColor: tokens.surfaceMuted,
-                      borderColor: tokens.borderSubtle,
-                      borderWidth: 1,
-                      borderRadius: 12,
-                      padding: 2.5,
-                    }}
-                    className="flex-row flex-1"
-                  >
-                    {[
+                  {/* Sliding Segmented Duration Selector */}
+                  <SlidingSegmentedControl
+                    options={[
                       { label: "15m", value: 15 },
                       { label: "25m", value: 25 },
                       { label: "45m", value: 45 },
                       { label: "60m", value: 60 },
-                    ].map((choice) => {
-                      const isSelected = selectedFocusDuration === choice.value;
-                      return (
-                        <TouchableOpacity
-                          key={choice.value}
-                          activeOpacity={0.7}
-                          hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                          onPress={() => {
-                            HapticsService.tick();
-                            setSelectedFocusDuration(choice.value);
-                          }}
-                          style={{
-                            backgroundColor: isSelected ? tokens.accent : "transparent",
-                            borderRadius: 9,
-                            paddingVertical: 7,
-                            minHeight: 44,
-                          }}
-                          className="flex-1 items-center justify-center"
-                        >
-                          <Text
-                            style={{
-                              color: isSelected ? tokens.onAccent : tokens.textSecondary,
-                              fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
-                              fontSize: 13,
-                            }}
-                          >
-                            {choice.label}
-                          </Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                  </View>
+                    ]}
+                    value={selectedFocusDuration}
+                    onChange={(v) => setSelectedFocusDuration(v)}
+                    containerStyle={{ flex: 1 }}
+                    activeColor={tokens.accent}
+                    activeTextColor={tokens.onAccent}
+                    inactiveTextColor={tokens.textSecondary}
+                    height={44}
+                    borderRadius={12}
+                  />
 
                   {/* Start Button */}
-                  <TouchableOpacity
-                    activeOpacity={0.8}
+                  <SpringPressable
+                    haptic="stamp"
+                    scaleTo={0.96}
+                    onPress={() => startFocusSession(selectedFocusDuration)}
                     hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                    onPress={() => {
-                      HapticsService.stamp();
-                      startFocusSession(selectedFocusDuration);
-                    }}
                     style={{
                       backgroundColor: tokens.accent,
                       borderRadius: 12,
-                      paddingHorizontal: 15,
+                      paddingHorizontal: 16,
                       minHeight: 44,
                       flexDirection: "row",
                       alignItems: "center",
@@ -766,7 +737,7 @@ export const HomeScreen: React.FC = () => {
                     >
                       Start
                     </Text>
-                  </TouchableOpacity>
+                  </SpringPressable>
                 </View>
               </View>
             )}
@@ -774,14 +745,15 @@ export const HomeScreen: React.FC = () => {
         </View>
 
         {/* 5. App Limits Section */}
-        <View className="mb-4">
-          <View className="flex-row items-center justify-between mb-2 px-0.5">
+        <View className="mb-5">
+          <View className="flex-row items-center justify-between mb-2.5 px-0.5">
             <Text
               style={{
                 color: tokens.textPrimary,
                 fontFamily: "Inter-SemiBold",
                 fontSize: 17,
                 lineHeight: 22,
+                letterSpacing: -0.2,
               }}
             >
               App limits
@@ -789,12 +761,10 @@ export const HomeScreen: React.FC = () => {
 
             {/* When populated: single circular plus button in header */}
             {trackedApps.length > 0 && (
-              <TouchableOpacity
-                activeOpacity={0.75}
-                onPress={() => {
-                  HapticsService.tick();
-                  setCurrentScreen("add_app");
-                }}
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.92}
+                onPress={() => setCurrentScreen("add_app")}
                 accessibilityRole="button"
                 accessibilityLabel="Add an app limit"
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -808,7 +778,7 @@ export const HomeScreen: React.FC = () => {
                 }}
               >
                 <Plus size={18} color={tokens.onAccent} strokeWidth={2.4} />
-              </TouchableOpacity>
+              </SpringPressable>
             )}
           </View>
 
@@ -821,7 +791,7 @@ export const HomeScreen: React.FC = () => {
                 borderWidth: 1,
                 borderRadius: 16,
                 paddingHorizontal: 16,
-                paddingVertical: 12,
+                paddingVertical: 14,
               }}
               className="flex-row items-center justify-between"
             >
@@ -850,13 +820,11 @@ export const HomeScreen: React.FC = () => {
                 </View>
               </View>
 
-              <TouchableOpacity
-                activeOpacity={0.8}
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.92}
                 hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-                onPress={() => {
-                  HapticsService.tick();
-                  setCurrentScreen("add_app");
-                }}
+                onPress={() => setCurrentScreen("add_app")}
                 accessibilityRole="button"
                 accessibilityLabel="Add an app limit"
                 style={{
@@ -869,7 +837,7 @@ export const HomeScreen: React.FC = () => {
                 }}
               >
                 <Plus size={20} color={tokens.onAccent} strokeWidth={2.2} />
-              </TouchableOpacity>
+              </SpringPressable>
             </View>
           ) : (
             /* POPULATED STATE: Compact list of configured limits */
@@ -892,10 +860,11 @@ export const HomeScreen: React.FC = () => {
 
                 return (
                   <View key={app.packageName}>
-                    <TouchableOpacity
-                      activeOpacity={0.7}
+                    <SpringPressable
+                      haptic="none"
+                      scaleTo={0.985}
                       onPress={() => openEditModal(app)}
-                      className="py-3 px-4 flex-col"
+                      className="py-3.5 px-4 flex-col"
                     >
                       {/* Top Row: Icon + Name + Status */}
                       <View className="flex-row items-center justify-between mb-2">
@@ -911,12 +880,12 @@ export const HomeScreen: React.FC = () => {
                               {app.appName}
                             </Text>
                             <Text
-                              style={{ color: tokens.textSecondary }}
+                              style={{ color: tokens.textSecondary, fontVariant: ["tabular-nums"] }}
                               className="font-body text-[12px] leading-[16px]"
                             >
                               {formatMs(used)} of {formatMs(limit)}
                               {app.scheduleType && app.scheduleType !== "everyday"
-                                ? ` • ${app.scheduleType}`
+                                ? ` · ${app.scheduleType}`
                                 : ""}
                             </Text>
                           </View>
@@ -928,14 +897,20 @@ export const HomeScreen: React.FC = () => {
                             <StatusPill isLocked={true} label="Locked" />
                           ) : (
                             <Text
-                              style={{ color: tokens.textSecondary }}
-                              className="font-body text-[13px]"
+                              style={{
+                                color: tokens.textSecondary,
+                                fontFamily: "SpaceMono_400Regular",
+                                fontVariant: ["tabular-nums"],
+                              }}
+                              className="text-[12px]"
                             >
                               {formatRemaining(limit, used)}
                             </Text>
                           )}
 
-                          <TouchableOpacity
+                          <SpringPressable
+                            haptic="none"
+                            scaleTo={0.88}
                             onPress={() => handleUnlockPress(app)}
                             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
                             className="p-1"
@@ -943,20 +918,20 @@ export const HomeScreen: React.FC = () => {
                             accessibilityLabel={`Options for ${app.appName}`}
                           >
                             <Trash2 size={16} color={tokens.textTertiary} strokeWidth={1.8} />
-                          </TouchableOpacity>
+                          </SpringPressable>
                         </View>
                       </View>
 
                       {/* Thin Progress Track */}
                       <ProgressBar progressPercent={progressPct} isLocked={isOver} />
-                    </TouchableOpacity>
+                    </SpringPressable>
 
                     {!isLast && (
                       <View
                         style={{
                           height: 1,
                           backgroundColor: tokens.borderSubtle,
-                          marginLeft: 54,
+                          marginLeft: 56,
                         }}
                       />
                     )}
@@ -1008,19 +983,19 @@ export const HomeScreen: React.FC = () => {
                     </Text>
                     <View className="flex-row gap-2 justify-between">
                       {[
+                        { label: "5m", h: 0, m: 5 },
                         { label: "15m", h: 0, m: 15 },
                         { label: "30m", h: 0, m: 30 },
-                        { label: "45m", h: 0, m: 45 },
                         { label: "1h", h: 1, m: 0 },
                         { label: "2h", h: 2, m: 0 },
                       ].map((preset) => {
                         const isCurrent = editHours === preset.h && editMinutes === preset.m;
                         return (
-                          <TouchableOpacity
+                          <SpringPressable
                             key={preset.label}
-                            activeOpacity={0.7}
+                            haptic="tick"
+                            scaleTo={0.94}
                             onPress={() => {
-                              HapticsService.tick();
                               setEditHours(preset.h);
                               setEditMinutes(preset.m);
                             }}
@@ -1038,7 +1013,7 @@ export const HomeScreen: React.FC = () => {
                             >
                               {preset.label}
                             </Text>
-                          </TouchableOpacity>
+                          </SpringPressable>
                         );
                       })}
                     </View>
@@ -1058,10 +1033,10 @@ export const HomeScreen: React.FC = () => {
                         Hours
                       </Text>
                       <View className="flex-row items-center justify-center gap-2 w-full">
-                        <TouchableOpacity
-                          activeOpacity={0.7}
+                        <SpringPressable
+                          haptic="tick"
+                          scaleTo={0.9}
                           onPress={() => {
-                            HapticsService.tick();
                             bumpHours();
                             setEditHours(Math.max(0, editHours - 1));
                           }}
@@ -1072,19 +1047,26 @@ export const HomeScreen: React.FC = () => {
                           className="w-10 h-10 border rounded-[10px] items-center justify-center"
                         >
                           <Text style={{ color: tokens.textPrimary }} className="font-body text-[18px]">{"−"}</Text>
-                        </TouchableOpacity>
+                        </SpringPressable>
                         <Animated.View
                           style={{ transform: [{ scale: hoursBumpAnim }] }}
                           className="w-10 h-10 items-center justify-center"
                         >
-                          <Text style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }} className="font-mono-semibold text-[18px] text-center">
+                          <Text
+                            style={{
+                              color: tokens.textPrimary,
+                              fontFamily: "SpaceMono_400Regular",
+                              fontVariant: ["tabular-nums"],
+                            }}
+                            className="text-[18px] text-center"
+                          >
                             {editHours}
                           </Text>
                         </Animated.View>
-                        <TouchableOpacity
-                          activeOpacity={0.7}
+                        <SpringPressable
+                          haptic="tick"
+                          scaleTo={0.9}
                           onPress={() => {
-                            HapticsService.tick();
                             bumpHours();
                             setEditHours(Math.min(23, editHours + 1));
                           }}
@@ -1095,22 +1077,22 @@ export const HomeScreen: React.FC = () => {
                           className="w-10 h-10 border rounded-[10px] items-center justify-center"
                         >
                           <Text style={{ color: tokens.textPrimary }} className="font-body text-[18px]">+</Text>
-                        </TouchableOpacity>
+                        </SpringPressable>
                       </View>
                     </View>
 
-                    <Text style={{ color: tokens.textSecondary }} className="font-mono text-[18px] self-center">:</Text>
+                    <Text style={{ color: tokens.textSecondary, fontFamily: "SpaceMono_400Regular" }} className="text-[18px] self-center">:</Text>
 
-                    {/* Minutes */}
+                    {/* Minutes (1-minute steps) */}
                     <View className="flex-col items-center flex-1">
                       <Text style={{ color: tokens.textSecondary }} className="text-[11px] font-body mb-1.5">
                         Minutes
                       </Text>
                       <View className="flex-row items-center justify-center gap-2 w-full">
-                        <TouchableOpacity
-                          activeOpacity={0.7}
+                        <SpringPressable
+                          haptic="tick"
+                          scaleTo={0.9}
                           onPress={() => {
-                            HapticsService.tick();
                             bumpMinutes();
                             setEditMinutes(Math.max(0, editMinutes - 1));
                           }}
@@ -1121,19 +1103,26 @@ export const HomeScreen: React.FC = () => {
                           className="w-10 h-10 border rounded-[10px] items-center justify-center"
                         >
                           <Text style={{ color: tokens.textPrimary }} className="font-body text-[18px]">{"−"}</Text>
-                        </TouchableOpacity>
+                        </SpringPressable>
                         <Animated.View
                           style={{ transform: [{ scale: minutesBumpAnim }] }}
                           className="w-10 h-10 items-center justify-center"
                         >
-                          <Text style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }} className="font-mono-semibold text-[18px] text-center">
+                          <Text
+                            style={{
+                              color: tokens.textPrimary,
+                              fontFamily: "SpaceMono_400Regular",
+                              fontVariant: ["tabular-nums"],
+                            }}
+                            className="text-[18px] text-center"
+                          >
                             {String(editMinutes).padStart(2, "0")}
                           </Text>
                         </Animated.View>
-                        <TouchableOpacity
-                          activeOpacity={0.7}
+                        <SpringPressable
+                          haptic="tick"
+                          scaleTo={0.9}
                           onPress={() => {
-                            HapticsService.tick();
                             bumpMinutes();
                             setEditMinutes(Math.min(59, editMinutes + 1));
                           }}
@@ -1144,7 +1133,7 @@ export const HomeScreen: React.FC = () => {
                           className="w-10 h-10 border rounded-[10px] items-center justify-center"
                         >
                           <Text style={{ color: tokens.textPrimary }} className="font-body text-[18px]">+</Text>
-                        </TouchableOpacity>
+                        </SpringPressable>
                       </View>
                     </View>
                   </View>
@@ -1154,46 +1143,20 @@ export const HomeScreen: React.FC = () => {
                     <Text className="text-[12px] font-body" style={{ color: tokens.textSecondary }}>
                       Active days
                     </Text>
-                    <View
-                      className="flex-row rounded-[12px] overflow-hidden p-1 gap-1"
-                      style={{
-                        backgroundColor: tokens.surfaceMuted,
-                        borderColor: tokens.borderSubtle,
-                        borderWidth: 1,
-                      }}
-                    >
-                      {[
-                        { type: "everyday" as const, label: "Everyday" },
-                        { type: "weekdays" as const, label: "Weekdays" },
-                        { type: "weekends" as const, label: "Weekends" },
-                      ].map((sched) => {
-                        const isSchedSelected = editScheduleType === sched.type;
-                        return (
-                          <TouchableOpacity
-                            key={sched.type}
-                            activeOpacity={0.7}
-                            onPress={() => {
-                              HapticsService.tick();
-                              setEditScheduleType(sched.type);
-                            }}
-                            className="flex-1 py-2 rounded-[10px] items-center justify-center"
-                            style={{
-                              backgroundColor: isSchedSelected ? tokens.accent : "transparent",
-                            }}
-                          >
-                            <Text
-                              className="text-[12px]"
-                              style={{
-                                fontFamily: isSchedSelected ? "Inter-SemiBold" : "Inter-Regular",
-                                color: isSchedSelected ? tokens.onAccent : tokens.textSecondary,
-                              }}
-                            >
-                              {sched.label}
-                            </Text>
-                          </TouchableOpacity>
-                        );
-                      })}
-                    </View>
+                    <SlidingSegmentedControl
+                      options={[
+                        { label: "Everyday", value: "everyday" as const },
+                        { label: "Weekdays", value: "weekdays" as const },
+                        { label: "Weekends", value: "weekends" as const },
+                      ]}
+                      value={editScheduleType}
+                      onChange={setEditScheduleType}
+                      activeColor={tokens.accent}
+                      activeTextColor={tokens.onAccent}
+                      inactiveTextColor={tokens.textSecondary}
+                      height={38}
+                      borderRadius={10}
+                    />
                   </View>
 
                   {/* Actions */}
