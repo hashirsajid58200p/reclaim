@@ -32,17 +32,31 @@ export const inferAppCategory = (
   if (
     lower.includes("whatsapp") ||
     lower.includes("instagram") ||
+    lower.includes("barcelona") ||
     lower.includes("twitter") ||
     lower.includes("facebook") ||
     lower.includes("snapchat") ||
     lower.includes("tiktok") ||
+    lower.includes("musically") ||
+    lower.includes("ugc.trill") ||
     lower.includes("telegram") ||
     lower.includes("reddit") ||
     lower.includes("discord") ||
     lower.includes("threads") ||
     lower.includes("linkedin") ||
     lower.includes("pinterest") ||
-    lower.includes("messenger")
+    lower.includes("messenger") ||
+    lower.includes("mastodon") ||
+    lower.includes("bsky") ||
+    lower.includes("bluesky") ||
+    lower.includes("tumblr") ||
+    lower.includes("bereal") ||
+    lower.includes("wechat") ||
+    lower.includes("tencent.mm") ||
+    lower.includes("com.viber") ||
+    lower.includes("jp.naver.line") ||
+    lower.includes("org.thoughtcrime.securesms") ||
+    lower === "com.x.android"
   ) {
     return "SOCIAL";
   }
@@ -56,7 +70,16 @@ export const inferAppCategory = (
     lower.includes("vlc") ||
     lower.includes("music") ||
     lower.includes("video") ||
-    lower.includes("player")
+    lower.includes("player") ||
+    lower.includes("disney") ||
+    lower.includes("hulu") ||
+    lower.includes("hbomax") ||
+    lower.includes("crunchyroll") ||
+    lower.includes("soundcloud") ||
+    lower.includes("audible") ||
+    lower.includes("podcast") ||
+    lower.includes("plex") ||
+    lower.includes("mxtech")
   ) {
     return "MEDIA";
   }
@@ -67,11 +90,38 @@ export const inferAppCategory = (
     lower.includes("opera") ||
     lower.includes("brave") ||
     lower.includes("duckduckgo") ||
-    lower.includes("edge")
+    lower.includes("edge") ||
+    lower.includes("emmx") ||
+    lower.includes("vivaldi") ||
+    lower.includes("kiwi") ||
+    lower.includes("torproject") ||
+    lower.includes("ucmobile") ||
+    lower.includes("org.mozilla")
   ) {
     return "BROWSERS";
   }
-  if (lower.includes("game")) {
+  if (
+    lower.includes("game") ||
+    lower.includes("supercell") ||
+    lower.includes("king.") ||
+    lower.includes("rovio") ||
+    lower.includes("niantic") ||
+    lower.includes("mojang") ||
+    lower.includes("roblox") ||
+    lower.includes("epicgames") ||
+    lower.includes("activision") ||
+    lower.includes("tencent.ig") ||
+    lower.includes("pubg") ||
+    lower.includes("garena") ||
+    lower.includes("mihoyo") ||
+    lower.includes("hoyoverse") ||
+    lower.includes("zynga") ||
+    lower.includes("miniclip") ||
+    lower.includes("gameloft") ||
+    lower.includes("playrix") ||
+    lower.includes("voodoo.") ||
+    lower.includes("mobcontrol")
+  ) {
     return "GAMES";
   }
   return "TOOLS";
@@ -172,14 +222,15 @@ export const StorageService = {
       colorTheme: sanitizedTheme,
     };
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitizedSettings));
-    await NativeBridge.resumeEnforcement?.();
     NativeBridge.syncNotificationSettings?.(
       settings.warningNotifications !== false,
       settings.lockoutNotifications !== false,
       settings.midnightResetNotifications !== false,
       settings.statusBarNotification !== false
     );
-    NativeBridge.syncDowntimeSettings?.({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
+    if (settings.downtime?.enabled) {
+      NativeBridge.syncDowntimeSettings?.({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
+    }
     NativeBridge.syncHapticSetting?.(settings.hapticFeedback !== false);
     if (settings.bankingExclusions) {
       NativeBridge.syncBankingExclusions?.(settings.bankingExclusions);

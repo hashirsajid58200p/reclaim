@@ -18,7 +18,7 @@ jest.mock("expo-sharing", () => ({
 import { generateTextReport, LedgerExportData } from "../services/exportService";
 
 describe("Export Service - generateTextReport", () => {
-  it("formats text report with monospace dividers, header, and metrics", () => {
+  it("formats a clean minimal text report without ASCII banners or telemetry filler", () => {
     const data: LedgerExportData = {
       streakDays: 14,
       weeklyUsage: [
@@ -48,13 +48,15 @@ describe("Export Service - generateTextReport", () => {
 
     const report = generateTextReport(data);
 
-    expect(report).toContain("BLACKOUT — FOCUS & USAGE REPORT");
-    expect(report).toContain("Focus Streak        : 14 days");
-    expect(report).toContain("Instagram");
-    expect(report).toContain("X");
-    expect(report).toContain("Locked");
-    expect(report).toContain("Active");
-    expect(report).toContain("Blackout — Digital Wellbeing & Intentional Screen Limits");
+    expect(report).toContain("Blackout — Screen time report");
+    expect(report).toContain("Focus streak: 14 days");
+    expect(report).toContain("Instagram: 30m / 45m (Active)");
+    expect(report).toContain("X: 30m / 30m (Locked)");
+    expect(report).not.toContain("====");
+    expect(report).not.toContain("----");
+    expect(report).not.toContain("[ 1.");
+    expect(report).not.toContain("Zero telemetry");
+    expect(report).not.toContain("Intentional Screen Limits");
   });
 
   it("handles empty tracked apps cleanly", () => {
@@ -65,6 +67,6 @@ describe("Export Service - generateTextReport", () => {
     };
 
     const report = generateTextReport(data);
-    expect(report).toContain("No applications currently monitored.");
+    expect(report).toContain("No apps limited.");
   });
 });

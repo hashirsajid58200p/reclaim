@@ -144,10 +144,10 @@ export const AddAppScreen: React.FC = () => {
       setDialogConfig({
         visible: true,
         title: "Invalid limit",
-        description: "Daily limit must be at least 1 minute.",
+        description: "Daily limit must be at least 1 minute",
         variant: "warning",
         singleButton: true,
-        confirmLabel: "Acknowledge",
+        confirmLabel: "OK",
         onCancel: closeDialog,
       });
       return;
@@ -172,10 +172,10 @@ export const AddAppScreen: React.FC = () => {
       setDialogConfig({
         visible: true,
         title: "Error",
-        description: res.error || "Could not set limit.",
+        description: res.error || "Could not set limit",
         variant: "danger",
         singleButton: true,
-        confirmLabel: "Dismiss",
+        confirmLabel: "OK",
         onCancel: closeDialog,
       });
     }
@@ -360,7 +360,7 @@ export const AddAppScreen: React.FC = () => {
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search installed apps..."
+            placeholder="Search apps"
             placeholderTextColor={tokens.textSecondary}
             className="flex-1 font-body text-[14px] py-2 px-2.5"
             style={{ color: tokens.textPrimary }}
@@ -441,7 +441,7 @@ export const AddAppScreen: React.FC = () => {
         {/* Sort Dropdown Menu */}
         {showSortDropdown && (
           <View
-            className="rounded-[12px] p-1.5 flex-col gap-1 self-end shadow-sm"
+            className="rounded-[12px] p-1.5 flex-col gap-1 self-end"
             style={{
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
@@ -504,7 +504,7 @@ export const AddAppScreen: React.FC = () => {
     <View className="flex-1" style={{ backgroundColor: tokens.background }}>
       <NavigationHeader
         title="Add app"
-        subtitle="Choose an app to set a daily limit."
+        subtitle="Choose an app to set a daily limit"
         showBack
       />
 
@@ -521,7 +521,7 @@ export const AddAppScreen: React.FC = () => {
             className="font-body text-[13px]"
             style={{ color: tokens.textSecondary }}
           >
-            Loading installed apps...
+            Loading apps
           </Text>
         </View>
       ) : (
@@ -550,7 +550,7 @@ export const AddAppScreen: React.FC = () => {
               >
                 {searchQuery.trim().length > 0
                   ? `No installed apps match "${searchQuery.trim()}"`
-                  : "No apps found in this category."}
+                  : "No apps found in this category"}
               </Text>
             </View>
           }
@@ -566,7 +566,7 @@ export const AddAppScreen: React.FC = () => {
       >
         <View className="flex-1 justify-end bg-black/50">
           <View
-            className="rounded-t-[28px] p-6 flex-col gap-4"
+            className="rounded-t-[20px] p-6 flex-col gap-4"
             style={{
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
@@ -579,7 +579,7 @@ export const AddAppScreen: React.FC = () => {
               <View className="flex-row items-center gap-3">
                 <AppIcon iconUri={selectedApp?.iconUri} iconBase64={selectedApp?.iconBase64} size={40} />
                 <View>
-                  <Text className="font-body-bold text-[17px]" style={{ color: tokens.textPrimary }}>
+                  <Text className="font-body-semibold text-[17px]" style={{ color: tokens.textPrimary }}>
                     {selectedApp?.appName}
                   </Text>
                   <Text className="font-body text-[13px]" style={{ color: tokens.textSecondary }}>
@@ -602,7 +602,7 @@ export const AddAppScreen: React.FC = () => {
               className="py-3 px-4 rounded-[14px] items-center justify-center"
               style={{ backgroundColor: tokens.accentContainer }}
             >
-              <Text className="font-mono-bold text-[24px]" style={{ color: tokens.accentInk, fontVariant: ["tabular-nums"] }}>
+              <Text className="font-mono-semibold text-[24px]" style={{ color: tokens.accentInk, fontVariant: ["tabular-nums"] }}>
                 {hours > 0 ? `${hours}h ` : ""}{minutes}m / day
               </Text>
             </View>
@@ -676,16 +676,16 @@ export const AddAppScreen: React.FC = () => {
                       bumpHours();
                       setHours(Math.max(0, hours - 1));
                     }}
-                    className="w-9 h-9 rounded-[10px] items-center justify-center"
+                    className="w-10 h-10 rounded-[10px] items-center justify-center"
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
                     <Text style={{ fontSize: 18, color: tokens.textPrimary }}>−</Text>
                   </TouchableOpacity>
                   <Animated.View
                     style={{ transform: [{ scale: hoursBumpAnim }] }}
-                    className="w-9 h-9 items-center justify-center"
+                    className="w-10 h-10 items-center justify-center"
                   >
-                    <Text className="font-mono-bold text-[18px] text-center" style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }}>
+                    <Text className="font-mono-semibold text-[18px] text-center" style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }}>
                       {hours}
                     </Text>
                   </Animated.View>
@@ -696,7 +696,7 @@ export const AddAppScreen: React.FC = () => {
                       bumpHours();
                       setHours(Math.min(12, hours + 1));
                     }}
-                    className="w-9 h-9 rounded-[10px] items-center justify-center"
+                    className="w-10 h-10 rounded-[10px] items-center justify-center"
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
                     <Text style={{ fontSize: 18, color: tokens.textPrimary }}>+</Text>
@@ -721,16 +721,16 @@ export const AddAppScreen: React.FC = () => {
                       bumpMinutes();
                       setMinutes(Math.max(0, minutes - 5));
                     }}
-                    className="w-9 h-9 rounded-[10px] items-center justify-center"
+                    className="w-10 h-10 rounded-[10px] items-center justify-center"
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
                     <Text style={{ fontSize: 18, color: tokens.textPrimary }}>−</Text>
                   </TouchableOpacity>
                   <Animated.View
                     style={{ transform: [{ scale: minutesBumpAnim }] }}
-                    className="w-9 h-9 items-center justify-center"
+                    className="w-10 h-10 items-center justify-center"
                   >
-                    <Text className="font-mono-bold text-[18px] text-center" style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }}>
+                    <Text className="font-mono-semibold text-[18px] text-center" style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }}>
                       {String(minutes).padStart(2, "0")}
                     </Text>
                   </Animated.View>
@@ -741,7 +741,7 @@ export const AddAppScreen: React.FC = () => {
                       bumpMinutes();
                       setMinutes(Math.min(55, minutes + 5));
                     }}
-                    className="w-9 h-9 rounded-[10px] items-center justify-center"
+                    className="w-10 h-10 rounded-[10px] items-center justify-center"
                     style={{ backgroundColor: tokens.surface, borderWidth: 1, borderColor: tokens.borderSubtle }}
                   >
                     <Text style={{ fontSize: 18, color: tokens.textPrimary }}>+</Text>
@@ -800,7 +800,7 @@ export const AddAppScreen: React.FC = () => {
             {/* Save Button */}
             <View className="mt-2">
               <Button
-                label="Set Limit"
+                label="Set limit"
                 variant="primary"
                 onPress={handleSaveLimit}
               />

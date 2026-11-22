@@ -6,6 +6,8 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.widget.RemoteViews
@@ -20,6 +22,15 @@ class BlackoutWidgetProvider : AppWidgetProvider() {
     }
 
     companion object {
+        private fun isWidgetDark(context: Context): Boolean {
+            val prefs = SecurityHelper.getAppPrefs(context)
+            return when (prefs.getString("pref_appearance_mode", "system")) {
+                "light" -> false
+                "dark" -> true
+                else -> (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+            }
+        }
+
         fun getThemeAccentHex(context: Context): String {
             val prefs = SecurityHelper.getAppPrefs(context)
             val theme = (prefs.getString("pref_color_theme", "coral") ?: "coral").lowercase()
@@ -29,6 +40,18 @@ class BlackoutWidgetProvider : AppWidgetProvider() {
                 "mint" -> "#A9D8B2"
                 "apricot" -> "#EDB075"
                 else -> "#E8A08F"
+            }
+        }
+
+        private fun getThemeLightInkHex(context: Context): String {
+            val prefs = SecurityHelper.getAppPrefs(context)
+            val theme = (prefs.getString("pref_color_theme", "coral") ?: "coral").lowercase()
+            return when (theme) {
+                "ocean" -> "#276862"
+                "glacier" -> "#315D94"
+                "mint" -> "#326343"
+                "apricot" -> "#8B4C1F"
+                else -> "#965043"
             }
         }
 
@@ -43,18 +66,30 @@ class BlackoutWidgetProvider : AppWidgetProvider() {
             val pendingIntent = PendingIntent.getActivity(context, 0, launchIntent, flags)
             views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
-            val accentHex = getThemeAccentHex(context)
-            val accentColor = Color.parseColor(accentHex)
+            val dark = isWidgetDark(context)
+            val bgColor = Color.parseColor(if (dark) "#000000" else "#FFFFFF")
+            val primaryColor = Color.parseColor(if (dark) "#F5F5F2" else "#202020")
+            val secondaryColor = Color.parseColor(if (dark) "#B8B8B5" else "#626260")
+            val accentColor = Color.parseColor(getThemeAccentHex(context))
+            val statusAccentColor = if (dark) accentColor else Color.parseColor(getThemeLightInkHex(context))
+
+            views.setInt(R.id.widget_root, "setBackgroundColor", bgColor)
+            views.setTextColor(R.id.widget_header, secondaryColor)
+            views.setTextColor(R.id.widget_app_name, primaryColor)
+            views.setTextColor(R.id.widget_remaining, secondaryColor)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                views.setColorStateList(R.id.widget_progress, "setProgressTintList", ColorStateList.valueOf(accentColor))
+            }
 
             // Check Focus Session
             if (SecurityHelper.isFocusSessionActive(context)) {
                 val remainingMs = SecurityHelper.getFocusSessionUntil(context) - System.currentTimeMillis()
                 val remainingMins = Math.max(1, Math.round(remainingMs / 60000.0).toInt())
-                views.setTextViewText(R.id.widget_header, "BLACKOUT // FOCUS SESSION")
-                views.setTextViewText(R.id.widget_status, "STRICT")
-                views.setTextColor(R.id.widget_status, accentColor)
-                views.setTextViewText(R.id.widget_app_name, "Focus Mode Active")
-                views.setTextViewText(R.id.widget_remaining, "${remainingMins}m remaining • No bypass")
+                views.setTextViewText(R.id.widget_header, "Blackout")
+                views.setTextViewText(R.id.widget_status, "Focus")
+                views.setTextColor(R.id.widget_status, statusAccentColor)
+                views.setTextViewText(R.id.widget_app_name, "Focus session active")
+                views.setTextViewText(R.id.widget_remaining, "${remainingMins}m remaining")
                 views.setProgressBar(R.id.widget_progress, 100, 100, false)
                 appWidgetManager.updateAppWidget(appWidgetId, views)
                 return
@@ -65,8 +100,8 @@ class BlackoutWidgetProvider : AppWidgetProvider() {
                 SecurityHelper.ensureDailyResetIfNeeded(context)
                 val prefs = SecurityHelper.getAppPrefs(context)
                 val jsonString = prefs.getString("locked_apps_json", null)
-                if (jsonString != null) {
-                    val jsonArray = JSONArray(jsonString)
+                val jsonArray = if (jsonString != null) JSONArray(jsonString) else JSONArray()
+                if (jsonArray.length() > 0) {
                     var mostConstrainedApp: String? = null
                     var mostConstrainedRemainingMins = 0
                     var highestPercent = -1
@@ -111,33 +146,33 @@ class BlackoutWidgetProvider : AppWidgetProvider() {
                     }
 
                     if (isAnyLocked) {
-                        views.setTextViewText(R.id.widget_header, "BLACKOUT // DISCIPLINE")
-                        views.setTextViewText(R.id.widget_status, "LOCKED")
-                        views.setTextColor(R.id.widget_status, Color.parseColor("#F0A6AF"))
+                        views.setTextViewText(R.id.widget_header, "Blackout")
+                        views.setTextViewText(R.id.widget_status, "Locked")
+                        views.setTextColor(R.id.widget_status, statusAccentColor)
                         views.setTextViewText(R.id.widget_app_name, lockedAppName)
-                        views.setTextViewText(R.id.widget_remaining, "Daily quota reached • Locked")
+                        views.setTextViewText(R.id.widget_remaining, "Locked until 12:00 AM")
                         views.setProgressBar(R.id.widget_progress, 100, 100, false)
                     } else if (mostConstrainedApp != null) {
-                        views.setTextViewText(R.id.widget_header, "BLACKOUT // MONITOR")
-                        views.setTextViewText(R.id.widget_status, "ACTIVE")
-                        views.setTextColor(R.id.widget_status, accentColor)
+                        views.setTextViewText(R.id.widget_header, "Blackout")
+                        views.setTextViewText(R.id.widget_status, "Active")
+                        views.setTextColor(R.id.widget_status, statusAccentColor)
                         views.setTextViewText(R.id.widget_app_name, mostConstrainedApp)
-                        views.setTextViewText(R.id.widget_remaining, "${mostConstrainedRemainingMins}m remaining ($highestPercent% used)")
+                        views.setTextViewText(R.id.widget_remaining, "${mostConstrainedRemainingMins}m left · $highestPercent% used")
                         views.setProgressBar(R.id.widget_progress, 100, highestPercent, false)
                     } else {
-                        views.setTextViewText(R.id.widget_header, "BLACKOUT // DISCIPLINE")
-                        views.setTextViewText(R.id.widget_status, "QUIET")
-                        views.setTextColor(R.id.widget_status, Color.parseColor("#F5F5F2"))
-                        views.setTextViewText(R.id.widget_app_name, "All Clear")
-                        views.setTextViewText(R.id.widget_remaining, "Discipline ledger balanced")
+                        views.setTextViewText(R.id.widget_header, "Blackout")
+                        views.setTextViewText(R.id.widget_status, "Clear")
+                        views.setTextColor(R.id.widget_status, secondaryColor)
+                        views.setTextViewText(R.id.widget_app_name, "All clear")
+                        views.setTextViewText(R.id.widget_remaining, "Within daily limits")
                         views.setProgressBar(R.id.widget_progress, 100, 0, false)
                     }
                 } else {
-                    views.setTextViewText(R.id.widget_header, "BLACKOUT // READY")
-                    views.setTextViewText(R.id.widget_status, "READY")
-                    views.setTextColor(R.id.widget_status, Color.parseColor("#F5F5F2"))
-                    views.setTextViewText(R.id.widget_app_name, "Tap to configure")
-                    views.setTextViewText(R.id.widget_remaining, "No tracked limits set")
+                    views.setTextViewText(R.id.widget_header, "Blackout")
+                    views.setTextViewText(R.id.widget_status, "Ready")
+                    views.setTextColor(R.id.widget_status, secondaryColor)
+                    views.setTextViewText(R.id.widget_app_name, "No limits set")
+                    views.setTextViewText(R.id.widget_remaining, "Tap to add an app")
                     views.setProgressBar(R.id.widget_progress, 100, 0, false)
                 }
             } catch (e: Exception) {

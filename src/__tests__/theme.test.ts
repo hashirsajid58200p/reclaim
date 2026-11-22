@@ -56,6 +56,14 @@ describe("Theme System & Tokens", () => {
       expect(darkTokens.accent).toBe(COLOR_THEMES[theme].accentFill);
       expect(lightTokens.onAccent).toBe(COLOR_THEMES[theme].onAccentText);
       expect(darkTokens.onAccent).toBe(COLOR_THEMES[theme].onAccentText);
+      expect(lightTokens.accentContainer).toBe(COLOR_THEMES[theme].containerLight);
+      expect(darkTokens.accentContainer).toBe(COLOR_THEMES[theme].containerDark);
+      expect(lightTokens.onAccentContainer).toBe(COLOR_THEMES[theme].onContainerLight);
+      expect(darkTokens.onAccentContainer).toBe(COLOR_THEMES[theme].onContainerDark);
+      expect(lightTokens.accentInk).toBe(COLOR_THEMES[theme].lightModeAccentInk);
+      expect(darkTokens.accentInk).toBe(COLOR_THEMES[theme].darkModeAccentInk);
+      expect(darkTokens.chartLocked).toBe(COLOR_THEMES[theme].accentFill);
+      expect(lightTokens.chartLocked).toBe(COLOR_THEMES[theme].lightModeAccentInk);
     });
   });
 

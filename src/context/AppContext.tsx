@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useColorScheme as useRNColorScheme, Appearance, AppState, NativeEventEmitter, Platform } from "react-native";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
-import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState, ColorTheme, AppearanceMode } from "../types";
+import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState, ColorTheme } from "../types";
 import { ThemeColors, getThemeTokens, resolveColorTheme } from "../theme/tokens";
 import {
   StorageService,
@@ -148,8 +148,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return next;
   }, []);
 
-  // ── Compute effective theme and auto-inverted logo ──────────────────────────
-  // Rule: Dark theme uses Light logo, Light theme uses Dark logo for maximum contrast
+  // ── Compute effective theme ──────────────────────────────────────────────────
   const effectiveTheme: "light" | "dark" =
     settings.themeMode === "system" ? sysScheme : settings.themeMode;
 
@@ -613,22 +612,21 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return withMutationLock(async () => {
       const persisted = await StorageService.getSettings();
       const prevLimits = persisted.categoryLimits || {};
-      const newLimits = { ...prevLimits, [category.toUpperCase()]: limitMs };
-      const newSettings: Settings = { ...persisted, categoryLimits: newLimits };
-      setSettings(newSettings);
+      const normalizedLimit = Math.max(0, limitMs);
+      const newLimits = { ...prevLimits, [category.toUpperCase()]: normalizedLimit };
+      const newSettings: Settings = { ...persisted, categoryLimits: newLimits, enforcementPaused: false };
       await StorageService.saveSettings(newSettings);
-      NativeBridge.syncCategoryLimits(newLimits);
+      setSettings(newSettings);
     });
   };
 
   const setBankingExclusions = async (exclusions: string[]) => {
     return withMutationLock(async () => {
-      setBankingExclusionsState(exclusions);
       const persisted = await StorageService.getSettings();
-      const newSettings = { ...persisted, bankingExclusions: exclusions };
-      setSettings(newSettings);
+      const newSettings = { ...persisted, bankingExclusions: exclusions, enforcementPaused: false };
       await StorageService.saveSettings(newSettings);
-      NativeBridge.syncBankingExclusions(exclusions);
+      setBankingExclusionsState(exclusions);
+      setSettings(newSettings);
     });
   };
 
@@ -639,11 +637,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const updated = current.includes(packageName)
         ? current.filter((p) => p !== packageName)
         : [...current, packageName];
-      setBankingExclusionsState(updated);
-      const newSettings = { ...persisted, bankingExclusions: updated };
-      setSettings(newSettings);
+      const newSettings = { ...persisted, bankingExclusions: updated, enforcementPaused: false };
       await StorageService.saveSettings(newSettings);
-      NativeBridge.syncBankingExclusions(updated);
+      setBankingExclusionsState(updated);
+      setSettings(newSettings);
     });
   };
 

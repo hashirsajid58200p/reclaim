@@ -111,14 +111,20 @@ describe("Stats Screen Redesign - Specifications & Logic", () => {
       });
 
       expect(html).toContain("Blackout");
-      expect(html).toContain("Screen Time Report");
+      expect(html).toContain("Screen time report");
       expect(html).toContain("6h 06m");
       expect(html).toContain("Instagram");
       expect(html).toContain("Mob Control");
       expect(html).toContain("Quick Note");
       expect(html).toContain("42s"); // sub-minute app included with seconds!
-      expect(html).toContain("Daily Activity Trend");
-      expect(html).toContain("Complete Application Breakdown");
+      expect(html).toContain("Daily trend");
+      expect(html).toContain("Top apps");
+      expect(html).toContain("Daily log");
+      expect(html).toContain("Generated on-device");
+      expect(html).not.toContain("report-badge");
+      expect(html).not.toContain("text-transform: uppercase");
+      expect(html).not.toContain("app-pill");
+      expect(html).not.toContain("Intentional Screen Limits");
     });
   });
 });

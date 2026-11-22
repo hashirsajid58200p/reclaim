@@ -80,4 +80,203 @@ class SecurityHelperTest {
         val saturday = getCalendarForDay(Calendar.SATURDAY)
         assertEquals(weekdayLimit, SecurityHelper.getEffectiveDailyLimitMs(weekdayLimit, weekendLimit, saturday), 0.001)
     }
+
+    @Test
+    fun testComputeUsageEventsMap_unlockRaceCountsAfterKeyguardHidden() {
+        val midnight = 1_000_000_000L
+        val endTime = midnight + 600_000L
+        val chrome = "com.android.chrome"
+
+        val events = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_SCREEN_NON_INTERACTIVE, midnight + 10_000L, null, null),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_KEYGUARD_SHOWN, midnight + 10_500L, null, null),
+            // Unlock race: ACTIVITY_RESUMED fires BEFORE SCREEN_INTERACTIVE and KEYGUARD_HIDDEN
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 20_000L, chrome, "ChromeTabbedActivity", 101),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_SCREEN_INTERACTIVE, midnight + 20_500L, null, null),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_KEYGUARD_HIDDEN, midnight + 21_000L, null, null),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 121_000L, chrome, "ChromeTabbedActivity", 101)
+        )
+
+        val (usage, opens) = SecurityHelper.computeUsageEventsMap(
+            events = events,
+            rangeStart = midnight,
+            rangeEnd = endTime,
+            homePackages = emptySet(),
+            imePackages = emptySet(),
+            useInstanceId = true,
+            liveInteractive = true
+        )
+
+        assertEquals(100_000L, usage[chrome])
+        assertEquals(1, opens[chrome])
+    }
+
+    @Test
+    fun testComputeUsageEventsMap_staleStoppedInstanceDoesNotCloseNewInstance() {
+        val midnight = 1_000_000_000L
+        val endTime = midnight + 600_000L
+        val ig = "com.instagram.android"
+
+        val events = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 10_000L, ig, "InstagramMainActivity", 1),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 11_000L, ig, "InstagramMainActivity", 1),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 11_200L, ig, "InstagramMainActivity", 2),
+            // Stale stop for instanceId=1 must NOT kill instanceId=2
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_STOPPED, midnight + 12_000L, ig, "InstagramMainActivity", 1),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 211_200L, ig, "InstagramMainActivity", 2)
+        )
+
+        val (usage, _) = SecurityHelper.computeUsageEventsMap(
+            events = events,
+            rangeStart = midnight,
+            rangeEnd = endTime,
+            homePackages = emptySet(),
+            imePackages = emptySet(),
+            useInstanceId = true,
+            liveInteractive = true
+        )
+
+        assertEquals(201_000L, usage[ig])
+    }
+
+    @Test
+    fun testComputeUsageEventsMap_legacyRefcountIgnoresStaleStopped() {
+        val midnight = 1_000_000_000L
+        val endTime = midnight + 600_000L
+        val ig = "com.instagram.android"
+
+        val events = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 10_000L, ig, "InstagramMainActivity"),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 11_000L, ig, "InstagramMainActivity"),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 11_200L, ig, "InstagramMainActivity"),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_STOPPED, midnight + 12_000L, ig, "InstagramMainActivity"),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 111_200L, ig, "InstagramMainActivity")
+        )
+
+        val (usage, _) = SecurityHelper.computeUsageEventsMap(
+            events = events,
+            rangeStart = midnight,
+            rangeEnd = endTime,
+            homePackages = emptySet(),
+            imePackages = emptySet(),
+            useInstanceId = false,
+            liveInteractive = true
+        )
+
+        assertEquals(101_000L, usage[ig])
+    }
+
+    @Test
+    fun testComputeUsageEventsMap_unrelatedOverlayOrRecentsDoesNotCloseActiveApp() {
+        val midnight = 1_000_000_000L
+        val endTime = midnight + 600_000L
+        val ig = "com.instagram.android"
+        val launcher = "com.transsion.XOSLauncher"
+        val resolver = "com.android.intentresolver"
+
+        val events = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 10_000L, ig, "InstagramMainActivity", 10),
+            // Aborted swipe-up to RecentsActivity without IG pausing
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 20_000L, launcher, "RecentsActivity", 20),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 21_000L, launcher, "RecentsActivity", 20),
+            // System resolver/dialog overlay without IG pausing
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 30_000L, resolver, "ResolverActivity", 30),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 32_000L, resolver, "ResolverActivity", 30),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 110_000L, ig, "InstagramMainActivity", 10)
+        )
+
+        val (usage, opens) = SecurityHelper.computeUsageEventsMap(
+            events = events,
+            rangeStart = midnight,
+            rangeEnd = endTime,
+            homePackages = setOf(launcher),
+            imePackages = emptySet(),
+            useInstanceId = true,
+            liveInteractive = true
+        )
+
+        assertEquals(100_000L, usage[ig])
+        assertEquals(1, opens[ig])
+        assertFalse(usage.containsKey(resolver))
+    }
+
+    @Test
+    fun testComputeUsageEventsMap_overnightSessionAndLiveTrailing() {
+        val midnight = 1_000_000_000L
+        val sixHoursMs = 6 * 3600 * 1000L
+        val endTime = midnight + 3_600_000L
+        val yt = "com.google.android.youtube"
+        val blackout = "com.blackout.app"
+
+        val events = listOf(
+            // Started 6h before midnight, closed 30m after midnight
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight - sixHoursMs, yt, "WatchActivity", 1),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 1_800_000L, yt, "WatchActivity", 1),
+            // Trailing open session for Blackout itself
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 2_000_000L, blackout, "MainActivity", 2)
+        )
+
+        val (usageInteractive, _) = SecurityHelper.computeUsageEventsMap(
+            events = events,
+            rangeStart = midnight,
+            rangeEnd = endTime,
+            homePackages = emptySet(),
+            imePackages = emptySet(),
+            useInstanceId = true,
+            liveInteractive = true
+        )
+
+        assertEquals(1_800_000L, usageInteractive[yt])
+        assertEquals(1_600_000L, usageInteractive[blackout])
+
+        val (usageLocked, _) = SecurityHelper.computeUsageEventsMap(
+            events = events,
+            rangeStart = midnight,
+            rangeEnd = endTime,
+            homePackages = emptySet(),
+            imePackages = emptySet(),
+            useInstanceId = true,
+            liveInteractive = false
+        )
+        assertEquals(1_800_000L, usageLocked[yt])
+        assertFalse(usageLocked.containsKey(blackout))
+    }
+
+    @Test
+    fun testInferAppCategoryFromPackage_andCategoryHelpers() {
+        assertEquals("SOCIAL", SecurityHelper.inferAppCategoryFromPackage("com.ss.android.ugc.trill"))
+        assertEquals("SOCIAL", SecurityHelper.inferAppCategoryFromPackage("com.zhiliaoapp.musically"))
+        assertEquals("SOCIAL", SecurityHelper.inferAppCategoryFromPackage("com.snapchat.android"))
+        assertEquals("SOCIAL", SecurityHelper.inferAppCategoryFromPackage("com.instagram.barcelona"))
+        assertEquals("SOCIAL", SecurityHelper.inferAppCategoryFromPackage("com.discord"))
+        assertEquals("BROWSERS", SecurityHelper.inferAppCategoryFromPackage("com.microsoft.emmx"))
+        assertEquals("BROWSERS", SecurityHelper.inferAppCategoryFromPackage("org.mozilla.fenix"))
+        assertEquals("GAMES", SecurityHelper.inferAppCategoryFromPackage("com.supercell.clashroyale"))
+        assertEquals("MEDIA", SecurityHelper.inferAppCategoryFromPackage("com.disney.disneyplus"))
+        // Explicit override wins
+        assertEquals("TOOLS", SecurityHelper.inferAppCategoryFromPackage("com.discord", "TOOLS"))
+
+        // Untracked + tracked combined without double counting, launcher excluded
+        val usageMap = mapOf(
+            "com.instagram.android" to 1_200_000L,
+            "com.ss.android.ugc.trill" to 600_000L,
+            "com.android.chrome" to 900_000L,
+            "com.transsion.XOSLauncher" to 300_000L
+        )
+        val totalSocial = SecurityHelper.computeCategoryTotalUsage(
+            usageMap = usageMap,
+            trackedCategoryOverrides = mapOf("com.instagram.android" to "SOCIAL"),
+            excludedPackages = setOf("com.transsion.XOSLauncher"),
+            targetCategory = "SOCIAL"
+        ) { pkg, overrideCat ->
+            SecurityHelper.inferAppCategoryFromPackage(pkg, overrideCat) ?: "TOOLS"
+        }
+        assertEquals(1_800_000L, totalSocial)
+
+        assertTrue(SecurityHelper.shouldClearCategoryLock(0L, 1_800_000L))
+        assertTrue(SecurityHelper.shouldClearCategoryLock(-1L, 1_800_000L))
+        assertTrue(SecurityHelper.shouldClearCategoryLock(2_000_000L, 1_800_000L))
+        assertFalse(SecurityHelper.shouldClearCategoryLock(1_800_000L, 1_800_000L))
+        assertFalse(SecurityHelper.shouldClearCategoryLock(1_500_000L, 1_800_000L))
+    }
 }

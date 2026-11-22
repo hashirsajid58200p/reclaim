@@ -21,7 +21,7 @@ import { AnimatedScreen } from "./src/components/AnimatedScreen";
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const MainContent: React.FC = () => {
-  const { currentScreen, setCurrentScreen, effectiveTheme, isInitialized } = useApp();
+  const { currentScreen, setCurrentScreen, effectiveTheme, isInitialized, tokens } = useApp();
 
   useEffect(() => {
     const onBackPress = () => {
@@ -39,9 +39,8 @@ const MainContent: React.FC = () => {
   const isDark = effectiveTheme === "dark";
 
   useEffect(() => {
-    const canvasColor = isDark ? "#000000" : "#F7F7F3";
-    SystemUI.setBackgroundColorAsync(canvasColor).catch(() => {});
-  }, [isDark]);
+    SystemUI.setBackgroundColorAsync(tokens.background).catch(() => {});
+  }, [tokens.background]);
 
   useEffect(() => {
     if (isInitialized) {
@@ -80,14 +79,14 @@ const MainContent: React.FC = () => {
   if (!isInitialized) {
     return (
       <View
-        className="flex-1 bg-[#F7F7F3] dark:bg-[#000000]"
-        style={{ backgroundColor: isDark ? "#000000" : "#F7F7F3" }}
+        className="flex-1"
+        style={{ backgroundColor: tokens.background }}
       />
     );
   }
 
   return (
-    <View className="flex-1 bg-[#F7F7F3] dark:bg-[#000000]">
+    <View className="flex-1" style={{ backgroundColor: tokens.background }}>
       <StatusBar
         translucent
         backgroundColor="transparent"

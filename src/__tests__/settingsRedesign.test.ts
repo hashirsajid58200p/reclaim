@@ -1,4 +1,4 @@
-import { StorageService } from "../services/storage";
+import { StorageService, inferAppCategory } from "../services/storage";
 import { NativeBridge } from "../services/nativeBridge";
 import { HapticsService } from "../services/haptics";
 import { getThemeShades, THEME_SHADES_DARK, THEME_SHADES_LIGHT, COLOR_THEMES } from "../theme/tokens";
@@ -103,14 +103,39 @@ describe("Settings Redesign Verification", () => {
   });
 
   describe("Vibration Feedback & Test Action", () => {
-    it("calls native bridge and executes HapticsService.test() safely", () => {
+    it("calls native bridge once on Android without double-vibrating", () => {
       expect(() => HapticsService.test()).not.toThrow();
+      expect(NativeBridge.triggerHaptic).toHaveBeenCalledTimes(1);
       expect(NativeBridge.triggerHaptic).toHaveBeenCalledWith("test");
     });
 
     it("triggers selection feedback for theme changes", () => {
       HapticsService.selection();
       expect(NativeBridge.triggerHaptic).toHaveBeenCalledWith("selection");
+    });
+  });
+
+  describe("Category Inference Parity & Clean SaveSettings", () => {
+    it("infers social, media, browser, and game packages accurately", () => {
+      expect(inferAppCategory("com.ss.android.ugc.trill")).toBe("SOCIAL");
+      expect(inferAppCategory("com.zhiliaoapp.musically")).toBe("SOCIAL");
+      expect(inferAppCategory("com.snapchat.android")).toBe("SOCIAL");
+      expect(inferAppCategory("com.instagram.barcelona")).toBe("SOCIAL");
+      expect(inferAppCategory("com.discord")).toBe("SOCIAL");
+      expect(inferAppCategory("com.microsoft.emmx")).toBe("BROWSERS");
+      expect(inferAppCategory("com.supercell.clashofclans")).toBe("GAMES");
+      expect(inferAppCategory("com.disney.disneyplus")).toBe("MEDIA");
+    });
+
+    it("does not emit noisy downtime or resumeEnforcement calls on normal settings save", async () => {
+      await StorageService.saveSettings({
+        themeMode: "dark",
+        colorTheme: "glacier",
+        hapticFeedback: true,
+      });
+
+      expect(NativeBridge.resumeEnforcement).not.toHaveBeenCalled();
+      expect(NativeBridge.syncDowntimeSettings).not.toHaveBeenCalled();
     });
   });
 

@@ -35,6 +35,7 @@ import { HapticsService } from "../services/haptics";
 import { getEffectiveDailyLimitMs, isScheduleActiveToday } from "../services/storage";
 
 const formatMs = (ms: number): string => {
+  if (ms <= 0) return "0m";
   const totalMinutes = Math.round(ms / (1000 * 60));
   const hours = Math.floor(totalMinutes / 60);
   const minsRem = totalMinutes % 60;
@@ -177,10 +178,10 @@ export const HomeScreen: React.FC = () => {
       setDialogConfig({
         visible: true,
         title: "Minimum limit required",
-        description: "Daily limits must be set to at least 1 minute.",
+        description: "Daily limits must be at least 1 minute",
         variant: "warning",
         singleButton: true,
-        confirmLabel: "Understood",
+        confirmLabel: "OK",
         onCancel: closeDialog,
       });
       return;
@@ -191,15 +192,11 @@ export const HomeScreen: React.FC = () => {
       setEditingApp(null);
       setDialogConfig({
         visible: true,
-        title: "Limit is locked today",
-        description:
-          res.error ||
-          "For discipline consistency, allowances cannot be extended on the same day once configured.",
-        variant: "warning",
-        calloutText: "Resets automatically at midnight",
-        calloutVariant: "warning",
+        title: "Limit locked today",
+        description: "Limits can't be raised until 12:00 AM",
+        variant: "info",
         singleButton: true,
-        confirmLabel: "Understood",
+        confirmLabel: "OK",
         onCancel: closeDialog,
       });
       return;
@@ -214,7 +211,7 @@ export const HomeScreen: React.FC = () => {
     setDialogConfig({
       visible: true,
       title: "Remove app limit?",
-      description: `Stop tracking daily screen time for ${app.appName}? Usage records for today will remain in your history.`,
+      description: `Stop tracking ${app.appName}? Today's usage stays in your history.`,
       variant: "danger",
       confirmLabel: "Remove limit",
       cancelLabel: "Cancel",
@@ -224,11 +221,11 @@ export const HomeScreen: React.FC = () => {
         if (!res.success) {
           setDialogConfig({
             visible: true,
-            title: "Cannot remove locked app",
-            description: res.error || "Locked apps cannot be removed until midnight reset.",
-            variant: "danger",
+            title: `${app.appName} is locked`,
+            description: "Locked apps can't be removed until 12:00 AM",
+            variant: "info",
             singleButton: true,
-            confirmLabel: "Dismiss",
+            confirmLabel: "OK",
             onCancel: closeDialog,
           });
         }
@@ -242,13 +239,11 @@ export const HomeScreen: React.FC = () => {
       HapticsService.stamp();
       setDialogConfig({
         visible: true,
-        title: "App is locked today",
-        description: `${app.appName} reached its limit and is locked for the remainder of today. For genuine digital wellbeing, daily allowances unlock automatically at midnight.`,
-        variant: "warning",
-        calloutText: "Unlocks at midnight 12:00 AM",
-        calloutVariant: "info",
+        title: `${app.appName} is locked`,
+        description: "Locked apps can't be removed until 12:00 AM",
+        variant: "info",
         singleButton: true,
-        confirmLabel: "Understood",
+        confirmLabel: "OK",
         onCancel: closeDialog,
       });
     } else {
@@ -266,10 +261,10 @@ export const HomeScreen: React.FC = () => {
       ? todayTotalUsageMs
       : todayDeviceUsage.reduce((acc, curr) => acc + curr.usedMs, 0);
 
-  // Filter valid device usage apps (excluding Blackout itself and negligible < 1m usage)
+  // Filter valid device usage apps (excluding negligible <= 1m usage)
   const validDeviceApps = useMemo(() => {
     return todayDeviceUsage
-      .filter((u) => u.usedMs > 60000 && !u.packageName.startsWith("com.blackout.app"))
+      .filter((u) => u.usedMs > 60000)
       .sort((a, b) => b.usedMs - a.usedMs);
   }, [todayDeviceUsage]);
 
@@ -336,8 +331,8 @@ export const HomeScreen: React.FC = () => {
 
   const topSafeAreaPadding =
     Platform.OS === "android"
-      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 6
-      : Math.max(insets.top, 12);
+      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
+      : Math.max(insets.top, 20);
 
   return (
     <View style={{ flex: 1, backgroundColor: tokens.background }}>
@@ -381,8 +376,9 @@ export const HomeScreen: React.FC = () => {
               activeOpacity={0.8}
               onPress={() => setCurrentScreen("permissions")}
               style={{
-                borderColor: `${tokens.danger}50`,
-                backgroundColor: tokens.dangerContainer,
+                borderColor: `${tokens.warning}50`,
+                backgroundColor: tokens.warningContainer,
+                borderWidth: 1,
                 padding: 12,
                 marginBottom: 16,
                 borderRadius: 12,
@@ -390,19 +386,19 @@ export const HomeScreen: React.FC = () => {
               className="flex-col"
             >
               <View className="flex-row items-center gap-2 mb-1">
-                <ShieldAlert size={18} color={tokens.danger} strokeWidth={2} />
+                <ShieldAlert size={18} color={tokens.warning} strokeWidth={2} />
                 <Text
-                  style={{ color: tokens.danger }}
+                  style={{ color: tokens.warning }}
                   className="font-body-semibold text-[14px] flex-1"
                 >
                   Permissions required
                 </Text>
               </View>
               <Text
-                style={{ color: tokens.danger, opacity: 0.9 }}
+                style={{ color: tokens.warning, opacity: 0.9 }}
                 className="font-body text-[13px] leading-relaxed"
               >
-                Tap to grant necessary permissions so Blackout can track and enforce daily limits.
+                Tap to grant permissions so Blackout can track and enforce daily limits
               </Text>
             </TouchableOpacity>
           )}
@@ -525,7 +521,7 @@ export const HomeScreen: React.FC = () => {
                 style={{ color: tokens.textSecondary }}
                 className="font-body text-[13px] text-center"
               >
-                No app activity recorded yet today.
+                No app activity recorded yet today
               </Text>
             </View>
           ) : (
@@ -675,7 +671,7 @@ export const HomeScreen: React.FC = () => {
                 </View>
 
                 <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 12, lineHeight: 18 }}>
-                  Apps become available when this session ends. Daily locks stay in place until 12:00 AM.
+                  Apps unlock when focus ends · Daily limits stay locked until 12:00 AM
                 </Text>
               </View>
             ) : (
@@ -990,7 +986,7 @@ export const HomeScreen: React.FC = () => {
                     borderWidth: 1,
                     borderRadius: 20,
                   }}
-                  className="w-full max-w-[360px] p-6 flex-col gap-4 shadow-md"
+                  className="w-full max-w-[360px] p-6 flex-col gap-4"
                 >
                   <View className="flex-row items-center justify-between">
                     <View className="flex-row items-center gap-2.5 flex-1 pr-2">
@@ -1008,7 +1004,7 @@ export const HomeScreen: React.FC = () => {
                   {/* Preset chips */}
                   <View className="flex-col gap-1.5">
                     <Text style={{ color: tokens.textSecondary }} className="text-[12px] font-body">
-                      Preset limits
+                      Presets
                     </Text>
                     <View className="flex-row gap-2 justify-between">
                       {[
@@ -1081,7 +1077,7 @@ export const HomeScreen: React.FC = () => {
                           style={{ transform: [{ scale: hoursBumpAnim }] }}
                           className="w-10 h-10 items-center justify-center"
                         >
-                          <Text style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }} className="font-mono-bold text-[18px] text-center">
+                          <Text style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }} className="font-mono-semibold text-[18px] text-center">
                             {editHours}
                           </Text>
                         </Animated.View>
@@ -1130,7 +1126,7 @@ export const HomeScreen: React.FC = () => {
                           style={{ transform: [{ scale: minutesBumpAnim }] }}
                           className="w-10 h-10 items-center justify-center"
                         >
-                          <Text style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }} className="font-mono-bold text-[18px] text-center">
+                          <Text style={{ color: tokens.textPrimary, fontVariant: ["tabular-nums"] }} className="font-mono-semibold text-[18px] text-center">
                             {String(editMinutes).padStart(2, "0")}
                           </Text>
                         </Animated.View>

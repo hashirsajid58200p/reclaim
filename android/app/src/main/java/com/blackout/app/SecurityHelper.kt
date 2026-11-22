@@ -147,11 +147,18 @@ object SecurityHelper {
         try {
             val pm = context.packageManager
             val homeIntent = Intent(Intent.ACTION_MAIN, null).apply { addCategory(Intent.CATEGORY_HOME) }
-            val allHome = pm.queryIntentActivities(homeIntent, 0)
-            allHome.mapNotNullTo(result) { it.activityInfo?.packageName }
             val defaultHome = pm.queryIntentActivities(homeIntent, PackageManager.MATCH_DEFAULT_ONLY)
-            defaultHome.mapNotNullTo(result) { it.activityInfo?.packageName }
+            defaultHome.mapNotNullTo(result) { info ->
+                val pkg = info.activityInfo?.packageName
+                val actName = info.activityInfo?.name
+                if (pkg == null || pkg == "com.android.settings" || actName == "com.android.settings.FallbackHome") {
+                    null
+                } else {
+                    pkg
+                }
+            }
         } catch (_: Exception) {}
+        result.remove("com.android.settings")
         return result
     }
 
@@ -183,11 +190,6 @@ object SecurityHelper {
         homePackages: Set<String> = getHomePackages(context),
         imePackages: Set<String> = getImePackages(context)
     ): Boolean {
-        val selfPkg = context.packageName
-        if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
-            pkg == "com.timecell.app" || pkg.startsWith("com.timecell")) {
-            return true
-        }
         if (homePackages.contains(pkg) || imePackages.contains(pkg)) return true
         val lower = pkg.lowercase(java.util.Locale.US)
         if (lower.contains("launcher") || lower.contains("trebuchet") || lower.contains("quickstep")) {
@@ -196,44 +198,143 @@ object SecurityHelper {
         return isIgnoredSystemPackage(pkg, imePackages)
     }
 
-    fun inferAppCategory(context: Context, packageName: String, existingCategory: String? = null): String {
+    private val VALID_CATEGORIES = setOf("SOCIAL", "GAMES", "MEDIA", "BROWSERS", "TOOLS")
+
+    private val SOCIAL_EXACT_PACKAGES = setOf(
+        "com.ss.android.ugc.trill",
+        "com.zhiliaoapp.musically",
+        "com.zhiliaoapp.musically.go",
+        "com.ss.android.ugc.aweme",
+        "com.snapchat.android",
+        "com.instagram.barcelona",
+        "com.discord",
+        "com.x.android",
+        "com.bereal.ft",
+        "xyz.blueskyweb.app",
+        "org.thoughtcrime.securesms",
+        "com.viber.voip",
+        "jp.naver.line.android",
+        "com.tencent.mm",
+        "com.tumblr",
+        "com.quora.android",
+        "com.tinder",
+        "com.bumble.app",
+        "co.hinge.app",
+        "com.kakao.talk",
+        "org.joinmastodon.android"
+    )
+
+    private val MEDIA_EXACT_PACKAGES = setOf(
+        "com.disney.disneyplus",
+        "com.wbd.stream",
+        "com.hbo.hbonow",
+        "com.hulu.plus",
+        "com.soundcloud.android",
+        "deezer.android.app",
+        "com.aspiro.tidal",
+        "com.pandora.android",
+        "com.shazam.android",
+        "com.apple.android.music",
+        "com.amazon.avod.thirdpartyclient",
+        "com.plexapp.android",
+        "org.xbmc.kodi",
+        "com.crunchyroll.crunchyroid",
+        "tv.danmaku.bili",
+        "com.dailymotion.dailymotion",
+        "com.vimeo.android.videoapp",
+        "com.audible.application",
+        "com.amazon.kindle"
+    )
+
+    private val BROWSER_EXACT_PACKAGES = setOf(
+        "com.microsoft.emmx",
+        "org.mozilla.fenix",
+        "org.mozilla.focus",
+        "com.ucmobile.intl",
+        "com.ecosia.android",
+        "org.torproject.torbrowser",
+        "com.kiwibrowser.browser",
+        "com.vivaldi.browser",
+        "com.yandex.browser",
+        "com.sec.android.app.sbrowser"
+    )
+
+    private val GAME_PACKAGE_PREFIXES = listOf(
+        "com.supercell.",
+        "com.tencent.ig",
+        "com.pubg.",
+        "com.activision.",
+        "com.dts.freefire",
+        "com.mojang.",
+        "com.roblox.",
+        "com.king.",
+        "com.kiloo.",
+        "com.mihoyo.",
+        "com.hoyoverse.",
+        "com.riotgames.",
+        "com.mobile.legends",
+        "com.nianticlabs.",
+        "com.miniclip.",
+        "com.ea.gp.",
+        "com.innersloth.",
+        "com.chess",
+        "com.outfit7.",
+        "com.zynga.",
+        "com.playrix.",
+        "com.rovio.",
+        "com.gameloft."
+    )
+
+    internal fun inferAppCategoryFromPackage(packageName: String, existingCategory: String? = null): String? {
         val upper = existingCategory?.trim()?.uppercase(java.util.Locale.US) ?: ""
-        if (upper in setOf("SOCIAL", "GAMES", "MEDIA", "BROWSERS", "TOOLS")) {
+        if (upper in VALID_CATEGORIES) {
             return upper
         }
         val lower = packageName.lowercase(java.util.Locale.US)
-        if (lower.contains("whatsapp") || lower.contains("instagram") || lower.contains("twitter") ||
+        if (lower in SOCIAL_EXACT_PACKAGES ||
+            lower.contains("whatsapp") || lower.contains("instagram") || lower.contains("twitter") ||
             lower.contains("facebook") || lower.contains("snapchat") || lower.contains("tiktok") ||
             lower.contains("telegram") || lower.contains("reddit") || lower.contains("discord") ||
             lower.contains("threads") || lower.contains("linkedin") || lower.contains("pinterest") ||
-            lower.contains("messenger")) {
+            lower.contains("messenger") || lower.contains("musically") || lower.contains("ugc.trill")) {
             return "SOCIAL"
         }
-        if (lower.contains("youtube") || lower.contains("netflix") || lower.contains("spotify") ||
+        if (lower in MEDIA_EXACT_PACKAGES ||
+            lower.contains("youtube") || lower.contains("netflix") || lower.contains("spotify") ||
             lower.contains("primevideo") || lower.contains("hotstar") || lower.contains("twitch") ||
             lower.contains("vlc") || lower.contains("music") || lower.contains("video") ||
-            lower.contains("player")) {
+            lower.contains("player") || lower.contains("mxtech")) {
             return "MEDIA"
         }
-        if (lower.contains("chrome") || lower.contains("firefox") || lower.contains("browser") ||
+        if (lower in BROWSER_EXACT_PACKAGES ||
+            lower.contains("chrome") || lower.contains("firefox") || lower.contains("browser") ||
             lower.contains("opera") || lower.contains("brave") || lower.contains("duckduckgo") ||
-            lower.contains("edge")) {
+            lower.endsWith(".edge") || lower.contains(".edge.")) {
             return "BROWSERS"
         }
-        if (lower.contains("game")) {
+        if (lower.contains("game") || GAME_PACKAGE_PREFIXES.any { lower.startsWith(it) }) {
             return "GAMES"
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            try {
-                val appInfo = context.packageManager.getApplicationInfo(packageName, 0)
+        return null
+    }
+
+    fun inferAppCategory(context: Context, packageName: String, existingCategory: String? = null): String {
+        inferAppCategoryFromPackage(packageName, existingCategory)?.let { return it }
+        try {
+            val appInfo = context.packageManager.getApplicationInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 when (appInfo.category) {
                     android.content.pm.ApplicationInfo.CATEGORY_GAME -> return "GAMES"
                     android.content.pm.ApplicationInfo.CATEGORY_SOCIAL -> return "SOCIAL"
                     android.content.pm.ApplicationInfo.CATEGORY_VIDEO,
                     android.content.pm.ApplicationInfo.CATEGORY_AUDIO -> return "MEDIA"
                 }
-            } catch (_: Exception) {}
-        }
+            }
+            @Suppress("DEPRECATION")
+            if ((appInfo.flags and android.content.pm.ApplicationInfo.FLAG_IS_GAME) != 0) {
+                return "GAMES"
+            }
+        } catch (_: Exception) {}
         return "TOOLS"
     }
 
@@ -674,18 +775,38 @@ object SecurityHelper {
         }
     }
 
-    fun getUsageEventsMap(context: Context, rangeStart: Long, rangeEnd: Long): Pair<Map<String, Long>, Map<String, Int>> {
-        val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-            ?: throw IllegalStateException("Usage tracking is unavailable")
+    internal data class UsageEventRecord(
+        val eventType: Int,
+        val timeStamp: Long,
+        val packageName: String?,
+        val className: String?,
+        val instanceId: Int = 0
+    )
+
+    internal const val EVENT_ACTIVITY_RESUMED = 1
+    internal const val EVENT_ACTIVITY_PAUSED = 2
+    internal const val EVENT_SCREEN_INTERACTIVE = 15
+    internal const val EVENT_SCREEN_NON_INTERACTIVE = 16
+    internal const val EVENT_KEYGUARD_SHOWN = 17
+    internal const val EVENT_KEYGUARD_HIDDEN = 18
+    internal const val EVENT_ACTIVITY_STOPPED = 23
+    internal const val EVENT_ACTIVITY_DESTROYED = 24
+    internal const val EVENT_DEVICE_SHUTDOWN = 26
+    internal const val EVENT_DEVICE_STARTUP = 27
+
+    internal fun computeUsageEventsMap(
+        events: Iterable<UsageEventRecord>,
+        rangeStart: Long,
+        rangeEnd: Long,
+        homePackages: Set<String>,
+        imePackages: Set<String>,
+        useInstanceId: Boolean = true,
+        liveInteractive: Boolean = true
+    ): Pair<Map<String, Long>, Map<String, Int>> {
         val usageMap = mutableMapOf<String, Long>()
         val openCountMap = mutableMapOf<String, Int>()
-
         val todayMidnight = rangeStart
-        val queryStart = rangeStart - (4 * 3600 * 1000L)
         val endTime = rangeEnd
-
-        val homePackages = getHomePackages(context)
-        val imePackages = getImePackages(context)
 
         fun addDuration(pkg: String, start: Long, end: Long) {
             val effectiveStart = Math.max(start, todayMidnight)
@@ -696,156 +817,243 @@ object SecurityHelper {
             }
         }
 
-        try {
+        // API 30+: pkg -> Set<"$cls#$instanceId">
+        val activeInstances = mutableMapOf<String, MutableSet<String>>()
+        // Pre-API 30: pkg -> Map<cls, refcount>
+        val legacyActiveCounts = mutableMapOf<String, MutableMap<String, Int>>()
+        val countingStart = mutableMapOf<String, Long>()
+
+        var isScreenInteractive = true
+        var isKeyguardActive = false
+        val lastClosedTimeMap = mutableMapOf<String, Long>()
+        val lastOpenTimeMap = mutableMapOf<String, Long>()
+
+        fun hasActiveInstances(pkg: String): Boolean {
+            return if (useInstanceId) {
+                activeInstances[pkg]?.isNotEmpty() == true
+            } else {
+                legacyActiveCounts[pkg]?.isNotEmpty() == true
+            }
+        }
+
+        fun getActivePackages(): Set<String> {
+            return if (useInstanceId) activeInstances.keys else legacyActiveCounts.keys
+        }
+
+        fun clearAllActiveInstances() {
+            activeInstances.clear()
+            legacyActiveCounts.clear()
+        }
+
+        fun startClockIfNeeded(pkg: String, time: Long) {
+            if (countingStart.containsKey(pkg)) return
+            countingStart[pkg] = time
+            val lastClosedTime = lastClosedTimeMap[pkg] ?: 0L
+            val isSamePkgReopen = lastClosedTime > 0L && (time - lastClosedTime) < 2000L
+            val isRapidDuplicate = (time - (lastOpenTimeMap[pkg] ?: 0L)) < 2000L
+            if (!isSamePkgReopen && !isRapidDuplicate && time >= todayMidnight && !homePackages.contains(pkg)) {
+                openCountMap[pkg] = (openCountMap[pkg] ?: 0) + 1
+                lastOpenTimeMap[pkg] = time
+            }
+        }
+
+        fun flushAllClocks(time: Long) {
+            for ((pkg, start) in countingStart) {
+                if (start > 0L) {
+                    addDuration(pkg, start, time)
+                    lastClosedTimeMap[pkg] = time
+                }
+            }
+            countingStart.clear()
+        }
+
+        fun resumeAllActiveClocks(time: Long) {
+            if (!isScreenInteractive || isKeyguardActive) return
+            for (pkg in getActivePackages()) {
+                startClockIfNeeded(pkg, time)
+            }
+        }
+
+        for (ev in events) {
+            val type = ev.eventType
+            val time = ev.timeStamp
+            val pkg = ev.packageName
+            val cls = ev.className ?: ""
+
+            when (type) {
+                EVENT_SCREEN_NON_INTERACTIVE,
+                EVENT_DEVICE_SHUTDOWN -> {
+                    flushAllClocks(time)
+                    clearAllActiveInstances()
+                    isScreenInteractive = false
+                    if (type == EVENT_DEVICE_SHUTDOWN) {
+                        isKeyguardActive = true
+                    }
+                }
+
+                EVENT_KEYGUARD_SHOWN -> {
+                    flushAllClocks(time)
+                    isKeyguardActive = true
+                }
+
+                EVENT_DEVICE_STARTUP -> {
+                    countingStart.clear()
+                    clearAllActiveInstances()
+                    isScreenInteractive = true
+                    isKeyguardActive = false
+                }
+
+                EVENT_SCREEN_INTERACTIVE -> {
+                    isScreenInteractive = true
+                    resumeAllActiveClocks(time)
+                }
+
+                EVENT_KEYGUARD_HIDDEN -> {
+                    isKeyguardActive = false
+                    resumeAllActiveClocks(time)
+                }
+
+                EVENT_ACTIVITY_PAUSED,
+                EVENT_ACTIVITY_STOPPED,
+                EVENT_ACTIVITY_DESTROYED -> {
+                    if (pkg == null) continue
+                    if (useInstanceId) {
+                        val set = activeInstances[pkg] ?: continue
+                        val key = "$cls#${ev.instanceId}"
+                        if (cls.isNotEmpty() || ev.instanceId != 0) {
+                            set.remove(key)
+                        } else {
+                            set.clear()
+                        }
+                        if (set.isEmpty()) {
+                            activeInstances.remove(pkg)
+                        }
+                    } else {
+                        if (type != EVENT_ACTIVITY_PAUSED) continue
+                        val counts = legacyActiveCounts[pkg] ?: continue
+                        if (cls.isNotEmpty()) {
+                            val next = (counts[cls] ?: 0) - 1
+                            if (next <= 0) counts.remove(cls) else counts[cls] = next
+                        } else {
+                            counts.clear()
+                        }
+                        if (counts.isEmpty()) {
+                            legacyActiveCounts.remove(pkg)
+                        }
+                    }
+                    if (!hasActiveInstances(pkg)) {
+                        val start = countingStart.remove(pkg)
+                        if (start != null && start > 0L) {
+                            addDuration(pkg, start, time)
+                            lastClosedTimeMap[pkg] = time
+                        }
+                    }
+                }
+
+                EVENT_ACTIVITY_RESUMED -> {
+                    if (pkg == null) continue
+                    if (isIgnoredSystemPackage(pkg, imePackages)) {
+                        // Do NOT close other packages when system dialogs/overlays/IMEs resume
+                        continue
+                    }
+                    if (useInstanceId) {
+                        activeInstances.getOrPut(pkg) { mutableSetOf() }.add("$cls#${ev.instanceId}")
+                    } else {
+                        val counts = legacyActiveCounts.getOrPut(pkg) { mutableMapOf() }
+                        counts[cls] = (counts[cls] ?: 0) + 1
+                    }
+                    if (isScreenInteractive && !isKeyguardActive) {
+                        startClockIfNeeded(pkg, time)
+                    }
+                }
+            }
+        }
+
+        // Close trailing open sessions up to endTime ONLY if interactive and unlocked
+        if (isScreenInteractive && !isKeyguardActive && liveInteractive) {
+            for ((pkg, start) in countingStart) {
+                if (start > 0L) {
+                    addDuration(pkg, start, endTime)
+                }
+            }
+        }
+
+        return Pair(usageMap, openCountMap)
+    }
+
+    private val getInstanceIdMethod: java.lang.reflect.Method? by lazy {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                UsageEvents.Event::class.java.getMethod("getInstanceId")
+            } catch (_: Throwable) {
+                null
+            }
+        } else {
+            null
+        }
+    }
+
+    fun getUsageEventsMap(context: Context, rangeStart: Long, rangeEnd: Long): Pair<Map<String, Long>, Map<String, Int>> {
+        val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+            ?: throw IllegalStateException("Usage tracking is unavailable")
+
+        val queryStart = rangeStart - (24 * 3600 * 1000L)
+        val endTime = rangeEnd
+        val homePackages = getHomePackages(context)
+        val imePackages = getImePackages(context)
+        val instanceMethod = getInstanceIdMethod
+        val useInstanceId = instanceMethod != null
+
+        val isLiveQuery = endTime >= System.currentTimeMillis() - 5000L
+        val liveInteractive = if (isLiveQuery) {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+            (pm?.isInteractive ?: true) && !(km?.isKeyguardLocked ?: false)
+        } else {
+            true
+        }
+
+        return try {
             val events = usageStatsManager.queryEvents(queryStart, endTime)
                 ?: throw IllegalStateException("Usage tracking is unavailable")
             val event = UsageEvents.Event()
-
-            var currentPkg: String? = null
-            var currentStart = 0L
-            val activeClasses = mutableSetOf<String>()
-            var isScreenInteractive = true
-            var isKeyguardActive = false
-            var lastClosedPkg: String? = null
-            var lastClosedTime = 0L
-            val lastOpenTimeMap = mutableMapOf<String, Long>()
-
-            fun closeCurrentSession(time: Long) {
-                if (currentPkg != null && currentStart > 0L) {
-                    addDuration(currentPkg!!, currentStart, time)
-                    lastClosedPkg = currentPkg
-                    lastClosedTime = time
-                }
-                currentPkg = null
-                currentStart = 0L
-                activeClasses.clear()
-            }
-
-            while (events.hasNextEvent()) {
-                events.getNextEvent(event)
-                val type = event.eventType
-                val time = event.timeStamp
-                val pkg = event.packageName
-                val cls = event.className ?: ""
-
-                when (type) {
-                    16 /* SCREEN_NON_INTERACTIVE */,
-                    17 /* KEYGUARD_SHOWN */,
-                    26 /* DEVICE_SHUTDOWN */ -> {
-                        closeCurrentSession(time)
-                        if (type == 16) isScreenInteractive = false
-                        if (type == 17) isKeyguardActive = true
-                        if (type == 26) {
-                            isScreenInteractive = false
-                            isKeyguardActive = true
-                        }
-                    }
-
-                    27 /* DEVICE_STARTUP */ -> {
-                        currentPkg = null
-                        currentStart = 0L
-                        activeClasses.clear()
-                        isScreenInteractive = true
-                        isKeyguardActive = false
-                    }
-
-                    15 /* SCREEN_INTERACTIVE */ -> {
-                        isScreenInteractive = true
-                    }
-
-                    18 /* KEYGUARD_HIDDEN */ -> {
-                        isKeyguardActive = false
-                    }
-
-                    UsageEvents.Event.ACTIVITY_PAUSED,
-                    UsageEvents.Event.ACTIVITY_STOPPED,
-                    24 /* ACTIVITY_DESTROYED */ -> {
-                        if (pkg != null && currentPkg == pkg && currentStart > 0L) {
-                            if (cls.isNotEmpty() && activeClasses.isNotEmpty()) {
-                                // Only close the package session if the stopping/pausing activity
-                                // is in activeClasses and no other resumed activity remains in this package.
-                                if (activeClasses.remove(cls) && activeClasses.isEmpty()) {
-                                    closeCurrentSession(time)
-                                }
-                            } else {
-                                closeCurrentSession(time)
-                            }
-                        }
-                    }
-
-                    UsageEvents.Event.ACTIVITY_RESUMED -> {
-                        if (pkg == null) continue
-                        if (isIgnoredSystemPackage(pkg, imePackages)) {
-                            // If a system resolver/permission dialog took foreground, close prior app session
-                            // unless it is a non-activity IME package.
-                            if (!imePackages.contains(pkg)) {
-                                closeCurrentSession(time)
-                            }
-                            continue
-                        }
-
-                        if (currentPkg != null) {
-                            if (currentPkg == pkg) {
-                                // Intra-app activity transition: flush elapsed duration and register new activity class
-                                addDuration(currentPkg!!, currentStart, time)
-                                currentStart = time
-                                if (cls.isNotEmpty()) {
-                                    activeClasses.add(cls)
-                                }
-                            } else {
-                                closeCurrentSession(time)
-                                if (isScreenInteractive && !isKeyguardActive) {
-                                    currentPkg = pkg
-                                    currentStart = time
-                                    if (cls.isNotEmpty()) activeClasses.add(cls)
-
-                                    val isSamePkgReopen = (lastClosedPkg == pkg && (time - lastClosedTime) < 2000L)
-                                    val isRapidDuplicate = (time - (lastOpenTimeMap[pkg] ?: 0L)) < 2000L
-                                    if (!isSamePkgReopen && !isRapidDuplicate && time >= todayMidnight && !homePackages.contains(pkg)) {
-                                        openCountMap[pkg] = (openCountMap[pkg] ?: 0) + 1
-                                        lastOpenTimeMap[pkg] = time
-                                    }
-                                }
+            val eventIterable = Iterable {
+                object : Iterator<UsageEventRecord> {
+                    override fun hasNext(): Boolean = events.hasNextEvent()
+                    override fun next(): UsageEventRecord {
+                        events.getNextEvent(event)
+                        val instanceId = if (instanceMethod != null) {
+                            try {
+                                (instanceMethod.invoke(event) as? Int) ?: 0
+                            } catch (_: Throwable) {
+                                0
                             }
                         } else {
-                            if (isScreenInteractive && !isKeyguardActive) {
-                                currentPkg = pkg
-                                currentStart = time
-                                activeClasses.clear()
-                                if (cls.isNotEmpty()) activeClasses.add(cls)
-
-                                val isSamePkgReopen = (lastClosedPkg == pkg && (time - lastClosedTime) < 2000L)
-                                val isRapidDuplicate = (time - (lastOpenTimeMap[pkg] ?: 0L)) < 2000L
-                                if (!isSamePkgReopen && !isRapidDuplicate && time >= todayMidnight && !homePackages.contains(pkg)) {
-                                    openCountMap[pkg] = (openCountMap[pkg] ?: 0) + 1
-                                    lastOpenTimeMap[pkg] = time
-                                }
-                            }
+                            0
                         }
+                        return UsageEventRecord(
+                            eventType = event.eventType,
+                            timeStamp = event.timeStamp,
+                            packageName = event.packageName,
+                            className = event.className,
+                            instanceId = instanceId
+                        )
                     }
                 }
             }
-
-            // Close trailing session up to endTime ONLY if interactive and unlocked
-            if (currentPkg != null && currentStart > 0L && isScreenInteractive && !isKeyguardActive) {
-                val isLiveQuery = endTime >= System.currentTimeMillis() - 5000L
-                val liveInteractive = if (isLiveQuery) {
-                    val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
-                    val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
-                    (pm?.isInteractive ?: true) && !(km?.isKeyguardLocked ?: false)
-                } else {
-                    true
-                }
-                if (liveInteractive) {
-                    addDuration(currentPkg!!, currentStart, endTime)
-                }
-            }
+            computeUsageEventsMap(
+                events = eventIterable,
+                rangeStart = rangeStart,
+                rangeEnd = endTime,
+                homePackages = homePackages,
+                imePackages = imePackages,
+                useInstanceId = useInstanceId,
+                liveInteractive = liveInteractive
+            )
         } catch (e: Exception) {
             Log.e(TAG, "Error reading foreground usage events", e)
             throw e
         }
-
-        return Pair(usageMap, openCountMap)
     }
 
     fun getTodayPackageUsage(context: Context, packageName: String): Long {
@@ -1019,10 +1227,44 @@ object SecurityHelper {
     // --- Category Bundle Limits ---
     private const val KEY_CATEGORY_LIMITS_JSON = "category_limits_json"
 
+    internal fun parseCategoryLimitsJson(jsonString: String): Map<String, Long> {
+        val result = mutableMapOf<String, Long>()
+        val obj = org.json.JSONObject(jsonString)
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            result[k.trim().uppercase(java.util.Locale.US)] = obj.optLong(k, 0L)
+        }
+        return result
+    }
+
+    internal fun shouldClearCategoryLock(newCapMs: Long, currentUsageMs: Long): Boolean {
+        return newCapMs <= 0L || newCapMs > currentUsageMs
+    }
+
     fun saveCategoryLimits(context: Context, jsonString: String) {
         try {
             val prefs = getAppPrefs(context)
-            prefs.edit().putString(KEY_CATEGORY_LIMITS_JSON, jsonString).apply()
+            val parsedLimits = try {
+                parseCategoryLimitsJson(jsonString)
+            } catch (_: Exception) {
+                emptyMap()
+            }
+            val editor = prefs.edit().putString(KEY_CATEGORY_LIMITS_JSON, jsonString)
+            for (prefKey in prefs.all.keys) {
+                if (!prefKey.startsWith("category_locked_until_")) continue
+                val cat = prefKey.removePrefix("category_locked_until_").trim().uppercase(java.util.Locale.US)
+                val newCapMs = parsedLimits[cat] ?: 0L
+                val currentUsageMs = if (newCapMs > 0L) {
+                    try { getCategoryTotalUsage(context, cat) } catch (_: Exception) { 0L }
+                } else {
+                    0L
+                }
+                if (shouldClearCategoryLock(newCapMs, currentUsageMs)) {
+                    editor.remove(prefKey)
+                }
+            }
+            editor.apply()
             BlackoutLogger.d(context, TAG, "Saved category limits: $jsonString")
         } catch (e: Exception) {
             BlackoutLogger.e(context, TAG, "Failed to save category limits", e)
@@ -1030,63 +1272,90 @@ object SecurityHelper {
     }
 
     fun getCategoryLimits(context: Context): Map<String, Long> {
-        val result = mutableMapOf<String, Long>()
-        try {
+        return try {
             val prefs = getAppPrefs(context)
-            val jsonString = prefs.getString(KEY_CATEGORY_LIMITS_JSON, null) ?: return result
-            val obj = org.json.JSONObject(jsonString)
-            val keys = obj.keys()
-            while (keys.hasNext()) {
-                val k = keys.next()
-                result[k.uppercase()] = obj.optLong(k, 0L)
-            }
+            val jsonString = prefs.getString(KEY_CATEGORY_LIMITS_JSON, null) ?: return emptyMap()
+            parseCategoryLimitsJson(jsonString)
         } catch (e: Exception) {
             BlackoutLogger.e(context, TAG, "Failed to parse category limits", e)
+            emptyMap()
         }
-        return result
     }
 
     fun isCategoryLimitExceeded(context: Context, category: String): Boolean {
         if (category.isEmpty()) return false
         ensureDailyResetIfNeeded(context)
+        val cat = category.trim().uppercase(java.util.Locale.US)
         val prefs = getAppPrefs(context)
-        val key = "category_locked_until_${category.uppercase()}"
+        val key = "category_locked_until_$cat"
+        val capMs = getCategoryLimits(context)[cat]
+        if (capMs == null || capMs <= 0L) {
+            if (prefs.contains(key)) {
+                prefs.edit().remove(key).apply()
+            }
+            return false
+        }
         if (prefs.getLong(key, 0L) > System.currentTimeMillis()) return true
-        val capMs = getCategoryLimits(context)[category.uppercase()] ?: return false
-        if (capMs <= 0) return false
-        val reached = getCategoryTotalUsage(context, category) >= capMs
+        val reached = getCategoryTotalUsage(context, cat) >= capMs
         if (reached) prefs.edit().putLong(key, getNextMidnightTimestamp()).apply()
         return reached
     }
 
-    fun getCategoryTotalUsage(context: Context, category: String): Long {
+    internal fun computeCategoryTotalUsage(
+        usageMap: Map<String, Long>,
+        trackedCategoryOverrides: Map<String, String>,
+        excludedPackages: Set<String>,
+        targetCategory: String,
+        resolveCategory: (pkg: String, overrideCat: String?) -> String
+    ): Long {
+        val normalizedTarget = targetCategory.trim().uppercase(java.util.Locale.US)
+        if (normalizedTarget.isEmpty()) return 0L
         var totalUsage = 0L
-        try {
+        for ((pkg, usedMs) in usageMap) {
+            if (usedMs <= 0L || excludedPackages.contains(pkg)) continue
+            if (resolveCategory(pkg, trackedCategoryOverrides[pkg]) == normalizedTarget) {
+                totalUsage += usedMs
+            }
+        }
+        return totalUsage
+    }
+
+    fun getCategoryTotalUsage(context: Context, category: String): Long {
+        val targetCategory = category.trim().uppercase(java.util.Locale.US)
+        if (targetCategory.isEmpty()) return 0L
+        return try {
+            val (usageMap, _) = getTodayUsageEventsMap(context)
             val prefs = getAppPrefs(context)
-            val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null) ?: return 0L
-            val jsonArray = JSONArray(jsonString)
-            for (i in 0 until jsonArray.length()) {
-                val item = jsonArray.optJSONObject(i) ?: continue
-                val pkg = item.optString("packageName")
-                val itemCategory = inferAppCategory(context, pkg, item.optString("category", ""))
-                if (itemCategory == category.uppercase(java.util.Locale.US)) {
-                    var usedTodayMs = item.optLong("usedTodayMs", 0L)
-                    val initialUsageMs = item.optLong("initialUsageMs", 0L)
-                    if (pkg.isNotEmpty()) {
-                        val liveUsage = getTodayPackageUsage(context, pkg)
-                        val effectiveInitial = if (liveUsage >= initialUsageMs) initialUsageMs else 0L
-                        val liveElapsed = Math.max(0L, liveUsage - effectiveInitial)
-                        if (liveElapsed > usedTodayMs) {
-                            usedTodayMs = liveElapsed
-                        }
+            val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null)
+            val trackedOverrides = mutableMapOf<String, String>()
+            if (!jsonString.isNullOrEmpty()) {
+                val jsonArray = JSONArray(jsonString)
+                for (i in 0 until jsonArray.length()) {
+                    val item = jsonArray.optJSONObject(i) ?: continue
+                    val pkg = item.optString("packageName")
+                    val rawCat = item.optString("category", "").trim().uppercase(java.util.Locale.US)
+                    if (pkg.isNotEmpty() && rawCat in VALID_CATEGORIES) {
+                        trackedOverrides[pkg] = rawCat
                     }
-                    totalUsage += usedTodayMs
                 }
+            }
+            val homePackages = getHomePackages(context)
+            val imePackages = getImePackages(context)
+            val excludedPackages = usageMap.keys.filterTo(mutableSetOf()) { pkg ->
+                isExcludedFromUsageTotal(context, pkg, homePackages, imePackages)
+            }
+            computeCategoryTotalUsage(
+                usageMap = usageMap,
+                trackedCategoryOverrides = trackedOverrides,
+                excludedPackages = excludedPackages,
+                targetCategory = targetCategory
+            ) { pkg, overrideCat ->
+                inferAppCategory(context, pkg, overrideCat)
             }
         } catch (e: Exception) {
             BlackoutLogger.e(context, TAG, "Error calculating category usage for $category", e)
+            0L
         }
-        return totalUsage
     }
 
     // --- Manual Focus Session ---

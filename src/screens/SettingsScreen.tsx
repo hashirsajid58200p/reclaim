@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import {
   View,
   Text,
@@ -19,7 +19,10 @@ import { BottomNavBar } from "../components/BottomNavBar";
 import { Card } from "../components/ui/Card";
 import { Switch } from "../components/ui/MechanicalSwitch";
 import { Button } from "../components/ui/Button";
+import { StatusPill } from "../components/ui/StatusPill";
+import { InlineNotice } from "../components/ui/InlineNotice";
 import { NativeBridge } from "../services/nativeBridge";
+import { inferAppCategory } from "../services/storage";
 import {
   Monitor,
   Sun,
@@ -37,7 +40,6 @@ import {
   BarChart2,
   Smartphone,
   Lock,
-  Battery,
   CreditCard,
   Search,
 } from "lucide-react-native";
@@ -61,7 +63,6 @@ interface CategoryDef {
   key: string;
   label: string;
   icon: LucideIcon;
-  desc: string;
 }
 
 const CATEGORIES: CategoryDef[] = [
@@ -69,25 +70,21 @@ const CATEGORIES: CategoryDef[] = [
     key: "SOCIAL",
     label: "Social media",
     icon: MessageCircle,
-    desc: "Instagram, WhatsApp, TikTok, X, Reddit",
   },
   {
     key: "GAMES",
     label: "Gaming",
     icon: Gamepad2,
-    desc: "All installed gaming applications",
   },
   {
     key: "MEDIA",
     label: "Entertainment",
     icon: Play,
-    desc: "YouTube, Netflix, Spotify, media apps",
   },
   {
     key: "BROWSERS",
     label: "Web browsers",
     icon: Globe,
-    desc: "Chrome, Firefox, system web browsers",
   },
 ];
 
@@ -103,6 +100,16 @@ const PRESET_DURATIONS = [
 
 const formatCategoryQuota = (ms?: number): string => {
   if (!ms || ms <= 0) return "Off";
+  const totalMin = Math.round(ms / 60000);
+  const hours = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  if (hours > 0 && mins > 0) return `${hours}h ${mins}m`;
+  if (hours > 0) return `${hours}h`;
+  return `${mins}m`;
+};
+
+const formatCategoryUsage = (ms: number): string => {
+  if (ms <= 0) return "0m";
   const totalMin = Math.round(ms / 60000);
   const hours = Math.floor(totalMin / 60);
   const mins = totalMin % 60;
@@ -127,6 +134,8 @@ export const SettingsScreen: React.FC = () => {
     effectiveTheme,
     bankingExclusions,
     toggleBankingExclusion,
+    todayDeviceUsage,
+    trackedApps,
   } = useApp();
 
   const insets = useSafeAreaInsets();
@@ -144,6 +153,9 @@ export const SettingsScreen: React.FC = () => {
   const [editingCategory, setEditingCategory] = useState<CategoryDef | null>(null);
   const [selectedCategoryMs, setSelectedCategoryMs] = useState<number>(0);
 
+  // Notification permission feedback
+  const [notificationNotice, setNotificationNotice] = useState<string | null>(null);
+
   // Vibration Test State
   const [vibrationNotice, setVibrationNotice] = useState<string | null>(null);
 
@@ -151,16 +163,47 @@ export const SettingsScreen: React.FC = () => {
   const [showBankingModal, setShowBankingModal] = useState<boolean>(false);
   const [installedApps, setInstalledApps] = useState<InstalledAppInfo[]>([]);
   const [bankingLoading, setBankingLoading] = useState<boolean>(false);
+  const [bankingError, setBankingError] = useState<string | null>(null);
   const [bankingSearch, setBankingSearch] = useState<string>("");
-  const [deviceAdminNotice, setDeviceAdminNotice] = useState<string | null>(null);
+
+  const categoryUsageMap = useMemo(() => {
+    const trackedCategoryByPkg = new Map<string, string | undefined>();
+    trackedApps.forEach((app) => trackedCategoryByPkg.set(app.packageName, app.category));
+    const totals: Record<string, number> = {
+      SOCIAL: 0,
+      GAMES: 0,
+      MEDIA: 0,
+      BROWSERS: 0,
+    };
+    todayDeviceUsage.forEach((app) => {
+      const cat = inferAppCategory(app.packageName, trackedCategoryByPkg.get(app.packageName));
+      if (cat in totals) {
+        totals[cat] += app.usedMs;
+      }
+    });
+    return totals;
+  }, [todayDeviceUsage, trackedApps]);
+
+  const closeBankingModal = () => {
+    setShowBankingModal(false);
+    setBankingSearch("");
+    setBankingError(null);
+  };
 
   const handleOpenBankingModal = () => {
     if (isHapticEnabled) HapticsService.tick();
     setShowBankingModal(true);
     setBankingLoading(true);
+    setBankingError(null);
     NativeBridge.getInstalledAppsResult()
       .then((res) => {
+        if (res.status !== "success") {
+          setBankingError(res.errorMessage || "Could not load installed apps");
+        }
         setInstalledApps(res.apps);
+      })
+      .catch(() => {
+        setBankingError("Could not load installed apps");
       })
       .finally(() => {
         setBankingLoading(false);
@@ -171,19 +214,19 @@ export const SettingsScreen: React.FC = () => {
     key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
     enabled: boolean
   ) => {
-    if (enabled && !permissions.notifications) {
-      await NativeBridge.requestNotificationPermission();
-      await refreshPermissions();
+    if (enabled) {
+      const hasPerm = permissions.notifications || (await NativeBridge.hasNotificationPermission());
+      if (!hasPerm) {
+        const granted = await NativeBridge.requestNotificationPermission();
+        await refreshPermissions();
+        if (!granted) {
+          setNotificationNotice("Allow notifications in system settings to turn alerts on");
+          return;
+        }
+      }
     }
+    setNotificationNotice(null);
     await updateNotificationSetting(key, enabled);
-  };
-
-  const handleDeactivateDeviceAdmin = async () => {
-    if (isHapticEnabled) HapticsService.stamp();
-    const removed = await NativeBridge.removeDeviceAdmin();
-    await refreshPermissions();
-    setDeviceAdminNotice(removed ? "Device administrator deactivated" : "Could not deactivate. Try again in system settings.");
-    setTimeout(() => setDeviceAdminNotice(null), 3000);
   };
 
   // Safe migration check: permanently deactivate legacy Night Watch if ever set
@@ -220,20 +263,10 @@ export const SettingsScreen: React.FC = () => {
   };
 
   const handleTestVibration = () => {
-    if (!isHapticEnabled) {
-      setVibrationNotice("Enable vibration feedback above to test.");
-      setTimeout(() => setVibrationNotice(null), 3000);
-      return;
-    }
+    if (!isHapticEnabled) return;
     HapticsService.test();
-    setVibrationNotice("Vibration triggered ✓");
+    setVibrationNotice("Test sent");
     setTimeout(() => setVibrationNotice(null), 2500);
-  };
-
-  const handleBatterySettings = async () => {
-    if (isHapticEnabled) HapticsService.tick();
-    await NativeBridge.requestIgnoreBatteryOptimization();
-    setTimeout(refreshPermissions, 1000);
   };
 
   const themeOptions: Array<{ mode: "system" | "light" | "dark"; label: string; icon: any }> = [
@@ -242,9 +275,12 @@ export const SettingsScreen: React.FC = () => {
     { mode: "dark", label: "Dark", icon: Moon },
   ];
 
-  const currentThemeDef = COLOR_THEMES[colorTheme] || COLOR_THEMES.coral;
-  const allPermissionsGranted =
-    permissions.usageStats && permissions.overlay && permissions.accessibility;
+  const requiredGrantedCount = [
+    permissions.usageStats,
+    permissions.overlay,
+    permissions.accessibility,
+  ].filter(Boolean).length;
+  const allRequiredGranted = requiredGrantedCount === 3;
 
   return (
     <View className="flex-1" style={{ backgroundColor: tokens.background }}>
@@ -255,14 +291,14 @@ export const SettingsScreen: React.FC = () => {
           backgroundColor: tokens.background,
           paddingTop:
             Platform.OS === "android"
-              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 12
-              : Math.max(insets.top, 16),
+              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
+              : Math.max(insets.top, 20),
         }}
       >
         <Text
           className="text-[28px]"
           style={{
-            fontFamily: "Inter-Bold",
+            fontFamily: "Inter-SemiBold",
             color: tokens.textPrimary,
             letterSpacing: -0.5,
           }}
@@ -385,13 +421,8 @@ export const SettingsScreen: React.FC = () => {
                           height: 40,
                           borderRadius: 20,
                           backgroundColor: themeDef.accentFill,
-                          borderWidth: isSelected ? 3 : 1,
-                          borderColor: isSelected
-                            ? isDark
-                              ? "#FFFFFF"
-                              : tokens.textPrimary
-                            : tokens.borderControl,
-                          elevation: isSelected ? 2 : 0,
+                          borderWidth: isSelected ? 2 : 1,
+                          borderColor: isSelected ? tokens.textPrimary : tokens.borderControl,
                         }}
                       >
                         {isSelected && (
@@ -417,41 +448,6 @@ export const SettingsScreen: React.FC = () => {
                 })}
               </View>
             </View>
-
-            {/* Theme Shades Preview Ramp */}
-            <View
-              className="flex-row items-center justify-between pt-3 px-1"
-              style={{
-                borderTopWidth: 1,
-                borderTopColor: tokens.borderSubtle,
-              }}
-            >
-              <Text
-                className="text-[13px]"
-                style={{
-                  fontFamily: "Inter-Medium",
-                  color: tokens.textSecondary,
-                }}
-              >
-                {currentThemeDef.displayName} shades
-              </Text>
-
-              <View className="flex-row items-center gap-2">
-                {tokens.shades.map((shadeHex, sIdx) => (
-                  <View
-                    key={`shade-${sIdx}`}
-                    style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 12,
-                      backgroundColor: shadeHex,
-                      borderWidth: 1,
-                      borderColor: tokens.borderSubtle,
-                    }}
-                  />
-                ))}
-              </View>
-            </View>
           </Card>
         </View>
 
@@ -474,7 +470,7 @@ export const SettingsScreen: React.FC = () => {
                 color: tokens.textSecondary,
               }}
             >
-              One daily limit for each app category.
+              One daily limit for each app category
             </Text>
           </View>
 
@@ -488,6 +484,8 @@ export const SettingsScreen: React.FC = () => {
             {CATEGORIES.map((cat, idx) => {
               const IconComp = cat.icon;
               const currentMs = settings.categoryLimits?.[cat.key] || 0;
+              const usedMs = categoryUsageMap[cat.key] || 0;
+              const isCategoryLocked = currentMs > 0 && usedMs >= currentMs;
               const isLast = idx === CATEGORIES.length - 1;
 
               return (
@@ -507,27 +505,46 @@ export const SettingsScreen: React.FC = () => {
                 >
                   <View className="flex-row items-center gap-3.5 flex-1 pr-2">
                     <IconComp size={20} color={tokens.textPrimary} strokeWidth={2} />
-                    <Text
-                      className="text-[15px] flex-1"
-                      style={{
-                        fontFamily: "Inter-Medium",
-                        color: tokens.textPrimary,
-                      }}
-                    >
-                      {cat.label}
-                    </Text>
+                    <View className="flex-1">
+                      <Text
+                        className="text-[15px]"
+                        style={{
+                          fontFamily: "Inter-Medium",
+                          color: tokens.textPrimary,
+                        }}
+                      >
+                        {cat.label}
+                      </Text>
+                      {currentMs > 0 && (
+                        <Text
+                          className="text-[12px] mt-0.5"
+                          style={{
+                            fontFamily: "Inter-Regular",
+                            fontVariant: ["tabular-nums"],
+                            color: tokens.textSecondary,
+                          }}
+                        >
+                          {formatCategoryUsage(usedMs)} of {formatCategoryQuota(currentMs)} today
+                        </Text>
+                      )}
+                    </View>
                   </View>
 
                   <View className="flex-row items-center gap-2">
-                    <Text
-                      className="text-[14px]"
-                      style={{
-                        fontFamily: currentMs > 0 ? "Inter-SemiBold" : "Inter-Regular",
-                        color: currentMs > 0 ? tokens.accentInk : tokens.textSecondary,
-                      }}
-                    >
-                      {formatCategoryQuota(currentMs)}
-                    </Text>
+                    {isCategoryLocked ? (
+                      <StatusPill isLocked={true} label="Locked" />
+                    ) : (
+                      <Text
+                        className="text-[14px]"
+                        style={{
+                          fontFamily: currentMs > 0 ? "Inter-SemiBold" : "Inter-Regular",
+                          fontVariant: ["tabular-nums"],
+                          color: currentMs > 0 ? tokens.accentInk : tokens.textSecondary,
+                        }}
+                      >
+                        {formatCategoryQuota(currentMs)}
+                      </Text>
+                    )}
                     <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
                   </View>
                 </TouchableOpacity>
@@ -588,7 +605,7 @@ export const SettingsScreen: React.FC = () => {
               </View>
 
               <Switch
-                value={isWarningNotifEnabled}
+                value={permissions.notifications && isWarningNotifEnabled}
                 onValueChange={(val) => handleToggleNotification("warningNotifications", val)}
                 accessibilityLabel="Toggle 5-minute warning notifications"
               />
@@ -627,7 +644,7 @@ export const SettingsScreen: React.FC = () => {
               </View>
 
               <Switch
-                value={isLockoutNotifEnabled}
+                value={permissions.notifications && isLockoutNotifEnabled}
                 onValueChange={(val) => handleToggleNotification("lockoutNotifications", val)}
                 accessibilityLabel="Toggle app blocked notifications"
               />
@@ -666,13 +683,13 @@ export const SettingsScreen: React.FC = () => {
               </View>
 
               <Switch
-                value={isMidnightNotifEnabled}
+                value={permissions.notifications && isMidnightNotifEnabled}
                 onValueChange={(val) => handleToggleNotification("midnightResetNotifications", val)}
                 accessibilityLabel="Toggle daily reset notifications"
               />
             </View>
 
-            {/* Screen-time indicator */}
+            {/* Protection status */}
             <View className="flex-row items-center justify-between p-4 gap-3">
               <View className="flex-row items-center gap-3.5 flex-1 pr-1">
                 <BarChart2 size={20} color={tokens.textPrimary} strokeWidth={2} />
@@ -684,7 +701,7 @@ export const SettingsScreen: React.FC = () => {
                       color: tokens.textPrimary,
                     }}
                   >
-                    Screen-time indicator
+                    Protection status
                   </Text>
                   <Text
                     className="text-[12px] mt-0.5"
@@ -693,18 +710,25 @@ export const SettingsScreen: React.FC = () => {
                       color: tokens.textSecondary,
                     }}
                   >
-                    Show tracking status in notifications
+                    Ongoing status in notification shade
                   </Text>
                 </View>
               </View>
 
               <Switch
-                value={isStatusBarNotifEnabled}
+                value={permissions.notifications && isStatusBarNotifEnabled}
                 onValueChange={(val) => handleToggleNotification("statusBarNotification", val)}
-                accessibilityLabel="Toggle status bar indicator"
+                accessibilityLabel="Toggle protection status notification"
               />
             </View>
           </Card>
+
+          {notificationNotice && (
+            <InlineNotice
+              message={notificationNotice}
+              onRetry={() => NativeBridge.requestNotificationPermission().then(() => refreshPermissions())}
+            />
+          )}
         </View>
 
         {/* ── 4. Vibration ─────────────────────────────────────────────────────── */}
@@ -747,7 +771,7 @@ export const SettingsScreen: React.FC = () => {
                       color: tokens.textSecondary,
                     }}
                   >
-                    For focus and limit actions.
+                    For focus and limit actions
                   </Text>
                 </View>
               </View>
@@ -762,13 +786,16 @@ export const SettingsScreen: React.FC = () => {
             {/* Test Vibration Button */}
             <TouchableOpacity
               activeOpacity={0.7}
+              disabled={!isHapticEnabled}
               onPress={handleTestVibration}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !isHapticEnabled }}
               className="w-full py-3 px-4 rounded-[12px] flex-row items-center justify-center gap-2 mt-1"
               style={{
                 borderColor: isHapticEnabled ? tokens.accent : tokens.borderSubtle,
                 borderWidth: 1.5,
                 backgroundColor: "transparent",
-                opacity: isHapticEnabled ? 1 : 0.45,
+                opacity: isHapticEnabled ? 1 : 0.4,
               }}
             >
               <Smartphone
@@ -792,7 +819,7 @@ export const SettingsScreen: React.FC = () => {
                 className="text-[12px] text-center"
                 style={{
                   fontFamily: "Inter-Medium",
-                  color: isHapticEnabled ? tokens.accentInk : tokens.textSecondary,
+                  color: tokens.accentInk,
                 }}
               >
                 {vibrationNotice}
@@ -852,7 +879,7 @@ export const SettingsScreen: React.FC = () => {
                       color: tokens.textSecondary,
                     }}
                   >
-                    Tracking and app blocking
+                    Tracking, overlay, accessibility, battery
                   </Text>
                 </View>
               </View>
@@ -862,54 +889,11 @@ export const SettingsScreen: React.FC = () => {
                   className="text-[13px]"
                   style={{
                     fontFamily: "Inter-Regular",
-                    color: allPermissionsGranted ? tokens.accentInk : tokens.textSecondary,
+                    fontVariant: ["tabular-nums"],
+                    color: allRequiredGranted ? tokens.accentInk : tokens.warning,
                   }}
                 >
-                  {allPermissionsGranted ? "All granted" : "Review"}
-                </Text>
-                <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
-              </View>
-            </TouchableOpacity>
-
-            {/* Battery Settings */}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={handleBatterySettings}
-              className="flex-row items-center justify-between p-4"
-            >
-              <View className="flex-row items-center gap-3.5 flex-1 pr-2">
-                <Battery size={20} color={tokens.textPrimary} strokeWidth={2} />
-                <View className="flex-1">
-                  <Text
-                    className="text-[15px]"
-                    style={{
-                      fontFamily: "Inter-Medium",
-                      color: tokens.textPrimary,
-                    }}
-                  >
-                    Battery settings
-                  </Text>
-                  <Text
-                    className="text-[12px] mt-0.5"
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      color: tokens.textSecondary,
-                    }}
-                  >
-                    Keep app blocking reliable
-                  </Text>
-                </View>
-              </View>
-
-              <View className="flex-row items-center gap-2">
-                <Text
-                  className="text-[13px]"
-                  style={{
-                    fontFamily: "Inter-Regular",
-                    color: permissions.batteryOptimization ? tokens.accentInk : tokens.textSecondary,
-                  }}
-                >
-                  {permissions.batteryOptimization ? "Unrestricted" : "Optimize"}
+                  {requiredGrantedCount} of 3 active
                 </Text>
                 <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
               </View>
@@ -920,10 +904,6 @@ export const SettingsScreen: React.FC = () => {
               activeOpacity={0.7}
               onPress={handleOpenBankingModal}
               className="flex-row items-center justify-between p-4"
-              style={{
-                borderTopWidth: 1,
-                borderTopColor: tokens.borderSubtle,
-              }}
             >
               <View className="flex-row items-center gap-3.5 flex-1 pr-2">
                 <CreditCard size={20} color={tokens.textPrimary} strokeWidth={2} />
@@ -954,6 +934,7 @@ export const SettingsScreen: React.FC = () => {
                   className="text-[13px]"
                   style={{
                     fontFamily: "Inter-Regular",
+                    fontVariant: ["tabular-nums"],
                     color: tokens.textSecondary,
                   }}
                 >
@@ -962,68 +943,6 @@ export const SettingsScreen: React.FC = () => {
                 <ChevronRight size={16} color={mutedIconColor} strokeWidth={2} />
               </View>
             </TouchableOpacity>
-
-            {/* Legacy Device Administrator (Finding 11) */}
-            {permissions.deviceAdmin && (
-              <View
-                className="flex-row items-center justify-between p-4"
-                style={{
-                  borderTopWidth: 1,
-                  borderTopColor: tokens.borderSubtle,
-                  backgroundColor: tokens.surfaceMuted,
-                }}
-              >
-                <View className="flex-1 pr-2">
-                  <Text
-                    className="text-[14px]"
-                    style={{
-                      fontFamily: "Inter-Medium",
-                      color: tokens.textPrimary,
-                    }}
-                  >
-                    Device administrator
-                  </Text>
-                  <Text
-                    className="text-[11px] mt-0.5 leading-relaxed"
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      color: tokens.textSecondary,
-                    }}
-                  >
-                    No longer required by Blackout. Safe to deactivate.
-                  </Text>
-                  {deviceAdminNotice && (
-                    <Text
-                      className="text-[11px] mt-1 font-body-medium"
-                      style={{ color: tokens.accentInk }}
-                    >
-                      {deviceAdminNotice}
-                    </Text>
-                  )}
-                </View>
-
-                <TouchableOpacity
-                  activeOpacity={0.7}
-                  onPress={handleDeactivateDeviceAdmin}
-                  className="px-3 py-1.5 rounded-[8px]"
-                  style={{
-                    backgroundColor: tokens.dangerContainer,
-                    borderColor: tokens.borderSubtle,
-                    borderWidth: 1,
-                  }}
-                >
-                  <Text
-                    className="text-[12px]"
-                    style={{
-                      fontFamily: "Inter-SemiBold",
-                      color: tokens.danger,
-                    }}
-                  >
-                    Deactivate
-                  </Text>
-                </TouchableOpacity>
-              </View>
-            )}
           </Card>
         </View>
 
@@ -1050,7 +969,7 @@ export const SettingsScreen: React.FC = () => {
               <Text
                 className="text-[16px]"
                 style={{
-                  fontFamily: "Inter-Bold",
+                  fontFamily: "Inter-SemiBold",
                   color: tokens.textPrimary,
                 }}
               >
@@ -1060,6 +979,7 @@ export const SettingsScreen: React.FC = () => {
                 className="text-[13px]"
                 style={{
                   fontFamily: "Inter-Regular",
+                  fontVariant: ["tabular-nums"],
                   color: tokens.textSecondary,
                 }}
               >
@@ -1074,16 +994,7 @@ export const SettingsScreen: React.FC = () => {
                 color: tokens.textSecondary,
               }}
             >
-              Your attention, your choice.
-            </Text>
-            <Text
-              className="text-[13px]"
-              style={{
-                fontFamily: "Inter-Regular",
-                color: tokens.textSecondary,
-              }}
-            >
-              Screen-time tracking and app limits.
+              On-device screen-time tracking and daily app limits
             </Text>
           </Card>
         </View>
@@ -1100,7 +1011,7 @@ export const SettingsScreen: React.FC = () => {
           <View className="flex-1 bg-black/60 justify-end">
             <TouchableWithoutFeedback>
               <View
-                className="w-full p-6 rounded-t-[24px]"
+                className="w-full p-6 rounded-t-[20px]"
                 style={{
                   backgroundColor: tokens.surface,
                   borderColor: tokens.borderSubtle,
@@ -1121,7 +1032,7 @@ export const SettingsScreen: React.FC = () => {
                   <Text
                     className="text-[20px]"
                     style={{
-                      fontFamily: "Inter-Bold",
+                      fontFamily: "Inter-SemiBold",
                       color: tokens.textPrimary,
                     }}
                   >
@@ -1139,15 +1050,30 @@ export const SettingsScreen: React.FC = () => {
                   </TouchableOpacity>
                 </View>
 
-                <Text
-                  className="text-[13px] mb-4 leading-relaxed"
-                  style={{
-                    fontFamily: "Inter-Regular",
-                    color: tokens.textSecondary,
-                  }}
-                >
-                  One daily limit for {editingCategory?.label?.toLowerCase()}. Shared across apps in this category.
-                </Text>
+                {(() => {
+                  if (!editingCategory) return null;
+                  const savedCap = settings.categoryLimits?.[editingCategory.key] || 0;
+                  const usedToday = categoryUsageMap[editingCategory.key] || 0;
+                  const isLockedNow = savedCap > 0 && usedToday >= savedCap;
+                  const statusCopy =
+                    savedCap > 0
+                      ? isLockedNow
+                        ? `${formatCategoryUsage(usedToday)} of ${formatCategoryQuota(savedCap)} today · Locked until 12:00 AM`
+                        : `${formatCategoryUsage(usedToday)} of ${formatCategoryQuota(savedCap)} used today`
+                      : `${formatCategoryUsage(usedToday)} used today · Shared across ${editingCategory.label.toLowerCase()} apps`;
+                  return (
+                    <Text
+                      className="text-[13px] mb-4 leading-relaxed"
+                      style={{
+                        fontFamily: isLockedNow ? "Inter-Medium" : "Inter-Regular",
+                        fontVariant: ["tabular-nums"],
+                        color: isLockedNow ? tokens.accentInk : tokens.textSecondary,
+                      }}
+                    >
+                      {statusCopy}
+                    </Text>
+                  );
+                })()}
 
                 {/* Presets Grid */}
                 <View className="flex-row flex-wrap gap-2 mb-6">
@@ -1238,11 +1164,11 @@ export const SettingsScreen: React.FC = () => {
         visible={showBankingModal}
         transparent
         animationType="slide"
-        onRequestClose={() => setShowBankingModal(false)}
+        onRequestClose={closeBankingModal}
       >
         <View className="flex-1 justify-end bg-black/60">
           <View
-            className="rounded-t-[28px] p-6 flex-col gap-4 max-h-[85%]"
+            className="rounded-t-[20px] p-6 flex-col gap-4 max-h-[85%]"
             style={{
               backgroundColor: tokens.surface,
               borderColor: tokens.borderSubtle,
@@ -1254,7 +1180,7 @@ export const SettingsScreen: React.FC = () => {
             <View className="flex-row items-center justify-between">
               <View className="flex-1 pr-2">
                 <Text
-                  className="font-body-bold text-[18px]"
+                  className="font-body-semibold text-[18px]"
                   style={{ color: tokens.textPrimary }}
                 >
                   Banking & sensitive apps
@@ -1263,12 +1189,12 @@ export const SettingsScreen: React.FC = () => {
                   className="font-body text-[12px] mt-0.5"
                   style={{ color: tokens.textSecondary }}
                 >
-                  Excluded from Focus Sessions; daily limits still apply.
+                  Excluded from focus sessions; daily limits still apply
                 </Text>
               </View>
 
               <TouchableOpacity
-                onPress={() => setShowBankingModal(false)}
+                onPress={closeBankingModal}
                 className="w-8 h-8 rounded-full items-center justify-center"
                 style={{ backgroundColor: tokens.surfaceMuted }}
               >
@@ -1289,7 +1215,7 @@ export const SettingsScreen: React.FC = () => {
               <TextInput
                 value={bankingSearch}
                 onChangeText={setBankingSearch}
-                placeholder="Search banking or 2FA apps..."
+                placeholder="Search apps"
                 placeholderTextColor={tokens.textSecondary}
                 className="flex-1 font-body text-[14px] py-2 px-2.5"
                 style={{ color: tokens.textPrimary }}
@@ -1305,6 +1231,10 @@ export const SettingsScreen: React.FC = () => {
               )}
             </View>
 
+            {bankingError && (
+              <InlineNotice message={bankingError} onRetry={handleOpenBankingModal} />
+            )}
+
             {/* Apps List */}
             {bankingLoading ? (
               <View className="py-12 items-center justify-center">
@@ -1313,7 +1243,7 @@ export const SettingsScreen: React.FC = () => {
                   className="font-body text-[13px] mt-3"
                   style={{ color: tokens.textSecondary }}
                 >
-                  Loading installed apps...
+                  Loading apps
                 </Text>
               </View>
             ) : (
@@ -1334,7 +1264,7 @@ export const SettingsScreen: React.FC = () => {
                       className="font-body text-[13px] text-center"
                       style={{ color: tokens.textSecondary }}
                     >
-                      No matching apps found.
+                      No matching apps
                     </Text>
                   </View>
                 }
@@ -1386,7 +1316,7 @@ export const SettingsScreen: React.FC = () => {
             <Button
               label="Done"
               variant="primary"
-              onPress={() => setShowBankingModal(false)}
+              onPress={closeBankingModal}
             />
           </View>
         </View>

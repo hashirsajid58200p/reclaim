@@ -1,7 +1,6 @@
 import React, { useEffect, useRef } from "react";
 import { Modal as RNModal, View, Text, Animated, TouchableWithoutFeedback } from "react-native";
 import { Button } from "./Button";
-import { AlertTriangle, Info, CheckCircle2 } from "lucide-react-native";
 import { useApp } from "../../context/AppContext";
 import { useReducedMotion } from "../../utils/useReducedMotion";
 import { motion } from "../../theme/tokens";
@@ -66,21 +65,6 @@ export const Modal: React.FC<ModalProps> = ({
     return () => { translateYAnim.stopAnimation(); opacityAnim.stopAnimation(); };
   }, [visible, opacityAnim, translateYAnim, reduceMotion]);
 
-  const renderIcon = () => {
-    if (icon) return icon;
-    switch (variant) {
-      case "danger":
-        return <AlertTriangle size={20} color={tokens.danger} strokeWidth={1.75} />;
-      case "warning":
-        return <AlertTriangle size={20} color={tokens.warning} strokeWidth={1.75} />;
-      case "success":
-        return <CheckCircle2 size={20} color={tokens.success} strokeWidth={1.75} />;
-      case "info":
-      default:
-        return <Info size={20} color={tokens.accent} strokeWidth={1.75} />;
-    }
-  };
-
   const resolvedConfirmVariant =
     confirmVariant || (variant === "danger" ? "danger" : "primary");
 
@@ -103,19 +87,14 @@ export const Modal: React.FC<ModalProps> = ({
                 borderWidth: 1,
                 borderRadius: 20,
               }}
-              className="w-full max-w-[360px] p-6 flex-col gap-4 shadow-md"
+              className="w-full max-w-[360px] p-6 flex-col gap-3"
             >
-              <View className="flex-row items-center gap-3">
-                <View
-                  style={{ backgroundColor: tokens.surfaceMuted }}
-                  className="w-9 h-9 rounded-full items-center justify-center shrink-0"
-                >
-                  {renderIcon()}
-                </View>
+              <View className="flex-row items-center gap-2.5">
+                {icon ? <View className="shrink-0">{icon}</View> : null}
                 <Text
                   numberOfLines={2}
                   style={{ color: tokens.textPrimary }}
-                  className="font-body-semibold text-[18px] flex-1"
+                  className="font-body-semibold text-[18px] leading-[24px] flex-1"
                 >
                   {title}
                 </Text>
@@ -123,50 +102,31 @@ export const Modal: React.FC<ModalProps> = ({
 
               <Text
                 style={{ color: tokens.textSecondary }}
-                className="font-body text-[14px] leading-relaxed"
+                className="font-body text-[14px] leading-[20px]"
               >
                 {description}
               </Text>
 
               {calloutText ? (
-                <View
+                <Text
                   style={{
-                    backgroundColor:
+                    color:
                       calloutVariant === "info"
-                        ? tokens.accentContainer
-                        : calloutVariant === "warning"
-                        ? tokens.warningContainer
-                        : tokens.dangerContainer,
-                    borderColor:
-                      calloutVariant === "info"
-                        ? tokens.accent
+                        ? tokens.accentInk
                         : calloutVariant === "warning"
                         ? tokens.warning
                         : tokens.danger,
-                    borderWidth: 1,
                   }}
-                  className="p-3 rounded-[8px]"
+                  className="text-[13px] font-body-medium"
                 >
-                  <Text
-                    style={{
-                      color:
-                        calloutVariant === "info"
-                          ? tokens.onAccentContainer
-                          : calloutVariant === "warning"
-                          ? tokens.warning
-                          : tokens.danger,
-                    }}
-                    className="text-[13px] font-body-semibold text-center"
-                  >
-                    {calloutText}
-                  </Text>
-                </View>
+                  {calloutText}
+                </Text>
               ) : null}
 
               <View className="flex-col gap-2.5 pt-2">
                 {singleButton ? (
                   <Button
-                    label={confirmLabel || "Dismiss"}
+                    label={confirmLabel || "OK"}
                     onPress={onConfirm || onCancel}
                     variant={resolvedConfirmVariant}
                   />

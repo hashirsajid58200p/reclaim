@@ -57,7 +57,7 @@ describe("Motivation Engine", () => {
       const evaluation = evaluateDailyBehavior(today, yesterday, weeklyStats, [], 5, 0);
 
       expect(evaluation.category).toBe("IMPROVED_MAJOR");
-      expect(evaluation.headline).toBe("SUBSTANTIAL RESTRAINT");
+      expect(evaluation.headline).toBe("Noticeably less screen time");
       expect(evaluation.deltaMs).toBe(-60 * 60 * 1000);
       expect(evaluation.deltaText).toBe("-1h");
     });
@@ -68,7 +68,7 @@ describe("Motivation Engine", () => {
       const evaluation = evaluateDailyBehavior(today, yesterday, weeklyStats, [], 5, 0);
 
       expect(evaluation.category).toBe("DECLINED");
-      expect(evaluation.headline).toContain("DRIFT DETECTED");
+      expect(evaluation.headline).toBe("Higher screen time");
       expect(evaluation.deltaMs).toBe(60 * 60 * 1000);
     });
 
@@ -79,7 +79,7 @@ describe("Motivation Engine", () => {
       const evaluation = evaluateDailyBehavior(today, yesterday, weeklyStats, [], 7, 0);
 
       expect(evaluation.category).toBe("STREAK_MILESTONE");
-      expect(evaluation.headline).toBe("7 DAYS UNBROKEN");
+      expect(evaluation.headline).toBe("7-day streak");
       expect(evaluation.newMilestone).toBe(7);
     });
   });

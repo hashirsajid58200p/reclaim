@@ -206,7 +206,7 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
       chartSecondary: "#9F9D98",
       chartTertiary: "#C8C7C3",
       chartTrack: "#2E2E2E",
-      chartLocked: "#F0A6AF",
+      chartLocked: accentDef.accentFill,
       shades: THEME_SHADES_DARK[resolved],
     };
   }
@@ -237,7 +237,7 @@ export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean
     chartSecondary: "#8F8D88",
     chartTertiary: "#C8C7C3",
     chartTrack: "#E0E0DC",
-    chartLocked: "#A43C46",
+    chartLocked: accentDef.lightModeAccentInk,
     shades: THEME_SHADES_LIGHT[resolved],
   };
 };

@@ -24,8 +24,8 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
 
   const topPadding =
     Platform.OS === "android"
-      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 8
-      : Math.max(insets.top, 12);
+      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
+      : Math.max(insets.top, 20);
 
   const handleBack = () => {
     if (onBackPress) {

@@ -290,9 +290,14 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
             val todayUsageMap = try { SecurityHelper.getTodayUsageEventsMap(reactApplicationContext).first } catch (_: Exception) { emptyMap() }
 
             val seen = mutableSetOf<String>()
+            val selfPkg = reactApplicationContext.packageName
 
             for (info in resolveInfos) {
                 val pkg = info.activityInfo.packageName
+                if (pkg == selfPkg || pkg == "com.blackout.app" || pkg.startsWith("com.blackout") ||
+                    pkg == "com.timecell.app" || pkg.startsWith("com.timecell")) {
+                    continue
+                }
                 if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) {
                     continue
                 }
@@ -866,9 +871,37 @@ open class BlackoutModule(reactContext: ReactApplicationContext) : ReactContextB
                 val (usageMap, _) = if (i == 29) {
                     getTodayUsageEventsMap(reactApplicationContext)
                 } else SecurityHelper.getUsageEventsMap(reactApplicationContext, dayStart, dayEnd)
-                val dayTotalMs = usageMap.entries.filter { (pkg, _) ->
-                    !SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)
-                }.sumOf { it.value }.coerceAtMost(dayEnd - dayStart)
+                val dayTotalMs = if (usageMap.isNotEmpty() || i == 29) {
+                    usageMap.entries.filter { (pkg, _) ->
+                        !SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)
+                    }.sumOf { it.value }.coerceAtMost(dayEnd - dayStart)
+                } else {
+                    val dailyStats = usageStatsManager.queryUsageStats(
+                        UsageStatsManager.INTERVAL_DAILY,
+                        dayStart,
+                        dayEnd
+                    ) ?: emptyList()
+                    val bestBucketStart = dailyStats
+                        .map { stat ->
+                            val overlap = Math.min(stat.lastTimeStamp, dayEnd) - Math.max(stat.firstTimeStamp, dayStart)
+                            stat.firstTimeStamp to overlap
+                        }
+                        .maxByOrNull { it.second }
+                        ?.first
+                    dailyStats.asSequence()
+                        .filter { bestBucketStart == null || it.firstTimeStamp == bestBucketStart }
+                        .filter { it.totalTimeInForeground > 0L }
+                        .filter {
+                            !SecurityHelper.isExcludedFromUsageTotal(
+                                reactApplicationContext,
+                                it.packageName,
+                                homePackages,
+                                imePackages
+                            )
+                        }
+                        .sumOf { it.totalTimeInForeground }
+                        .coerceAtMost(dayEnd - dayStart)
+                }
                 val month = dayCal.get(Calendar.MONTH) + 1
                 val day = dayCal.get(Calendar.DAY_OF_MONTH)
                 val year = dayCal.get(Calendar.YEAR)

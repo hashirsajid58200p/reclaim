@@ -14,10 +14,10 @@ import { COLOR_THEMES, getThemeShades } from "../theme/tokens";
 import { AppearanceMode, ColorTheme } from "../types";
 
 const pages = [
-  { title: "Know where\nyour time goes.", copy: "A clear view of your screen time,\nso you can spend it with intention." },
-  { title: "Make room for\nwhat matters.", copy: "Set daily allowances for distracting apps. When your time is up, Blackout locks them until midnight." },
-  { title: "Your time.\nYour data.", copy: "Blackout is private by design. Your screen time stays on your device, with zero cloud tracking." },
-  { title: "Make Blackout\nfeel like you.", copy: "Choose your colors and appearance.\nYou can change them anytime in Settings." },
+  { title: "Know where\nyour time goes", copy: "A clear view of your screen time,\nso you can spend it with intention" },
+  { title: "Make room for\nwhat matters", copy: "Set daily allowances for distracting apps. When your time is up, Blackout locks them until midnight." },
+  { title: "Your time,\nyour data", copy: "Blackout is private by design. Your screen time stays on your device, with zero cloud tracking." },
+  { title: "Make Blackout\nfeel like you", copy: "Choose your colors and appearance.\nYou can change them anytime in Settings." },
 ];
 const exampleApps = [
   { name: "Video", minutes: 54, Icon: Video },
@@ -135,7 +135,7 @@ export const OnboardingScreen: React.FC = () => {
               <View style={{ marginTop: 34 }}>
                 <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 11, letterSpacing: 1.5, color: tokens.textSecondary }}>EXAMPLE DAY</Text>
+                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 12, color: tokens.textSecondary }}>Example day</Text>
                     <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 34, letterSpacing: -1, fontVariant: ["tabular-nums"], color: tokens.textPrimary, marginTop: 10 }}>2h 18m</Text>
                   </View>
                   <View accessible accessibilityLabel="Example screen time: 54 minutes video, 42 minutes social, 28 minutes browsing, and 14 minutes other apps.">
@@ -184,9 +184,9 @@ export const OnboardingScreen: React.FC = () => {
             {index === 2 && (
               <View style={{ marginTop: 34 }}>
                 {[
-                  { Icon: ShieldCheck, title: "No tracking", copy: "Zero analytics, ads, or tracking." },
-                  { Icon: Lock, title: "Stored on your phone", copy: "Your screen time metrics stay on your device." },
-                  { Icon: HardDrive, title: "Works offline", copy: "No account or internet connection required." },
+                  { Icon: ShieldCheck, title: "No tracking", copy: "Zero analytics, ads, or tracking" },
+                  { Icon: Lock, title: "Stored on your phone", copy: "Your screen time metrics stay on your device" },
+                  { Icon: HardDrive, title: "Works offline", copy: "No account or internet connection required" },
                 ].map(({ Icon, title, copy }, i) => (
                   <View key={title} style={{ paddingVertical: 17, borderBottomWidth: i < 2 ? 1 : 0, borderBottomColor: tokens.borderSubtle }}>
                     <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>

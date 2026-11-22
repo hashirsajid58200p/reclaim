@@ -104,7 +104,7 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "usageStats",
       title: "Usage access",
-      description: "Measures your daily screen time across applications.",
+      description: "Measures your daily screen time across apps",
       icon: Eye,
       isGranted: isUsageStatsGranted,
       onGrant: handleGrantUsageStats,
@@ -112,7 +112,7 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "overlay",
       title: "Display over other apps",
-      description: "Presents the calm lockout screen when an allowance is reached.",
+      description: "Shows the lock screen when a limit is reached",
       icon: AppWindow,
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
@@ -120,7 +120,7 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "accessibility",
       title: "Accessibility service",
-      description: "Detects active applications in real time to enforce daily limits.",
+      description: "Detects active apps in real time to enforce limits",
       icon: CircleAlert,
       isGranted: isAccessibilityGranted,
       onGrant: handleGrantAccessibility,
@@ -131,7 +131,7 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "notifications",
       title: "Notifications",
-      description: "Sends 5-minute warnings before an app reaches its daily limit.",
+      description: "Sends 5-minute warnings before a limit ends",
       icon: Bell,
       isGranted: isNotificationsGranted,
       onGrant: handleGrantNotifications,
@@ -139,7 +139,7 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "batteryOptimization",
       title: "Battery settings",
-      description: "Ensures reliable midnight resets and continuous tracking.",
+      description: "Keeps midnight resets and tracking reliable",
       icon: Zap,
       isGranted: isBatteryOptimizationGranted,
       onGrant: handleGrantBatteryOptimization,
@@ -176,7 +176,7 @@ export const PermissionsScreen: React.FC = () => {
               </TouchableOpacity>
             )}
             <Text
-              className="font-body-bold text-[26px]"
+              className="font-body-semibold text-[26px]"
               style={{ color: tokens.textPrimary }}
             >
               Permissions
@@ -186,7 +186,7 @@ export const PermissionsScreen: React.FC = () => {
             className="font-body text-[14px] mt-1 leading-relaxed"
             style={{ color: tokens.textSecondary }}
           >
-            Blackout runs entirely on your device with zero telemetry.
+            Blackout runs on your device with zero telemetry
           </Text>
         </View>
 
@@ -390,7 +390,7 @@ export const PermissionsScreen: React.FC = () => {
             className="font-body text-[12px] text-center pt-2.5"
             style={{ color: tokens.textTertiary }}
           >
-            Notifications and battery exemption are optional.
+            Notifications and battery exemption are optional
           </Text>
         </View>
       </ScrollView>

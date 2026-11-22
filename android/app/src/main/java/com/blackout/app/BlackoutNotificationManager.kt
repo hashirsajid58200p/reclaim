@@ -29,28 +29,34 @@ object BlackoutNotificationManager {
 
     const val STATUS_BAR_NOTIFICATION_ID = 9005
 
-    // Deduplication map scoped to current date
+    // Deduplication sets scoped to current date
     private val warnedPackagesToday = mutableSetOf<String>()
-    private var lastWarningDate: String = ""
+    private val lockedPackagesToday = mutableSetOf<String>()
+    private var lastDeliveryDate: String = ""
 
-    private fun ensureWarningDate() {
+    private fun ensureDeliveryDate() {
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        if (today != lastWarningDate) {
+        if (today != lastDeliveryDate) {
             warnedPackagesToday.clear()
-            lastWarningDate = today
+            lockedPackagesToday.clear()
+            lastDeliveryDate = today
         }
     }
 
     fun resetDailyWarnings() {
         warnedPackagesToday.clear()
+        lockedPackagesToday.clear()
         val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-        lastWarningDate = today
-        Log.d(TAG, "Cleared warnedPackagesToday for new day ($today)")
+        lastDeliveryDate = today
+        Log.d(TAG, "Cleared daily notification deduplication sets for new day ($today)")
     }
 
     fun initChannels(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
+
+            // Remove deprecated duplicate legacy channel if present
+            manager.deleteNotificationChannel("blackout_channel")
 
             // Channel 1: High Priority Heads-up Alerts (5m warnings & lockout events)
             val alertsChannel = NotificationChannel(
@@ -58,7 +64,7 @@ object BlackoutNotificationManager {
                 "App limits",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Critical warnings when allowances near completion and lockout confirmations"
+                description = "Warnings before limits and lock alerts"
                 enableVibration(true)
                 setShowBadge(true)
             }
@@ -70,7 +76,7 @@ object BlackoutNotificationManager {
                 "Activity summaries",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Midnight reset notifications and daily focus reports"
+                description = "Daily limit resets and weekly summaries"
                 enableVibration(false)
                 setSound(null, null)
                 setShowBadge(false)
@@ -83,7 +89,7 @@ object BlackoutNotificationManager {
                 "Protection status",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Persistent status bar indicator showing active limits and screen time"
+                description = "Ongoing status indicator for active limits"
                 enableVibration(false)
                 setSound(null, null)
                 setShowBadge(false)
@@ -129,7 +135,7 @@ object BlackoutNotificationManager {
                 return
             }
 
-            ensureWarningDate()
+            ensureDeliveryDate()
 
             // Deduplicate: Send warning only once per package per date
             if (warnedPackagesToday.contains(packageName) || deliveredToday(context, "warning", packageName)) {
@@ -141,8 +147,8 @@ object BlackoutNotificationManager {
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
                 .setSmallIcon(R.drawable.blackout_notification)
-                .setContentTitle("$appName: $remainingMins min remaining")
-                .setContentText("Your daily allowance ends soon. This app will lock until 12:00 AM.")
+                .setContentTitle("$appName · ${remainingMins}m left")
+                .setContentText("Locks at limit until 12:00 AM")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setAutoCancel(true)
@@ -170,14 +176,19 @@ object BlackoutNotificationManager {
                 return
             }
 
-            if (deliveredToday(context, "lock", packageName)) return
+            ensureDeliveryDate()
+
+            // Deduplicate: Send lockout alert only once per package per date
+            if (lockedPackagesToday.contains(packageName) || deliveredToday(context, "lock", packageName)) {
+                return
+            }
             initChannels(context)
 
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
                 .setSmallIcon(R.drawable.blackout_notification)
-                .setContentTitle("$appName is locked")
-                .setContentText("Daily allowance reached. Available again at 12:00 AM.")
+                .setContentTitle("$appName locked")
+                .setContentText("Unlocks at 12:00 AM")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setAutoCancel(true)
@@ -189,9 +200,10 @@ object BlackoutNotificationManager {
             if (manager != null) {
                 manager.cancel(packageName, 1001)
                 manager.notify(packageName, 1002, builder.build())
+                lockedPackagesToday.add(packageName)
                 recordDelivery(context, "lock", packageName)
+                Log.d(TAG, "Sent lockout notification for $appName (ID: $notifId)")
             }
-            Log.d(TAG, "Sent lockout notification for $appName (ID: $notifId)")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send lockout notification", e)
         }
@@ -216,15 +228,11 @@ object BlackoutNotificationManager {
             initChannels(context)
 
             val pendingIntent = getLaunchPendingIntent(context)
-            val textContent = if (unlockedCount > 0) {
-                "Midnight reset complete. Daily limits for $unlockedCount apps have been restored."
-            } else {
-                "Midnight reset complete. Daily allowances restored."
-            }
+            val textContent = "$unlockedCount app${if (unlockedCount == 1) "" else "s"} unlocked"
 
             val builder = NotificationCompat.Builder(context, CHANNEL_DAILY)
                 .setSmallIcon(R.drawable.blackout_notification)
-                .setContentTitle("Daily limits reset")
+                .setContentTitle("Limits reset")
                 .setContentText(textContent)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setAutoCancel(true)
@@ -242,6 +250,37 @@ object BlackoutNotificationManager {
 
     fun clearWarning(packageName: String) {
         warnedPackagesToday.remove(packageName)
+        lockedPackagesToday.remove(packageName)
+    }
+
+    fun buildActiveSummary(context: Context): String {
+        return try {
+            if (SecurityHelper.isFocusSessionActive(context)) {
+                return "Focus session active"
+            }
+            val prefs = SecurityHelper.getAppPrefs(context)
+            val jsonStr = prefs.getString("locked_apps_json", "[]") ?: "[]"
+            val apps = org.json.JSONArray(jsonStr)
+            var activeCount = 0
+            for (i in 0 until apps.length()) {
+                val item = apps.optJSONObject(i) ?: continue
+                val scheduleType = item.optString("scheduleType", "everyday")
+                if (!SecurityHelper.isScheduleActiveToday(scheduleType)) continue
+                val effectiveLimit = SecurityHelper.getEffectiveDailyLimitMs(
+                    item.optDouble("dailyLimitMs", 0.0),
+                    item.optDouble("weekendLimitMs", 0.0)
+                )
+                if (effectiveLimit > 0.0) activeCount++
+            }
+            activeCount += SecurityHelper.getCategoryLimits(context).values.count { it > 0L }
+            if (activeCount > 0) {
+                "$activeCount limit${if (activeCount == 1) "" else "s"} active"
+            } else {
+                "Monitoring app limits"
+            }
+        } catch (_: Exception) {
+            "Monitoring app limits"
+        }
     }
 
     fun buildStatusBarNotification(context: Context, summaryText: String? = null): android.app.Notification? {
@@ -252,11 +291,11 @@ object BlackoutNotificationManager {
 
             initChannels(context)
             val pendingIntent = getLaunchPendingIntent(context)
-            val contentText = summaryText ?: "Daily limits stay locked until 12:00 AM."
+            val contentText = summaryText?.takeIf { it.isNotBlank() } ?: buildActiveSummary(context)
 
             NotificationCompat.Builder(context, CHANNEL_STATUS)
                 .setSmallIcon(R.drawable.blackout_notification)
-                .setContentTitle("App protection active")
+                .setContentTitle("Blackout active")
                 .setContentText(contentText)
                 .setPriority(NotificationCompat.PRIORITY_LOW)
                 .setOngoing(true)
@@ -293,8 +332,8 @@ object BlackoutNotificationManager {
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
                 .setSmallIcon(R.drawable.blackout_notification)
-                .setContentTitle("App protection needs attention")
-                .setContentText("Accessibility service was disabled in the background. Tap to re-enable enforcement.")
+                .setContentTitle("App blocking paused")
+                .setContentText("Tap to re-enable Accessibility")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)
@@ -315,16 +354,16 @@ object BlackoutNotificationManager {
             if (!getPrefBoolean(context, KEY_NOTIF_RESET, true) || deliveredToday(context, "weekly", "summary")) return
             initChannels(context)
             val pendingIntent = getLaunchPendingIntent(context)
-            val text = if (diffPercent < -1.0) {
-                String.format(java.util.Locale.US, "Weekly screen time: %.1fh (%.0f%% less than prior week). Steady discipline.", totalUsageHours, Math.abs(diffPercent))
-            } else if (diffPercent > 1.0) {
-                String.format(java.util.Locale.US, "Weekly screen time: %.1fh (+%.0f%% vs prior week). Review your focus ledger.", totalUsageHours, diffPercent)
-            } else {
-                String.format(java.util.Locale.US, "Weekly screen time: %.1fh. Steady rhythm preserved.", totalUsageHours)
+            val hoursStr = String.format(Locale.US, "%.1f", totalUsageHours)
+            val deltaPart = when {
+                diffPercent < -1.0 -> String.format(Locale.US, " (−%.0f%% vs last week)", Math.abs(diffPercent))
+                diffPercent > 1.0 -> String.format(Locale.US, " (+%.0f%% vs last week)", diffPercent)
+                else -> ""
             }
+            val text = "${hoursStr}h this week${deltaPart}"
             val builder = NotificationCompat.Builder(context, CHANNEL_DAILY)
                 .setSmallIcon(R.drawable.blackout_notification)
-                .setContentTitle("Weekly screen time")
+                .setContentTitle("Weekly summary")
                 .setContentText(text)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setAutoCancel(true)

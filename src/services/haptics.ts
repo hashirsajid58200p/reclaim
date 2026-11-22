@@ -1,4 +1,4 @@
-import { Vibration } from "react-native";
+import { Platform, Vibration } from "react-native";
 import { NativeBridge } from "./nativeBridge";
 
 export const HapticsService = {
@@ -48,12 +48,13 @@ export const HapticsService = {
    * Dedicated perceptible test vibration for Settings screen verification.
    */
   test(): void {
-    NativeBridge.triggerHaptic("test");
+    if (Platform.OS === "android") {
+      NativeBridge.triggerHaptic("test");
+      return;
+    }
     try {
-      // Direct React Native vibration ensures physical feedback even if
-      // system hardware touch feedback is muted in Android system sound settings.
       Vibration.vibrate([0, 50, 60, 50]);
-    } catch (e) {
+    } catch {
       // Ignore vibration errors on unsupported platforms
     }
   },

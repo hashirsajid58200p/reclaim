@@ -96,7 +96,7 @@ export const evaluateDailyBehavior = (
     const message = renderMotivationMessage("STREAK_MILESTONE", { streak: newMilestone });
     return {
       category: "STREAK_MILESTONE",
-      headline: `${newMilestone} DAYS UNBROKEN`,
+      headline: `${newMilestone}-day streak`,
       message,
       deltaMs: 0,
       deltaText,
@@ -111,7 +111,7 @@ export const evaluateDailyBehavior = (
     const message = renderMotivationMessage("FIRST_DAY", {});
     return {
       category: "FIRST_DAY",
-      headline: "DISCIPLINE INITIALIZED",
+      headline: "Tracking started",
       message,
       deltaMs: 0,
       deltaText: "Day 1",
@@ -142,7 +142,7 @@ export const evaluateDailyBehavior = (
     const message = renderMotivationMessage("IMPROVED_MAJOR", { deltaText, appName });
     return {
       category: "IMPROVED_MAJOR",
-      headline: "SUBSTANTIAL RESTRAINT",
+      headline: "Noticeably less screen time",
       message,
       deltaMs: -deltaMs,
       deltaText: `-${deltaText}`,
@@ -158,7 +158,7 @@ export const evaluateDailyBehavior = (
     const message = renderMotivationMessage("IMPROVED_MINOR", { deltaText, appName });
     return {
       category: "IMPROVED_MINOR",
-      headline: "STEADY PROGRESS",
+      headline: "Steady progress",
       message,
       deltaMs: -deltaMs,
       deltaText: `-${deltaText}`,
@@ -174,7 +174,7 @@ export const evaluateDailyBehavior = (
     const message = renderMotivationMessage("DECLINED", { deltaText, appName });
     return {
       category: "DECLINED",
-      headline: "USAGE DRIFT DETECTED",
+      headline: "Higher screen time",
       message,
       deltaMs,
       deltaText: `+${deltaText}`,
@@ -188,7 +188,7 @@ export const evaluateDailyBehavior = (
   const message = renderMotivationMessage("CONSISTENT", { appName });
   return {
     category: "CONSISTENT",
-    headline: "BALANCED RHYTHM",
+    headline: "Balanced pace",
     message,
     deltaMs: diffYesterday,
     deltaText: "Steady",

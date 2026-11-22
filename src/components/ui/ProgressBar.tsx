@@ -32,7 +32,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({ progressPercent, isLoc
         style={{
           width: "100%",
           height: "100%",
-          backgroundColor: isLocked ? tokens.danger : tokens.accent,
+          backgroundColor: tokens.accent,
           opacity: trackWidth > 0 ? 1 : 0,
           transform: [{ translateX }, { scaleX: progress }],
         }}
