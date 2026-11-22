@@ -11,6 +11,7 @@ import { useFonts } from "expo-font";
 import * as SystemUI from "expo-system-ui";
 import { AppProvider, useApp } from "./src/context/AppContext";
 import { HapticsService } from "./src/services/haptics";
+import { WelcomeScreen } from "./src/screens/WelcomeScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { PermissionsScreen } from "./src/screens/PermissionsScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
@@ -30,7 +31,11 @@ const MainContent: React.FC = () => {
 
   useEffect(() => {
     const onBackPress = () => {
-      if (currentScreen !== "home" && currentScreen !== "onboarding") {
+      if (
+        currentScreen !== "home" &&
+        currentScreen !== "onboarding" &&
+        currentScreen !== "welcome"
+      ) {
         setCurrentScreen("home");
         return true;
       }
@@ -42,10 +47,12 @@ const MainContent: React.FC = () => {
   }, [currentScreen, setCurrentScreen]);
 
   const isDark = effectiveTheme === "dark";
+  const activeBackground =
+    currentScreen === "welcome" ? (isDark ? "#1C1B1B" : "#FAF1EC") : tokens.background;
 
   useEffect(() => {
-    SystemUI.setBackgroundColorAsync(tokens.background).catch(() => {});
-  }, [tokens.background]);
+    SystemUI.setBackgroundColorAsync(activeBackground).catch(() => {});
+  }, [activeBackground]);
 
   useEffect(() => {
     if (isInitialized) {
@@ -63,6 +70,8 @@ const MainContent: React.FC = () => {
 
   const renderScreen = () => {
     switch (currentScreen) {
+      case "welcome":
+        return <WelcomeScreen />;
       case "onboarding":
         return <OnboardingScreen />;
       case "permissions":
@@ -90,7 +99,7 @@ const MainContent: React.FC = () => {
   }
 
   return (
-    <View className="flex-1" style={{ backgroundColor: tokens.background }}>
+    <View className="flex-1" style={{ backgroundColor: activeBackground }}>
       <StatusBar
         translucent
         backgroundColor="transparent"

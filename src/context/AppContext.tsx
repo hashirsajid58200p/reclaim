@@ -19,6 +19,7 @@ import {
 } from "../utils/streak";
 
 type ScreenType =
+  | "welcome"
   | "onboarding"
   | "permissions"
   | "home"
@@ -462,7 +463,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!isMounted) return;
 
         if (!onboardingCompleted) {
-          setCurrentScreen("onboarding");
+          setCurrentScreen("welcome");
         } else if (!allPerms) {
           setCurrentScreen("permissions");
         } else {
