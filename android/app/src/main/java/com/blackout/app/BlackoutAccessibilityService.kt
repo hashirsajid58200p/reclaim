@@ -686,7 +686,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                     background = android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.OVAL
                         setColor(surfaceColor)
-                        setStroke((2 * density).toInt(), accentFillColor)
+                        setStroke(Math.max(1, Math.round(1.5f * density)), accentFillColor)
                         alpha = 255
                     }
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -694,7 +694,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 val numText = TextView(this).apply {
                     text = countdownSeconds.toString()
                     setTextColor(accentTextColor)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                     typeface = nativeFont(true)
                     fontFeatureSettings = "tnum"
                     includeFontPadding = false
@@ -711,7 +711,7 @@ class BlackoutAccessibilityService : AccessibilityService() {
                     WindowManager.LayoutParams.TYPE_PHONE
                 }
 
-                val sizePx = (44 * density).toInt()
+                val sizePx = (36 * density).toInt()
                 val params = WindowManager.LayoutParams(
                     sizePx,
                     sizePx,
@@ -723,10 +723,10 @@ class BlackoutAccessibilityService : AccessibilityService() {
                 ).apply {
                     alpha = 1.0f
                     gravity = Gravity.TOP or Gravity.START
-                    x = (16 * density).toInt()
+                    x = (14 * density).toInt()
                     val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
                     val statusBarHeight = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else (24 * density).toInt()
-                    y = statusBarHeight + (12 * density).toInt()
+                    y = statusBarHeight + (10 * density).toInt()
                 }
 
                 windowManager?.addView(layout, params)

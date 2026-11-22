@@ -199,13 +199,13 @@ export const generateRangePdfHtml = (
       background-color: #FFFFFF;
       color: #181715;
       font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      line-height: 1.5;
-      font-size: 11px;
+      line-height: 1.45;
+      font-size: 10px;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
     }
     .mono {
-      font-family: "Space Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-family: "SF Mono", "Space Mono", ui-monospace, monospace;
       font-variant-numeric: tabular-nums;
     }
     .container {
@@ -215,9 +215,11 @@ export const generateRangePdfHtml = (
     }
     .masthead {
       background-color: #FAF9F5;
+      border: 1px solid #E6E3DA;
       border-bottom: 1px solid #E6E3DA;
-      padding: 16px 18px 14px;
-      margin-bottom: 20px;
+      border-radius: 8px;
+      padding: 14px 16px 12px;
+      margin-bottom: 16px;
     }
     .brand-row {
       display: flex;
@@ -227,89 +229,90 @@ export const generateRangePdfHtml = (
     .brand-left {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 8px;
     }
     .brand-name {
-      font-size: 19px;
+      font-size: 17px;
       font-weight: 600;
       letter-spacing: -0.025em;
       color: #181715;
     }
     .report-subtitle {
-      font-size: 11px;
+      font-size: 10px;
       font-weight: 500;
       color: #5F5D57;
     }
     .meta-row {
-      margin-top: 6px;
-      font-size: 10.5px;
+      margin-top: 5px;
+      font-size: 10px;
       color: #838079;
     }
     .metrics-strip {
       display: flex;
       background-color: #FAF9F5;
-      border-top: 1px solid #E6E3DA;
-      border-bottom: 1px solid #E6E3DA;
-      margin-bottom: 22px;
+      border: 1px solid #E6E3DA;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-bottom: 18px;
     }
     .metric-cell {
       flex: 1;
-      padding: 12px 14px;
+      padding: 10px 12px;
       text-align: left;
     }
     .metric-cell + .metric-cell {
       border-left: 1px solid #E6E3DA;
     }
     .metric-label {
-      font-size: 10px;
+      font-size: 9px;
       font-weight: 500;
       color: #5F5D57;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }
     .metric-value {
-      font-size: 18px;
+      font-size: 14px;
       font-weight: 600;
       letter-spacing: -0.02em;
       color: #181715;
-      font-family: "Space Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-family: "SF Mono", "Space Mono", ui-monospace, monospace;
       font-variant-numeric: tabular-nums;
     }
     .metric-sub {
-      font-size: 9.5px;
+      font-size: 9px;
       color: #838079;
       margin-top: 2px;
     }
     .section-header {
-      font-size: 12px;
+      font-size: 11px;
       font-weight: 600;
       letter-spacing: -0.01em;
       color: #181715;
-      padding-bottom: 6px;
-      margin-top: 20px;
-      margin-bottom: 10px;
+      padding-bottom: 5px;
+      margin-top: 16px;
+      margin-bottom: 8px;
       border-bottom: 1px solid #E6E3DA;
       display: flex;
       align-items: baseline;
       justify-content: space-between;
     }
     .section-note {
-      font-size: 9.5px;
+      font-size: 9px;
       font-weight: 400;
       color: #838079;
-      font-family: "Space Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-family: "SF Mono", "Space Mono", ui-monospace, monospace;
       font-variant-numeric: tabular-nums;
     }
     .chart-area {
-      padding: 8px 2px 4px;
-      margin-bottom: 18px;
+      padding: 6px 2px 4px;
+      margin-bottom: 16px;
       border-bottom: 1px solid #E6E3DA;
     }
     .chart-bars {
       display: flex;
       align-items: flex-end;
-      height: 84px;
-      gap: 5px;
-      padding-top: 8px;
+      height: 64px;
+      gap: 4px;
+      padding-top: 6px;
     }
     .chart-bar-col {
       flex: 1;
@@ -321,34 +324,35 @@ export const generateRangePdfHtml = (
     }
     .chart-bar-fill {
       width: 100%;
-      max-width: 22px;
+      max-width: 18px;
       background: ${accentHex};
-      border-radius: 3px 3px 0 0;
+      border-radius: 2px 2px 0 0;
       min-height: 2px;
     }
     .chart-bar-label {
-      font-size: 8.5px;
+      font-size: 8px;
       color: #838079;
-      margin-top: 5px;
-      margin-bottom: 4px;
+      margin-top: 4px;
+      margin-bottom: 3px;
       white-space: nowrap;
     }
     .table {
       width: 100%;
       border-collapse: collapse;
       font-size: 10px;
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .table th {
       text-align: left;
-      font-size: 9.5px;
+      font-size: 9px;
       font-weight: 500;
       color: #838079;
-      padding: 5px 8px 6px 0;
+      padding: 6px 8px;
       border-bottom: 1px solid #E6E3DA;
     }
     .table td {
-      padding: 6.5px 8px 6.5px 0;
+      font-size: 10px;
+      padding: 6px 8px;
       border-bottom: 1px solid #F2F0E9;
       vertical-align: middle;
       color: #181715;
@@ -357,17 +361,17 @@ export const generateRangePdfHtml = (
       border-bottom: none;
     }
     .num-cell {
-      font-family: "Space Mono", "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+      font-family: "SF Mono", "Space Mono", ui-monospace, monospace;
       font-variant-numeric: tabular-nums;
     }
     .bar-track {
-      width: 88px;
-      height: 4px;
+      width: 80px;
+      height: 3.5px;
       background: #F2F0E9;
       border-radius: 2px;
       display: inline-block;
       vertical-align: middle;
-      margin-right: 7px;
+      margin-right: 6px;
       overflow: hidden;
     }
     .bar-inner {
@@ -377,12 +381,12 @@ export const generateRangePdfHtml = (
     }
     .footer {
       border-top: 1px solid #E6E3DA;
-      padding-top: 10px;
+      padding-top: 8px;
       display: flex;
       justify-content: space-between;
-      font-size: 9.5px;
+      font-size: 9px;
       color: #838079;
-      margin-top: 20px;
+      margin-top: 16px;
     }
   </style>
 </head>
@@ -391,7 +395,7 @@ export const generateRangePdfHtml = (
     <div class="masthead">
       <div class="brand-row">
         <div class="brand-left">
-          <svg width="20" height="20" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <svg width="18" height="18" viewBox="0 0 256 256" fill="none" xmlns="http://www.w3.org/2000/svg">
             <path d="M128 28C73 28 28 73 28 128C28 183 73 228 128 228C150 228 172 221 189 208C126 211 81 177 81 128C81 79 126 45 189 48C172 35 150 28 128 28Z" fill="${accentHex}" />
             <path d="M227 128A62 62 0 1 1 103 128A62 62 0 1 1 227 128Z" fill="${accentHex}" />
           </svg>

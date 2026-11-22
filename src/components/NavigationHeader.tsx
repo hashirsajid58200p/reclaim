@@ -46,7 +46,7 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
       }}
       className="z-40"
     >
-      <View className="px-5 pb-3 pt-1 min-h-[48px] flex-row items-center justify-between">
+      <View className="px-5 pb-2.5 pt-1 min-h-[40px] flex-row items-center justify-between">
         <View className="flex-row items-center flex-1 min-w-0 pr-2">
           {showBack && (
             <SpringPressable
@@ -55,10 +55,10 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
               haptic="tick"
               accessibilityRole="button"
               accessibilityLabel="Go back"
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              className="w-10 h-10 -ml-1.5 mr-2 items-center justify-center rounded-[10px]"
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              className="w-8 h-8 -ml-1 mr-2 items-center justify-center rounded-[8px]"
             >
-              <ChevronLeft size={22} color={tokens.textPrimary} strokeWidth={2.1} />
+              <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={1.75} />
             </SpringPressable>
           )}
 
@@ -66,8 +66,13 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
             <Text
               numberOfLines={1}
               ellipsizeMode="tail"
-              style={{ color: tokens.textPrimary }}
-              className="font-body-semibold text-[22px] leading-[28px] tracking-tight"
+              style={{
+                color: tokens.textPrimary,
+                fontFamily: "Inter-SemiBold",
+                fontSize: 19,
+                lineHeight: 24,
+                letterSpacing: -0.3,
+              }}
             >
               {title}
             </Text>
@@ -75,8 +80,13 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
               <Text
                 numberOfLines={1}
                 ellipsizeMode="tail"
-                style={{ color: tokens.textSecondary }}
-                className="font-body text-[13px] leading-[18px] mt-0.5"
+                style={{
+                  color: tokens.textSecondary,
+                  fontFamily: "Inter-Regular",
+                  fontSize: 11.5,
+                  lineHeight: 16,
+                  marginTop: 1,
+                }}
               >
                 {subtitle}
               </Text>
@@ -85,7 +95,7 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
         </View>
 
         {rightAction ? (
-          <View className="items-center justify-center min-w-[40px] min-h-[40px] shrink-0">
+          <View className="items-center justify-center min-w-[32px] min-h-[32px] shrink-0">
             {rightAction}
           </View>
         ) : null}

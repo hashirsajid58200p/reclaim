@@ -38,8 +38,8 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   totalMs,
   slices,
   tokens,
-  size = 200,
-  strokeWidth = 22,
+  size = 116,
+  strokeWidth = 16,
   showCenterText = true,
   showLegend = true,
   selectedSliceKey = null,
@@ -49,7 +49,9 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   const radius = (size - strokeWidth) / 2;
   const circumference = 2 * Math.PI * radius;
   const center = size / 2;
-  const [tooltipWidth, setTooltipWidth] = React.useState(116);
+  const [tooltipSize, setTooltipSize] = React.useState({ width: 92, height: 40 });
+  const tooltipWidth = tooltipSize.width;
+  const tooltipHeight = tooltipSize.height;
 
   const totalSliceValue = slices.reduce((acc, curr) => acc + curr.value, 0);
   const hasData = totalMs > 0 && totalSliceValue > 0 && slices.length > 0;
@@ -139,7 +141,7 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   };
 
   // Tooltip coordinates calculation
-  let tooltipTop = -46;
+  let tooltipTop = 4;
   let tooltipLeft = center - tooltipWidth / 2;
   let caretOffset = 0;
   let caretAtBottom = true;
@@ -147,22 +149,37 @@ export const DonutChart: React.FC<DonutChartProps> = ({
   if (selectedMidAngle !== null) {
     const xMid = center + radius * Math.sin(selectedMidAngle);
     const yMid = center - radius * Math.cos(selectedMidAngle);
+    // Vertical direction in screen coordinates (-1 at 12 o'clock, +1 at 6 o'clock)
+    const verticalDir = -Math.cos(selectedMidAngle);
+    const rInner = radius - strokeWidth / 2;
+    const py = center + rInner * verticalDir;
 
-    if (yMid <= center) {
-      // Upper half -> tooltip floats above segment with bottom caret
-      tooltipTop = Math.max(-46, yMid - strokeWidth / 2 - 44);
+    let rawTop: number;
+    if (verticalDir < -0.35) {
+      // Top half -> position below inner arc point, moving inward toward center hole
+      rawTop = py + 8;
+      caretAtBottom = false;
+    } else if (verticalDir > 0.35) {
+      // Bottom half -> position above inner arc point, moving inward toward center hole
+      rawTop = py - tooltipHeight - 8;
       caretAtBottom = true;
     } else {
-      // Lower half -> tooltip floats below segment with top caret
-      tooltipTop = Math.min(size - 2, yMid + strokeWidth / 2 + 4);
-      caretAtBottom = false;
+      // Horizontal band -> float just above slice midpoint
+      rawTop = yMid - tooltipHeight - 6;
+      caretAtBottom = true;
     }
 
+    const maxTop = Math.max(4, size - 44);
+    tooltipTop = Math.max(4, Math.min(maxTop, rawTop));
+
     // Keep tooltip horizontally aligned and clamped within container bounds
-    const minLeft = -24;
     const maxLeft = size - tooltipWidth + 4;
+    const minLeft = Math.min(-24, maxLeft);
     tooltipLeft = Math.max(minLeft, Math.min(maxLeft, xMid - tooltipWidth / 2));
-    caretOffset = Math.max(-tooltipWidth / 2 + 10, Math.min(tooltipWidth / 2 - 10, xMid - (tooltipLeft + tooltipWidth / 2)));
+    caretOffset = Math.max(
+      -tooltipWidth / 2 + 10,
+      Math.min(tooltipWidth / 2 - 10, xMid - (tooltipLeft + tooltipWidth / 2))
+    );
   }
 
   return (
@@ -273,12 +290,21 @@ export const DonutChart: React.FC<DonutChartProps> = ({
         {selectedSlice && (
           <View
             pointerEvents="none"
-            onLayout={(e) => setTooltipWidth(e.nativeEvent.layout.width)}
+            onLayout={(e) => {
+              const { width, height } = e.nativeEvent.layout;
+              if (
+                Math.abs(width - tooltipSize.width) > 0.5 ||
+                Math.abs(height - tooltipSize.height) > 0.5
+              ) {
+                setTooltipSize({ width, height });
+              }
+            }}
             style={{
               position: "absolute",
               top: tooltipTop,
               left: tooltipLeft,
-              zIndex: 60,
+              zIndex: 80,
+              elevation: 12,
               alignItems: "center",
             }}
           >
@@ -304,23 +330,25 @@ export const DonutChart: React.FC<DonutChartProps> = ({
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
                 borderRadius: 8,
-                paddingHorizontal: 10,
-                paddingVertical: 5,
+                paddingHorizontal: 8,
+                paddingVertical: 4,
                 shadowColor: "#000",
                 shadowOffset: { width: 0, height: 2 },
                 shadowOpacity: 0.18,
                 shadowRadius: 4,
-                elevation: 5,
-                minWidth: 72,
+                elevation: 12,
+                minWidth: 64,
               }}
             >
               <Text
                 numberOfLines={1}
                 style={{
                   color: tokens.textPrimary,
-                  fontSize: 13,
+                  fontSize: 11.5,
+                  lineHeight: 15,
                   fontFamily: "Inter-SemiBold",
                   textAlign: "center",
+                  includeFontPadding: false,
                 }}
               >
                 {(selectedSlice as DonutChartSlice).name}
@@ -328,11 +356,13 @@ export const DonutChart: React.FC<DonutChartProps> = ({
               <Text
                 style={{
                   color: tokens.textSecondary,
-                  fontSize: 12,
+                  fontSize: 10.5,
+                  lineHeight: 14,
                   fontFamily: "SpaceMono_400Regular",
                   fontVariant: ["tabular-nums"],
                   textAlign: "center",
                   marginTop: 1,
+                  includeFontPadding: false,
                 }}
               >
                 {formatMs((selectedSlice as DonutChartSlice).value)}

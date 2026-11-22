@@ -1,17 +1,16 @@
 import React, { useEffect, useRef, useState } from "react";
-import { View, Text, ScrollView, StatusBar, Platform, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent } from "react-native";
+import { View, Text, ScrollView, StatusBar, Platform, useWindowDimensions, NativeSyntheticEvent, NativeScrollEvent, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, G } from "react-native-svg";
 import { Camera, Globe, Video, ShieldCheck, HardDrive, Lock, Check, Sun, Moon, Smartphone } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { StorageService } from "../services/storage";
-import { Button } from "../components/ui/Button";
 import { BlackoutLogo } from "../components/ui/BlackoutLogo";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { HapticsService } from "../services/haptics";
 import { useReducedMotion } from "../utils/useReducedMotion";
-import { COLOR_THEMES, getThemeShades } from "../theme/tokens";
+import { COLOR_THEMES } from "../theme/tokens";
 import { AppearanceMode, ColorTheme } from "../types";
 
 const pages = [
@@ -27,7 +26,7 @@ const exampleApps = [
 ];
 
 export const OnboardingScreen: React.FC = () => {
-  const { setCurrentScreen, refreshPermissions, tokens, colorTheme, effectiveTheme, settings, updateColorTheme, updateThemeMode } = useApp();
+  const { setCurrentScreen, refreshPermissions, tokens, colorTheme, settings, updateColorTheme, updateThemeMode } = useApp();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const reduceMotion = useReducedMotion();
@@ -41,7 +40,7 @@ export const OnboardingScreen: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const topPadding = Platform.OS === "android"
     ? Math.max(insets.top, StatusBar.currentHeight || 0) + 12
-    : Math.max(insets.top, 16);
+    : Math.max(insets.top, 14);
 
   useEffect(() => {
     pager.current?.scrollTo({ x: pageRef.current * width, animated: false });
@@ -94,7 +93,8 @@ export const OnboardingScreen: React.FC = () => {
     }
   };
 
-  const circumference = 2 * Math.PI * 49;
+  const radius = 44;
+  const circumference = 2 * Math.PI * radius;
   const segmentColors = tokens.shades;
   let offset = 0;
   // The final segment accounts for the remaining 14 minutes in this example day.
@@ -105,16 +105,44 @@ export const OnboardingScreen: React.FC = () => {
     return { start, length, color: segmentColors[index] };
   });
 
+  const ctaLabel = slideIndex === pages.length - 1 ? "Get started" : "Continue";
+
   return (
     <View style={{ flex: 1, backgroundColor: tokens.background, paddingTop: topPadding }}>
-      <View style={{ paddingHorizontal: 28, paddingVertical: 12, flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <BlackoutLogo size={30} accessible={false} />
-        <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 19, color: tokens.textPrimary }}>Blackout</Text>
+      <View style={{ paddingHorizontal: 24, paddingVertical: 10, flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <BlackoutLogo size={20} accessible={false} />
+        <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, color: tokens.textPrimary }}>Blackout</Text>
       </View>
 
-      <View style={{ paddingHorizontal: 28, paddingTop: height < 740 ? 28 : 36, flexShrink: 0 }}>
-        <Text accessibilityRole="header" style={{ fontFamily: "Inter-SemiBold", fontSize: width < 360 ? 32 : 36, lineHeight: width < 360 ? 39 : 44, minHeight: width < 360 ? 78 : 88, includeFontPadding: false, textAlignVertical: "top", letterSpacing: -1.1, color: tokens.textPrimary }}>{pages[slideIndex].title}</Text>
-        <Text style={{ fontFamily: "Inter-Regular", fontSize: 15, lineHeight: 23, minHeight: 69, includeFontPadding: false, color: tokens.textSecondary, marginTop: 16 }}>{pages[slideIndex].copy}</Text>
+      <View style={{ paddingHorizontal: 24, paddingTop: height < 740 ? 18 : 24, flexShrink: 0 }}>
+        <Text
+          accessibilityRole="header"
+          style={{
+            fontFamily: "Inter-SemiBold",
+            fontSize: 20,
+            lineHeight: 26,
+            minHeight: 52,
+            includeFontPadding: false,
+            textAlignVertical: "top",
+            letterSpacing: -0.4,
+            color: tokens.textPrimary,
+          }}
+        >
+          {pages[slideIndex].title}
+        </Text>
+        <Text
+          style={{
+            fontFamily: "Inter-Regular",
+            fontSize: 13,
+            lineHeight: 19,
+            minHeight: 54,
+            includeFontPadding: false,
+            color: tokens.textSecondary,
+            marginTop: 10,
+          }}
+        >
+          {pages[slideIndex].copy}
+        </Text>
       </View>
 
       <ScrollView
@@ -130,35 +158,35 @@ export const OnboardingScreen: React.FC = () => {
         contentContainerStyle={{ alignItems: "stretch" }}
       >
         {pages.map((_, index) => (
-          <ScrollView key={index} style={{ width, flexGrow: 0, flexShrink: 0 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 28, paddingBottom: 28 }}>
+          <ScrollView key={index} style={{ width, flexGrow: 0, flexShrink: 0 }} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 24 }}>
 
             {index === 0 && (
-              <View style={{ marginTop: 34 }}>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 24 }}>
+              <View style={{ marginTop: 22 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
                   <View style={{ flex: 1 }}>
-                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 12, color: tokens.textSecondary }}>Example day</Text>
-                    <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 34, letterSpacing: -1, fontVariant: ["tabular-nums"], color: tokens.textPrimary, marginTop: 10 }}>2h 18m</Text>
+                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 11.5, color: tokens.textSecondary }}>Example day</Text>
+                    <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 28, lineHeight: 32, letterSpacing: -0.6, fontVariant: ["tabular-nums"], color: tokens.textPrimary, marginTop: 6 }}>2h 18m</Text>
                   </View>
                   <View accessible accessibilityLabel="Example screen time: 54 minutes video, 42 minutes social, 28 minutes browsing, and 14 minutes other apps.">
-                    <Svg width={122} height={122} viewBox="0 0 122 122" accessible={false}>
-                      <G rotation={-90} origin="61, 61">
-                        {segments.map((segment, i) => <Circle key={i} cx={61} cy={61} r={49} fill="none" stroke={segment.color} strokeWidth={16} strokeDasharray={`${Math.max(0, segment.length - 3)} ${circumference}`} strokeDashoffset={-segment.start} />)}
+                    <Svg width={108} height={108} viewBox="0 0 108 108" accessible={false}>
+                      <G rotation={-90} origin="54, 54">
+                        {segments.map((segment, i) => <Circle key={i} cx={54} cy={54} r={radius} fill="none" stroke={segment.color} strokeWidth={14} strokeDasharray={`${Math.max(0, segment.length - 3)} ${circumference}`} strokeDashoffset={-segment.start} />)}
                       </G>
                     </Svg>
                   </View>
                 </View>
                 {exampleApps.map(({ name, minutes, Icon }, i) => (
-                  <View key={name} style={{ paddingVertical: 17, borderBottomWidth: i < 2 ? 1 : 0, borderBottomColor: tokens.borderSubtle }}>
+                  <View key={name} style={{ paddingVertical: 12, borderBottomWidth: i < 2 ? 1 : 0, borderBottomColor: tokens.borderSubtle }}>
                     <View>
-                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-                        <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-                          <Icon size={24} strokeWidth={1.7} color={tokens.accent} accessible={false} />
-                          <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, lineHeight: 24, includeFontPadding: false, color: tokens.textPrimary }}>{name}</Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                        <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                          <Icon size={16} strokeWidth={1.65} color={tokens.accent} accessible={false} />
+                          <Text style={{ fontFamily: "Inter-Medium", fontSize: 13.5, lineHeight: 18, includeFontPadding: false, color: tokens.textPrimary }}>{name}</Text>
                         </View>
-                        <Text style={{ fontFamily: "Inter-Regular", fontSize: 14, fontVariant: ["tabular-nums"], color: tokens.textSecondary }}>{minutes}m</Text>
+                        <Text style={{ fontFamily: "SpaceMono_400Regular", fontSize: 12, fontVariant: ["tabular-nums"], color: tokens.textSecondary }}>{minutes}m</Text>
                       </View>
-                      <View style={{ height: 3, marginLeft: 40, borderRadius: 2, backgroundColor: tokens.chartTrack }}>
-                        <View style={{ height: 3, width: `${minutes / 60 * 100}%`, borderRadius: 2, backgroundColor: segmentColors[i] }} />
+                      <View style={{ height: 3, marginLeft: 28, borderRadius: 1.5, backgroundColor: tokens.chartTrack }}>
+                        <View style={{ height: 3, width: `${minutes / 60 * 100}%`, borderRadius: 1.5, backgroundColor: segmentColors[i] }} />
                       </View>
                     </View>
                   </View>
@@ -167,60 +195,61 @@ export const OnboardingScreen: React.FC = () => {
             )}
 
             {index === 1 && (
-              <View style={{ marginTop: 34, padding: 22, borderWidth: 1, borderColor: tokens.borderSubtle, borderRadius: 20 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-                  <Lock size={24} strokeWidth={1.7} color={tokens.accent} accessible={false} />
-                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, lineHeight: 24, includeFontPadding: false, color: tokens.textPrimary }}>Instagram</Text>
+              <View style={{ marginTop: 22, padding: 14, borderWidth: 1, borderColor: tokens.borderSubtle, borderRadius: 12, backgroundColor: tokens.surface }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                  <Lock size={16} strokeWidth={1.65} color={tokens.accent} accessible={false} />
+                  <Text style={{ fontFamily: "Inter-Medium", fontSize: 13.5, lineHeight: 18, includeFontPadding: false, color: tokens.textPrimary }}>Instagram</Text>
                 </View>
-                <Text style={{ fontFamily: "Inter-Regular", fontSize: 14, lineHeight: 22, color: tokens.textSecondary, marginLeft: 40, marginTop: 7 }}>Daily limit reached</Text>
-                <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 28, marginBottom: 12 }}>
-                  <Text style={{ fontFamily: "Inter-Medium", fontSize: 13, color: tokens.textSecondary }}>Daily allowance</Text>
-                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 13, color: tokens.textPrimary }}>30m / 30m</Text>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 11.5, lineHeight: 16, color: tokens.textSecondary, marginLeft: 26, marginTop: 3 }}>Daily limit reached</Text>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 18, marginBottom: 8 }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 11.5, color: tokens.textSecondary }}>Daily allowance</Text>
+                  <Text style={{ fontFamily: "SpaceMono_400Regular", fontSize: 11.5, fontVariant: ["tabular-nums"], color: tokens.textPrimary }}>30m / 30m</Text>
                 </View>
-                <View style={{ height: 6, borderRadius: 3, backgroundColor: tokens.accent }} />
-                <Text style={{ fontFamily: "Inter-Medium", fontSize: 14, lineHeight: 22, color: tokens.textSecondary, marginTop: 24 }}>Unlocks at midnight · 12:00 AM</Text>
+                <View style={{ height: 4, borderRadius: 2, backgroundColor: tokens.accent }} />
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 11.5, lineHeight: 16, color: tokens.textSecondary, marginTop: 16 }}>Unlocks at midnight · 12:00 AM</Text>
               </View>
             )}
 
             {index === 2 && (
-              <View style={{ marginTop: 34 }}>
+              <View style={{ marginTop: 22 }}>
                 {[
                   { Icon: ShieldCheck, title: "No tracking", copy: "Zero analytics, ads, or tracking" },
                   { Icon: Lock, title: "Stored on your phone", copy: "Your screen time metrics stay on your device" },
                   { Icon: HardDrive, title: "Works offline", copy: "No account or internet connection required" },
                 ].map(({ Icon, title, copy }, i) => (
-                  <View key={title} style={{ paddingVertical: 17, borderBottomWidth: i < 2 ? 1 : 0, borderBottomColor: tokens.borderSubtle }}>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-                      <View style={{ width: 24, height: 24, alignItems: "center", justifyContent: "center" }}>
-                        <Icon size={20} strokeWidth={1.7} color={tokens.accent} accessible={false} />
+                  <View key={title} style={{ paddingVertical: 12, borderBottomWidth: i < 2 ? 1 : 0, borderBottomColor: tokens.borderSubtle }}>
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                      <View style={{ width: 20, height: 20, alignItems: "center", justifyContent: "center" }}>
+                        <Icon size={16} strokeWidth={1.65} color={tokens.accent} accessible={false} />
                       </View>
-                      <Text style={{ flex: 1, fontFamily: "Inter-SemiBold", fontSize: 16, lineHeight: 24, includeFontPadding: false, textAlignVertical: "center", color: tokens.textPrimary }}>{title}</Text>
+                      <Text style={{ flex: 1, fontFamily: "Inter-Medium", fontSize: 13.5, lineHeight: 18, includeFontPadding: false, textAlignVertical: "center", color: tokens.textPrimary }}>{title}</Text>
                     </View>
-                    <Text style={{ fontFamily: "Inter-Regular", fontSize: 14, lineHeight: 22, color: tokens.textSecondary, marginLeft: 40, marginTop: 7 }}>{copy}</Text>
+                    <Text style={{ fontFamily: "Inter-Regular", fontSize: 11.5, lineHeight: 16, color: tokens.textSecondary, marginLeft: 30, marginTop: 4 }}>{copy}</Text>
                   </View>
                 ))}
               </View>
             )}
+
             {index === 3 && (
-              <View style={{ marginTop: 34, gap: 24 }}>
+              <View style={{ marginTop: 22, gap: 16 }}>
                 <View>
-                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, lineHeight: 24, includeFontPadding: false, color: tokens.textPrimary, marginBottom: 12 }}>Appearance</Text>
+                  <Text style={{ fontFamily: "Inter-Medium", fontSize: 13, lineHeight: 18, includeFontPadding: false, color: tokens.textSecondary, marginBottom: 8 }}>Appearance</Text>
                   <SlidingSegmentedControl
                     options={[
                       {
                         label: "System",
                         value: "system" as const,
-                        icon: <Smartphone size={16} strokeWidth={1.8} color={settings.themeMode === "system" ? tokens.onAccentContainer : tokens.textSecondary} />,
+                        icon: <Smartphone size={14} strokeWidth={1.65} color={settings.themeMode === "system" ? tokens.onAccentContainer : tokens.textSecondary} />,
                       },
                       {
                         label: "Light",
                         value: "light" as const,
-                        icon: <Sun size={16} strokeWidth={1.8} color={settings.themeMode === "light" ? tokens.onAccentContainer : tokens.textSecondary} />,
+                        icon: <Sun size={14} strokeWidth={1.65} color={settings.themeMode === "light" ? tokens.onAccentContainer : tokens.textSecondary} />,
                       },
                       {
                         label: "Dark",
                         value: "dark" as const,
-                        icon: <Moon size={16} strokeWidth={1.8} color={settings.themeMode === "dark" ? tokens.onAccentContainer : tokens.textSecondary} />,
+                        icon: <Moon size={14} strokeWidth={1.65} color={settings.themeMode === "dark" ? tokens.onAccentContainer : tokens.textSecondary} />,
                       },
                     ]}
                     value={settings.themeMode}
@@ -233,41 +262,75 @@ export const OnboardingScreen: React.FC = () => {
                     activeColor={tokens.accentContainer}
                     activeTextColor={tokens.onAccentContainer}
                     inactiveTextColor={tokens.textSecondary}
-                    height={46}
-                    borderRadius={12}
+                    height={34}
+                    borderRadius={8}
                   />
                 </View>
+
                 <View>
-                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, lineHeight: 24, includeFontPadding: false, color: tokens.textPrimary, marginBottom: 12 }}>Color theme</Text>
-                  <View style={{ gap: 12 }}>
-                    {([ ["coral", "ocean"], ["glacier", "mint"], ["apricot"] ] as ColorTheme[][]).map((row, rowIndex) => (
-                      <View key={rowIndex} style={{ flexDirection: "row", gap: 12 }}>
-                        {row.map(theme => {
-                          const selected = theme === colorTheme;
-                          const shades = getThemeShades(theme, effectiveTheme === "dark");
-                          return (
-                            <SpringPressable
-                              key={theme}
-                              haptic="none"
-                              scaleTo={0.96}
-                              disabled={updatingPreference || saving}
-                              onPress={() => changePreference("color", theme)}
-                              accessibilityRole="button"
-                              accessibilityLabel={`${COLOR_THEMES[theme].displayName} color theme`}
-                              accessibilityState={{ selected, disabled: updatingPreference || saving }}
-                              style={{ flex: 1, minWidth: 0, padding: 10, gap: 10, borderRadius: 12, borderWidth: 1.5, borderColor: selected ? tokens.accent : tokens.borderSubtle, backgroundColor: tokens.surface, opacity: updatingPreference || saving ? 0.6 : 1 }}
+                  <Text style={{ fontFamily: "Inter-Medium", fontSize: 13, lineHeight: 18, includeFontPadding: false, color: tokens.textSecondary, marginBottom: 8 }}>Color theme</Text>
+                  <View
+                    style={{
+                      backgroundColor: tokens.surface,
+                      borderColor: tokens.borderSubtle,
+                      borderWidth: 1,
+                      borderRadius: 12,
+                      padding: 12,
+                    }}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 4 }}>
+                      {(Object.keys(COLOR_THEMES) as ColorTheme[]).map((theme) => {
+                        const themeDef = COLOR_THEMES[theme];
+                        const selected = theme === colorTheme;
+                        return (
+                          <SpringPressable
+                            key={theme}
+                            haptic="none"
+                            scaleTo={0.93}
+                            disabled={updatingPreference || saving}
+                            onPress={() => changePreference("color", theme)}
+                            accessibilityRole="button"
+                            accessibilityLabel={`${themeDef.displayName} color theme`}
+                            accessibilityState={{ selected, disabled: updatingPreference || saving }}
+                            style={{
+                              flex: 1,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              paddingVertical: 4,
+                              opacity: updatingPreference || saving ? 0.6 : 1,
+                            }}
+                          >
+                            <View
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: 16,
+                                backgroundColor: themeDef.accentFill,
+                                borderWidth: selected ? 2 : 1,
+                                borderColor: selected ? tokens.textPrimary : tokens.borderControl,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                marginBottom: 5,
+                              }}
                             >
-                              <View style={{ flexDirection: "row", height: 30, borderRadius: 4, overflow: "hidden" }}>
-                                {shades.map(shade => <View key={shade} style={{ flex: 1, backgroundColor: shade }} />)}
-                              </View>
-                              <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 15, lineHeight: 20, includeFontPadding: false, color: tokens.textPrimary }}>{COLOR_THEMES[theme].displayName}</Text>
-                              {selected && <View style={{ position: "absolute", top: 6, right: 6, width: 22, height: 22, borderRadius: 11, backgroundColor: tokens.accent, alignItems: "center", justifyContent: "center", borderWidth: 1.5, borderColor: tokens.surface }}><Check size={14} strokeWidth={2.5} color={tokens.onAccent} accessible={false} /></View>}
-                            </SpringPressable>
-                          );
-                        })}
-                        {row.length === 1 && <View style={{ flex: 1 }} />}
-                      </View>
-                    ))}
+                              {selected && (
+                                <Check size={14} strokeWidth={2.6} color={themeDef.onAccentText} accessible={false} />
+                              )}
+                            </View>
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                fontFamily: selected ? "Inter-SemiBold" : "Inter-Regular",
+                                fontSize: 11,
+                                color: selected ? tokens.textPrimary : tokens.textSecondary,
+                              }}
+                            >
+                              {themeDef.displayName}
+                            </Text>
+                          </SpringPressable>
+                        );
+                      })}
+                    </View>
                   </View>
                 </View>
               </View>
@@ -276,12 +339,36 @@ export const OnboardingScreen: React.FC = () => {
         ))}
       </ScrollView>
 
-      <View style={{ paddingHorizontal: 28, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 20) }}>
+      <View style={{ paddingHorizontal: 24, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 18) }}>
         {error && <InlineNotice message={error} />}
-        <View accessible accessibilityLabel={`Introduction, page ${slideIndex + 1} of ${pages.length}`} style={{ flexDirection: "row", justifyContent: "center", gap: 8, marginBottom: 24 }}>
-          {pages.map((_, index) => <View key={index} style={{ height: 7, width: slideIndex === index ? 25 : 7, borderRadius: 4, backgroundColor: slideIndex === index ? tokens.accent : tokens.chartTrack }} />)}
+        <View accessible accessibilityLabel={`Introduction, page ${slideIndex + 1} of ${pages.length}`} style={{ flexDirection: "row", justifyContent: "center", gap: 6, marginBottom: 16 }}>
+          {pages.map((_, index) => <View key={index} style={{ height: 5, width: slideIndex === index ? 20 : 5, borderRadius: 3, backgroundColor: slideIndex === index ? tokens.accent : tokens.chartTrack }} />)}
         </View>
-        <Button label={slideIndex === pages.length - 1 ? "Get started" : "Continue"} loading={saving} disabled={updatingPreference} onPress={handleNext} />
+        <SpringPressable
+          haptic="tick"
+          scaleTo={0.97}
+          disabled={saving || updatingPreference}
+          onPress={handleNext}
+          accessibilityRole="button"
+          accessibilityLabel={ctaLabel}
+          accessibilityState={{ disabled: saving || updatingPreference, busy: saving }}
+          style={{
+            height: 40,
+            borderRadius: 8,
+            backgroundColor: tokens.accent,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: saving || updatingPreference ? 0.55 : 1,
+          }}
+        >
+          {saving ? (
+            <ActivityIndicator size="small" color={tokens.onAccent} />
+          ) : (
+            <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 13.5, color: tokens.onAccent }}>
+              {ctaLabel}
+            </Text>
+          )}
+        </SpringPressable>
       </View>
     </View>
   );

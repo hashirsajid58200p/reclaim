@@ -249,22 +249,22 @@ export const spacing = {
   lg: 16,
   xl: 20,
   xxl: 24,
-  section: 28,
+  section: 24,
   huge: 32,
   pageMargin: 20,
-  touchTarget: 48,
-  rowVertical: 14,
+  touchTarget: 40,
+  rowVertical: 10,
 };
 
 export const radii = {
   xs: 4,
   sm: 6,
   md: 8,
-  input: 12,
-  button: 12,
-  segmented: 12,
-  card: 16,
-  dialog: 20,
+  input: 8,
+  button: 8,
+  segmented: 8,
+  card: 12,
+  dialog: 14,
   full: 9999,
 };
 
@@ -278,48 +278,48 @@ export const motion = {
 
 export const typography = {
   screenTitle: {
+    fontSize: 20,
+    lineHeight: 26,
+    fontFamily: "Inter-SemiBold",
+  },
+  majorMetric: {
     fontSize: 28,
     lineHeight: 34,
     fontFamily: "Inter-SemiBold",
   },
-  majorMetric: {
-    fontSize: 36,
-    lineHeight: 44,
-    fontFamily: "Inter-SemiBold",
-  },
   heroUsage: {
-    fontSize: 40,
-    lineHeight: 48,
+    fontSize: 32,
+    lineHeight: 36,
     fontFamily: "Inter-SemiBold",
   },
   sectionHeading: {
-    fontSize: 18,
-    lineHeight: 24,
-    fontFamily: "Inter-SemiBold",
+    fontSize: 13,
+    lineHeight: 18,
+    fontFamily: "Inter-Medium",
   },
   appName: {
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: "Inter-Medium",
   },
   body: {
-    fontSize: 16,
-    lineHeight: 24,
+    fontSize: 13,
+    lineHeight: 19,
     fontFamily: "Inter-Regular",
   },
   supportingText: {
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: 12,
+    lineHeight: 17,
     fontFamily: "Inter-Regular",
   },
   button: {
-    fontSize: 15,
-    lineHeight: 20,
+    fontSize: 13,
+    lineHeight: 18,
     fontFamily: "Inter-SemiBold",
   },
   caption: {
-    fontSize: 12,
-    lineHeight: 16,
+    fontSize: 11,
+    lineHeight: 15,
     fontFamily: "Inter-Regular",
   },
 };

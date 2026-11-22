@@ -75,17 +75,21 @@ export const StatusPill: React.FC<StatusPillProps> = ({
         borderColor,
         borderWidth: 1,
         borderRadius: 6,
-        paddingHorizontal: 8,
-        paddingVertical: 2.5,
         flexDirection: "row",
         alignItems: "center",
       }}
+      className="px-2 py-0.5"
     >
       {icon && <View style={{ marginRight: 4 }}>{icon}</View>}
       <Text
         numberOfLines={1}
-        style={{ color: textColor }}
-        className="font-body-semibold text-[11px] leading-tight"
+        style={{
+          color: textColor,
+          fontFamily: "Inter-SemiBold",
+          fontSize: 10.5,
+          lineHeight: 14,
+          includeFontPadding: false,
+        }}
       >
         {label || defaultLabel}
       </Text>

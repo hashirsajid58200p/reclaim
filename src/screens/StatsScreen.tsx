@@ -207,7 +207,6 @@ export const StatsScreen: React.FC = () => {
 
     const offset = selectedCalendarIndex - (monthlyStats.length - 1);
     if (offset === 0) {
-      // Today: live sync without resetting expanded state
       setCalendarDayApps(
         todayDeviceUsage.map((d) => ({
           packageName: d.packageName,
@@ -318,7 +317,6 @@ export const StatsScreen: React.FC = () => {
       : historicalDayApps;
   }, [selectedDayOffset, todayDeviceUsage, historicalDayApps]);
 
-  // Only show individual app rows whose selected-day usage is > 60,000 ms; remainder rolls into "Other"
   const qualifyingOverviewApps = useMemo(() => {
     return currentOverviewApps.filter((a) => a.usedMs > 60000);
   }, [currentOverviewApps]);
@@ -327,7 +325,6 @@ export const StatsScreen: React.FC = () => {
     return isOverviewExpanded ? qualifyingOverviewApps : qualifyingOverviewApps.slice(0, 6);
   }, [qualifyingOverviewApps, isOverviewExpanded]);
 
-  // Overview selected day total (calculated from all actual usage, not filtered)
   const selectedIndex = 6 + selectedDayOffset;
   const selectedDayTotalMs = useMemo(() => {
     if (selectedDayOffset === 0) return todayTotalUsageMs;
@@ -399,10 +396,9 @@ export const StatsScreen: React.FC = () => {
   // 30-Day Calendar Days (with weekday padding)
   const calendarCells = useMemo(() => {
     if (monthlyStats.length === 0) return [];
-    // The range starts 29 days before today
     const firstDate = new Date();
     firstDate.setDate(firstDate.getDate() - (monthlyStats.length - 1));
-    const leadingEmptyCount = firstDate.getDay(); // 0 = Sun, 1 = Mon, etc.
+    const leadingEmptyCount = firstDate.getDay();
 
     const cells: Array<{
       type: "empty" | "day";
@@ -428,7 +424,6 @@ export const StatsScreen: React.FC = () => {
       });
     });
 
-    // Complete trailing disabled placeholders to fill out the 7-column row (Finding 25)
     const trailingEmptyCount = (7 - (cells.length % 7)) % 7;
     for (let i = 0; i < trailingEmptyCount; i++) {
       cells.push({ type: "empty" });
@@ -465,7 +460,6 @@ export const StatsScreen: React.FC = () => {
     return `${weekday}, ${day} ${month}`;
   }, [selectedCalendarDate]);
 
-  // Calendar Qualifying Apps (> 60s)
   const qualifyingCalendarApps = useMemo(() => {
     return calendarDayApps.filter((a) => a.usedMs > 60000);
   }, [calendarDayApps]);
@@ -525,7 +519,6 @@ export const StatsScreen: React.FC = () => {
   // Open Export Sheet
   const handleOpenExport = () => {
     HapticsService.tick();
-    // Default to the context: if on Overview & selectedDayOffset !== 0, select that single day
     if (activeTab === "overview" && selectedDayOffset !== 0) {
       const targetDate = new Date();
       targetDate.setDate(targetDate.getDate() + selectedDayOffset);
@@ -545,7 +538,6 @@ export const StatsScreen: React.FC = () => {
     setShowExportSheet(true);
   };
 
-  // Calculate day count in selected range
   const exportDaysCount = useMemo(() => {
     const d1 = new Date(exportFrom.getFullYear(), exportFrom.getMonth(), exportFrom.getDate());
     const d2 = new Date(exportTo.getFullYear(), exportTo.getMonth(), exportTo.getDate());
@@ -594,7 +586,6 @@ export const StatsScreen: React.FC = () => {
         const dateStr = `${dayName}, ${dayOfMonth} ${monthShort} ${year}`;
 
         if (offset === 0) {
-          // Today
           daysList.push({
             date: new Date(currentDate),
             dateStr,
@@ -608,7 +599,6 @@ export const StatsScreen: React.FC = () => {
             })),
           });
         } else if (offset < 0) {
-          // Historical
           try {
             const apps = await NativeBridge.getDayUsageStats(offset);
             const totalMs = apps.reduce((acc, a) => acc + a.usedMs, 0);
@@ -666,10 +656,10 @@ export const StatsScreen: React.FC = () => {
         style={{
           paddingTop:
             Platform.OS === "android"
-              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
-              : Math.max(insets.top, 20),
+              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 14
+              : Math.max(insets.top, 14),
           paddingHorizontal: 20,
-          paddingBottom: 8,
+          paddingBottom: 6,
           backgroundColor: tokens.background,
         }}
       >
@@ -677,8 +667,9 @@ export const StatsScreen: React.FC = () => {
           style={{
             color: tokens.textPrimary,
             fontFamily: "Inter-SemiBold",
-            fontSize: 28,
-            letterSpacing: -0.5,
+            fontSize: 20,
+            lineHeight: 24,
+            letterSpacing: -0.3,
           }}
         >
           Your activity
@@ -699,12 +690,12 @@ export const StatsScreen: React.FC = () => {
           ]}
           value={activeTab}
           onChange={setActiveTab}
-          containerStyle={{ marginTop: 14 }}
+          containerStyle={{ marginTop: 10 }}
           activeColor={tokens.accentContainer}
           activeTextColor={tokens.onAccentContainer}
           inactiveTextColor={tokens.textSecondary}
-          height={42}
-          borderRadius={12}
+          height={34}
+          borderRadius={8}
         />
       </View>
 
@@ -712,7 +703,7 @@ export const StatsScreen: React.FC = () => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 110, paddingHorizontal: 20, paddingTop: 12 }}
+        contentContainerStyle={{ paddingBottom: 100, paddingHorizontal: 20, paddingTop: 10 }}
         className="flex-1"
       >
         {activeTab === "overview" ? (
@@ -726,9 +717,9 @@ export const StatsScreen: React.FC = () => {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
-                borderRadius: 14,
-                padding: 6,
-                marginBottom: 14,
+                borderRadius: 12,
+                padding: 4,
+                marginBottom: 10,
               }}
             >
               <SpringPressable
@@ -739,8 +730,8 @@ export const StatsScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Previous day"
                 style={{
-                  width: 36,
-                  height: 36,
+                  width: 32,
+                  height: 32,
                   borderRadius: 8,
                   alignItems: "center",
                   justifyContent: "center",
@@ -748,13 +739,13 @@ export const StatsScreen: React.FC = () => {
                   opacity: selectedDayOffset <= -6 ? 0.3 : 1,
                 }}
               >
-                <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={2} />
+                <ChevronLeft size={15} color={tokens.textPrimary} strokeWidth={1.65} />
               </SpringPressable>
 
               <Text
                 style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 15,
+                  fontFamily: "Inter-Medium",
+                  fontSize: 13,
                   color: tokens.textPrimary,
                 }}
               >
@@ -769,8 +760,8 @@ export const StatsScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Next day"
                 style={{
-                  width: 36,
-                  height: 36,
+                  width: 32,
+                  height: 32,
                   borderRadius: 8,
                   alignItems: "center",
                   justifyContent: "center",
@@ -778,7 +769,7 @@ export const StatsScreen: React.FC = () => {
                   opacity: selectedDayOffset >= 0 ? 0.3 : 1,
                 }}
               >
-                <ChevronRight size={18} color={tokens.textPrimary} strokeWidth={2} />
+                <ChevronRight size={15} color={tokens.textPrimary} strokeWidth={1.65} />
               </SpringPressable>
             </View>
 
@@ -789,19 +780,19 @@ export const StatsScreen: React.FC = () => {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
-                borderRadius: 16,
-                paddingVertical: 18,
-                paddingHorizontal: 16,
-                marginBottom: 16,
+                borderRadius: 12,
+                paddingVertical: 12,
+                paddingHorizontal: 12,
+                marginBottom: 12,
               }}
             >
               <View style={{ flex: 1, alignItems: "center" }}>
                 <Text
                   style={{
                     fontFamily: "Inter-Regular",
-                    fontSize: 12,
+                    fontSize: 11.5,
                     color: tokens.textSecondary,
-                    marginBottom: 4,
+                    marginBottom: 2,
                   }}
                 >
                   Screen time
@@ -809,7 +800,8 @@ export const StatsScreen: React.FC = () => {
                 <Text
                   style={{
                     fontFamily: "Inter-SemiBold",
-                    fontSize: 26,
+                    fontSize: 24,
+                    lineHeight: 28,
                     color: tokens.textPrimary,
                     letterSpacing: -0.5,
                     fontVariant: ["tabular-nums"],
@@ -823,7 +815,7 @@ export const StatsScreen: React.FC = () => {
                 style={{
                   width: 1,
                   backgroundColor: tokens.borderSubtle,
-                  marginVertical: 4,
+                  marginVertical: 2,
                 }}
               />
 
@@ -831,9 +823,9 @@ export const StatsScreen: React.FC = () => {
                 <Text
                   style={{
                     fontFamily: "Inter-Regular",
-                    fontSize: 12,
+                    fontSize: 11.5,
                     color: tokens.textSecondary,
-                    marginBottom: 4,
+                    marginBottom: 2,
                   }}
                 >
                   Daily average
@@ -841,7 +833,8 @@ export const StatsScreen: React.FC = () => {
                 <Text
                   style={{
                     fontFamily: "Inter-SemiBold",
-                    fontSize: 26,
+                    fontSize: 24,
+                    lineHeight: 28,
                     color: tokens.textPrimary,
                     letterSpacing: -0.5,
                     fontVariant: ["tabular-nums"],
@@ -858,9 +851,9 @@ export const StatsScreen: React.FC = () => {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
-                borderRadius: 16,
-                padding: 16,
-                marginBottom: 18,
+                borderRadius: 12,
+                padding: 12,
+                marginBottom: 14,
               }}
             >
               <View
@@ -868,14 +861,14 @@ export const StatsScreen: React.FC = () => {
                   flexDirection: "row",
                   justifyContent: "space-between",
                   alignItems: "center",
-                  marginBottom: 16,
+                  marginBottom: 12,
                 }}
               >
                 <Text
                   style={{
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 15,
-                    color: tokens.textPrimary,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 13,
+                    color: tokens.textSecondary,
                   }}
                 >
                   This week
@@ -883,7 +876,8 @@ export const StatsScreen: React.FC = () => {
                 <Text
                   style={{
                     fontFamily: "Inter-Regular",
-                    fontSize: 13,
+                    fontSize: 11.5,
+                    fontVariant: ["tabular-nums"],
                     color: tokens.textSecondary,
                   }}
                 >
@@ -892,24 +886,24 @@ export const StatsScreen: React.FC = () => {
               </View>
 
               {/* Chart Grid with Y-axis */}
-              <View style={{ flexDirection: "row", height: 140 }}>
+              <View style={{ flexDirection: "row", height: 120 }}>
                 {/* Y-Axis Labels */}
                 <View
                   style={{
-                    width: 28,
+                    width: 24,
                     justifyContent: "space-between",
-                    paddingBottom: 22,
+                    paddingBottom: 18,
                     alignItems: "flex-end",
-                    paddingRight: 6,
+                    paddingRight: 5,
                   }}
                 >
-                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 10, color: tokens.textSecondary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 9.5, color: tokens.textSecondary }}>
                     {scaleMaxHours}h
                   </Text>
-                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 10, color: tokens.textSecondary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 9.5, color: tokens.textSecondary }}>
                     {scaleMidHours}h
                   </Text>
-                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 10, color: tokens.textSecondary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 9.5, color: tokens.textSecondary }}>
                     0
                   </Text>
                 </View>
@@ -925,10 +919,10 @@ export const StatsScreen: React.FC = () => {
                 >
                   {activeWeeklyStats.map((item, idx) => {
                     const isSelected = idx === selectedIndex;
-                    const maxBarPx = 112;
+                    const maxBarPx = 96;
                     const barHeightPx = Math.min(
                       maxBarPx,
-                      Math.max(item.totalUsageMs > 0 ? 16 : 4, Math.round((item.totalUsageMs / (scaleMaxHours * 3600 * 1000)) * maxBarPx))
+                      Math.max(item.totalUsageMs > 0 ? 14 : 3, Math.round((item.totalUsageMs / (scaleMaxHours * 3600 * 1000)) * maxBarPx))
                     );
                     const dayOffset = idx - 6;
                     const dayLabel = item.day ? (item.day.charAt(0).toUpperCase() + item.day.slice(1).toLowerCase()) : "";
@@ -951,8 +945,8 @@ export const StatsScreen: React.FC = () => {
                         {/* Bar Body */}
                         <View
                           style={{
-                            width: "70%",
-                            maxWidth: 24,
+                            width: "66%",
+                            maxWidth: 20,
                             height: barHeightPx,
                             backgroundColor: isSelected ? tokens.accent : tokens.chartSecondary,
                             borderRadius: 4,
@@ -961,19 +955,19 @@ export const StatsScreen: React.FC = () => {
                             overflow: "hidden",
                           }}
                         >
-                          {item.totalUsageMs > 0 && barHeightPx >= 44 && (
+                          {item.totalUsageMs > 0 && barHeightPx >= 40 && (
                             <Text
                               numberOfLines={1}
                               adjustsFontSizeToFit
                               minimumFontScale={0.7}
                               style={{
-                                fontSize: 9,
+                                fontSize: 8.5,
                                 fontFamily: "Inter-SemiBold",
                                 color: isSelected ? tokens.onAccent : (isDark ? "#121212" : "#FFFFFF"),
                                 position: "absolute",
                                 width: barHeightPx - 6,
-                                height: 14,
-                                lineHeight: 14,
+                                height: 12,
+                                lineHeight: 12,
                                 includeFontPadding: false,
                                 textAlign: "center",
                                 textAlignVertical: "center",
@@ -990,9 +984,9 @@ export const StatsScreen: React.FC = () => {
                         <Text
                           style={{
                             fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
-                            fontSize: 11,
+                            fontSize: 10.5,
                             color: isSelected ? tokens.textPrimary : tokens.textSecondary,
-                            marginTop: 6,
+                            marginTop: 5,
                           }}
                         >
                           {dayLabel}
@@ -1005,13 +999,14 @@ export const StatsScreen: React.FC = () => {
             </View>
 
             {/* OVERVIEW: App Breakdown */}
-            <View style={{ marginBottom: 20 }}>
+            <View style={{ marginBottom: 14 }}>
               <Text
                 style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 16,
-                  color: tokens.textPrimary,
-                  marginBottom: 10,
+                  fontFamily: "Inter-Medium",
+                  fontSize: 13,
+                  color: tokens.textSecondary,
+                  marginBottom: 8,
+                  paddingHorizontal: 2,
                 }}
               >
                 App breakdown
@@ -1023,8 +1018,8 @@ export const StatsScreen: React.FC = () => {
                     backgroundColor: tokens.surface,
                     borderColor: tokens.borderSubtle,
                     borderWidth: 1,
-                    borderRadius: 16,
-                    padding: 24,
+                    borderRadius: 12,
+                    padding: 18,
                     alignItems: "center",
                   }}
                 >
@@ -1036,12 +1031,12 @@ export const StatsScreen: React.FC = () => {
                     backgroundColor: tokens.surface,
                     borderColor: tokens.borderSubtle,
                     borderWidth: 1,
-                    borderRadius: 16,
-                    padding: 20,
+                    borderRadius: 12,
+                    padding: 16,
                     alignItems: "center",
                   }}
                 >
-                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 13, color: tokens.textSecondary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 12, color: tokens.textSecondary }}>
                     No app usage recorded for this date
                   </Text>
                 </View>
@@ -1051,7 +1046,7 @@ export const StatsScreen: React.FC = () => {
                     backgroundColor: tokens.surface,
                     borderColor: tokens.borderSubtle,
                     borderWidth: 1,
-                    borderRadius: 16,
+                    borderRadius: 12,
                     overflow: "hidden",
                   }}
                 >
@@ -1068,21 +1063,21 @@ export const StatsScreen: React.FC = () => {
                         style={{
                           flexDirection: "row",
                           alignItems: "center",
-                          paddingVertical: 12,
-                          paddingHorizontal: 16,
+                          paddingVertical: 9,
+                          paddingHorizontal: 12,
                           borderBottomWidth: isLast ? 0 : 1,
                           borderBottomColor: tokens.borderSubtle,
                         }}
                       >
-                        <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} style={{ marginRight: 12 }} />
+                        <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} size={28} style={{ marginRight: 10 }} />
 
                         {/* App Name and Proportional Bar */}
-                        <View style={{ flex: 1, marginRight: 14 }}>
+                        <View style={{ flex: 1, marginRight: 12 }}>
                           <Text
                             numberOfLines={1}
                             style={{
-                              fontFamily: "Inter-SemiBold",
-                              fontSize: 14.5,
+                              fontFamily: "Inter-Medium",
+                              fontSize: 13,
                               color: tokens.textPrimary,
                             }}
                           >
@@ -1093,10 +1088,10 @@ export const StatsScreen: React.FC = () => {
                           <View
                             style={{
                               width: "100%",
-                              height: 4,
+                              height: 3,
                               backgroundColor: tokens.chartTrack,
-                              borderRadius: 2,
-                              marginTop: 6,
+                              borderRadius: 1.5,
+                              marginTop: 4,
                               overflow: "hidden",
                             }}
                           >
@@ -1105,7 +1100,7 @@ export const StatsScreen: React.FC = () => {
                                 width: `${barWidthPct}%`,
                                 height: "100%",
                                 backgroundColor: tokens.accent,
-                                borderRadius: 2,
+                                borderRadius: 1.5,
                               }}
                             />
                           </View>
@@ -1115,7 +1110,7 @@ export const StatsScreen: React.FC = () => {
                         <Text
                           style={{
                             fontFamily: "SpaceMono_400Regular",
-                            fontSize: 12.5,
+                            fontSize: 12,
                             fontVariant: ["tabular-nums"],
                             color: tokens.textPrimary,
                           }}
@@ -1131,30 +1126,30 @@ export const StatsScreen: React.FC = () => {
                       style={{
                         flexDirection: "row",
                         alignItems: "center",
-                        paddingVertical: 12,
-                        paddingHorizontal: 16,
+                        paddingVertical: 9,
+                        paddingHorizontal: 12,
                       }}
                     >
                       <View
                         style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 8,
+                          width: 28,
+                          height: 28,
+                          borderRadius: 6,
                           backgroundColor: tokens.surfaceMuted,
                           alignItems: "center",
                           justifyContent: "center",
-                          marginRight: 12,
+                          marginRight: 10,
                         }}
                       >
-                        <Layers size={18} color={tokens.textSecondary} strokeWidth={1.75} />
+                        <Layers size={15} color={tokens.textSecondary} strokeWidth={1.65} />
                       </View>
 
-                      <View style={{ flex: 1, marginRight: 14 }}>
+                      <View style={{ flex: 1, marginRight: 12 }}>
                         <Text
                           numberOfLines={1}
                           style={{
-                            fontFamily: "Inter-SemiBold",
-                            fontSize: 14.5,
+                            fontFamily: "Inter-Medium",
+                            fontSize: 13,
                             color: tokens.textPrimary,
                           }}
                         >
@@ -1164,10 +1159,10 @@ export const StatsScreen: React.FC = () => {
                         <View
                           style={{
                             width: "100%",
-                            height: 4,
+                            height: 3,
                             backgroundColor: tokens.chartTrack,
-                            borderRadius: 2,
-                            marginTop: 6,
+                            borderRadius: 1.5,
+                            marginTop: 4,
                             overflow: "hidden",
                           }}
                         >
@@ -1176,7 +1171,7 @@ export const StatsScreen: React.FC = () => {
                               width: `${Math.min(100, Math.max(4, Math.round((overviewOtherMs / maxOverviewAppMs) * 100)))}%`,
                               height: "100%",
                               backgroundColor: tokens.chartSecondary,
-                              borderRadius: 2,
+                              borderRadius: 1.5,
                             }}
                           />
                         </View>
@@ -1185,7 +1180,7 @@ export const StatsScreen: React.FC = () => {
                       <Text
                         style={{
                           fontFamily: "SpaceMono_400Regular",
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontVariant: ["tabular-nums"],
                           color: tokens.textPrimary,
                         }}
@@ -1205,25 +1200,25 @@ export const StatsScreen: React.FC = () => {
                         flexDirection: "row",
                         alignItems: "center",
                         justifyContent: "center",
-                        paddingVertical: 14,
+                        paddingVertical: 10,
                         borderTopWidth: 1,
                         borderTopColor: tokens.borderSubtle,
-                        gap: 6,
+                        gap: 5,
                       }}
                     >
                       <Text
                         style={{
                           fontFamily: "Inter-SemiBold",
-                          fontSize: 13,
+                          fontSize: 12,
                           color: tokens.accentInk,
                         }}
                       >
                         {isOverviewExpanded ? "Show fewer apps" : "Show remaining apps"}
                       </Text>
                       {isOverviewExpanded ? (
-                        <ChevronUp size={16} color={tokens.accentInk} />
+                        <ChevronUp size={14} color={tokens.accentInk} strokeWidth={1.65} />
                       ) : (
-                        <ChevronDown size={16} color={tokens.accentInk} />
+                        <ChevronDown size={14} color={tokens.accentInk} strokeWidth={1.65} />
                       )}
                     </SpringPressable>
                   )}
@@ -1242,21 +1237,21 @@ export const StatsScreen: React.FC = () => {
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
-                paddingVertical: 14,
-                borderRadius: 14,
+                height: 40,
+                borderRadius: 8,
                 borderWidth: 1,
                 borderColor: tokens.borderSubtle,
                 backgroundColor: tokens.surface,
-                gap: 8,
-                marginTop: 6,
-                marginBottom: 20,
+                gap: 7,
+                marginTop: 2,
+                marginBottom: 16,
               }}
             >
-              <Download size={18} color={tokens.accentInk} strokeWidth={2} />
+              <Download size={15} color={tokens.accentInk} strokeWidth={1.65} />
               <Text
                 style={{
                   fontFamily: "Inter-SemiBold",
-                  fontSize: 15,
+                  fontSize: 13,
                   color: tokens.textPrimary,
                 }}
               >
@@ -1273,18 +1268,18 @@ export const StatsScreen: React.FC = () => {
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
-                borderRadius: 16,
-                padding: 16,
-                marginBottom: 16,
+                borderRadius: 12,
+                marginBottom: 12,
               }}
+              className="p-3"
             >
               {/* Header */}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 14 }}>
-                <CalendarIcon size={16} color={tokens.textSecondary} strokeWidth={1.75} />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10 }}>
+                <CalendarIcon size={14} color={tokens.textSecondary} strokeWidth={1.65} />
                 <Text
                   style={{
                     fontFamily: "Inter-SemiBold",
-                    fontSize: 15,
+                    fontSize: 13,
                     color: tokens.textPrimary,
                   }}
                 >
@@ -1293,10 +1288,10 @@ export const StatsScreen: React.FC = () => {
               </View>
 
               {/* Day-of-week Column Labels */}
-              <View style={{ flexDirection: "row", gap: 6, marginBottom: 8 }}>
+              <View style={{ flexDirection: "row", gap: 4, marginBottom: 6 }}>
                 {["S", "M", "T", "W", "T", "F", "S"].map((d, idx) => (
                   <View key={`cal-dow-${idx}`} style={{ flex: 1, alignItems: "center" }}>
-                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 11, color: tokens.textSecondary }}>
+                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 10.5, color: tokens.textSecondary }}>
                       {d}
                     </Text>
                   </View>
@@ -1304,9 +1299,9 @@ export const StatsScreen: React.FC = () => {
               </View>
 
               {/* Calendar Grid Rows (explicit 7-column week rows) */}
-              <View style={{ gap: 6 }}>
+              <View style={{ gap: 4 }}>
                 {calendarWeeks.map((week, weekIdx) => (
-                  <View key={`week-${weekIdx}`} style={{ flexDirection: "row", gap: 6 }}>
+                  <View key={`week-${weekIdx}`} style={{ flexDirection: "row", gap: 4 }}>
                     {week.map((cell, colIdx) => {
                       if (cell.type === "empty") {
                         return (
@@ -1314,7 +1309,7 @@ export const StatsScreen: React.FC = () => {
                             key={`empty-${weekIdx}-${colIdx}`}
                             style={{
                               flex: 1,
-                              height: 40,
+                              height: 34,
                             }}
                           />
                         );
@@ -1357,8 +1352,8 @@ export const StatsScreen: React.FC = () => {
                           }}
                           style={{
                             flex: 1,
-                            height: 40,
-                            borderRadius: 8,
+                            height: 34,
+                            borderRadius: 6,
                             backgroundColor: cellBg,
                             borderWidth: isSelected ? 1.5 : 1,
                             borderColor: isSelected ? tokens.textPrimary : tokens.borderSubtle,
@@ -1369,8 +1364,8 @@ export const StatsScreen: React.FC = () => {
                           <Text
                             style={{
                               fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
-                              fontSize: 13,
-                              lineHeight: 16,
+                              fontSize: 12,
+                              lineHeight: 15,
                               includeFontPadding: false,
                               textAlign: "center",
                               fontVariant: ["tabular-nums"],
@@ -1392,36 +1387,36 @@ export const StatsScreen: React.FC = () => {
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  gap: 8,
-                  marginTop: 16,
-                  paddingTop: 12,
+                  gap: 6,
+                  marginTop: 12,
+                  paddingTop: 10,
                   borderTopWidth: 1,
                   borderTopColor: tokens.borderSubtle,
                 }}
               >
-                <Text style={{ fontFamily: "Inter-Regular", fontSize: 11, color: tokens.textSecondary }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, color: tokens.textSecondary }}>
                   Less
                 </Text>
-                <View style={{ flexDirection: "row", gap: 5, alignItems: "center" }}>
-                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: tokens.surfaceMuted, borderWidth: 1, borderColor: tokens.borderSubtle }} />
-                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: tokens.accentContainer }} />
-                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: isDark ? tokens.accent + "66" : tokens.accent + "88" }} />
-                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: isDark ? tokens.accent + "B3" : tokens.accent + "CC" }} />
-                  <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: tokens.accent }} />
+                <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: tokens.surfaceMuted, borderWidth: 1, borderColor: tokens.borderSubtle }} />
+                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: tokens.accentContainer }} />
+                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: isDark ? tokens.accent + "66" : tokens.accent + "88" }} />
+                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: isDark ? tokens.accent + "B3" : tokens.accent + "CC" }} />
+                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: tokens.accent }} />
                 </View>
-                <Text style={{ fontFamily: "Inter-Regular", fontSize: 11, color: tokens.textSecondary }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, color: tokens.textSecondary }}>
                   More
                 </Text>
               </View>
             </View>
 
             {/* Selected-Day Header & Metric */}
-            <View style={{ marginBottom: 14 }}>
+            <View style={{ marginBottom: 12, paddingHorizontal: 2 }}>
               <Text
                 style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 16,
-                  color: tokens.textPrimary,
+                  fontFamily: "Inter-Medium",
+                  fontSize: 12,
+                  color: tokens.textSecondary,
                 }}
               >
                 {selectedCalendarDateLabel}
@@ -1430,6 +1425,7 @@ export const StatsScreen: React.FC = () => {
                 style={{
                   fontFamily: "Inter-SemiBold",
                   fontSize: 28,
+                  lineHeight: 32,
                   color: tokens.textPrimary,
                   letterSpacing: -0.5,
                   fontVariant: ["tabular-nums"],
@@ -1441,13 +1437,14 @@ export const StatsScreen: React.FC = () => {
             </View>
 
             {/* Selected-Day App Usage */}
-            <View style={{ marginBottom: 20 }}>
+            <View style={{ marginBottom: 14 }}>
               <Text
                 style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 15,
-                  color: tokens.textPrimary,
-                  marginBottom: 10,
+                  fontFamily: "Inter-Medium",
+                  fontSize: 13,
+                  color: tokens.textSecondary,
+                  marginBottom: 8,
+                  paddingHorizontal: 2,
                 }}
               >
                 App usage
@@ -1459,8 +1456,8 @@ export const StatsScreen: React.FC = () => {
                     backgroundColor: tokens.surface,
                     borderColor: tokens.borderSubtle,
                     borderWidth: 1,
-                    borderRadius: 16,
-                    padding: 24,
+                    borderRadius: 12,
+                    padding: 18,
                     alignItems: "center",
                   }}
                 >
@@ -1472,12 +1469,12 @@ export const StatsScreen: React.FC = () => {
                     backgroundColor: tokens.surface,
                     borderColor: tokens.borderSubtle,
                     borderWidth: 1,
-                    borderRadius: 16,
-                    padding: 20,
+                    borderRadius: 12,
+                    padding: 16,
                     alignItems: "center",
                   }}
                 >
-                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 13, color: tokens.textSecondary }}>
+                  <Text style={{ fontFamily: "Inter-Regular", fontSize: 12, color: tokens.textSecondary }}>
                     No app usage recorded for this date
                   </Text>
                 </View>
@@ -1487,7 +1484,7 @@ export const StatsScreen: React.FC = () => {
                     backgroundColor: tokens.surface,
                     borderColor: tokens.borderSubtle,
                     borderWidth: 1,
-                    borderRadius: 16,
+                    borderRadius: 12,
                     overflow: "hidden",
                   }}
                 >
@@ -1504,21 +1501,21 @@ export const StatsScreen: React.FC = () => {
                         style={{
                           flexDirection: "row",
                           alignItems: "center",
-                          paddingVertical: 12,
-                          paddingHorizontal: 16,
+                          paddingVertical: 9,
+                          paddingHorizontal: 12,
                           borderBottomWidth: isLast ? 0 : 1,
                           borderBottomColor: tokens.borderSubtle,
                         }}
                       >
-                        <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} style={{ marginRight: 12 }} />
+                        <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} size={28} style={{ marginRight: 10 }} />
 
                         {/* Name & Usage Bar */}
-                        <View style={{ flex: 1, marginRight: 14 }}>
+                        <View style={{ flex: 1, marginRight: 12 }}>
                           <Text
                             numberOfLines={1}
                             style={{
-                              fontFamily: "Inter-SemiBold",
-                              fontSize: 14.5,
+                              fontFamily: "Inter-Medium",
+                              fontSize: 13,
                               color: tokens.textPrimary,
                             }}
                           >
@@ -1528,10 +1525,10 @@ export const StatsScreen: React.FC = () => {
                           <View
                             style={{
                               width: "100%",
-                              height: 4,
+                              height: 3,
                               backgroundColor: tokens.chartTrack,
-                              borderRadius: 2,
-                              marginTop: 6,
+                              borderRadius: 1.5,
+                              marginTop: 4,
                               overflow: "hidden",
                             }}
                           >
@@ -1540,7 +1537,7 @@ export const StatsScreen: React.FC = () => {
                                 width: `${barWidthPct}%`,
                                 height: "100%",
                                 backgroundColor: tokens.accent,
-                                borderRadius: 2,
+                                borderRadius: 1.5,
                               }}
                             />
                           </View>
@@ -1550,7 +1547,7 @@ export const StatsScreen: React.FC = () => {
                         <Text
                           style={{
                             fontFamily: "SpaceMono_400Regular",
-                            fontSize: 12.5,
+                            fontSize: 12,
                             fontVariant: ["tabular-nums"],
                             color: tokens.textPrimary,
                           }}
@@ -1566,30 +1563,30 @@ export const StatsScreen: React.FC = () => {
                       style={{
                         flexDirection: "row",
                         alignItems: "center",
-                        paddingVertical: 12,
-                        paddingHorizontal: 16,
+                        paddingVertical: 9,
+                        paddingHorizontal: 12,
                       }}
                     >
                       <View
                         style={{
-                          width: 36,
-                          height: 36,
-                          borderRadius: 8,
+                          width: 28,
+                          height: 28,
+                          borderRadius: 6,
                           backgroundColor: tokens.surfaceMuted,
                           alignItems: "center",
                           justifyContent: "center",
-                          marginRight: 12,
+                          marginRight: 10,
                         }}
                       >
-                        <Layers size={18} color={tokens.textSecondary} strokeWidth={1.75} />
+                        <Layers size={15} color={tokens.textSecondary} strokeWidth={1.65} />
                       </View>
 
-                      <View style={{ flex: 1, marginRight: 14 }}>
+                      <View style={{ flex: 1, marginRight: 12 }}>
                         <Text
                           numberOfLines={1}
                           style={{
-                            fontFamily: "Inter-SemiBold",
-                            fontSize: 14.5,
+                            fontFamily: "Inter-Medium",
+                            fontSize: 13,
                             color: tokens.textPrimary,
                           }}
                         >
@@ -1599,10 +1596,10 @@ export const StatsScreen: React.FC = () => {
                         <View
                           style={{
                             width: "100%",
-                            height: 4,
+                            height: 3,
                             backgroundColor: tokens.chartTrack,
-                            borderRadius: 2,
-                            marginTop: 6,
+                            borderRadius: 1.5,
+                            marginTop: 4,
                             overflow: "hidden",
                           }}
                         >
@@ -1611,7 +1608,7 @@ export const StatsScreen: React.FC = () => {
                               width: `${Math.min(100, Math.max(4, Math.round((calendarOtherMs / maxCalendarAppMs) * 100)))}%`,
                               height: "100%",
                               backgroundColor: tokens.chartSecondary,
-                              borderRadius: 2,
+                              borderRadius: 1.5,
                             }}
                           />
                         </View>
@@ -1620,7 +1617,7 @@ export const StatsScreen: React.FC = () => {
                       <Text
                         style={{
                           fontFamily: "SpaceMono_400Regular",
-                          fontSize: 12.5,
+                          fontSize: 12,
                           fontVariant: ["tabular-nums"],
                           color: tokens.textPrimary,
                         }}
@@ -1640,25 +1637,25 @@ export const StatsScreen: React.FC = () => {
                         flexDirection: "row",
                         alignItems: "center",
                         justifyContent: "center",
-                        paddingVertical: 14,
+                        paddingVertical: 10,
                         borderTopWidth: 1,
                         borderTopColor: tokens.borderSubtle,
-                        gap: 6,
+                        gap: 5,
                       }}
                     >
                       <Text
                         style={{
                           fontFamily: "Inter-SemiBold",
-                          fontSize: 13,
+                          fontSize: 12,
                           color: tokens.accentInk,
                         }}
                       >
                         {isCalendarAppsExpanded ? "Show fewer apps" : "Show remaining apps"}
                       </Text>
                       {isCalendarAppsExpanded ? (
-                        <ChevronUp size={16} color={tokens.accentInk} />
+                        <ChevronUp size={14} color={tokens.accentInk} strokeWidth={1.65} />
                       ) : (
-                        <ChevronDown size={16} color={tokens.accentInk} />
+                        <ChevronDown size={14} color={tokens.accentInk} strokeWidth={1.65} />
                       )}
                     </SpringPressable>
                   )}
@@ -1677,21 +1674,21 @@ export const StatsScreen: React.FC = () => {
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
-                paddingVertical: 14,
-                borderRadius: 14,
+                height: 40,
+                borderRadius: 8,
                 borderWidth: 1,
                 borderColor: tokens.borderSubtle,
                 backgroundColor: tokens.surface,
-                gap: 8,
-                marginTop: 6,
-                marginBottom: 20,
+                gap: 7,
+                marginTop: 2,
+                marginBottom: 16,
               }}
             >
-              <Download size={18} color={tokens.accentInk} strokeWidth={2} />
+              <Download size={15} color={tokens.accentInk} strokeWidth={1.65} />
               <Text
                 style={{
                   fontFamily: "Inter-SemiBold",
-                  fontSize: 15,
+                  fontSize: 13,
                   color: tokens.textPrimary,
                 }}
               >
@@ -1719,25 +1716,25 @@ export const StatsScreen: React.FC = () => {
           <View
             style={{
               backgroundColor: tokens.surface,
-              borderTopLeftRadius: 20,
-              borderTopRightRadius: 20,
+              borderTopLeftRadius: 14,
+              borderTopRightRadius: 14,
               borderWidth: 1,
               borderColor: tokens.borderSubtle,
-              paddingHorizontal: 20,
-              paddingTop: 12,
-              paddingBottom: Math.max(insets.bottom, 20) + 10,
+              paddingHorizontal: 16,
+              paddingTop: 10,
+              paddingBottom: Math.max(insets.bottom, 16) + 8,
               maxHeight: "90%",
             }}
           >
             {/* Drag Handle */}
             <View
               style={{
-                width: 36,
-                height: 4,
+                width: 32,
+                height: 3.5,
                 backgroundColor: tokens.borderSubtle,
                 borderRadius: 2,
                 alignSelf: "center",
-                marginBottom: 14,
+                marginBottom: 12,
               }}
             />
 
@@ -1747,13 +1744,13 @@ export const StatsScreen: React.FC = () => {
                 flexDirection: "row",
                 justifyContent: "space-between",
                 alignItems: "center",
-                marginBottom: 16,
+                marginBottom: 12,
               }}
             >
               <Text
                 style={{
                   fontFamily: "Inter-SemiBold",
-                  fontSize: 18,
+                  fontSize: 17,
                   color: tokens.textPrimary,
                 }}
               >
@@ -1766,15 +1763,15 @@ export const StatsScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Close export sheet"
                 style={{
-                  width: 32,
-                  height: 32,
+                  width: 28,
+                  height: 28,
                   borderRadius: 8,
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor: tokens.surfaceMuted,
                 }}
               >
-                <X size={18} color={tokens.textSecondary} />
+                <X size={15} color={tokens.textSecondary} strokeWidth={1.65} />
               </SpringPressable>
             </View>
 
@@ -1782,16 +1779,16 @@ export const StatsScreen: React.FC = () => {
               <View
                 style={{
                   backgroundColor: tokens.dangerContainer,
-                  padding: 10,
-                  borderRadius: 10,
-                  marginBottom: 12,
+                  padding: 8,
+                  borderRadius: 8,
+                  marginBottom: 10,
                 }}
               >
                 <Text
                   style={{
                     color: tokens.danger,
                     fontFamily: "Inter-Medium",
-                    fontSize: 13,
+                    fontSize: 12,
                   }}
                 >
                   {exportError}
@@ -1808,16 +1805,16 @@ export const StatsScreen: React.FC = () => {
               ]}
               value={exportPreset as "today" | "7days" | "30days"}
               onChange={(preset) => handleSelectPreset(preset)}
-              containerStyle={{ marginBottom: 14 }}
+              containerStyle={{ marginBottom: 12 }}
               activeColor={exportPreset === "custom" ? "transparent" : tokens.accent}
               activeTextColor={exportPreset === "custom" ? tokens.textSecondary : tokens.onAccent}
               inactiveTextColor={tokens.textSecondary}
-              height={40}
-              borderRadius={10}
+              height={34}
+              borderRadius={8}
             />
 
             {/* From & To Fields */}
-            <View style={{ flexDirection: "row", gap: 10, marginBottom: 14 }}>
+            <View style={{ flexDirection: "row", gap: 8, marginBottom: 12 }}>
               {/* From Field */}
               <SpringPressable
                 haptic="tick"
@@ -1828,16 +1825,16 @@ export const StatsScreen: React.FC = () => {
                   backgroundColor: tokens.background,
                   borderWidth: 1,
                   borderColor: tokens.borderSubtle,
-                  borderRadius: 12,
-                  padding: 12,
+                  borderRadius: 8,
+                  padding: 10,
                 }}
               >
-                <Text style={{ fontFamily: "Inter-Regular", fontSize: 11, color: tokens.textSecondary, marginBottom: 4 }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, color: tokens.textSecondary, marginBottom: 3 }}>
                   From
                 </Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <CalendarIcon size={14} color={tokens.textSecondary} />
-                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 13, fontVariant: ["tabular-nums"], color: tokens.textPrimary }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                  <CalendarIcon size={13} color={tokens.textSecondary} strokeWidth={1.65} />
+                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 12.5, fontVariant: ["tabular-nums"], color: tokens.textPrimary }}>
                     {exportFrom.getDate()} {MONTH_NAMES_SHORT[exportFrom.getMonth()]} {exportFrom.getFullYear()}
                   </Text>
                 </View>
@@ -1853,16 +1850,16 @@ export const StatsScreen: React.FC = () => {
                   backgroundColor: tokens.background,
                   borderWidth: 1,
                   borderColor: tokens.borderSubtle,
-                  borderRadius: 12,
-                  padding: 12,
+                  borderRadius: 8,
+                  padding: 10,
                 }}
               >
-                <Text style={{ fontFamily: "Inter-Regular", fontSize: 11, color: tokens.textSecondary, marginBottom: 4 }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, color: tokens.textSecondary, marginBottom: 3 }}>
                   To
                 </Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <CalendarIcon size={14} color={tokens.textSecondary} />
-                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 13, fontVariant: ["tabular-nums"], color: tokens.textPrimary }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+                  <CalendarIcon size={13} color={tokens.textSecondary} strokeWidth={1.65} />
+                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 12.5, fontVariant: ["tabular-nums"], color: tokens.textPrimary }}>
                     {exportTo.getDate()} {MONTH_NAMES_SHORT[exportTo.getMonth()]} {exportTo.getFullYear()}
                   </Text>
                 </View>
@@ -1873,11 +1870,11 @@ export const StatsScreen: React.FC = () => {
             <Text
               style={{
                 fontFamily: "Inter-Regular",
-                fontSize: 12.5,
+                fontSize: 11.5,
                 fontVariant: ["tabular-nums"],
                 color: tokens.textSecondary,
                 textAlign: "center",
-                marginBottom: 16,
+                marginBottom: 12,
               }}
             >
               {exportSummaryLabel}
@@ -1896,9 +1893,9 @@ export const StatsScreen: React.FC = () => {
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: tokens.accent,
-                borderRadius: 12,
-                minHeight: 48,
-                gap: 8,
+                borderRadius: 8,
+                height: 40,
+                gap: 7,
                 opacity: isGeneratingPdf ? 0.7 : 1,
               }}
             >
@@ -1906,11 +1903,11 @@ export const StatsScreen: React.FC = () => {
                 <ActivityIndicator size="small" color={tokens.onAccent} />
               ) : (
                 <>
-                  <Download size={18} color={tokens.onAccent} strokeWidth={2} />
+                  <Download size={15} color={tokens.onAccent} strokeWidth={1.65} />
                   <Text
                     style={{
                       fontFamily: "Inter-SemiBold",
-                      fontSize: 15,
+                      fontSize: 13.5,
                       color: tokens.onAccent,
                     }}
                   >
@@ -1935,30 +1932,30 @@ export const StatsScreen: React.FC = () => {
               backgroundColor: "rgba(0,0,0,0.7)",
               justifyContent: "center",
               alignItems: "center",
-              padding: 24,
+              padding: 20,
             }}
           >
             <View
               style={{
                 width: "100%",
-                maxHeight: 400,
+                maxHeight: 380,
                 backgroundColor: tokens.surface,
-                borderRadius: 18,
+                borderRadius: 12,
                 borderWidth: 1,
                 borderColor: tokens.borderSubtle,
-                padding: 18,
+                padding: 14,
               }}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
-                <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, color: tokens.textPrimary }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 14.5, color: tokens.textPrimary }}>
                   Select {datePickerTarget === "from" ? "start" : "end"} date
                 </Text>
                 <SpringPressable haptic="tick" scaleTo={0.9} onPress={() => setDatePickerTarget(null)}>
-                  <X size={18} color={tokens.textSecondary} />
+                  <X size={16} color={tokens.textSecondary} strokeWidth={1.65} />
                 </SpringPressable>
               </View>
 
-              <ScrollView style={{ maxHeight: 300 }}>
+              <ScrollView style={{ maxHeight: 280 }}>
                 {Array.from({ length: 30 }).map((_, i) => {
                   const d = new Date();
                   d.setDate(d.getDate() - i);
@@ -1975,13 +1972,11 @@ export const StatsScreen: React.FC = () => {
                       scaleTo={0.98}
                       onPress={() => {
                         if (datePickerTarget === "from") {
-                          // Ensure From <= To
                           if (d.getTime() > exportTo.getTime()) {
                             setExportTo(new Date(d));
                           }
                           setExportFrom(new Date(d));
                         } else {
-                          // Ensure To >= From
                           if (d.getTime() < exportFrom.getTime()) {
                             setExportFrom(new Date(d));
                           }
@@ -1991,17 +1986,17 @@ export const StatsScreen: React.FC = () => {
                         setDatePickerTarget(null);
                       }}
                       style={{
-                        paddingVertical: 10,
-                        paddingHorizontal: 12,
+                        paddingVertical: 8,
+                        paddingHorizontal: 10,
                         borderRadius: 8,
                         backgroundColor: isSelectedDate ? tokens.accentContainer : "transparent",
-                        marginBottom: 4,
+                        marginBottom: 3,
                       }}
                     >
                       <Text
                         style={{
                           fontFamily: isSelectedDate ? "Inter-SemiBold" : "Inter-Regular",
-                          fontSize: 13.5,
+                          fontSize: 12.5,
                           color: isSelectedDate ? tokens.textPrimary : tokens.textSecondary,
                         }}
                       >

@@ -118,8 +118,8 @@ export function SlidingSegmentedControl<T extends string | number>({
   activeColor,
   activeTextColor,
   inactiveTextColor,
-  height = 40,
-  borderRadius = 10,
+  height = 34,
+  borderRadius = 8,
 }: SlidingSegmentedControlProps<T>) {
   const { tokens, effectiveTheme } = useApp();
   const isDark = effectiveTheme === "dark";
@@ -161,7 +161,7 @@ export function SlidingSegmentedControl<T extends string | number>({
     activeColor ?? (isDark ? tokens.surfaceRaised : tokens.surface);
   const resolvedActiveTextColor = activeTextColor ?? tokens.textPrimary;
   const resolvedInactiveTextColor = inactiveTextColor ?? tokens.textSecondary;
-  const pillRadius = Math.max(4, borderRadius - 3);
+  const pillRadius = Math.max(4, borderRadius - 2);
 
   return (
     <View
@@ -173,7 +173,7 @@ export function SlidingSegmentedControl<T extends string | number>({
           backgroundColor: tokens.surfaceMuted,
           borderWidth: 1,
           borderColor: tokens.borderSubtle,
-          padding: 3,
+          padding: 2,
           flexDirection: "row",
           alignItems: "center",
         },
@@ -230,11 +230,20 @@ export function SlidingSegmentedControl<T extends string | number>({
                 alignItems: "center",
                 justifyContent: "center",
                 paddingHorizontal: 6,
-                gap: 5,
+                gap: 4,
                 zIndex: 1,
               }}
             >
-              {opt.icon ? <View>{opt.icon}</View> : null}
+              {opt.icon ? (
+                <View>
+                  {React.isValidElement<{ size?: number; strokeWidth?: number }>(opt.icon)
+                    ? React.cloneElement(opt.icon, {
+                        size: opt.icon.props.size ?? 13,
+                        strokeWidth: opt.icon.props.strokeWidth ?? 1.65,
+                      })
+                    : opt.icon}
+                </View>
+              ) : null}
               <Text
                 numberOfLines={1}
                 style={{
@@ -242,7 +251,8 @@ export function SlidingSegmentedControl<T extends string | number>({
                     ? resolvedActiveTextColor
                     : resolvedInactiveTextColor,
                   fontFamily: isActive ? "Inter-SemiBold" : "Inter-Medium",
-                  fontSize: 13,
+                  fontSize: 12,
+                  includeFontPadding: false,
                 }}
               >
                 {opt.label}

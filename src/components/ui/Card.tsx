@@ -26,19 +26,25 @@ export const Card: React.FC<CardProps> = ({
     backgroundColor = tokens.surfaceRaised;
   }
 
+  const hasExplicitPaddingOrFlush = /\bp-\d|\bpx-|\bpy-|\bpt-|\bpb-|\bpl-|\bpr-|\boverflow-hidden/.test(
+    className
+  );
+  const resolvedClassName = hasExplicitPaddingOrFlush ? className : `p-3 ${className}`.trim();
+
   return (
     <View
       style={[
         {
-          borderRadius: 16,
+          borderRadius: 12,
           backgroundColor,
           borderColor: tokens.borderSubtle,
           borderWidth: 1,
           overflow: "hidden",
+          elevation: 0,
         },
         style,
       ]}
-      className={className}
+      className={resolvedClassName}
       {...props}
     >
       {frameHeader ? (
@@ -48,11 +54,11 @@ export const Card: React.FC<CardProps> = ({
             borderBottomColor: tokens.borderSubtle,
             borderBottomWidth: 1,
           }}
-          className="px-4 py-2.5"
+          className="px-3 py-2"
         >
           <Text
             style={{ color: tokens.textSecondary }}
-            className="font-body-semibold text-[13px]"
+            className="font-body-semibold text-[12px]"
           >
             {frameHeader}
           </Text>

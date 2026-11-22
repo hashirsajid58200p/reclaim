@@ -23,18 +23,18 @@ export const Switch: React.FC<SwitchProps> = ({
   const isDark = effectiveTheme === "dark";
   const reduceMotion = useReducedMotion();
 
-  // Track: 48px width, 28px height. Thumb: 24px diameter. Travel distance: 48 - 24 - 4 = 20px
-  const translateX = useRef(new Animated.Value(value ? 20 : 0)).current;
+  // Track: 40px width, 22px height. Thumb: 16px diameter. Travel distance: 40 - 16 - 6 = 18px
+  const translateX = useRef(new Animated.Value(value ? 18 : 0)).current;
   const thumbScale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
     translateX.stopAnimation();
     if (reduceMotion) {
-      translateX.setValue(value ? 20 : 0);
+      translateX.setValue(value ? 18 : 0);
       return;
     }
     const animation = Animated.spring(translateX, {
-      toValue: value ? 20 : 0,
+      toValue: value ? 18 : 0,
       tension: 280,
       friction: 20,
       useNativeDriver: true,
@@ -85,24 +85,24 @@ export const Switch: React.FC<SwitchProps> = ({
       accessibilityState={{ checked: value, disabled }}
       accessibilityLabel={accessibilityLabel}
       testID={testID}
-      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-      className={`min-h-[48px] justify-center items-center shrink-0 ${disabled ? "opacity-40" : ""}`}
+      hitSlop={{ top: 12, bottom: 12, left: 10, right: 10 }}
+      className={`min-h-[36px] justify-center items-center shrink-0 ${disabled ? "opacity-40" : ""}`}
     >
       <View
         style={{
-          width: 48,
-          height: 28,
-          borderRadius: 14,
+          width: 40,
+          height: 22,
+          borderRadius: 11,
           backgroundColor: value ? trackBgActive : trackBgInactive,
-          padding: 2,
+          padding: 3,
           justifyContent: "center",
         }}
       >
         <Animated.View
           style={{
-            width: 24,
-            height: 24,
-            borderRadius: 12,
+            width: 16,
+            height: 16,
+            borderRadius: 8,
             backgroundColor: thumbBg,
             transform: [{ translateX }, { scale: thumbScale }],
             shadowColor: "#000",

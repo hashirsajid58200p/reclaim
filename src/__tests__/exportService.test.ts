@@ -114,7 +114,10 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).toContain("border-bottom: 1px solid #E6E3DA;");
     expect(html).toContain("color: #181715;");
     expect(html).toContain("font-variant-numeric: tabular-nums;");
-    expect(html).toContain("Space Mono");
+    expect(html).toContain("font-size: 17px;");
+    expect(html).toContain("font-size: 14px;");
+    expect(html).toContain("border-radius: 8px;");
+    expect(html).toContain('"SF Mono", "Space Mono", ui-monospace, monospace');
     expect(html).toContain("1h 30m");
     expect(html).toContain("History unavailable");
     expect(html).toContain("#E8A08F");

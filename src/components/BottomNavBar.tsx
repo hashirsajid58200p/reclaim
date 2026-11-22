@@ -57,7 +57,7 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
       accessibilityRole="tab"
       accessibilityState={{ selected: isActive }}
       accessibilityLabel={item.label}
-      className="flex-1 items-center justify-center py-1.5 min-h-[52px]"
+      className="flex-1 items-center justify-center min-h-[40px]"
     >
       <Animated.View
         style={{
@@ -66,23 +66,15 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
           transform: [{ scale: scaleAnim }],
         }}
       >
-        <View
-          style={{
-            paddingHorizontal: 12,
-            paddingVertical: 4,
-            borderRadius: 12,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <IconComponent size={21} color={color} strokeWidth={isActive ? 2.2 : 1.75} />
+        <View className="px-3 py-1 rounded-[8px] items-center justify-center">
+          <IconComponent size={17} color={color} strokeWidth={1.65} />
         </View>
         <Text
           numberOfLines={1}
-          className={`text-[11px] mt-0.5 ${
+          className={`text-[10px] leading-[13px] mt-0.5 ${
             isActive ? "font-body-semibold" : "font-body-medium"
           }`}
-          style={{ color }}
+          style={{ color, includeFontPadding: false }}
         >
           {item.label}
         </Text>
@@ -111,7 +103,7 @@ export const BottomNavBar: React.FC = () => {
     NAV_ITEMS.findIndex((item) => item.id === currentScreen)
   );
   const tabWidth = barWidth > 0 ? barWidth / NAV_ITEMS.length : 0;
-  const pillWidth = tabWidth > 0 ? Math.min(60, Math.max(44, tabWidth - 28)) : 0;
+  const pillWidth = tabWidth > 0 ? Math.min(48, Math.max(40, tabWidth - 36)) : 0;
 
   useEffect(() => {
     if (tabWidth <= 0) return;
@@ -137,13 +129,14 @@ export const BottomNavBar: React.FC = () => {
   return (
     <View
       style={{
-        paddingBottom: Math.max(insets.bottom, 8),
+        paddingTop: 6,
+        paddingBottom: Math.max(insets.bottom, 6),
         backgroundColor: tokens.surface,
         borderTopColor: tokens.borderSubtle,
         borderTopWidth: 1,
-        elevation: 8,
+        elevation: 0,
       }}
-      className="absolute bottom-0 left-0 right-0 pt-1 z-50"
+      className="absolute bottom-0 left-0 right-0 z-50"
     >
       <View
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
@@ -154,11 +147,11 @@ export const BottomNavBar: React.FC = () => {
             pointerEvents="none"
             style={{
               position: "absolute",
-              top: 6,
+              top: 0,
               left: 0,
               width: pillWidth,
-              height: 30,
-              borderRadius: 11,
+              height: 25,
+              borderRadius: 8,
               backgroundColor: tokens.accentContainer,
               transform: [{ translateX }],
             }}

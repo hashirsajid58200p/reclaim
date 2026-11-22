@@ -11,7 +11,7 @@ interface AppIconProps {
 }
 
 /** Prefer device artwork, fall back to embedded artwork, then one neutral app glyph. */
-export const AppIcon: React.FC<AppIconProps> = ({ iconUri, iconBase64, size = 36, style }) => {
+export const AppIcon: React.FC<AppIconProps> = ({ iconUri, iconBase64, size = 28, style }) => {
   const { tokens } = useApp();
   const [failedUri, setFailedUri] = useState(false);
   const [failedBase64, setFailedBase64] = useState(false);
@@ -23,11 +23,11 @@ export const AppIcon: React.FC<AppIconProps> = ({ iconUri, iconBase64, size = 36
       {uri ? (
         <Image
           source={{ uri }}
-          style={{ width: size, height: size, borderRadius: size * 0.22 }}
+          style={{ width: size, height: size, borderRadius: Math.round(size * 0.25) }}
           resizeMode="contain"
           onError={() => useUri ? setFailedUri(true) : setFailedBase64(true)}
         />
-      ) : <AppWindow size={size * 0.65} color={tokens.textSecondary} strokeWidth={1.7} />}
+      ) : <AppWindow size={size * 0.65} color={tokens.textSecondary} strokeWidth={1.65} />}
     </View>
   );
 };

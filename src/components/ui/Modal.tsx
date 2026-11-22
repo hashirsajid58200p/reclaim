@@ -107,24 +107,35 @@ export const Modal: React.FC<ModalProps> = ({
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
-                borderRadius: 20,
+                borderRadius: 14,
+                padding: 16,
+                elevation: 0,
               }}
-              className="w-full max-w-[360px] p-6 flex-col gap-3"
+              className="w-full max-w-[340px] flex-col gap-2.5"
             >
-              <View className="flex-row items-center gap-2.5">
+              <View className="flex-row items-center gap-2">
                 {icon ? <View className="shrink-0">{icon}</View> : null}
                 <Text
                   numberOfLines={2}
-                  style={{ color: tokens.textPrimary }}
-                  className="font-body-semibold text-[18px] leading-[24px] flex-1"
+                  style={{
+                    color: tokens.textPrimary,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 16,
+                    lineHeight: 22,
+                  }}
+                  className="flex-1"
                 >
                   {title}
                 </Text>
               </View>
 
               <Text
-                style={{ color: tokens.textSecondary }}
-                className="font-body text-[14px] leading-[20px]"
+                style={{
+                  color: tokens.textSecondary,
+                  fontFamily: "Inter-Regular",
+                  fontSize: 13,
+                  lineHeight: 19,
+                }}
               >
                 {description}
               </Text>
@@ -138,14 +149,16 @@ export const Modal: React.FC<ModalProps> = ({
                         : calloutVariant === "warning"
                         ? tokens.warning
                         : tokens.danger,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 12,
+                    lineHeight: 17,
                   }}
-                  className="text-[13px] font-body-medium"
                 >
                   {calloutText}
                 </Text>
               ) : null}
 
-              <View className="flex-col gap-2.5 pt-2">
+              <View className="flex-col gap-2 pt-1.5">
                 {singleButton ? (
                   <Button
                     label={confirmLabel || "OK"}

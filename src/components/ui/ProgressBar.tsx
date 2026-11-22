@@ -49,9 +49,9 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
       onLayout={(event) => setTrackWidth(event.nativeEvent.layout.width)}
       style={{
         width: "100%",
-        height: 4,
+        height: 3,
         backgroundColor: tokens.chartTrack,
-        borderRadius: 4,
+        borderRadius: 2,
         overflow: "hidden",
       }}
     >
@@ -60,7 +60,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
           width: "100%",
           height: "100%",
           backgroundColor: isLocked ? tokens.accentInk : tokens.accent,
-          borderRadius: 4,
+          borderRadius: 2,
           opacity: trackWidth > 0 ? 1 : 0,
           transform: [{ translateX }, { scaleX: progress }],
         }}

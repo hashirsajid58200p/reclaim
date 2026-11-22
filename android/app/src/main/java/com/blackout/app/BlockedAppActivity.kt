@@ -92,9 +92,9 @@ class BlockedAppActivity : AppCompatActivity() {
         val lockIcon = ImageView(this).apply {
             setImageResource(R.drawable.blackout_lock)
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            val sizePx = (24 * density).toInt()
+            val sizePx = (20 * density).toInt()
             layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply {
-                bottomMargin = (16 * density).toInt()
+                bottomMargin = (12 * density).toInt()
             }
         }
         lockIconView = lockIcon
@@ -103,13 +103,13 @@ class BlockedAppActivity : AppCompatActivity() {
         val headlineTv = TextView(this).apply {
             typeface = nativeFont(true)
             includeFontPadding = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = (8 * density).toInt()
+                bottomMargin = (6 * density).toInt()
             }
         }
         headlineView = headlineTv
@@ -118,30 +118,36 @@ class BlockedAppActivity : AppCompatActivity() {
         val metaTv = TextView(this).apply {
             typeface = nativeFont(false)
             includeFontPadding = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = (28 * density).toInt()
+                bottomMargin = (22 * density).toInt()
             }
         }
         metaView = metaTv
         centerContainer.addView(metaTv)
 
+        val btnMaxWidth = (280 * density).toInt()
+        val availableWidth = resources.displayMetrics.widthPixels - (48 * density).toInt()
+        val btnWidth = Math.min(btnMaxWidth, Math.max((160 * density).toInt(), availableWidth))
+        val btnHeight = (42 * density).toInt()
         val btn = Button(this).apply {
             text = "Close"
             isAllCaps = false
             stateListAnimator = null
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             typeface = nativeFont(true)
             includeFontPadding = false
             gravity = Gravity.CENTER
-            minHeight = (48 * density).toInt()
+            setPadding(0, 0, 0, 0)
+            minHeight = btnHeight
+            minimumHeight = btnHeight
             layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                (48 * density).toInt()
+                btnWidth,
+                btnHeight
             )
             setOnClickListener {
                 SecurityHelper.performHaptic(this@BlockedAppActivity, "tick")
@@ -212,7 +218,7 @@ class BlockedAppActivity : AppCompatActivity() {
             setTextColor(Color.parseColor(themeColors.onFill))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 12f * density
+                cornerRadius = 10f * density
                 setColor(Color.parseColor(themeColors.fill))
             }
         }

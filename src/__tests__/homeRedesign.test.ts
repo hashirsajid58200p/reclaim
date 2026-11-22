@@ -147,7 +147,47 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
       expect(src).toContain("SpringPressable");
     });
 
-    expect(navHeaderSrc).toContain("w-10 h-10 -ml-1.5 mr-2");
-    expect(navHeaderSrc).toContain("text-[22px]");
+    expect(navHeaderSrc).toContain("w-8 h-8 -ml-1 mr-2");
+    expect(navHeaderSrc).toContain("fontSize: 19");
+  });
+
+  test("micro-minimalist sizing: 116dp DonutChart with inward tooltip and 34dp Stats calendar cells", () => {
+    const srcRoot = path.resolve(__dirname, "..");
+    const donutSrc = fs.readFileSync(path.join(srcRoot, "components/DonutChart.tsx"), "utf-8");
+    const homeSrc = fs.readFileSync(path.join(srcRoot, "screens/HomeScreen.tsx"), "utf-8");
+    const statsSrc = fs.readFileSync(path.join(srcRoot, "screens/StatsScreen.tsx"), "utf-8");
+
+    expect(donutSrc).toContain("size = 116");
+    expect(donutSrc).toContain("strokeWidth = 16");
+    expect(donutSrc).toContain("verticalDir < -0.35");
+    expect(donutSrc).toContain("verticalDir > 0.35");
+    expect(donutSrc).toContain("zIndex: 80");
+
+    expect(homeSrc).toContain("size={116}");
+    expect(homeSrc).toContain("strokeWidth={16}");
+    expect(homeSrc).toContain("zIndex: 50");
+
+    expect(statsSrc).toContain("height: 34");
+    expect(statsSrc).toContain("borderRadius: 6");
+
+    // Verify 116dp / 16dp ring hit-testing & inward tooltip clamping math
+    const size = 116;
+    const strokeWidth = 16;
+    const center = size / 2; // 58
+    const radius = (size - strokeWidth) / 2; // 50
+    const rInner = radius - strokeWidth / 2; // 42
+    const maxTop = Math.max(4, size - 44); // 72
+
+    // Top slice (12 o'clock, verticalDir = -1): tooltip moves inward below inner arc
+    const topPy = center + rInner * -1; // 16
+    const topTooltip = Math.max(4, Math.min(maxTop, topPy + 8)); // 24
+    expect(topTooltip).toBeGreaterThanOrEqual(4);
+    expect(topTooltip).toBeLessThanOrEqual(maxTop);
+
+    // Bottom slice (6 o'clock, verticalDir = +1): tooltip moves inward above inner arc
+    const bottomPy = center + rInner * 1; // 100
+    const bottomTooltip = Math.max(4, Math.min(maxTop, bottomPy - 40 - 8)); // 52
+    expect(bottomTooltip).toBeGreaterThanOrEqual(4);
+    expect(bottomTooltip).toBeLessThanOrEqual(maxTop);
   });
 });

@@ -119,8 +119,8 @@ export const Button: React.FC<ButtonProps> = ({
       <Animated.View
         style={[
           {
-            minHeight: 48,
-            borderRadius: 12,
+            minHeight: 40,
+            borderRadius: 8,
             backgroundColor,
             borderColor,
             borderWidth,
@@ -129,17 +129,23 @@ export const Button: React.FC<ButtonProps> = ({
           },
           fullWidth ? { width: "100%" } : undefined,
         ]}
-        className="flex-row items-center justify-center px-5"
+        className="flex-row items-center justify-center py-2 px-3.5"
       >
         {loading ? (
           <ActivityIndicator size="small" color={spinnerColor} />
         ) : (
           <>
-            {icon && <View className="mr-2">{icon}</View>}
+            {icon && <View className="mr-1.5">{icon}</View>}
             <Text
               numberOfLines={1}
-              style={{ color: textColor, textAlign: "center", paddingVertical: 12 }}
-              className="font-body-semibold text-[15px]"
+              style={{
+                color: textColor,
+                textAlign: "center",
+                fontFamily: "Inter-SemiBold",
+                fontSize: 13,
+                lineHeight: 18,
+                includeFontPadding: false,
+              }}
             >
               {label}
             </Text>
