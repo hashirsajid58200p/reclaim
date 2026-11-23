@@ -77,20 +77,31 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
         style,
       ]}
     >
-      <Image
-        source={imageSource}
-        resizeMode="cover"
-        onError={() => {
-          if (useCustomPhoto) {
-            setCustomLoadFailed(true);
-          }
-        }}
+      <View
         style={{
           width: "100%",
           height: "100%",
           borderRadius: innerRadius,
+          overflow: "hidden",
         }}
-      />
+      >
+        <Image
+          source={imageSource}
+          resizeMode="cover"
+          onError={() => {
+            if (useCustomPhoto) {
+              setCustomLoadFailed(true);
+            }
+          }}
+          style={{
+            width: "100%",
+            height: "100%",
+            transform: useCustomPhoto
+              ? undefined
+              : [{ translateY: Math.max(2, Math.round(size * 0.08)) }],
+          }}
+        />
+      </View>
     </View>
   );
 };

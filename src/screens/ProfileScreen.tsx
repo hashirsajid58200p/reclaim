@@ -466,7 +466,7 @@ export const ProfileScreen: React.FC = () => {
                         style={{
                           width: "100%",
                           height: "100%",
-                          borderRadius: innerTileRadius,
+                          transform: [{ translateY: Math.max(2, Math.round(tileSize * 0.08)) }],
                         }}
                       />
                     </View>
@@ -571,7 +571,7 @@ export const ProfileScreen: React.FC = () => {
               style={{
                 width: "100%",
                 height: 48,
-                borderRadius: 14,
+                borderRadius: 8,
                 borderWidth: 1,
                 borderColor: isNameFocused ? tokens.accent : borderColor,
                 backgroundColor: inputBg,
@@ -631,7 +631,7 @@ export const ProfileScreen: React.FC = () => {
                     style={{
                       flex: 1,
                       height: 46,
-                      borderRadius: 14,
+                      borderRadius: 8,
                       borderWidth: isSelected ? 1.5 : 1,
                       borderColor: isSelected ? tokens.accent : borderColor,
                       backgroundColor: inputBg,
@@ -718,7 +718,7 @@ export const ProfileScreen: React.FC = () => {
             style={{
               width: "100%",
               height: 50,
-              borderRadius: 14,
+              borderRadius: 8,
               backgroundColor: tokens.accent,
               alignItems: "center",
               justifyContent: "center",

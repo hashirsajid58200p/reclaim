@@ -370,7 +370,7 @@ export const SettingsScreen: React.FC = () => {
               activeTextColor={tokens.onAccent}
               inactiveTextColor={tokens.textSecondary}
               height={42}
-              borderRadius={12}
+              borderRadius={8}
               fontSize={13}
             />
 

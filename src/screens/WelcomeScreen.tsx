@@ -414,7 +414,7 @@ export const WelcomeScreen: React.FC = () => {
                         style={{
                           width: "100%",
                           height: "100%",
-                          borderRadius: innerTileRadius,
+                          transform: [{ translateY: Math.max(2, Math.round(tileSize * 0.08)) }],
                         }}
                       />
                     </View>
@@ -517,7 +517,7 @@ export const WelcomeScreen: React.FC = () => {
                     style={{
                       flex: 1,
                       height: isCompactHeight ? 42 : 46,
-                      borderRadius: 14,
+                      borderRadius: 8,
                       borderWidth: isSelected ? 1.5 : 1,
                       borderColor: isSelected ? tokens.accent : borderColor,
                       backgroundColor: surfaceBg,
@@ -600,7 +600,7 @@ export const WelcomeScreen: React.FC = () => {
               style={{
                 width: "100%",
                 height: isCompactHeight ? 42 : 46,
-                borderRadius: 14,
+                borderRadius: 8,
                 borderWidth: 1,
                 borderColor: isFocused ? tokens.accent : borderColor,
                 backgroundColor: inputBg,
@@ -619,7 +619,7 @@ export const WelcomeScreen: React.FC = () => {
               backgroundColor: surfaceBg,
               borderWidth: 1,
               borderColor,
-              borderRadius: 14,
+              borderRadius: 8,
               padding: 14,
               marginBottom: isCompactHeight ? 14 : 18,
               gap: 14,
@@ -643,7 +643,7 @@ export const WelcomeScreen: React.FC = () => {
               activeTextColor={tokens.onAccent}
               inactiveTextColor={subtitleColor}
               height={42}
-              borderRadius={12}
+              borderRadius={8}
               fontSize={13}
             />
 
@@ -674,7 +674,7 @@ export const WelcomeScreen: React.FC = () => {
                       alignItems: "center",
                       justifyContent: "center",
                       paddingVertical: 6,
-                      borderRadius: 10,
+                      borderRadius: 6,
                       backgroundColor: isSelected ? elevatedBg : "transparent",
                     }}
                   >
@@ -748,7 +748,7 @@ export const WelcomeScreen: React.FC = () => {
             accessibilityState={{ disabled: isSubmitting || !isFormComplete, busy: isSubmitting }}
             style={{
               height: 48,
-              borderRadius: 14,
+              borderRadius: 8,
               alignSelf: "center",
               paddingHorizontal: 44,
               backgroundColor: tokens.accent,
