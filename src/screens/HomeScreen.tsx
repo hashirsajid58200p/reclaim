@@ -307,7 +307,7 @@ export const HomeScreen: React.FC = () => {
 
   useEffect(() => {
     if (!selectedSliceKey) return;
-    const topApps = validDeviceApps.slice(0, 5);
+    const topApps = validDeviceApps.slice(0, 10);
     if (selectedSliceKey === "__other__") {
       const topAppsSum = topApps.reduce((sum, app) => sum + app.usedMs, 0);
       if (totalUsedTodayMs - topAppsSum < 60_000) {
@@ -347,7 +347,7 @@ export const HomeScreen: React.FC = () => {
   const topSafeAreaPadding =
     (Platform.OS === "android"
       ? Math.max(insets.top, StatusBar.currentHeight || 0)
-      : insets.top) + 16;
+      : insets.top) + 6;
 
   const maxContentWidth = Math.min(width, 520);
   const heroImgWidth = Math.min(Math.round((maxContentWidth - 40) * 0.46), 156);
@@ -426,7 +426,7 @@ export const HomeScreen: React.FC = () => {
           )}
 
           {/* 1. Top-Left Profile Avatar + Time-of-Day Greeting + Cat Hero */}
-          <View style={{ paddingTop: 2, paddingBottom: 10 }}>
+          <View style={{ paddingTop: 0, paddingBottom: 6 }}>
             <SpringPressable
               haptic="tick"
               scaleTo={0.93}
@@ -437,7 +437,7 @@ export const HomeScreen: React.FC = () => {
               style={{
                 alignSelf: "flex-start",
                 borderRadius: 22,
-                marginBottom: 22,
+                marginBottom: 10,
               }}
             >
               <UserAvatar
@@ -456,7 +456,6 @@ export const HomeScreen: React.FC = () => {
                 flexDirection: "row",
                 alignItems: "flex-end",
                 justifyContent: "space-between",
-                paddingTop: 4,
                 gap: 6,
               }}
             >
@@ -514,10 +513,8 @@ export const HomeScreen: React.FC = () => {
             </View>
           </View>
 
-          <View style={{ height: 1, backgroundColor: dividerColor, marginBottom: 4 }} />
-
           {/* 2. Centered Large Orbital Usage Chart (View Full Stats inside donut center) */}
-          <View style={{ alignItems: "center", marginTop: 14, marginBottom: 8 }}>
+          <View style={{ alignItems: "center", marginTop: 6, marginBottom: 12 }}>
             <OrbitalUsageChart
               totalMs={totalUsedTodayMs}
               apps={validDeviceApps}
@@ -529,8 +526,6 @@ export const HomeScreen: React.FC = () => {
               onPressViewStats={() => setCurrentScreen("stats")}
             />
           </View>
-
-          <View style={{ height: 1, backgroundColor: dividerColor, marginBottom: 10 }} />
 
           {/* 3. Focus Mode Card (3 Icon Presets + Active Stop Control) */}
           <View style={{ marginBottom: 16 }}>

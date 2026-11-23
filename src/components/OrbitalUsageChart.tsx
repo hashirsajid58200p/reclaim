@@ -28,13 +28,13 @@ export interface OrbitalUsageChartProps {
 }
 
 const BASE_STAGE_WIDTH = 312;
-const BASE_STAGE_HEIGHT = 300;
+const BASE_STAGE_HEIGHT = 316;
 const BASE_RING_SIZE = 196;
 const BASE_STROKE_WIDTH = 12;
 const MIN_APP_USAGE_MS = 60_000;
-const MAX_FLOATING_APPS = 5;
+const MAX_FLOATING_APPS = 10;
 const MIN_BADGE_SIZE = 24;
-const MAX_BADGE_SIZE = 44;
+const MAX_BADGE_SIZE = 40;
 const STAGE_EDGE_PADDING = 6;
 
 interface SegmentDatum {
@@ -247,7 +247,12 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
 
       return {
         ...seg,
-        color: segmentColors[idx % segmentColors.length],
+        color:
+          idx < segmentColors.length
+            ? segmentColors[idx]
+            : isDark
+              ? "#4A4644"
+              : "#CFC5BE",
         dashLength,
         dashOffset,
         startAngle,
@@ -268,7 +273,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       const rawSize = MIN_BADGE_SIZE + (MAX_BADGE_SIZE - MIN_BADGE_SIZE) * Math.sqrt(ratio);
       const clampedSize = Math.max(MIN_BADGE_SIZE, Math.min(MAX_BADGE_SIZE, Math.round(rawSize)));
       const badgeSize = Math.round(clampedSize * badgeScaleFactor);
-      const orbitRadius = ringRadius + strokeWidth / 2 + 20 * scale + (badgeSize / 2) * 0.45;
+      const orbitRadius = ringRadius + strokeWidth / 2 + 18 * scale + (badgeSize / 2) * 0.45;
 
       return {
         ...seg,
@@ -280,7 +285,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
 
     // Gently separate neighboring badges if two small arcs sit close together
     if (badgeDrafts.length > 1) {
-      for (let pass = 0; pass < 8; pass++) {
+      for (let pass = 0; pass < 18; pass++) {
         for (let i = 0; i < badgeDrafts.length; i++) {
           for (let j = i + 1; j < badgeDrafts.length; j++) {
             const a = badgeDrafts[i];
