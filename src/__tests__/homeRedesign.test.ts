@@ -453,7 +453,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(nameIdx).toBeLessThan(genderIdx);
     expect(genderIdx).toBeLessThan(saveIdx);
 
-    // WelcomeScreen: circular preset + Upload tiles, GenderIcon, and required name + gender validation
+    // WelcomeScreen: top-to-bottom Avatar Preview -> Avatars + Upload Photo -> Name * -> Gender * -> Continue (4-step flow)
     expect(welcomeSrc).toContain("pickAndStoreCustomAvatar");
     expect(welcomeSrc).toContain("MAX_AVATAR_BYTES");
     expect(welcomeSrc).toContain("updateProfile");
@@ -464,7 +464,23 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(welcomeSrc).toContain("disabled={isSubmitting || !isFormComplete}");
     expect(welcomeSrc).toContain('{"What would we call you? "}');
     expect(welcomeSrc).toContain('{"Gender "}');
-    expect(welcomeSrc).toContain("Select Male or Female above to choose an avatar");
+    expect(welcomeSrc).toContain("<UserAvatar");
+
+    const wPreviewIdx = welcomeSrc.indexOf("<UserAvatar");
+    const wChooserIdx = welcomeSrc.indexOf("Choose an avatar");
+    const wNameIdx = welcomeSrc.indexOf("What would we call you?");
+    const wGenderIdx = welcomeSrc.indexOf('accessibilityRole="radiogroup"');
+    const wBtnIdx = welcomeSrc.indexOf("disabled={isSubmitting || !isFormComplete}");
+    expect(wPreviewIdx).toBeGreaterThan(-1);
+    expect(wPreviewIdx).toBeLessThan(wChooserIdx);
+    expect(wChooserIdx).toBeLessThan(wNameIdx);
+    expect(wNameIdx).toBeLessThan(wGenderIdx);
+    expect(wGenderIdx).toBeLessThan(wBtnIdx);
+
+    const onboardingSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/OnboardingScreen.tsx"), "utf-8");
+    expect(onboardingSrc).toContain("Take back ");
+    expect(onboardingSrc).toContain("Set boundaries, ");
+    expect(onboardingSrc).toContain("[0, 1, 2, 3].map");
   });
 
   test("THEME_DONUT_SHADES_DARK and THEME_DONUT_SHADES_LIGHT have strictly monotonic relative luminance across all 5 themes", () => {

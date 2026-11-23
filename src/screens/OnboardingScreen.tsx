@@ -11,13 +11,22 @@ import {
   ImageSourcePropType,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Timer, Target, BellOff, LucideIcon } from "lucide-react-native";
+import { ArrowLeft, Timer, Target, BellOff, LucideIcon } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { StorageService } from "../services/storage";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { HapticsService } from "../services/haptics";
+import { resolveColorTheme } from "../theme/tokens";
 import { ColorTheme } from "../types";
+
+const WELCOME_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
+  coral: require("../../assets/redesign/welcome-hero-coral.png"),
+  ocean: require("../../assets/redesign/welcome-hero-ocean.png"),
+  glacier: require("../../assets/redesign/welcome-hero-glacier.png"),
+  mint: require("../../assets/redesign/welcome-hero-mint.png"),
+  apricot: require("../../assets/redesign/welcome-hero-apricot.png"),
+};
 
 const ONBOARDING_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
   coral: require("../../assets/redesign/onboarding-hero-coral.png"),
@@ -40,20 +49,24 @@ const FEATURE_HIGHLIGHTS: FeatureHighlight[] = [
 ];
 
 /**
- * Second step of first-launch setup (Screen 02) highlighting Reclaim's core boundaries.
+ * Steps 2 & 3 of 4 in first-launch setup:
+ * Slide 0 (Step 2 of 4): "Take back your time."
+ * Slide 1 (Step 3 of 4): "Set boundaries, stay focused." + 3 core feature cards.
  */
 export const OnboardingScreen: React.FC = () => {
   const { setCurrentScreen, refreshPermissions, effectiveTheme, colorTheme, tokens } = useApp();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const completing = useRef(false);
+  const [step, setStep] = useState<0 | 1>(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const resolvedTheme = resolveColorTheme(colorTheme);
   const isDark = effectiveTheme === "dark";
   const isCompactHeight = height < 720;
 
-  // Match the warm matte canvas and typography hierarchy from Screen 01 & Screen 02 redesigns.
+  // Match the warm matte canvas and typography hierarchy from Screen 01–04 redesigns.
   const screenBg = isDark ? "#1C1B1B" : "#FAF1EC";
   const titleColor = isDark ? "#F7F5F2" : "#181715";
   const subtitleColor = isDark ? "#C0BAB5" : "#4E4946";
@@ -69,8 +82,23 @@ export const OnboardingScreen: React.FC = () => {
   const bottomPadding = Math.max(insets.bottom, 18) + (isCompactHeight ? 10 : 16);
 
   const maxContentWidth = Math.min(width, 480);
-  const heroWidth = Math.min(maxContentWidth - 124, isCompactHeight ? 196 : 224);
-  const heroHeight = Math.round(heroWidth * (836 / 960));
+  const heroWidth =
+    step === 0
+      ? Math.min(maxContentWidth - 110, isCompactHeight ? 210 : 244)
+      : Math.min(maxContentWidth - 124, isCompactHeight ? 196 : 224);
+  const heroHeight =
+    step === 0
+      ? Math.round(heroWidth * (708 / 960))
+      : Math.round(heroWidth * (836 / 960));
+
+  const handleBack = () => {
+    HapticsService.tick();
+    if (step === 1) {
+      setStep(0);
+    } else {
+      setCurrentScreen("welcome");
+    }
+  };
 
   const completeOnboarding = async () => {
     if (completing.current) return;
@@ -89,6 +117,17 @@ export const OnboardingScreen: React.FC = () => {
     }
   };
 
+  const handlePrimaryPress = () => {
+    if (step === 0) {
+      HapticsService.tick();
+      setStep(1);
+    } else {
+      void completeOnboarding();
+    }
+  };
+
+  const activeDotIndex = step === 0 ? 1 : 2;
+
   return (
     <View style={{ flex: 1, backgroundColor: screenBg }}>
       <ScrollView
@@ -103,6 +142,29 @@ export const OnboardingScreen: React.FC = () => {
           justifyContent: "space-between",
         }}
       >
+        <View style={{ width: "100%", maxWidth: maxContentWidth, alignItems: "flex-start" }}>
+          <SpringPressable
+            haptic="tick"
+            scaleTo={0.94}
+            onPress={handleBack}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            style={{
+              width: 38,
+              height: 38,
+              borderRadius: 12,
+              borderWidth: 1,
+              borderColor: cardBorder,
+              backgroundColor: isDark ? "#252323" : "#FFFFFF",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <ArrowLeft size={18} color={titleColor} strokeWidth={1.9} />
+          </SpringPressable>
+        </View>
+
         <View
           style={{
             flex: 1,
@@ -114,14 +176,22 @@ export const OnboardingScreen: React.FC = () => {
           }}
         >
           <Image
-            source={ONBOARDING_HERO_ASSETS[colorTheme] || ONBOARDING_HERO_ASSETS.coral}
+            source={
+              step === 0
+                ? WELCOME_HERO_ASSETS[resolvedTheme] || WELCOME_HERO_ASSETS.coral
+                : ONBOARDING_HERO_ASSETS[resolvedTheme] || ONBOARDING_HERO_ASSETS.coral
+            }
             resizeMode="contain"
             accessible
-            accessibilityLabel="Awake cat holding a padlock shield beside a screen time bar chart phone"
+            accessibilityLabel={
+              step === 0
+                ? "Awake cat holding an hourglass beside a locked smartphone"
+                : "Awake cat holding a padlock shield beside a screen time bar chart phone"
+            }
             style={{
               width: heroWidth,
               height: heroHeight,
-              marginBottom: isCompactHeight ? 16 : 22,
+              marginBottom: isCompactHeight ? 18 : 24,
             }}
           />
 
@@ -134,74 +204,80 @@ export const OnboardingScreen: React.FC = () => {
               width: "100%",
               textAlign: "center",
               fontFamily: "Inter-Bold",
-              fontSize: isCompactHeight ? 21 : 23,
-              lineHeight: isCompactHeight ? 27 : 29,
+              fontSize: step === 0 ? (isCompactHeight ? 23 : 26) : isCompactHeight ? 21 : 23,
+              lineHeight: step === 0 ? (isCompactHeight ? 29 : 32) : isCompactHeight ? 27 : 29,
               letterSpacing: -0.45,
               includeFontPadding: false,
               color: titleColor,
             }}
           >
-            {"Set boundaries, "}
-            <Text style={{ color: tokens.accent }}>stay focused.</Text>
+            {step === 0 ? "Take back " : "Set boundaries, "}
+            <Text style={{ color: tokens.accent }}>
+              {step === 0 ? "your time." : "stay focused."}
+            </Text>
           </Text>
 
           <Text
             style={{
               textAlign: "center",
-              maxWidth: 306,
+              maxWidth: 312,
               paddingHorizontal: 6,
               marginTop: 12,
               fontFamily: "Inter-Regular",
-              fontSize: 13,
-              lineHeight: 19,
+              fontSize: 13.5,
+              lineHeight: 20,
               includeFontPadding: false,
               color: subtitleColor,
             }}
           >
-            Limit distracting apps, lock in deep focus, and get more time for what truly matters.
+            {step === 0
+              ? "Reclaim your focus, build healthier phone habits, and break free from phone addiction."
+              : "Limit distracting apps, lock in deep focus, and get more time for what truly matters."}
           </Text>
 
-          <View
-            style={{
-              width: "100%",
-              maxWidth: 344,
-              flexDirection: "row",
-              gap: 10,
-              marginTop: isCompactHeight ? 18 : 24,
-            }}
-          >
-            {FEATURE_HIGHLIGHTS.map(({ key, label, Icon }) => (
-              <View
-                key={key}
-                style={{
-                  flex: 1,
-                  backgroundColor: cardBg,
-                  borderWidth: 1,
-                  borderColor: cardBorder,
-                  borderRadius: 16,
-                  paddingVertical: isCompactHeight ? 12 : 14,
-                  paddingHorizontal: 8,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 8,
-                }}
-              >
-                <Icon size={22} strokeWidth={1.85} color={tokens.accent} accessible={false} />
-                <Text
+          {step === 1 && (
+            <View
+              style={{
+                width: "100%",
+                maxWidth: 344,
+                flexDirection: "row",
+                gap: 10,
+                marginTop: isCompactHeight ? 18 : 24,
+              }}
+            >
+              {FEATURE_HIGHLIGHTS.map(({ key, label, Icon }) => (
+                <View
+                  key={key}
                   style={{
-                    textAlign: "center",
-                    fontFamily: "Inter-Medium",
-                    fontSize: 12,
-                    lineHeight: 16,
-                    includeFontPadding: false,
-                    color: cardTextColor,
+                    flex: 1,
+                    backgroundColor: cardBg,
+                    borderWidth: 1,
+                    borderColor: cardBorder,
+                    borderRadius: 16,
+                    paddingVertical: isCompactHeight ? 12 : 14,
+                    paddingHorizontal: 8,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 8,
                   }}
                 >
-                  {label}
-                </Text>
-              </View>
-            ))}
-          </View>
+                  <Icon size={22} strokeWidth={1.85} color={tokens.accent} accessible={false} />
+                  <Text
+                    style={{
+                      textAlign: "center",
+                      fontFamily: "Inter-Medium",
+                      fontSize: 12,
+                      lineHeight: 16,
+                      includeFontPadding: false,
+                      color: cardTextColor,
+                    }}
+                  >
+                    {label}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
         </View>
 
         <View
@@ -215,7 +291,7 @@ export const OnboardingScreen: React.FC = () => {
 
           <View
             accessible
-            accessibilityLabel="Onboarding, step 2 of 3"
+            accessibilityLabel={`Onboarding, step ${activeDotIndex + 1} of 4`}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -224,14 +300,14 @@ export const OnboardingScreen: React.FC = () => {
               marginBottom: isCompactHeight ? 14 : 20,
             }}
           >
-            {[0, 1, 2].map((dotIndex) => (
+            {[0, 1, 2, 3].map((dotIndex) => (
               <View
                 key={dotIndex}
                 style={{
                   width: 8,
                   height: 8,
                   borderRadius: 4,
-                  backgroundColor: dotIndex === 1 ? tokens.accent : inactiveDotColor,
+                  backgroundColor: dotIndex === activeDotIndex ? tokens.accent : inactiveDotColor,
                 }}
               />
             ))}
@@ -241,9 +317,9 @@ export const OnboardingScreen: React.FC = () => {
             haptic="none"
             scaleTo={0.97}
             disabled={saving}
-            onPress={completeOnboarding}
+            onPress={handlePrimaryPress}
             accessibilityRole="button"
-            accessibilityLabel="Continue"
+            accessibilityLabel={step === 0 ? "Continue" : "Get Started"}
             accessibilityState={{ disabled: saving, busy: saving }}
             style={{
               height: 50,
@@ -268,7 +344,7 @@ export const OnboardingScreen: React.FC = () => {
                   color: tokens.onAccent,
                 }}
               >
-                Continue
+                {step === 0 ? "Continue" : "Get Started"}
               </Text>
             )}
           </SpringPressable>

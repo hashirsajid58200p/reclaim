@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
-  ImageSourcePropType,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -13,11 +12,12 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, CircleAlert, ImagePlus, X } from "lucide-react-native";
+import { Check, CircleAlert, ImagePlus, User, X } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { GenderIcon } from "../components/ui/GenderIcon";
-import { ColorTheme, UserGender } from "../types";
+import { UserAvatar } from "../components/ui/UserAvatar";
+import { UserGender } from "../types";
 import {
   AvatarId,
   getDefaultAvatarId,
@@ -31,13 +31,13 @@ import {
 import { resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
-const WELCOME_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
-  coral: require("../../assets/redesign/welcome-hero-coral.png"),
-  ocean: require("../../assets/redesign/welcome-hero-ocean.png"),
-  glacier: require("../../assets/redesign/welcome-hero-glacier.png"),
-  mint: require("../../assets/redesign/welcome-hero-mint.png"),
-  apricot: require("../../assets/redesign/welcome-hero-apricot.png"),
-};
+const STARTER_MIXED_AVATAR_IDS: AvatarId[] = [
+  "male_1",
+  "female_1",
+  "male_2",
+  "female_2",
+  "male_3",
+];
 
 const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender | null => {
   if (userGender === "female" || userGender === "male") {
@@ -60,9 +60,9 @@ const resolvePresetForGender = (candidateId: string | undefined, gender: UserGen
 };
 
 /**
- * First-launch Welcome screen (Screen 01) introducing Reclaim and collecting
- * the user's name, gender, and initial avatar (preset or <= 10 MB custom upload)
- * before navigating to the walkthrough steps.
+ * Step 1 of 4: Profile Setup screen.
+ * Top-to-bottom hierarchy: Large Circular Avatar Preview -> Avatars + Upload Photo ->
+ * Required Name -> Required Gender -> 4-step dots & Continue CTA.
  */
 export const WelcomeScreen: React.FC = () => {
   const { setCurrentScreen, effectiveTheme, colorTheme, tokens, settings, updateProfile } = useApp();
@@ -133,16 +133,22 @@ export const WelcomeScreen: React.FC = () => {
   const inputBg = isDark ? "#272525" : "#FFFFFF";
   const placeholderColor = isDark ? "#857F79" : "#8A827C";
 
-  const genderPresets = useMemo(
-    () => (selectedGender ? PRESET_AVATARS.filter((preset) => preset.gender === selectedGender) : []),
-    [selectedGender]
-  );
+  const displayedPresets = useMemo(() => {
+    if (!selectedGender) {
+      return STARTER_MIXED_AVATAR_IDS.map((id) =>
+        PRESET_AVATARS.find((preset) => preset.id === id)
+      ).filter((preset): preset is (typeof PRESET_AVATARS)[number] => Boolean(preset));
+    }
+    return PRESET_AVATARS.filter((preset) => preset.gender === selectedGender);
+  }, [selectedGender]);
 
-  const effectiveGender = selectedGender ?? "male";
-  const activePresetId = resolvePresetForGender(selectedAvatarId, effectiveGender);
+  const activePresetId = selectedGender
+    ? resolvePresetForGender(selectedAvatarId, selectedGender)
+    : selectedAvatarId;
   const maxAvatarMb = Math.round(MAX_AVATAR_BYTES / (1024 * 1024));
   const trimmedName = nameInput.trim();
   const isFormComplete = trimmedName.length > 0 && selectedGender !== null;
+  const hasPreviewAvatar = Boolean(customAvatarUri && !customPreviewFailed) || selectedGender !== null;
 
   const handleSelectGender = (gender: UserGender) => {
     hasDirtyDraftRef.current = true;
@@ -153,10 +159,11 @@ export const WelcomeScreen: React.FC = () => {
     setSelectedAvatarId((prev) => resolvePresetForGender(prev, gender));
   };
 
-  const handleSelectPreset = (presetId: AvatarId) => {
+  const handleSelectPreset = (presetId: AvatarId, presetGender: UserGender) => {
     hasDirtyDraftRef.current = true;
     HapticsService.selection();
     setAvatarError(null);
+    setSelectedGender(presetGender);
     setSelectedAvatarId(presetId);
     setCustomAvatarUri(null);
   };
@@ -221,13 +228,11 @@ export const WelcomeScreen: React.FC = () => {
   const topPadding =
     (Platform.OS === "android"
       ? Math.max(insets.top, StatusBar.currentHeight || 0)
-      : insets.top) + (isCompactHeight ? 10 : 18);
-  const bottomPadding = Math.max(insets.bottom, 16) + (isCompactHeight ? 8 : 16);
+      : insets.top) + (isCompactHeight ? 14 : 22);
+  const bottomPadding = Math.max(insets.bottom, 16) + (isCompactHeight ? 10 : 16);
 
-  const maxContentWidth = Math.min(width, 480);
-  const heroWidth = Math.min(maxContentWidth - 140, isCompactHeight ? 148 : 196);
-  const heroHeight = Math.round(heroWidth * (708 / 960));
   const formWidth = Math.min(Math.max(240, width - 40), 400);
+  const previewSize = isCompactHeight ? 98 : 114;
   const tileGap = width < 360 ? 8 : 12;
   const tileSize = Math.min(56, Math.floor((formWidth - tileGap * 4) / 5));
   const tileRadius = tileSize / 2;
@@ -254,73 +259,315 @@ export const WelcomeScreen: React.FC = () => {
         <View
           style={{
             width: "100%",
-            maxWidth: maxContentWidth,
-            alignItems: "center",
-            paddingTop: isCompactHeight ? 2 : 6,
-            marginBottom: isCompactHeight ? 20 : 28,
-          }}
-        >
-          <Image
-            source={WELCOME_HERO_ASSETS[resolvedTheme] || WELCOME_HERO_ASSETS.coral}
-            resizeMode="contain"
-            accessible
-            accessibilityLabel="Awake cat holding an hourglass beside a locked smartphone"
-            style={{
-              width: heroWidth,
-              height: heroHeight,
-              marginBottom: isCompactHeight ? 10 : 14,
-            }}
-          />
-
-          <Text
-            accessibilityRole="header"
-            numberOfLines={1}
-            adjustsFontSizeToFit
-            minimumFontScale={0.82}
-            style={{
-              width: "100%",
-              textAlign: "center",
-              fontFamily: "Inter-Bold",
-              fontSize: isCompactHeight ? 21 : 24,
-              lineHeight: isCompactHeight ? 27 : 30,
-              letterSpacing: -0.45,
-              includeFontPadding: false,
-              color: titleColor,
-            }}
-          >
-            {"Take back "}
-            <Text style={{ color: tokens.accent }}>your time.</Text>
-          </Text>
-
-          <Text
-            style={{
-              textAlign: "center",
-              maxWidth: 312,
-              paddingHorizontal: 6,
-              marginTop: 6,
-              fontFamily: "Inter-Regular",
-              fontSize: 13,
-              lineHeight: 18,
-              includeFontPadding: false,
-              color: subtitleColor,
-            }}
-          >
-            Reclaim your focus, build healthier phone habits, and break free from phone addiction.
-          </Text>
-        </View>
-
-        <View
-          style={{
-            width: "100%",
             maxWidth: 400,
             alignItems: "center",
           }}
         >
-          {/* 1. Name */}
+          {/* 1. Largest Circular Avatar Preview at Top */}
+          <View
+            style={{
+              alignItems: "center",
+              marginBottom: isCompactHeight ? 18 : 24,
+            }}
+          >
+            {hasPreviewAvatar ? (
+              <UserAvatar
+                size={previewSize}
+                avatarId={activePresetId}
+                userGender={selectedGender ?? "male"}
+                customAvatarUri={customAvatarUri}
+                colorTheme={resolvedTheme}
+                isDark={isDark}
+                tokens={tokens}
+              />
+            ) : (
+              <View
+                accessible
+                accessibilityLabel="Avatar preview placeholder"
+                style={{
+                  width: previewSize,
+                  height: previewSize,
+                  borderRadius: previewSize / 2,
+                  borderWidth: 2,
+                  borderColor,
+                  backgroundColor: surfaceBg,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <User size={Math.round(previewSize * 0.42)} color={subtitleColor} strokeWidth={1.6} />
+              </View>
+            )}
+          </View>
+
+          {/* 2. Avatar Picker + Dedicated Upload Photo */}
           <View
             style={{
               width: "100%",
-              marginBottom: isCompactHeight ? 10 : 14,
+              marginBottom: isCompactHeight ? 14 : 18,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                marginBottom: 8,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: "Inter-Medium",
+                  fontSize: 12.5,
+                  lineHeight: 16,
+                  includeFontPadding: false,
+                  color: subtitleColor,
+                }}
+              >
+                Choose an avatar
+              </Text>
+
+              {customAvatarUri ? (
+                <SpringPressable
+                  haptic="none"
+                  scaleTo={0.95}
+                  onPress={handleClearCustomAvatar}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove custom photo"
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 4,
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor,
+                    backgroundColor: surfaceBg,
+                  }}
+                >
+                  <X size={11} color={subtitleColor} strokeWidth={2.2} />
+                  <Text
+                    style={{
+                      fontFamily: "Inter-Medium",
+                      fontSize: 11,
+                      lineHeight: 14,
+                      includeFontPadding: false,
+                      color: subtitleColor,
+                    }}
+                  >
+                    Remove photo
+                  </Text>
+                </SpringPressable>
+              ) : (
+                <Text
+                  style={{
+                    fontFamily: "Inter-Regular",
+                    fontSize: 11.5,
+                    lineHeight: 15,
+                    includeFontPadding: false,
+                    color: subtitleColor,
+                  }}
+                >
+                  Max {maxAvatarMb} MB
+                </Text>
+              )}
+            </View>
+
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: tileGap,
+              }}
+            >
+              {displayedPresets.map((preset) => {
+                const isSelected =
+                  !customAvatarUri &&
+                  selectedGender !== null &&
+                  activePresetId === preset.id;
+                return (
+                  <SpringPressable
+                    key={preset.id}
+                    haptic="none"
+                    scaleTo={0.95}
+                    onPress={() => handleSelectPreset(preset.id, preset.gender)}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected }}
+                    accessibilityLabel={`Select ${preset.label} avatar`}
+                    style={{
+                      width: tileSize,
+                      height: tileSize,
+                      borderRadius: tileRadius,
+                      borderWidth: isSelected ? 2 : 1,
+                      borderColor: isSelected ? tokens.accent : borderColor,
+                      backgroundColor: elevatedBg,
+                      position: "relative",
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: "100%",
+                        height: "100%",
+                        borderRadius: innerTileRadius,
+                        overflow: "hidden",
+                      }}
+                    >
+                      <Image
+                        source={preset.assets[resolvedTheme]}
+                        resizeMode="cover"
+                        style={{
+                          width: "100%",
+                          height: "100%",
+                          borderRadius: innerTileRadius,
+                        }}
+                      />
+                    </View>
+                    {isSelected && (
+                      <View
+                        style={{
+                          position: "absolute",
+                          right: -2,
+                          bottom: -2,
+                          width: 18,
+                          height: 18,
+                          borderRadius: 6,
+                          backgroundColor: tokens.accent,
+                          borderWidth: 1.5,
+                          borderColor: screenBg,
+                          alignItems: "center",
+                          justifyContent: "center",
+                        }}
+                      >
+                        <Check size={10} color={tokens.onAccent} strokeWidth={3} />
+                      </View>
+                    )}
+                  </SpringPressable>
+                );
+              })}
+            </View>
+
+            <View
+              style={{
+                marginTop: isCompactHeight ? 10 : 12,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 10,
+              }}
+            >
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.97}
+                disabled={isPickingAvatar}
+                onPress={handlePickCustomAvatar}
+                accessibilityRole="button"
+                accessibilityState={{ selected: Boolean(customAvatarUri) }}
+                accessibilityLabel={
+                  customAvatarUri
+                    ? "Change uploaded custom photo"
+                    : `Upload Photo, maximum ${maxAvatarMb} MB`
+                }
+                style={{
+                  flex: 1,
+                  minHeight: isCompactHeight ? 40 : 42,
+                  paddingHorizontal: 14,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: customAvatarUri ? tokens.accent : borderColor,
+                  backgroundColor: customAvatarUri ? elevatedBg : surfaceBg,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                }}
+              >
+                {isPickingAvatar ? (
+                  <ActivityIndicator size="small" color={tokens.accent} />
+                ) : customAvatarUri && !customPreviewFailed ? (
+                  <View
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: 12,
+                      overflow: "hidden",
+                      borderWidth: 1,
+                      borderColor: tokens.accent,
+                    }}
+                  >
+                    <Image
+                      source={{ uri: customAvatarUri }}
+                      resizeMode="cover"
+                      onError={() => {
+                        setCustomPreviewFailed(true);
+                        setCustomAvatarUri(null);
+                        setAvatarError("Could not load selected image.");
+                      }}
+                      style={{ width: "100%", height: "100%" }}
+                    />
+                  </View>
+                ) : (
+                  <ImagePlus size={15} color={tokens.accentInk} strokeWidth={1.85} />
+                )}
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 13,
+                    lineHeight: 18,
+                    includeFontPadding: false,
+                    color: titleColor,
+                  }}
+                >
+                  {isPickingAvatar
+                    ? "Opening picker..."
+                    : customAvatarUri
+                      ? "Change Custom Photo"
+                      : "Upload Photo"}
+                </Text>
+              </SpringPressable>
+            </View>
+
+            {avatarError ? (
+              <View
+                style={{
+                  marginTop: 8,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                  borderWidth: 1,
+                  borderColor: `${tokens.danger}55`,
+                  backgroundColor: tokens.dangerContainer,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <CircleAlert size={15} color={tokens.danger} strokeWidth={2} />
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={{
+                    flex: 1,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 12,
+                    lineHeight: 16,
+                    color: tokens.danger,
+                  }}
+                >
+                  {avatarError}
+                </Text>
+              </View>
+            ) : null}
+          </View>
+
+          {/* 3. Required Name */}
+          <View
+            style={{
+              width: "100%",
+              marginBottom: isCompactHeight ? 12 : 16,
             }}
           >
             <Text
@@ -366,11 +613,11 @@ export const WelcomeScreen: React.FC = () => {
             />
           </View>
 
-          {/* 2. Gender */}
+          {/* 4. Required Gender */}
           <View
             style={{
               width: "100%",
-              marginBottom: isCompactHeight ? 10 : 14,
+              marginBottom: isCompactHeight ? 18 : 24,
             }}
           >
             <Text
@@ -441,302 +688,10 @@ export const WelcomeScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* 3. Compact 5 Presets + Upload Avatar Row */}
-          <View
-            style={{
-              width: "100%",
-              marginBottom: isCompactHeight ? 14 : 18,
-            }}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                marginBottom: 6,
-              }}
-            >
-              <Text
-                style={{
-                  fontFamily: "Inter-Medium",
-                  fontSize: 12.5,
-                  lineHeight: 16,
-                  includeFontPadding: false,
-                  color: subtitleColor,
-                }}
-              >
-                Choose an avatar
-              </Text>
-
-              {customAvatarUri ? (
-                <SpringPressable
-                  haptic="none"
-                  scaleTo={0.95}
-                  onPress={handleClearCustomAvatar}
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove custom photo"
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 4,
-                    paddingHorizontal: 8,
-                    paddingVertical: 3,
-                    borderRadius: 10,
-                    borderWidth: 1,
-                    borderColor,
-                    backgroundColor: surfaceBg,
-                  }}
-                >
-                  <X size={11} color={subtitleColor} strokeWidth={2.2} />
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Medium",
-                      fontSize: 11,
-                      lineHeight: 14,
-                      includeFontPadding: false,
-                      color: subtitleColor,
-                    }}
-                  >
-                    Remove photo
-                  </Text>
-                </SpringPressable>
-              ) : (
-                <Text
-                  style={{
-                    fontFamily: "Inter-Regular",
-                    fontSize: 11.5,
-                    lineHeight: 15,
-                    includeFontPadding: false,
-                    color: subtitleColor,
-                  }}
-                >
-                  Max {maxAvatarMb} MB
-                </Text>
-              )}
-            </View>
-
-            {selectedGender ? (
-              <>
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    gap: tileGap,
-                  }}
-                >
-                  {genderPresets.map((preset) => {
-                    const isSelected = !customAvatarUri && activePresetId === preset.id;
-                    return (
-                      <SpringPressable
-                        key={preset.id}
-                        haptic="none"
-                        scaleTo={0.95}
-                        onPress={() => handleSelectPreset(preset.id)}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected: isSelected }}
-                        accessibilityLabel={`Select ${preset.label} avatar`}
-                        style={{
-                          width: tileSize,
-                          height: tileSize,
-                          borderRadius: tileRadius,
-                          borderWidth: isSelected ? 2 : 1,
-                          borderColor: isSelected ? tokens.accent : borderColor,
-                          backgroundColor: elevatedBg,
-                          position: "relative",
-                          alignItems: "center",
-                          justifyContent: "center",
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: "100%",
-                            height: "100%",
-                            borderRadius: innerTileRadius,
-                            overflow: "hidden",
-                          }}
-                        >
-                          <Image
-                            source={preset.assets[resolvedTheme]}
-                            resizeMode="cover"
-                            style={{
-                              width: "100%",
-                              height: "100%",
-                              borderRadius: innerTileRadius,
-                            }}
-                          />
-                        </View>
-                        {isSelected && (
-                          <View
-                            style={{
-                              position: "absolute",
-                              right: -2,
-                              bottom: -2,
-                              width: 18,
-                              height: 18,
-                              borderRadius: 6,
-                              backgroundColor: tokens.accent,
-                              borderWidth: 1.5,
-                              borderColor: screenBg,
-                              alignItems: "center",
-                              justifyContent: "center",
-                            }}
-                          >
-                            <Check size={10} color={tokens.onAccent} strokeWidth={3} />
-                          </View>
-                        )}
-                      </SpringPressable>
-                    );
-                  })}
-                </View>
-
-                <View
-                  style={{
-                    marginTop: isCompactHeight ? 10 : 12,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 10,
-                  }}
-                >
-                  <SpringPressable
-                    haptic="tick"
-                    scaleTo={0.97}
-                    disabled={isPickingAvatar}
-                    onPress={handlePickCustomAvatar}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: Boolean(customAvatarUri) }}
-                    accessibilityLabel={
-                      customAvatarUri
-                        ? "Change uploaded custom photo"
-                        : `Upload Photo, maximum ${maxAvatarMb} MB`
-                    }
-                    style={{
-                      flex: 1,
-                      minHeight: isCompactHeight ? 40 : 42,
-                      paddingHorizontal: 14,
-                      borderRadius: 12,
-                      borderWidth: 1,
-                      borderColor: customAvatarUri ? tokens.accent : borderColor,
-                      backgroundColor: customAvatarUri ? elevatedBg : surfaceBg,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 8,
-                    }}
-                  >
-                    {isPickingAvatar ? (
-                      <ActivityIndicator size="small" color={tokens.accent} />
-                    ) : customAvatarUri && !customPreviewFailed ? (
-                      <View
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: 12,
-                          overflow: "hidden",
-                          borderWidth: 1,
-                          borderColor: tokens.accent,
-                        }}
-                      >
-                        <Image
-                          source={{ uri: customAvatarUri }}
-                          resizeMode="cover"
-                          onError={() => {
-                            setCustomPreviewFailed(true);
-                            setCustomAvatarUri(null);
-                            setAvatarError("Could not load selected image.");
-                          }}
-                          style={{ width: "100%", height: "100%" }}
-                        />
-                      </View>
-                    ) : (
-                      <ImagePlus size={15} color={tokens.accentInk} strokeWidth={1.85} />
-                    )}
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        fontFamily: "Inter-SemiBold",
-                        fontSize: 13,
-                        lineHeight: 18,
-                        includeFontPadding: false,
-                        color: titleColor,
-                      }}
-                    >
-                      {isPickingAvatar
-                        ? "Opening picker..."
-                        : customAvatarUri
-                          ? "Change Custom Photo"
-                          : "Upload Photo"}
-                    </Text>
-                  </SpringPressable>
-                </View>
-              </>
-            ) : (
-              <View
-                style={{
-                  width: "100%",
-                  height: tileSize,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor,
-                  backgroundColor: surfaceBg,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  paddingHorizontal: 14,
-                }}
-              >
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.85}
-                  style={{
-                    fontFamily: "Inter-Medium",
-                    fontSize: 12.5,
-                    lineHeight: 16,
-                    includeFontPadding: false,
-                    color: subtitleColor,
-                  }}
-                >
-                  Select Male or Female above to choose an avatar
-                </Text>
-              </View>
-            )}
-
-            {avatarError ? (
-              <View
-                style={{
-                  marginTop: 8,
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: `${tokens.danger}55`,
-                  backgroundColor: tokens.dangerContainer,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 8,
-                }}
-              >
-                <CircleAlert size={15} color={tokens.danger} strokeWidth={2} />
-                <Text
-                  accessibilityLiveRegion="polite"
-                  style={{
-                    flex: 1,
-                    fontFamily: "Inter-Medium",
-                    fontSize: 12,
-                    lineHeight: 16,
-                    color: tokens.danger,
-                  }}
-                >
-                  {avatarError}
-                </Text>
-              </View>
-            ) : null}
-          </View>
-
+          {/* 5. 4-Step Indicator + Primary Continue Button */}
           <View
             accessible
-            accessibilityLabel="Welcome, step 1 of 3"
+            accessibilityLabel="Profile setup, step 1 of 4"
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -745,7 +700,7 @@ export const WelcomeScreen: React.FC = () => {
               marginBottom: isCompactHeight ? 12 : 16,
             }}
           >
-            {[0, 1, 2].map((dotIndex) => (
+            {[0, 1, 2, 3].map((dotIndex) => (
               <View
                 key={dotIndex}
                 style={{
@@ -764,13 +719,13 @@ export const WelcomeScreen: React.FC = () => {
             disabled={isSubmitting || !isFormComplete}
             onPress={handleGetStarted}
             accessibilityRole="button"
-            accessibilityLabel="Get Started"
+            accessibilityLabel="Continue"
             accessibilityState={{ disabled: isSubmitting || !isFormComplete, busy: isSubmitting }}
             style={{
               height: 50,
               borderRadius: 14,
               alignSelf: "center",
-              paddingHorizontal: 40,
+              paddingHorizontal: 44,
               backgroundColor: tokens.accent,
               alignItems: "center",
               justifyContent: "center",
@@ -789,7 +744,7 @@ export const WelcomeScreen: React.FC = () => {
                   color: tokens.onAccent,
                 }}
               >
-                Get Started
+                Continue
               </Text>
             )}
           </SpringPressable>

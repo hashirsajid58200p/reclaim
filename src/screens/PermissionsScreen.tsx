@@ -393,7 +393,7 @@ export const PermissionsScreen: React.FC = () => {
         >
           <View
             accessible
-            accessibilityLabel="Permissions setup, step 3 of 3"
+            accessibilityLabel="Permissions setup, step 4 of 4"
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -402,14 +402,14 @@ export const PermissionsScreen: React.FC = () => {
               marginBottom: isCompactHeight ? 12 : 16,
             }}
           >
-            {[0, 1, 2].map((dotIndex) => (
+            {[0, 1, 2, 3].map((dotIndex) => (
               <View
                 key={dotIndex}
                 style={{
                   width: 8,
                   height: 8,
                   borderRadius: 4,
-                  backgroundColor: dotIndex === 2 ? tokens.accent : inactiveDotColor,
+                  backgroundColor: dotIndex === 3 ? tokens.accent : inactiveDotColor,
                 }}
               />
             ))}
