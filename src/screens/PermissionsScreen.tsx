@@ -84,7 +84,6 @@ export const PermissionsScreen: React.FC = () => {
   const subtitleColor = isDark ? "#C0BAB5" : "#4E4946";
   const cardBg = isDark ? "#272525" : tokens.accentContainer;
   const cardBorder = isDark ? "#343130" : tokens.borderSubtle;
-  const iconBoxBg = isDark ? "#332E2D" : "#FFFFFF";
   const inactiveDotColor = isDark ? "#3D3A38" : "#DED5CE";
 
   useEffect(() => {
@@ -332,7 +331,7 @@ export const PermissionsScreen: React.FC = () => {
                       width: 36,
                       height: 36,
                       borderRadius: 10,
-                      backgroundColor: iconBoxBg,
+                      backgroundColor: tokens.accent,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
@@ -340,7 +339,7 @@ export const PermissionsScreen: React.FC = () => {
                     <Svg width={20} height={20} viewBox="0 0 24 24">
                       <Path
                         d={PERMISSION_ICON_PATHS[item.id]}
-                        fill={tokens.accent}
+                        fill={tokens.onAccent}
                         fillRule="evenodd"
                       />
                     </Svg>
