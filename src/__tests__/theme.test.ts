@@ -3,6 +3,7 @@ import path from "path";
 import {
   COLOR_THEMES,
   resolveColorTheme,
+  getThemeSurfaces,
   getThemeTokens,
   radii,
   typography,
@@ -203,5 +204,45 @@ describe("Theme System & Tokens", () => {
     expect(typography.sectionHeading.fontSize).toBeLessThan(typography.modalTitle.fontSize);
     expect(typography.modalTitle.fontSize).toBeLessThan(typography.screenTitle.fontSize);
     expect(typography.screenTitle.fontSize).toBeLessThan(typography.heroUsage.fontSize);
+  });
+
+  test("getThemeSurfaces provides distinct color-blended surfaces per theme for Dark and Light without banned greys", () => {
+    const bannedGreys = new Set([
+      "#F4F2EC",
+      "#0C0C0B",
+      "#121211",
+      "#EAE7DF",
+      "#9F9D98",
+      "#8F8D88",
+      "#121212",
+    ]);
+
+    const darkCanvases = new Set<string>();
+    const lightCanvases = new Set<string>();
+    const darkSurfaces = new Set<string>();
+    const lightSurfaces = new Set<string>();
+
+    (Object.keys(COLOR_THEMES) as ColorTheme[]).forEach((theme) => {
+      const dark = getThemeSurfaces(theme, true);
+      const light = getThemeSurfaces(theme, false);
+
+      darkCanvases.add(dark.canvas);
+      lightCanvases.add(light.canvas);
+      darkSurfaces.add(dark.surface);
+      lightSurfaces.add(light.surface);
+
+      [dark, light].forEach((s) => {
+        Object.values(s).forEach((hex) => {
+          expect(hex).toMatch(/^#[0-9A-Fa-f]{6}$/);
+          expect(bannedGreys.has(hex.toUpperCase())).toBe(false);
+        });
+        expect(s.canvas).not.toBe(s.surface);
+      });
+    });
+
+    expect(darkCanvases.size).toBe(5);
+    expect(lightCanvases.size).toBe(5);
+    expect(darkSurfaces.size).toBe(5);
+    expect(lightSurfaces.size).toBe(5);
   });
 });

@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
+import { getThemeSurfaces } from "../theme/tokens";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { AppIcon } from "../components/ui/AppIcon";
@@ -154,14 +155,14 @@ export const HomeScreen: React.FC = () => {
     };
   }, []);
 
-  // Open matte canvas with crisp hairline dividers matching the Screen 01–04 visual language.
-  const screenBg = isDark ? "#1C1B1B" : "#FAF1EC";
-  const surfaceBg = isDark ? "#252323" : "#FFFFFF";
-  const dividerColor = isDark ? "#2E2B2A" : "#E8DDD6";
-  const trackBg = isDark ? "#312E2D" : "#EAE0D9";
-  const titleColor = isDark ? "#F5F3F0" : "#181715";
-  const subtitleColor = isDark ? "#ACA6A0" : "#5F5955";
-  const tertiaryColor = isDark ? "#7F7A74" : "#8A827C";
+  const surfaces = getThemeSurfaces(colorTheme, isDark);
+  const screenBg = surfaces.canvas;
+  const surfaceBg = surfaces.surface;
+  const dividerColor = surfaces.border;
+  const trackBg = surfaces.track;
+  const titleColor = surfaces.textPrimary;
+  const subtitleColor = surfaces.textSecondary;
+  const tertiaryColor = surfaces.textTertiary;
 
   useEffect(() => {
     if (didMountRefreshRef.current) return;

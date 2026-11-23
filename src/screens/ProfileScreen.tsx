@@ -25,7 +25,7 @@ import {
   PRESET_AVATARS,
 } from "../constants/profileAssets";
 import { deleteCustomAvatarFile } from "../services/profileAvatar";
-import { resolveColorTheme } from "../theme/tokens";
+import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
 const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender => {
@@ -105,15 +105,16 @@ export const ProfileScreen: React.FC = () => {
 
   const resolvedTheme = resolveColorTheme(colorTheme);
   const isDark = effectiveTheme === "dark";
+  const surfaces = getThemeSurfaces(resolvedTheme, isDark);
 
-  const screenBg = isDark ? "#1C1B1B" : "#FAF1EC";
-  const surfaceBg = isDark ? "#252323" : "#FFFFFF";
-  const elevatedBg = isDark ? "#272525" : tokens.accentContainer;
-  const borderColor = isDark ? "#2E2B2A" : "#E8DDD6";
-  const titleColor = isDark ? "#F5F3F0" : "#181715";
-  const subtitleColor = isDark ? "#ACA6A0" : "#5F5955";
-  const placeholderColor = isDark ? "#857F79" : "#8A827C";
-  const inputBg = isDark ? "#272525" : "#FFFFFF";
+  const screenBg = surfaces.canvas;
+  const surfaceBg = surfaces.surface;
+  const elevatedBg = isDark ? surfaces.elevated : tokens.accentContainer;
+  const borderColor = surfaces.border;
+  const titleColor = surfaces.textPrimary;
+  const subtitleColor = surfaces.textSecondary;
+  const placeholderColor = surfaces.placeholder;
+  const inputBg = isDark ? surfaces.elevated : surfaces.surface;
 
   const genderPresets = useMemo(
     () => PRESET_AVATARS.filter((preset) => preset.gender === selectedGender),
@@ -121,7 +122,7 @@ export const ProfileScreen: React.FC = () => {
   );
 
   const activePresetId = resolvePresetForGender(selectedAvatarId, selectedGender);
-  const avatarOutlineColor = isDark ? "#F5F3F0" : "#181715";
+  const avatarOutlineColor = surfaces.outline;
   const previewDisplayName = nameInput.trim() || "Friend";
 
   const handleBack = () => {
@@ -445,7 +446,7 @@ export const ProfileScreen: React.FC = () => {
                       height: tileSize,
                       borderRadius: tileRadius,
                       borderWidth: isSelected ? 2 : 1,
-                      borderColor: isSelected ? (isDark ? "#F5F3F0" : "#181715") : borderColor,
+                      borderColor: isSelected ? avatarOutlineColor : borderColor,
                       backgroundColor: tokens.accent,
                       position: "relative",
                       alignItems: "center",
@@ -479,14 +480,14 @@ export const ProfileScreen: React.FC = () => {
                           width: 20,
                           height: 20,
                           borderRadius: 7,
-                          backgroundColor: isDark ? "#F5F3F0" : "#181715",
+                          backgroundColor: avatarOutlineColor,
                           borderWidth: 1.5,
                           borderColor: surfaceBg,
                           alignItems: "center",
                           justifyContent: "center",
                         }}
                       >
-                        <Check size={11} color={isDark ? "#1C1B1B" : "#FAF1EC"} strokeWidth={3} />
+                        <Check size={11} color={screenBg} strokeWidth={3} />
                       </View>
                     )}
                   </SpringPressable>
@@ -736,6 +737,7 @@ export const ProfileScreen: React.FC = () => {
         visible={isUploadSheetOpen}
         hasCustomAvatar={Boolean(customAvatarUri)}
         isDark={isDark}
+        colorTheme={resolvedTheme}
         tokens={tokens}
         onClose={() => setIsUploadSheetOpen(false)}
         onRequestReplace={() => setIsUploadSheetOpen(true)}

@@ -20,7 +20,8 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react-native";
-import { ThemeColors } from "../../theme/tokens";
+import { ColorTheme } from "../../types";
+import { getThemeSurfaces, ThemeColors } from "../../theme/tokens";
 import { SpringPressable } from "./AnimatedPrimitives";
 import { HapticsService } from "../../services/haptics";
 import {
@@ -42,6 +43,7 @@ export interface AvatarUploadSheetAndCropperProps {
   visible: boolean;
   hasCustomAvatar: boolean;
   isDark: boolean;
+  colorTheme?: ColorTheme;
   tokens: ThemeColors;
   onClose: () => void;
   onRequestReplace?: () => void;
@@ -57,6 +59,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   visible,
   hasCustomAvatar,
   isDark,
+  colorTheme = "coral",
   tokens,
   onClose,
   onRequestReplace,
@@ -74,11 +77,12 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   const [sliderWidth, setSliderWidth] = useState(200);
 
   const cropSize = Math.min(276, Math.max(200, Math.round(windowWidth - 76)));
-  const titleColor = isDark ? "#F5F3F0" : "#181715";
-  const subtitleColor = isDark ? "#ACA6A0" : "#5F5955";
-  const sheetBg = isDark ? "#252323" : "#FFFFFF";
-  const cardBg = isDark ? "#1C1B1B" : "#FAF1EC";
-  const borderColor = isDark ? "#2E2B2A" : "#E8DDD6";
+  const surfaces = getThemeSurfaces(colorTheme, isDark);
+  const titleColor = surfaces.textPrimary;
+  const subtitleColor = surfaces.textSecondary;
+  const sheetBg = surfaces.surface;
+  const cardBg = surfaces.canvas;
+  const borderColor = surfaces.border;
 
   const zoomRef = useRef(zoom);
   const offsetRef = useRef(offset);
@@ -734,7 +738,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                       cx={cx}
                       cy={cx}
                       r={circleRadius}
-                      stroke={isDark ? "#F5F3F0" : "#FAF1EC"}
+                      stroke={isDark ? surfaces.outline : surfaces.canvas}
                       strokeWidth={2}
                       fill="none"
                     />
@@ -855,7 +859,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                       width: 18,
                       height: 18,
                       borderRadius: 9,
-                      backgroundColor: isDark ? "#F5F3F0" : "#181715",
+                      backgroundColor: surfaces.outline,
                       borderWidth: 2,
                       borderColor: tokens.accent,
                     }}

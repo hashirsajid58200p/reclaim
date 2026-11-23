@@ -18,7 +18,7 @@ import { StatusPill } from "../components/ui/StatusPill";
 import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { ADD_LIMIT_HERO_ASSETS } from "../constants/profileAssets";
-import { resolveColorTheme } from "../theme/tokens";
+import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { NativeBridge } from "../services/nativeBridge";
 import { inferAppCategory, getEffectiveDailyLimitMs } from "../services/storage";
 import { Search, Plus, X, ChevronDown, Check } from "lucide-react-native";
@@ -58,11 +58,12 @@ export const AddAppScreen: React.FC = () => {
   } = useApp();
   const resolvedTheme = resolveColorTheme(colorTheme);
   const isDark = effectiveTheme === "dark";
-  const screenBg = isDark ? "#1C1B1B" : "#FAF1EC";
-  const surfaceBg = isDark ? "#252323" : "#FFFFFF";
-  const borderColor = isDark ? "#2E2B2A" : "#E8DDD6";
-  const titleColor = isDark ? "#F5F3F0" : "#181715";
-  const subtitleColor = isDark ? "#ACA6A0" : "#5F5955";
+  const surfaces = getThemeSurfaces(resolvedTheme, isDark);
+  const screenBg = surfaces.canvas;
+  const surfaceBg = surfaces.surface;
+  const borderColor = surfaces.border;
+  const titleColor = surfaces.textPrimary;
+  const subtitleColor = surfaces.textSecondary;
   const accentInk = isDark ? tokens.accent : tokens.accentInk;
   const iconColor = subtitleColor;
 

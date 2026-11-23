@@ -363,3 +363,161 @@ export const typography = {
     fontFamily: "Inter-Medium",
   },
 };
+
+export interface ThemeSurfaces {
+  canvas: string;
+  surface: string;
+  elevated: string;
+  border: string;
+  textPrimary: string;
+  textSecondary: string;
+  textTertiary: string;
+  inactiveDot: string;
+  track: string;
+  placeholder: string;
+  outline: string;
+}
+
+export const THEME_SURFACES_DARK: Record<ColorTheme, ThemeSurfaces> = {
+  coral: {
+    canvas: "#1D1817",
+    surface: "#26201E",
+    elevated: "#2E2624",
+    border: "#382E2B",
+    textPrimary: "#F7F2F0",
+    textSecondary: "#B3A6A2",
+    textTertiary: "#8A7D79",
+    inactiveDot: "#3F3532",
+    track: "#342B29",
+    placeholder: "#8A7D79",
+    outline: "#F7F2F0",
+  },
+  ocean: {
+    canvas: "#151D1C",
+    surface: "#1D2726",
+    elevated: "#23302E",
+    border: "#2D3C3A",
+    textPrimary: "#F0F6F5",
+    textSecondary: "#A0B0AE",
+    textTertiary: "#768987",
+    inactiveDot: "#314240",
+    track: "#293836",
+    placeholder: "#768987",
+    outline: "#F0F6F5",
+  },
+  glacier: {
+    canvas: "#161A22",
+    surface: "#1F242F",
+    elevated: "#262C3A",
+    border: "#30384A",
+    textPrimary: "#F0F4FA",
+    textSecondary: "#A1AAB8",
+    textTertiary: "#778191",
+    inactiveDot: "#353E52",
+    track: "#2C3445",
+    placeholder: "#778191",
+    outline: "#F0F4FA",
+  },
+  mint: {
+    canvas: "#161D18",
+    surface: "#1E2721",
+    elevated: "#243028",
+    border: "#2E3D33",
+    textPrimary: "#F0F7F2",
+    textSecondary: "#A1B0A6",
+    textTertiary: "#77877D",
+    inactiveDot: "#34443A",
+    track: "#2A382F",
+    placeholder: "#77877D",
+    outline: "#F0F7F2",
+  },
+  apricot: {
+    canvas: "#1E1A15",
+    surface: "#27221B",
+    elevated: "#2F2920",
+    border: "#393127",
+    textPrimary: "#F7F3EE",
+    textSecondary: "#B3AAA0",
+    textTertiary: "#8A8076",
+    inactiveDot: "#40372C",
+    track: "#342D23",
+    placeholder: "#8A8076",
+    outline: "#F7F3EE",
+  },
+};
+
+export const THEME_SURFACES_LIGHT: Record<ColorTheme, ThemeSurfaces> = {
+  coral: {
+    canvas: "#FAF0EC",
+    surface: "#FFFDFC",
+    elevated: COLOR_THEMES.coral.containerLight,
+    border: "#EADAD4",
+    textPrimary: "#1C1716",
+    textSecondary: "#635855",
+    textTertiary: "#8C7F7B",
+    inactiveDot: "#DFCEC8",
+    track: "#EADAD4",
+    placeholder: "#8C7F7B",
+    outline: "#1C1716",
+  },
+  ocean: {
+    canvas: "#EDF7F6",
+    surface: "#FAFEFD",
+    elevated: COLOR_THEMES.ocean.containerLight,
+    border: "#CFE5E3",
+    textPrimary: "#141C1B",
+    textSecondary: "#4F6361",
+    textTertiary: "#798E8C",
+    inactiveDot: "#C2DCDA",
+    track: "#D2E7E5",
+    placeholder: "#798E8C",
+    outline: "#141C1B",
+  },
+  glacier: {
+    canvas: "#EEF4FB",
+    surface: "#FBFDFF",
+    elevated: COLOR_THEMES.glacier.containerLight,
+    border: "#D2DFF0",
+    textPrimary: "#151922",
+    textSecondary: "#525D70",
+    textTertiary: "#7C879B",
+    inactiveDot: "#C4D3E8",
+    track: "#D4E1F2",
+    placeholder: "#7C879B",
+    outline: "#151922",
+  },
+  mint: {
+    canvas: "#EEF7F0",
+    surface: "#FAFEFB",
+    elevated: COLOR_THEMES.mint.containerLight,
+    border: "#D0E5D5",
+    textPrimary: "#141D17",
+    textSecondary: "#506356",
+    textTertiary: "#7A8E80",
+    inactiveDot: "#C2DEC8",
+    track: "#D2E8D7",
+    placeholder: "#7A8E80",
+    outline: "#141D17",
+  },
+  apricot: {
+    canvas: "#FAF3E8",
+    surface: "#FFFDF9",
+    elevated: COLOR_THEMES.apricot.containerLight,
+    border: "#EAE0D0",
+    textPrimary: "#1C1915",
+    textSecondary: "#635B52",
+    textTertiary: "#8C8277",
+    inactiveDot: "#DFD3C1",
+    track: "#EAE0D0",
+    placeholder: "#8C8277",
+    outline: "#1C1915",
+  },
+};
+
+export const getThemeSurfaces = (
+  colorTheme: ColorTheme = "coral",
+  isDark: boolean = false
+): ThemeSurfaces => {
+  const resolved = resolveColorTheme(colorTheme);
+  return isDark ? THEME_SURFACES_DARK[resolved] : THEME_SURFACES_LIGHT[resolved];
+};

@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { useColorScheme as useRNColorScheme, Appearance, AppState, DeviceEventEmitter, Platform } from "react-native";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
 import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState, ColorTheme, UserGender } from "../types";
-import { ThemeColors, getThemeTokens, resolveColorTheme } from "../theme/tokens";
+import { ThemeColors, getThemeSurfaces, getThemeTokens, resolveColorTheme } from "../theme/tokens";
 import {
   StorageService,
   getTodayDateString,
@@ -198,10 +198,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const colorTheme: ColorTheme = resolveColorTheme(settings.colorTheme);
 
-  const tokens: ThemeColors = React.useMemo(
-    () => getThemeTokens(colorTheme, effectiveTheme === "dark"),
-    [colorTheme, effectiveTheme]
-  );
+  const tokens: ThemeColors = React.useMemo(() => {
+    const isDark = effectiveTheme === "dark";
+    const base = getThemeTokens(colorTheme, isDark);
+    const surfaces = getThemeSurfaces(colorTheme, isDark);
+    return {
+      ...base,
+      background: surfaces.canvas,
+      surface: surfaces.surface,
+      surfaceRaised: surfaces.elevated,
+      surfaceMuted: surfaces.canvas,
+      textPrimary: surfaces.textPrimary,
+      textSecondary: surfaces.textSecondary,
+      textTertiary: surfaces.textTertiary,
+      borderSubtle: surfaces.border,
+      borderControl: surfaces.border,
+      chartTrack: surfaces.track,
+    };
+  }, [colorTheme, effectiveTheme]);
 
   const mutateSettings = useCallback((patch: Partial<Settings>) => withMutationLock(async () => {
     const current = await StorageService.getSettings();

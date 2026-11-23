@@ -25,7 +25,7 @@ import {
   PRESET_AVATARS,
 } from "../constants/profileAssets";
 import { deleteCustomAvatarFile } from "../services/profileAvatar";
-import { COLOR_THEMES, resolveColorTheme } from "../theme/tokens";
+import { COLOR_THEMES, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
 const APPEARANCE_OPTIONS = [
@@ -114,18 +114,18 @@ export const WelcomeScreen: React.FC = () => {
   const resolvedTheme = resolveColorTheme(colorTheme);
   const isDark = effectiveTheme === "dark";
   const isCompactHeight = height < 760;
+  const surfaces = getThemeSurfaces(resolvedTheme, isDark);
 
-  // Match the warm matte canvas and soft ink hierarchy from Redesigned Screens.
-  const screenBg = isDark ? "#1C1B1B" : "#FAF1EC";
-  const surfaceBg = isDark ? "#252323" : "#FFFFFF";
-  const elevatedBg = isDark ? "#272525" : tokens.accentContainer;
-  const borderColor = isDark ? "#2E2B2A" : "#E8DDD6";
-  const titleColor = isDark ? "#F5F3F0" : "#181715";
-  const subtitleColor = isDark ? "#ACA6A0" : "#5F5955";
-  const inactiveDotColor = isDark ? "#3D3A38" : "#DED5CE";
-  const inputBg = isDark ? "#272525" : "#FFFFFF";
-  const placeholderColor = isDark ? "#857F79" : "#8A827C";
-  const avatarOutlineColor = isDark ? "#F5F3F0" : "#181715";
+  const screenBg = surfaces.canvas;
+  const surfaceBg = surfaces.surface;
+  const elevatedBg = isDark ? surfaces.elevated : tokens.accentContainer;
+  const borderColor = surfaces.border;
+  const titleColor = surfaces.textPrimary;
+  const subtitleColor = surfaces.textSecondary;
+  const inactiveDotColor = surfaces.inactiveDot;
+  const inputBg = isDark ? surfaces.elevated : surfaces.surface;
+  const placeholderColor = surfaces.placeholder;
+  const avatarOutlineColor = surfaces.outline;
 
   const displayedPresets = useMemo(
     () => PRESET_AVATARS.filter((preset) => preset.gender === selectedGender),
@@ -624,7 +624,7 @@ export const WelcomeScreen: React.FC = () => {
                 void updateThemeMode(mode);
               }}
               containerStyle={{
-                backgroundColor: isDark ? "#1C1B1B" : "#FAF1EC",
+                backgroundColor: screenBg,
                 borderColor,
               }}
               activeColor={tokens.accent}
@@ -768,6 +768,7 @@ export const WelcomeScreen: React.FC = () => {
         visible={isUploadSheetOpen}
         hasCustomAvatar={Boolean(customAvatarUri)}
         isDark={isDark}
+        colorTheme={resolvedTheme}
         tokens={tokens}
         onClose={() => setIsUploadSheetOpen(false)}
         onRequestReplace={() => setIsUploadSheetOpen(true)}

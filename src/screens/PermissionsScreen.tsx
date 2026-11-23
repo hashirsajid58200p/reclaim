@@ -20,6 +20,7 @@ import { Switch } from "../components/ui/MechanicalSwitch";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { HapticsService } from "../services/haptics";
 import { ColorTheme } from "../types";
+import { getThemeSurfaces } from "../theme/tokens";
 
 const PERMISSIONS_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
   coral: require("../../assets/redesign/permissions-hero-coral.png"),
@@ -77,14 +78,14 @@ export const PermissionsScreen: React.FC = () => {
 
   const isDark = effectiveTheme === "dark";
   const isCompactHeight = height < 740;
+  const surfaces = getThemeSurfaces(colorTheme, isDark);
 
-  // Match the warm matte canvas and soft card hierarchy from Screens 01–03.
-  const screenBg = isDark ? "#1C1B1B" : "#FAF1EC";
-  const titleColor = isDark ? "#F7F5F2" : "#181715";
-  const subtitleColor = isDark ? "#C0BAB5" : "#4E4946";
-  const cardBg = isDark ? "#272525" : tokens.accentContainer;
-  const cardBorder = isDark ? "#343130" : tokens.borderSubtle;
-  const inactiveDotColor = isDark ? "#3D3A38" : "#DED5CE";
+  const screenBg = surfaces.canvas;
+  const titleColor = surfaces.textPrimary;
+  const subtitleColor = surfaces.textSecondary;
+  const cardBg = isDark ? surfaces.elevated : tokens.accentContainer;
+  const cardBorder = surfaces.border;
+  const inactiveDotColor = surfaces.inactiveDot;
 
   useEffect(() => {
     let active = true;

@@ -17,7 +17,7 @@ import { StorageService } from "../services/storage";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { HapticsService } from "../services/haptics";
-import { resolveColorTheme } from "../theme/tokens";
+import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { ColorTheme } from "../types";
 
 const WELCOME_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
@@ -65,15 +65,15 @@ export const OnboardingScreen: React.FC = () => {
   const resolvedTheme = resolveColorTheme(colorTheme);
   const isDark = effectiveTheme === "dark";
   const isCompactHeight = height < 720;
+  const surfaces = getThemeSurfaces(resolvedTheme, isDark);
 
-  // Match the warm matte canvas and typography hierarchy from Screen 01–04 redesigns.
-  const screenBg = isDark ? "#1C1B1B" : "#FAF1EC";
-  const titleColor = isDark ? "#F7F5F2" : "#181715";
-  const subtitleColor = isDark ? "#C0BAB5" : "#4E4946";
-  const cardBg = isDark ? "#272525" : tokens.accentContainer;
-  const cardBorder = isDark ? "#343130" : tokens.borderSubtle;
-  const cardTextColor = isDark ? "#F0EDE9" : "#181715";
-  const inactiveDotColor = isDark ? "#3D3A38" : "#DED5CE";
+  const screenBg = surfaces.canvas;
+  const titleColor = surfaces.textPrimary;
+  const subtitleColor = surfaces.textSecondary;
+  const cardBg = isDark ? surfaces.elevated : tokens.accentContainer;
+  const cardBorder = surfaces.border;
+  const cardTextColor = surfaces.textPrimary;
+  const inactiveDotColor = surfaces.inactiveDot;
 
   const topPadding =
     (Platform.OS === "android"
@@ -156,7 +156,7 @@ export const OnboardingScreen: React.FC = () => {
               borderRadius: 12,
               borderWidth: 1,
               borderColor: cardBorder,
-              backgroundColor: isDark ? "#252323" : "#FFFFFF",
+              backgroundColor: surfaces.surface,
               alignItems: "center",
               justifyContent: "center",
             }}

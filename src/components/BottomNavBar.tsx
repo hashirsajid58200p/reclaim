@@ -3,6 +3,7 @@ import { Animated, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BarChart2, LayoutGrid, LucideIcon, Settings as SettingsIcon } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
+import { getThemeSurfaces } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 import { useReducedMotion } from "../utils/useReducedMotion";
 
@@ -94,21 +95,13 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export const BottomNavBar: React.FC = () => {
-  const { currentScreen, setCurrentScreen, tokens, effectiveTheme } = useApp();
+  const { currentScreen, setCurrentScreen, tokens, effectiveTheme, colorTheme } = useApp();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const isDark = effectiveTheme === "dark";
-  const isRedesignedHome = currentScreen === "home";
-  const barBackground = isRedesignedHome
-    ? isDark
-      ? "#1C1B1B"
-      : "#FAF1EC"
-    : tokens.background;
-  const barBorderTop = isRedesignedHome
-    ? isDark
-      ? "#2E2B2A"
-      : "#E8DCD5"
-    : tokens.borderSubtle;
+  const surfaces = getThemeSurfaces(colorTheme, isDark);
+  const barBackground = surfaces.canvas;
+  const barBorderTop = surfaces.border;
 
   const [barWidth, setBarWidth] = useState(0);
   const translateX = useRef(new Animated.Value(0)).current;

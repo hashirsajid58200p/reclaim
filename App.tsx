@@ -10,6 +10,7 @@ import * as SplashScreen from "expo-splash-screen";
 import { useFonts } from "expo-font";
 import * as SystemUI from "expo-system-ui";
 import { AppProvider, useApp } from "./src/context/AppContext";
+import { getThemeSurfaces } from "./src/theme/tokens";
 import { HapticsService } from "./src/services/haptics";
 import { WelcomeScreen } from "./src/screens/WelcomeScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
@@ -24,7 +25,7 @@ import { AnimatedScreen } from "./src/components/AnimatedScreen";
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const MainContent: React.FC = () => {
-  const { currentScreen, setCurrentScreen, effectiveTheme, isInitialized, tokens, settings } = useApp();
+  const { currentScreen, setCurrentScreen, effectiveTheme, colorTheme, isInitialized, tokens, settings } = useApp();
 
   useEffect(() => {
     HapticsService.setEnabled(settings.hapticFeedback !== false);
@@ -48,17 +49,8 @@ const MainContent: React.FC = () => {
   }, [currentScreen, setCurrentScreen]);
 
   const isDark = effectiveTheme === "dark";
-  const activeBackground =
-    currentScreen === "welcome" ||
-    currentScreen === "onboarding" ||
-    currentScreen === "permissions" ||
-    currentScreen === "home" ||
-    currentScreen === "add_app" ||
-    currentScreen === "profile"
-      ? isDark
-        ? "#1C1B1B"
-        : "#FAF1EC"
-      : tokens.background;
+  const surfaces = getThemeSurfaces(colorTheme, isDark);
+  const activeBackground = surfaces.canvas;
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(activeBackground).catch(() => {});

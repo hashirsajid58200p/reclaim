@@ -11,7 +11,7 @@ import Svg, { Circle, G } from "react-native-svg";
 import { ChevronRight } from "lucide-react-native";
 import { DeviceAppUsage } from "../context/AppContext";
 import { HapticsService } from "../services/haptics";
-import { getDonutSegmentColors, ThemeColors } from "../theme/tokens";
+import { getDonutSegmentColors, getThemeSurfaces, ThemeColors } from "../theme/tokens";
 import { ColorTheme } from "../types";
 import { sortCopy } from "../utils/sort";
 import { AppIcon } from "./ui/AppIcon";
@@ -361,7 +361,8 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       ? Math.max(1, Math.round((selectedSegment.valueMs / effectiveTotalMs) * 100))
       : 0;
 
-  const badgeSurfaceBg = isDark ? "#272525" : "#FFFFFF";
+  const surfaces = getThemeSurfaces(colorTheme, isDark);
+  const badgeSurfaceBg = surfaces.elevated;
   const accentInk = isDark ? tokens.accent : tokens.accentInk;
 
   const accessibleSummary = selectedSegment

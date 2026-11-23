@@ -736,4 +736,28 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(homeSrc).toContain("Non-essential apps locked");
     expect(homeSrc).toContain('accessibilityLabel="Stop focus mode"');
   });
+
+  test("screens and shared navigation use color-blended getThemeSurfaces palettes", () => {
+    const appSrc = fs.readFileSync(path.join(__dirname, "../../App.tsx"), "utf-8");
+    expect(appSrc).toContain("getThemeSurfaces");
+
+    [
+      "context/AppContext.tsx",
+      "components/BottomNavBar.tsx",
+      "components/OrbitalUsageChart.tsx",
+      "components/ui/UserAvatar.tsx",
+      "components/ui/AvatarUploadSheetAndCropper.tsx",
+      "screens/WelcomeScreen.tsx",
+      "screens/OnboardingScreen.tsx",
+      "screens/PermissionsScreen.tsx",
+      "screens/HomeScreen.tsx",
+      "screens/AddAppScreen.tsx",
+      "screens/ProfileScreen.tsx",
+    ].forEach((relPath) => {
+      const src = fs.readFileSync(path.join(SRC_ROOT, relPath), "utf-8");
+      expect(src).toContain("getThemeSurfaces");
+      expect(src).not.toContain('"#1C1B1B"');
+      expect(src).not.toContain('"#FAF1EC"');
+    });
+  });
 });
