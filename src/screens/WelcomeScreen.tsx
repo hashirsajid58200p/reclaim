@@ -85,10 +85,6 @@ export const WelcomeScreen: React.FC = () => {
   const [isPickingAvatar, setIsPickingAvatar] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
-  const [validationError, setValidationError] = useState<{
-    field: "name" | "gender";
-    message: string;
-  } | null>(null);
 
   const sessionUploadsRef = useRef<Set<string>>(new Set());
   const persistedCustomUriRef = useRef<string | undefined>(settings.customAvatarUri);
@@ -152,9 +148,6 @@ export const WelcomeScreen: React.FC = () => {
     hasDirtyDraftRef.current = true;
     HapticsService.selection();
     setAvatarError(null);
-    if (validationError?.field === "gender") {
-      setValidationError(null);
-    }
     if (gender === selectedGender) return;
     setSelectedGender(gender);
     setSelectedAvatarId((prev) => resolvePresetForGender(prev, gender));
@@ -201,18 +194,7 @@ export const WelcomeScreen: React.FC = () => {
   };
 
   const handleGetStarted = async () => {
-    if (isSubmitting) return;
-    if (!trimmedName) {
-      HapticsService.strike();
-      setValidationError({ field: "name", message: "Please enter your name to continue." });
-      return;
-    }
-    if (!selectedGender) {
-      HapticsService.strike();
-      setValidationError({ field: "gender", message: "Please select your gender to continue." });
-      return;
-    }
-    setValidationError(null);
+    if (isSubmitting || !trimmedName || !selectedGender) return;
     setIsSubmitting(true);
     const keptCustomUri = customAvatarUri ?? null;
     try {
@@ -351,16 +333,14 @@ export const WelcomeScreen: React.FC = () => {
                 marginBottom: 6,
               }}
             >
-              What would we call you?
+              {"What would we call you? "}
+              <Text style={{ color: tokens.accent }}>*</Text>
             </Text>
             <TextInput
               value={nameInput}
               onChangeText={(text) => {
                 hasDirtyDraftRef.current = true;
                 setNameInput(text);
-                if (validationError?.field === "name" && text.trim().length > 0) {
-                  setValidationError(null);
-                }
               }}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
@@ -376,12 +356,7 @@ export const WelcomeScreen: React.FC = () => {
                 height: isCompactHeight ? 44 : 46,
                 borderRadius: 14,
                 borderWidth: 1,
-                borderColor:
-                  validationError?.field === "name"
-                    ? tokens.danger
-                    : isFocused
-                      ? tokens.accent
-                      : borderColor,
+                borderColor: isFocused ? tokens.accent : borderColor,
                 backgroundColor: inputBg,
                 paddingHorizontal: 14,
                 fontFamily: "Inter-Medium",
@@ -408,7 +383,8 @@ export const WelcomeScreen: React.FC = () => {
                 marginBottom: 6,
               }}
             >
-              Gender
+              {"Gender "}
+              <Text style={{ color: tokens.accent }}>*</Text>
             </Text>
             <View
               accessibilityRole="radiogroup"
@@ -435,12 +411,7 @@ export const WelcomeScreen: React.FC = () => {
                       minHeight: isCompactHeight ? 40 : 42,
                       borderRadius: 12,
                       borderWidth: 1,
-                      borderColor:
-                        validationError?.field === "gender" && !selectedGender
-                          ? tokens.danger
-                          : isSelected
-                            ? tokens.accent
-                            : borderColor,
+                      borderColor: isSelected ? tokens.accent : borderColor,
                       backgroundColor: isSelected ? tokens.accent : surfaceBg,
                       flexDirection: "row",
                       alignItems: "center",
@@ -741,7 +712,7 @@ export const WelcomeScreen: React.FC = () => {
               </View>
             )}
 
-            {validationError || avatarError ? (
+            {avatarError ? (
               <View
                 style={{
                   marginTop: 8,
@@ -767,7 +738,7 @@ export const WelcomeScreen: React.FC = () => {
                     color: tokens.danger,
                   }}
                 >
-                  {validationError?.message || avatarError}
+                  {avatarError}
                 </Text>
               </View>
             ) : null}
@@ -800,11 +771,11 @@ export const WelcomeScreen: React.FC = () => {
           <SpringPressable
             haptic="tick"
             scaleTo={0.97}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !isFormComplete}
             onPress={handleGetStarted}
             accessibilityRole="button"
             accessibilityLabel="Get Started"
-            accessibilityState={{ disabled: isSubmitting, busy: isSubmitting }}
+            accessibilityState={{ disabled: isSubmitting || !isFormComplete, busy: isSubmitting }}
             style={{
               height: 50,
               borderRadius: 14,
@@ -813,7 +784,7 @@ export const WelcomeScreen: React.FC = () => {
               backgroundColor: tokens.accent,
               alignItems: "center",
               justifyContent: "center",
-              opacity: isSubmitting ? 0.65 : isFormComplete ? 1 : 0.55,
+              opacity: isSubmitting ? 0.65 : isFormComplete ? 1 : 0.4,
             }}
           >
             {isSubmitting ? (

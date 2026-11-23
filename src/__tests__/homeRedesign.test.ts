@@ -461,8 +461,9 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(welcomeSrc).toContain("<GenderIcon");
     expect(welcomeSrc).toContain("tileSize / 2");
     expect(welcomeSrc).toContain("borderRadius: tileRadius");
-    expect(welcomeSrc).toContain("Please enter your name to continue.");
-    expect(welcomeSrc).toContain("Please select your gender to continue.");
+    expect(welcomeSrc).toContain("disabled={isSubmitting || !isFormComplete}");
+    expect(welcomeSrc).toContain('{"What would we call you? "}');
+    expect(welcomeSrc).toContain('{"Gender "}');
     expect(welcomeSrc).toContain("Select Male or Female above to choose an avatar");
   });
 
