@@ -13,9 +13,9 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "../components/ui/AppIcon";
+import { UserAvatar } from "../components/ui/UserAvatar";
 import { useApp } from "../context/AppContext";
 import { BottomNavBar } from "../components/BottomNavBar";
-import { Card } from "../components/ui/Card";
 import { Switch } from "../components/ui/MechanicalSwitch";
 import { StatusPill } from "../components/ui/StatusPill";
 import { InlineNotice } from "../components/ui/InlineNotice";
@@ -42,7 +42,7 @@ import {
   LucideIcon,
 } from "lucide-react-native";
 import { ColorTheme, InstalledAppInfo } from "../types";
-import { COLOR_THEMES } from "../theme/tokens";
+import { COLOR_THEMES, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
 let appVersion = "1.0.0";
@@ -86,6 +86,7 @@ const CATEGORIES: CategoryDef[] = [
 
 const PRESET_DURATIONS = [
   { label: "Off", ms: 0 },
+  { label: "15m", ms: 15 * 60 * 1000 },
   { label: "30m", ms: 30 * 60 * 1000 },
   { label: "1h", ms: 60 * 60 * 1000 },
   { label: "1h 30m", ms: 90 * 60 * 1000 },
@@ -117,6 +118,7 @@ const formatCategoryUsage = (ms: number): string => {
 export const SettingsScreen: React.FC = () => {
   const {
     settings,
+    effectiveTheme,
     updateThemeMode,
     colorTheme,
     updateColorTheme,
@@ -134,8 +136,27 @@ export const SettingsScreen: React.FC = () => {
   } = useApp();
 
   const insets = useSafeAreaInsets();
-  const iconColor = tokens.textPrimary;
-  const mutedIconColor = tokens.textSecondary;
+  const isDark = effectiveTheme === "dark";
+  const resolvedTheme = resolveColorTheme(colorTheme);
+  const surfaces = getThemeSurfaces(resolvedTheme, isDark);
+  const accentInk = isDark ? tokens.accent : tokens.accentInk;
+  const iconBadgeBg = isDark ? surfaces.elevated : tokens.accentContainer;
+  const iconBadgeColor = accentInk;
+
+  const renderIconBadge = (IconComp: LucideIcon) => (
+    <View
+      style={{
+        width: 34,
+        height: 34,
+        borderRadius: 10,
+        backgroundColor: iconBadgeBg,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <IconComp size={16} color={iconBadgeColor} strokeWidth={1.8} />
+    </View>
+  );
 
   const isWarningNotifEnabled = settings.warningNotifications !== false;
   const isLockoutNotifEnabled = settings.lockoutNotifications !== false;
@@ -300,25 +321,25 @@ export const SettingsScreen: React.FC = () => {
   const allRequiredGranted = requiredGrantedCount === 3;
 
   return (
-    <View className="flex-1" style={{ backgroundColor: tokens.background }}>
+    <View className="flex-1" style={{ backgroundColor: surfaces.canvas }}>
       {/* ── Header ────────────────────────────────────────────────────────────── */}
       <View
         className="px-5 pb-2"
         style={{
-          backgroundColor: tokens.background,
+          backgroundColor: surfaces.canvas,
           paddingTop:
             Platform.OS === "android"
-              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
-              : Math.max(insets.top, 20),
+              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 18
+              : Math.max(insets.top, 18),
         }}
       >
         <Text
           style={{
-            fontFamily: "Inter-SemiBold",
-            fontSize: 20,
-            lineHeight: 26,
-            color: tokens.textPrimary,
-            letterSpacing: -0.3,
+            fontFamily: "Inter-Bold",
+            fontSize: 22,
+            lineHeight: 28,
+            color: surfaces.textPrimary,
+            letterSpacing: -0.35,
           }}
         >
           Settings
@@ -328,31 +349,91 @@ export const SettingsScreen: React.FC = () => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 76 + Math.max(insets.bottom, 12) }}
+        contentContainerStyle={{ paddingBottom: 82 + Math.max(insets.bottom, 12) }}
         className="px-5 pt-2 flex-1"
       >
+        {/* ── 0. Profile Card ──────────────────────────────────────────────────── */}
+        <SpringPressable
+          haptic={isHapticEnabled ? "tick" : "none"}
+          scaleTo={0.985}
+          onPress={() => setCurrentScreen("profile")}
+          accessibilityRole="button"
+          accessibilityLabel="Edit profile and avatar"
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            backgroundColor: surfaces.surface,
+            borderColor: surfaces.border,
+            borderWidth: 1,
+            borderRadius: 16,
+            padding: 14,
+            marginBottom: 20,
+          }}
+        >
+          <View className="flex-row items-center gap-3 flex-1 pr-2">
+            <UserAvatar
+              size={46}
+              avatarId={settings.avatarId}
+              userGender={settings.userGender}
+              customAvatarUri={settings.customAvatarUri}
+              colorTheme={resolvedTheme}
+              isDark={isDark}
+              tokens={tokens}
+              showBorder
+            />
+            <View className="flex-1">
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 15.5,
+                  lineHeight: 20,
+                  color: surfaces.textPrimary,
+                }}
+              >
+                {settings.userName?.trim() || "Your Profile"}
+              </Text>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: "Inter-Regular",
+                  fontSize: 12,
+                  lineHeight: 16,
+                  marginTop: 2,
+                  color: surfaces.textSecondary,
+                }}
+              >
+                Name, avatar & quick preferences
+              </Text>
+            </View>
+          </View>
+          <ChevronRight size={16} color={surfaces.textTertiary} strokeWidth={1.8} />
+        </SpringPressable>
+
         {/* ── 1. Appearance ────────────────────────────────────────────────────── */}
-        <View className="flex-col gap-1.5 mb-5">
+        <View className="flex-col gap-2 mb-5">
           <Text
             className="px-0.5"
             style={{
-              fontFamily: "Inter-Medium",
-              fontSize: 13,
+              fontFamily: "Inter-SemiBold",
+              fontSize: 13.5,
               lineHeight: 18,
-              color: tokens.textSecondary,
+              color: surfaces.textSecondary,
             }}
           >
             Appearance
           </Text>
 
-          <Card
+          <View
             style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: 12,
-              padding: 12,
+              backgroundColor: surfaces.surface,
+              borderColor: surfaces.border,
+              borderWidth: 1,
+              borderRadius: 16,
+              padding: 14,
+              gap: 14,
             }}
-            className="flex-col gap-3"
           >
             {/* Segmented Mode: System | Light | Dark */}
             <SlidingSegmentedControl
@@ -363,25 +444,25 @@ export const SettingsScreen: React.FC = () => {
               value={settings.themeMode}
               onChange={(mode) => updateThemeMode(mode)}
               containerStyle={{
-                backgroundColor: tokens.background,
-                borderColor: tokens.borderSubtle,
+                backgroundColor: surfaces.canvas,
+                borderColor: surfaces.border,
               }}
               activeColor={tokens.accent}
               activeTextColor={tokens.onAccent}
-              inactiveTextColor={tokens.textSecondary}
-              height={42}
-              borderRadius={8}
+              inactiveTextColor={surfaces.textSecondary}
+              height={40}
+              borderRadius={10}
               fontSize={13}
             />
 
             {/* Color Theme Swatches */}
-            <View className="flex-col gap-1.5">
+            <View className="flex-col gap-2">
               <Text
                 style={{
                   fontFamily: "Inter-Medium",
                   fontSize: 12,
                   lineHeight: 16,
-                  color: tokens.textSecondary,
+                  color: surfaces.textSecondary,
                 }}
               >
                 Color theme
@@ -405,28 +486,28 @@ export const SettingsScreen: React.FC = () => {
                       style={{ minHeight: 40, minWidth: 40 }}
                     >
                       <View
-                        className="items-center justify-center mb-1"
+                        className="items-center justify-center mb-1.5"
                         style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 16,
+                          width: 36,
+                          height: 36,
+                          borderRadius: 18,
                           backgroundColor: themeDef.accentFill,
                           borderWidth: isSelected ? 2 : 1,
-                          borderColor: isSelected ? tokens.textPrimary : tokens.borderControl,
+                          borderColor: isSelected ? surfaces.outline : surfaces.border,
                         }}
                       >
                         {isSelected && (
                           <Check
-                            size={14}
+                            size={15}
                             color={themeDef.onAccentText}
-                            strokeWidth={2.2}
+                            strokeWidth={2.4}
                           />
                         )}
                       </View>
                       <Text
                         numberOfLines={1}
                         style={{
-                          color: isSelected ? tokens.textPrimary : tokens.textSecondary,
+                          color: isSelected ? surfaces.textPrimary : surfaces.textSecondary,
                           fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
                           fontSize: 11,
                           lineHeight: 15,
@@ -439,18 +520,18 @@ export const SettingsScreen: React.FC = () => {
                 })}
               </View>
             </View>
-          </Card>
+          </View>
         </View>
 
         {/* ── 2. Category Limits ───────────────────────────────────────────────── */}
-        <View className="flex-col gap-1.5 mb-5">
+        <View className="flex-col gap-2 mb-5">
           <View className="flex-col px-0.5">
             <Text
               style={{
-                fontFamily: "Inter-Medium",
-                fontSize: 13,
+                fontFamily: "Inter-SemiBold",
+                fontSize: 13.5,
                 lineHeight: 18,
-                color: tokens.textSecondary,
+                color: surfaces.textSecondary,
               }}
             >
               Category limits
@@ -459,25 +540,25 @@ export const SettingsScreen: React.FC = () => {
               className="mt-0.5"
               style={{
                 fontFamily: "Inter-Regular",
-                fontSize: 11.5,
+                fontSize: 12,
                 lineHeight: 16,
-                color: tokens.textTertiary,
+                color: surfaces.textTertiary,
               }}
             >
               One daily limit for each app category
             </Text>
           </View>
 
-          <Card
+          <View
             style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: 12,
+              backgroundColor: surfaces.surface,
+              borderColor: surfaces.border,
+              borderWidth: 1,
+              borderRadius: 16,
+              overflow: "hidden",
             }}
-            className="overflow-hidden"
           >
             {CATEGORIES.map((cat, idx) => {
-              const IconComp = cat.icon;
               const currentMs = settings.categoryLimits?.[cat.key] || 0;
               const usedMs = categoryUsageMap[cat.key] || 0;
               const isCategoryLocked = currentMs > 0 && usedMs >= currentMs;
@@ -489,25 +570,25 @@ export const SettingsScreen: React.FC = () => {
                   haptic="none"
                   scaleTo={0.985}
                   onPress={() => handleOpenCategoryEditor(cat)}
-                  className="flex-row items-center justify-between py-2.5 px-3"
+                  className="flex-row items-center justify-between py-3 px-3.5"
                   style={
                     !isLast
                       ? {
                           borderBottomWidth: 1,
-                          borderBottomColor: tokens.borderSubtle,
+                          borderBottomColor: surfaces.border,
                         }
                       : undefined
                   }
                 >
                   <View className="flex-row items-center gap-3 flex-1 pr-2">
-                    <IconComp size={16} color={tokens.textPrimary} strokeWidth={1.65} />
+                    {renderIconBadge(cat.icon)}
                     <View className="flex-1">
                       <Text
                         style={{
                           fontFamily: "Inter-Medium",
-                          fontSize: 13.5,
-                          lineHeight: 18,
-                          color: tokens.textPrimary,
+                          fontSize: 14,
+                          lineHeight: 19,
+                          color: surfaces.textPrimary,
                         }}
                       >
                         {cat.label}
@@ -517,10 +598,10 @@ export const SettingsScreen: React.FC = () => {
                           className="mt-0.5"
                           style={{
                             fontFamily: "Inter-Regular",
-                            fontSize: 11.5,
+                            fontSize: 12,
                             lineHeight: 16,
                             fontVariant: ["tabular-nums"],
-                            color: tokens.textSecondary,
+                            color: surfaces.textSecondary,
                           }}
                         >
                           {formatCategoryUsage(usedMs)} of {formatCategoryQuota(currentMs)} today
@@ -535,63 +616,64 @@ export const SettingsScreen: React.FC = () => {
                     ) : (
                       <Text
                         style={{
-                          fontFamily: currentMs > 0 ? "Inter-Medium" : "Inter-Regular",
-                          fontSize: 12,
+                          fontFamily: currentMs > 0 ? "Inter-SemiBold" : "Inter-Regular",
+                          fontSize: 12.5,
                           lineHeight: 16,
                           fontVariant: ["tabular-nums"],
-                          color: currentMs > 0 ? tokens.accentInk : tokens.textSecondary,
+                          color: currentMs > 0 ? accentInk : surfaces.textTertiary,
                         }}
                       >
                         {formatCategoryQuota(currentMs)}
                       </Text>
                     )}
-                    <ChevronRight size={14} color={mutedIconColor} strokeWidth={1.65} />
+                    <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
                   </View>
                 </SpringPressable>
               );
             })}
-          </Card>
+          </View>
         </View>
 
         {/* ── 3. Notifications ─────────────────────────────────────────────────── */}
-        <View className="flex-col gap-1.5 mb-5">
+        <View className="flex-col gap-2 mb-5">
           <Text
             className="px-0.5"
             style={{
-              fontFamily: "Inter-Medium",
-              fontSize: 13,
+              fontFamily: "Inter-SemiBold",
+              fontSize: 13.5,
               lineHeight: 18,
-              color: tokens.textSecondary,
+              color: surfaces.textSecondary,
             }}
           >
             Notifications
           </Text>
 
-          <Card
+          <View
             style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: 12,
+              backgroundColor: surfaces.surface,
+              borderColor: surfaces.border,
+              borderWidth: 1,
+              borderRadius: 16,
+              overflow: "hidden",
             }}
-            className="overflow-hidden"
           >
             {/* 5-minute warning */}
             <View
-              className="flex-row items-center justify-between py-2.5 px-3 gap-3"
+              className="flex-row items-center justify-between py-3 px-3.5 gap-3"
               style={{
                 borderBottomWidth: 1,
-                borderBottomColor: tokens.borderSubtle,
+                borderBottomColor: surfaces.border,
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                <Bell size={16} color={tokens.textPrimary} strokeWidth={1.65} />
+                {renderIconBadge(Bell)}
                 <View className="flex-1">
                   <Text
                     style={{
                       fontFamily: "Inter-Medium",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      color: tokens.textPrimary,
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
                     }}
                   >
                     5-minute warning
@@ -600,9 +682,9 @@ export const SettingsScreen: React.FC = () => {
                     className="mt-0.5"
                     style={{
                       fontFamily: "Inter-Regular",
-                      fontSize: 11.5,
+                      fontSize: 12,
                       lineHeight: 16,
-                      color: tokens.textSecondary,
+                      color: surfaces.textSecondary,
                     }}
                   >
                     Before your daily limit ends
@@ -619,21 +701,21 @@ export const SettingsScreen: React.FC = () => {
 
             {/* App blocked alert */}
             <View
-              className="flex-row items-center justify-between py-2.5 px-3 gap-3"
+              className="flex-row items-center justify-between py-3 px-3.5 gap-3"
               style={{
                 borderBottomWidth: 1,
-                borderBottomColor: tokens.borderSubtle,
+                borderBottomColor: surfaces.border,
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                <VolumeX size={16} color={tokens.textPrimary} strokeWidth={1.65} />
+                {renderIconBadge(VolumeX)}
                 <View className="flex-1">
                   <Text
                     style={{
                       fontFamily: "Inter-Medium",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      color: tokens.textPrimary,
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
                     }}
                   >
                     App blocked alert
@@ -642,9 +724,9 @@ export const SettingsScreen: React.FC = () => {
                     className="mt-0.5"
                     style={{
                       fontFamily: "Inter-Regular",
-                      fontSize: 11.5,
+                      fontSize: 12,
                       lineHeight: 16,
-                      color: tokens.textSecondary,
+                      color: surfaces.textSecondary,
                     }}
                   >
                     When an app reaches its limit
@@ -661,21 +743,21 @@ export const SettingsScreen: React.FC = () => {
 
             {/* Daily reset notice */}
             <View
-              className="flex-row items-center justify-between py-2.5 px-3 gap-3"
+              className="flex-row items-center justify-between py-3 px-3.5 gap-3"
               style={{
                 borderBottomWidth: 1,
-                borderBottomColor: tokens.borderSubtle,
+                borderBottomColor: surfaces.border,
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                <Calendar size={16} color={tokens.textPrimary} strokeWidth={1.65} />
+                {renderIconBadge(Calendar)}
                 <View className="flex-1">
                   <Text
                     style={{
                       fontFamily: "Inter-Medium",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      color: tokens.textPrimary,
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
                     }}
                   >
                     Daily reset notice
@@ -684,9 +766,9 @@ export const SettingsScreen: React.FC = () => {
                     className="mt-0.5"
                     style={{
                       fontFamily: "Inter-Regular",
-                      fontSize: 11.5,
+                      fontSize: 12,
                       lineHeight: 16,
-                      color: tokens.textSecondary,
+                      color: surfaces.textSecondary,
                     }}
                   >
                     When daily allowances reset
@@ -702,16 +784,16 @@ export const SettingsScreen: React.FC = () => {
             </View>
 
             {/* Protection status */}
-            <View className="flex-row items-center justify-between py-2.5 px-3 gap-3">
+            <View className="flex-row items-center justify-between py-3 px-3.5 gap-3">
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                <BarChart2 size={16} color={tokens.textPrimary} strokeWidth={1.65} />
+                {renderIconBadge(BarChart2)}
                 <View className="flex-1">
                   <Text
                     style={{
                       fontFamily: "Inter-Medium",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      color: tokens.textPrimary,
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
                     }}
                   >
                     Protection status
@@ -720,9 +802,9 @@ export const SettingsScreen: React.FC = () => {
                     className="mt-0.5"
                     style={{
                       fontFamily: "Inter-Regular",
-                      fontSize: 11.5,
+                      fontSize: 12,
                       lineHeight: 16,
-                      color: tokens.textSecondary,
+                      color: surfaces.textSecondary,
                     }}
                   >
                     Ongoing status in notification shade
@@ -736,7 +818,7 @@ export const SettingsScreen: React.FC = () => {
                 accessibilityLabel="Toggle protection status notification"
               />
             </View>
-          </Card>
+          </View>
 
           {notificationNotice && (
             <InlineNotice
@@ -746,39 +828,40 @@ export const SettingsScreen: React.FC = () => {
           )}
         </View>
 
-        {/* ── 4. Feedback ──────────────────────────────────────────────────────── */}
-        <View className="flex-col gap-1.5 mb-5">
+        {/* ── 4. Preferences ───────────────────────────────────────────────────── */}
+        <View className="flex-col gap-2 mb-5">
           <Text
             className="px-0.5"
             style={{
-              fontFamily: "Inter-Medium",
-              fontSize: 13,
+              fontFamily: "Inter-SemiBold",
+              fontSize: 13.5,
               lineHeight: 18,
-              color: tokens.textSecondary,
+              color: surfaces.textSecondary,
             }}
           >
-            Feedback
+            Preferences
           </Text>
 
-          <Card
+          <View
             style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: 12,
-              padding: 12,
+              backgroundColor: surfaces.surface,
+              borderColor: surfaces.border,
+              borderWidth: 1,
+              borderRadius: 16,
+              paddingVertical: 12,
+              paddingHorizontal: 14,
             }}
           >
-            {/* Toggle Row */}
             <View className="flex-row items-center justify-between gap-3">
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                <Smartphone size={16} color={tokens.textPrimary} strokeWidth={1.65} />
+                {renderIconBadge(Smartphone)}
                 <View className="flex-1">
                   <Text
                     style={{
                       fontFamily: "Inter-Medium",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      color: tokens.textPrimary,
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
                     }}
                   >
                     Vibration feedback
@@ -787,9 +870,9 @@ export const SettingsScreen: React.FC = () => {
                     className="mt-0.5"
                     style={{
                       fontFamily: "Inter-Regular",
-                      fontSize: 11.5,
+                      fontSize: 12,
                       lineHeight: 16,
-                      color: tokens.textSecondary,
+                      color: surfaces.textSecondary,
                     }}
                   >
                     For focus and limit actions
@@ -803,51 +886,52 @@ export const SettingsScreen: React.FC = () => {
                 accessibilityLabel="Toggle vibration feedback"
               />
             </View>
-          </Card>
+          </View>
         </View>
 
         {/* ── 5. App protection ────────────────────────────────────────────────── */}
-        <View className="flex-col gap-1.5 mb-5">
+        <View className="flex-col gap-2 mb-5">
           <Text
             className="px-0.5"
             style={{
-              fontFamily: "Inter-Medium",
-              fontSize: 13,
+              fontFamily: "Inter-SemiBold",
+              fontSize: 13.5,
               lineHeight: 18,
-              color: tokens.textSecondary,
+              color: surfaces.textSecondary,
             }}
           >
             App protection
           </Text>
 
-          <Card
+          <View
             style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: 12,
+              backgroundColor: surfaces.surface,
+              borderColor: surfaces.border,
+              borderWidth: 1,
+              borderRadius: 16,
+              overflow: "hidden",
             }}
-            className="overflow-hidden"
           >
             {/* App Permissions */}
             <SpringPressable
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.985}
               onPress={() => setCurrentScreen("permissions")}
-              className="flex-row items-center justify-between py-2.5 px-3"
+              className="flex-row items-center justify-between py-3 px-3.5"
               style={{
                 borderBottomWidth: 1,
-                borderBottomColor: tokens.borderSubtle,
+                borderBottomColor: surfaces.border,
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-2">
-                <Lock size={16} color={tokens.textPrimary} strokeWidth={1.65} />
+                {renderIconBadge(Lock)}
                 <View className="flex-1">
                   <Text
                     style={{
                       fontFamily: "Inter-Medium",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      color: tokens.textPrimary,
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
                     }}
                   >
                     App permissions
@@ -856,9 +940,9 @@ export const SettingsScreen: React.FC = () => {
                     className="mt-0.5"
                     style={{
                       fontFamily: "Inter-Regular",
-                      fontSize: 11.5,
+                      fontSize: 12,
                       lineHeight: 16,
-                      color: tokens.textSecondary,
+                      color: surfaces.textSecondary,
                     }}
                   >
                     Tracking, overlay, accessibility, battery
@@ -869,16 +953,16 @@ export const SettingsScreen: React.FC = () => {
               <View className="flex-row items-center gap-1.5">
                 <Text
                   style={{
-                    fontFamily: "Inter-Medium",
-                    fontSize: 12,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 12.5,
                     lineHeight: 16,
                     fontVariant: ["tabular-nums"],
-                    color: allRequiredGranted ? tokens.accentInk : tokens.warning,
+                    color: allRequiredGranted ? accentInk : tokens.warning,
                   }}
                 >
                   {requiredGrantedCount} of 3 active
                 </Text>
-                <ChevronRight size={14} color={mutedIconColor} strokeWidth={1.65} />
+                <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
               </View>
             </SpringPressable>
 
@@ -887,17 +971,17 @@ export const SettingsScreen: React.FC = () => {
               haptic="none"
               scaleTo={0.985}
               onPress={handleOpenBankingModal}
-              className="flex-row items-center justify-between py-2.5 px-3"
+              className="flex-row items-center justify-between py-3 px-3.5"
             >
               <View className="flex-row items-center gap-3 flex-1 pr-2">
-                <CreditCard size={16} color={tokens.textPrimary} strokeWidth={1.65} />
+                {renderIconBadge(CreditCard)}
                 <View className="flex-1">
                   <Text
                     style={{
                       fontFamily: "Inter-Medium",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      color: tokens.textPrimary,
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
                     }}
                   >
                     Banking & sensitive apps
@@ -906,9 +990,9 @@ export const SettingsScreen: React.FC = () => {
                     className="mt-0.5"
                     style={{
                       fontFamily: "Inter-Regular",
-                      fontSize: 11.5,
+                      fontSize: 12,
                       lineHeight: 16,
-                      color: tokens.textSecondary,
+                      color: surfaces.textSecondary,
                     }}
                   >
                     Focus exclusions; daily limits still apply
@@ -919,80 +1003,78 @@ export const SettingsScreen: React.FC = () => {
               <View className="flex-row items-center gap-1.5">
                 <Text
                   style={{
-                    fontFamily: bankingExclusions.length > 0 ? "Inter-Medium" : "Inter-Regular",
-                    fontSize: 12,
+                    fontFamily: bankingExclusions.length > 0 ? "Inter-SemiBold" : "Inter-Regular",
+                    fontSize: 12.5,
                     lineHeight: 16,
                     fontVariant: ["tabular-nums"],
-                    color: tokens.textSecondary,
+                    color: bankingExclusions.length > 0 ? accentInk : surfaces.textTertiary,
                   }}
                 >
                   {bankingExclusions.length > 0 ? `${bankingExclusions.length} excluded` : "None"}
                 </Text>
-                <ChevronRight size={14} color={mutedIconColor} strokeWidth={1.65} />
+                <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
               </View>
             </SpringPressable>
-          </Card>
+          </View>
         </View>
 
         {/* ── 6. About ─────────────────────────────────────────────────────────── */}
-        <View className="flex-col gap-1.5 mb-6">
-          <Text
-            className="px-0.5"
-            style={{
-              fontFamily: "Inter-Medium",
-              fontSize: 13,
-              lineHeight: 18,
-              color: tokens.textSecondary,
-            }}
-          >
-            About
-          </Text>
-
-          <Card
-            style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderRadius: 12,
-              padding: 12,
-            }}
-            className="flex-col gap-1"
-          >
-            <View className="flex-row items-center justify-between">
-              <Text
-                style={{
-                  fontFamily: "Inter-Medium",
-                  fontSize: 13.5,
-                  lineHeight: 18,
-                  color: tokens.textPrimary,
-                }}
-              >
-                Reclaim
-              </Text>
-              <Text
-                style={{
-                  fontFamily: "Inter-Medium",
-                  fontSize: 12,
-                  lineHeight: 16,
-                  fontVariant: ["tabular-nums"],
-                  color: tokens.textSecondary,
-                }}
-              >
-                {appVersion}
-              </Text>
-            </View>
-
+        <View
+          style={{
+            backgroundColor: surfaces.surface,
+            borderColor: surfaces.border,
+            borderWidth: 1,
+            borderRadius: 16,
+            padding: 14,
+            marginBottom: 24,
+            gap: 4,
+          }}
+        >
+          <View className="flex-row items-center justify-between">
             <Text
-              className="mt-0.5"
               style={{
-                fontFamily: "Inter-Regular",
-                fontSize: 11.5,
-                lineHeight: 16,
-                color: tokens.textSecondary,
+                fontFamily: "Inter-SemiBold",
+                fontSize: 14.5,
+                lineHeight: 19,
+                color: surfaces.textPrimary,
               }}
             >
-              On-device screen-time tracking and daily app limits
+              Reclaim
             </Text>
-          </Card>
+            <View
+              style={{
+                paddingHorizontal: 8,
+                paddingVertical: 2,
+                borderRadius: 999,
+                backgroundColor: surfaces.canvas,
+                borderWidth: 1,
+                borderColor: surfaces.border,
+              }}
+            >
+              <Text
+                style={{
+                  fontFamily: "Inter-Medium",
+                  fontSize: 11.5,
+                  lineHeight: 15,
+                  fontVariant: ["tabular-nums"],
+                  color: surfaces.textSecondary,
+                }}
+              >
+                v{appVersion}
+              </Text>
+            </View>
+          </View>
+
+          <Text
+            style={{
+              fontFamily: "Inter-Regular",
+              fontSize: 12,
+              lineHeight: 16,
+              color: surfaces.textSecondary,
+            }}
+          >
+            100% on-device screen-time tracking and daily app limits
+          </Text>
         </View>
       </ScrollView>
 
@@ -1000,47 +1082,84 @@ export const SettingsScreen: React.FC = () => {
       <RNModal
         transparent
         visible={editingCategory !== null}
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => setEditingCategory(null)}
       >
         <TouchableWithoutFeedback onPress={() => setEditingCategory(null)}>
-          <View className="flex-1 bg-black/60 justify-end">
+          <View className="flex-1 bg-black/55 justify-end">
             <TouchableWithoutFeedback>
               <View
-                className="w-full rounded-t-[14px]"
                 style={{
-                  backgroundColor: tokens.surface,
-                  borderColor: tokens.borderSubtle,
+                  width: "100%",
+                  backgroundColor: surfaces.surface,
+                  borderColor: surfaces.border,
                   borderTopWidth: 1,
-                  paddingHorizontal: 16,
+                  borderLeftWidth: 1,
+                  borderRightWidth: 1,
+                  borderTopLeftRadius: 22,
+                  borderTopRightRadius: 22,
+                  paddingHorizontal: 20,
                   paddingTop: 10,
-                  paddingBottom: Math.max(insets.bottom, 18),
+                  paddingBottom: Math.max(insets.bottom, 20),
+                  gap: 14,
                 }}
               >
-                {/* Drag Handle */}
-                <View className="items-center mb-3">
+                {/* Grabber */}
+                <View className="items-center">
                   <View
                     style={{
-                      width: 32,
-                      height: 3.5,
+                      width: 36,
+                      height: 4,
                       borderRadius: 2,
-                      backgroundColor: tokens.borderSubtle,
+                      backgroundColor: surfaces.border,
                     }}
                   />
                 </View>
 
                 {/* Header */}
-                <View className="flex-row items-center justify-between mb-1.5">
-                  <Text
-                    style={{
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 16,
-                      lineHeight: 22,
-                      color: tokens.textPrimary,
-                    }}
-                  >
-                    {editingCategory?.label}
-                  </Text>
+                <View className="flex-row items-center justify-between">
+                  <View className="flex-row items-center gap-3 flex-1 pr-2">
+                    {editingCategory ? renderIconBadge(editingCategory.icon) : null}
+                    <View className="flex-1">
+                      <Text
+                        style={{
+                          fontFamily: "Inter-Bold",
+                          fontSize: 17,
+                          lineHeight: 22,
+                          color: surfaces.textPrimary,
+                        }}
+                      >
+                        {editingCategory?.label}
+                      </Text>
+                      {(() => {
+                        if (!editingCategory) return null;
+                        const savedCap = settings.categoryLimits?.[editingCategory.key] || 0;
+                        const usedToday = categoryUsageMap[editingCategory.key] || 0;
+                        const isLockedNow = savedCap > 0 && usedToday >= savedCap;
+                        const statusCopy =
+                          savedCap > 0
+                            ? isLockedNow
+                              ? `${formatCategoryUsage(usedToday)} of ${formatCategoryQuota(savedCap)} · Locked today`
+                              : `${formatCategoryUsage(usedToday)} of ${formatCategoryQuota(savedCap)} today`
+                            : `${formatCategoryUsage(usedToday)} used today`;
+                        return (
+                          <Text
+                            style={{
+                              fontFamily: "Inter-Medium",
+                              fontSize: 12,
+                              lineHeight: 16,
+                              fontVariant: ["tabular-nums"],
+                              marginTop: 1,
+                              color: isLockedNow ? accentInk : surfaces.textSecondary,
+                            }}
+                          >
+                            {statusCopy}
+                          </Text>
+                        );
+                      })()}
+                    </View>
+                  </View>
+
                   <SpringPressable
                     haptic="tick"
                     scaleTo={0.9}
@@ -1048,45 +1167,32 @@ export const SettingsScreen: React.FC = () => {
                     hitSlop={8}
                     accessibilityRole="button"
                     accessibilityLabel="Close category limit editor"
-                    className="w-8 h-8 rounded-[8px] items-center justify-center"
                     style={{
-                      borderColor: tokens.borderSubtle,
-                      borderWidth: 1,
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      backgroundColor: surfaces.canvas,
                     }}
                   >
-                    <X size={16} color={iconColor} strokeWidth={1.65} />
+                    <X size={16} color={surfaces.textSecondary} strokeWidth={2} />
                   </SpringPressable>
                 </View>
 
-                {(() => {
-                  if (!editingCategory) return null;
-                  const savedCap = settings.categoryLimits?.[editingCategory.key] || 0;
-                  const usedToday = categoryUsageMap[editingCategory.key] || 0;
-                  const isLockedNow = savedCap > 0 && usedToday >= savedCap;
-                  const statusCopy =
-                    savedCap > 0
-                      ? isLockedNow
-                        ? `${formatCategoryUsage(usedToday)} of ${formatCategoryQuota(savedCap)} today · Locked until 12:00 AM`
-                        : `${formatCategoryUsage(usedToday)} of ${formatCategoryQuota(savedCap)} used today`
-                      : `${formatCategoryUsage(usedToday)} used today · Shared across ${editingCategory.label.toLowerCase()} apps`;
-                  return (
-                    <Text
-                      className="mb-3"
-                      style={{
-                        fontFamily: isLockedNow ? "Inter-Medium" : "Inter-Regular",
-                        fontSize: 12,
-                        lineHeight: 16,
-                        fontVariant: ["tabular-nums"],
-                        color: isLockedNow ? tokens.accentInk : tokens.textSecondary,
-                      }}
-                    >
-                      {statusCopy}
-                    </Text>
-                  );
-                })()}
-
-                {/* Presets Grid */}
-                <View className="flex-row flex-wrap gap-1.5 mb-4">
+                {/* Presets Surface */}
+                <View
+                  style={{
+                    backgroundColor: surfaces.canvas,
+                    borderColor: surfaces.border,
+                    borderWidth: 1,
+                    borderRadius: 16,
+                    padding: 10,
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: 8,
+                  }}
+                >
                   {PRESET_DURATIONS.map((preset) => {
                     const isSelected = selectedCategoryMs === preset.ms;
 
@@ -1096,21 +1202,26 @@ export const SettingsScreen: React.FC = () => {
                         haptic={isHapticEnabled ? "tick" : "none"}
                         scaleTo={0.94}
                         onPress={() => setSelectedCategoryMs(preset.ms)}
-                        className="py-2 px-3 rounded-[8px] items-center justify-center"
                         style={{
-                          backgroundColor: isSelected ? tokens.accent : tokens.background,
-                          borderColor: isSelected ? tokens.accent : tokens.borderSubtle,
+                          minHeight: 38,
+                          paddingHorizontal: 14,
+                          borderRadius: 10,
+                          alignItems: "center",
+                          justifyContent: "center",
+                          backgroundColor: isSelected ? tokens.accent : surfaces.surface,
+                          borderColor: isSelected ? tokens.accent : surfaces.border,
                           borderWidth: 1,
                           minWidth: "22%",
+                          flexGrow: 1,
                         }}
                       >
                         <Text
                           style={{
-                            fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
-                            fontSize: 12,
-                            lineHeight: 16,
+                            fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
+                            fontSize: 13,
+                            lineHeight: 17,
                             fontVariant: ["tabular-nums"],
-                            color: isSelected ? tokens.onAccent : tokens.textPrimary,
+                            color: isSelected ? tokens.onAccent : surfaces.textSecondary,
                           }}
                         >
                           {preset.label}
@@ -1120,55 +1231,30 @@ export const SettingsScreen: React.FC = () => {
                   })}
                 </View>
 
-                {/* Actions: Save / Cancel */}
-                <View className="flex-row justify-end gap-2">
-                  <SpringPressable
-                    haptic="tick"
-                    scaleTo={0.96}
-                    onPress={() => setEditingCategory(null)}
-                    className="rounded-[8px] items-center justify-center"
+                {/* Primary Save CTA */}
+                <SpringPressable
+                  haptic="none"
+                  scaleTo={0.98}
+                  onPress={handleSaveCategoryLimit}
+                  style={{
+                    backgroundColor: tokens.accent,
+                    height: 48,
+                    borderRadius: 14,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Text
                     style={{
-                      borderColor: tokens.borderSubtle,
-                      borderWidth: 1,
-                      paddingHorizontal: 16,
-                      height: 38,
+                      fontFamily: "Inter-SemiBold",
+                      fontSize: 15,
+                      lineHeight: 20,
+                      color: tokens.onAccent,
                     }}
                   >
-                    <Text
-                      style={{
-                        fontFamily: "Inter-SemiBold",
-                        fontSize: 13,
-                        lineHeight: 18,
-                        color: tokens.textSecondary,
-                      }}
-                    >
-                      Cancel
-                    </Text>
-                  </SpringPressable>
-
-                  <SpringPressable
-                    haptic="none"
-                    scaleTo={0.96}
-                    onPress={handleSaveCategoryLimit}
-                    className="rounded-[8px] items-center justify-center"
-                    style={{
-                      backgroundColor: tokens.accent,
-                      paddingHorizontal: 18,
-                      height: 38,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        fontFamily: "Inter-SemiBold",
-                        fontSize: 13,
-                        lineHeight: 18,
-                        color: tokens.onAccent,
-                      }}
-                    >
-                      Save
-                    </Text>
-                  </SpringPressable>
-                </View>
+                    Save limit
+                  </Text>
+                </SpringPressable>
               </View>
             </TouchableWithoutFeedback>
           </View>
@@ -1182,29 +1268,33 @@ export const SettingsScreen: React.FC = () => {
         animationType="slide"
         onRequestClose={closeBankingModal}
       >
-        <View className="flex-1 justify-end bg-black/60">
+        <View className="flex-1 justify-end bg-black/55">
           <TouchableWithoutFeedback onPress={closeBankingModal}>
             <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
           </TouchableWithoutFeedback>
           <View
-            className="rounded-t-[14px] flex-col gap-3 max-h-[85%]"
+            className="flex-col gap-3 max-h-[85%]"
             style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
+              backgroundColor: surfaces.surface,
+              borderColor: surfaces.border,
               borderTopWidth: 1,
-              paddingHorizontal: 16,
+              borderLeftWidth: 1,
+              borderRightWidth: 1,
+              borderTopLeftRadius: 22,
+              borderTopRightRadius: 22,
+              paddingHorizontal: 20,
               paddingTop: 10,
-              paddingBottom: Math.max(insets.bottom, 18),
+              paddingBottom: Math.max(insets.bottom, 20),
             }}
           >
-            {/* Drag Handle */}
+            {/* Grabber */}
             <View className="items-center">
               <View
                 style={{
-                  width: 32,
-                  height: 3.5,
+                  width: 36,
+                  height: 4,
                   borderRadius: 2,
-                  backgroundColor: tokens.borderSubtle,
+                  backgroundColor: surfaces.border,
                 }}
               />
             </View>
@@ -1214,9 +1304,9 @@ export const SettingsScreen: React.FC = () => {
               <View className="flex-1 pr-3">
                 <Text
                   style={{
-                    color: tokens.textPrimary,
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 16,
+                    color: surfaces.textPrimary,
+                    fontFamily: "Inter-Bold",
+                    fontSize: 17,
                     lineHeight: 22,
                   }}
                 >
@@ -1224,9 +1314,9 @@ export const SettingsScreen: React.FC = () => {
                 </Text>
                 <Text
                   style={{
-                    color: tokens.textSecondary,
+                    color: surfaces.textSecondary,
                     fontFamily: "Inter-Regular",
-                    fontSize: 11.5,
+                    fontSize: 12,
                     lineHeight: 16,
                     marginTop: 4,
                   }}
@@ -1242,14 +1332,16 @@ export const SettingsScreen: React.FC = () => {
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel="Close banking exclusions"
-                className="w-8 h-8 rounded-[8px] items-center justify-center"
                 style={{
-                  backgroundColor: "transparent",
-                  borderColor: tokens.borderSubtle,
-                  borderWidth: 1,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: surfaces.canvas,
                 }}
               >
-                <X size={16} color={tokens.textSecondary} strokeWidth={1.65} />
+                <X size={16} color={surfaces.textSecondary} strokeWidth={2} />
               </SpringPressable>
             </View>
 
@@ -1257,24 +1349,24 @@ export const SettingsScreen: React.FC = () => {
             <View
               className="flex-row items-center px-3"
               style={{
-                height: 38,
-                borderRadius: 8,
-                backgroundColor: tokens.background,
-                borderColor: tokens.borderSubtle,
+                height: 42,
+                borderRadius: 12,
+                backgroundColor: surfaces.canvas,
+                borderColor: surfaces.border,
                 borderWidth: 1,
               }}
             >
-              <Search size={16} color={tokens.textSecondary} strokeWidth={1.65} />
+              <Search size={16} color={surfaces.textSecondary} strokeWidth={1.75} />
               <TextInput
                 value={bankingSearch}
                 onChangeText={setBankingSearch}
                 placeholder="Search apps"
-                placeholderTextColor={tokens.textSecondary}
+                placeholderTextColor={surfaces.textSecondary}
                 className="flex-1 px-2"
                 style={{
-                  color: tokens.textPrimary,
+                  color: surfaces.textPrimary,
                   fontFamily: "Inter-Regular",
-                  fontSize: 13,
+                  fontSize: 13.5,
                   paddingVertical: 6,
                 }}
               />
@@ -1286,7 +1378,7 @@ export const SettingsScreen: React.FC = () => {
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                   accessibilityLabel="Clear search"
                 >
-                  <X size={16} color={tokens.textSecondary} strokeWidth={1.65} />
+                  <X size={16} color={surfaces.textSecondary} strokeWidth={1.75} />
                 </SpringPressable>
               )}
             </View>
@@ -1301,7 +1393,7 @@ export const SettingsScreen: React.FC = () => {
                 <ActivityIndicator size="small" color={tokens.accent} />
                 <Text
                   style={{
-                    color: tokens.textSecondary,
+                    color: surfaces.textSecondary,
                     fontFamily: "Inter-Regular",
                     fontSize: 12,
                     marginTop: 10,
@@ -1323,9 +1415,9 @@ export const SettingsScreen: React.FC = () => {
                   <View className="py-8 items-center justify-center">
                     <Text
                       style={{
-                        color: tokens.textSecondary,
+                        color: surfaces.textSecondary,
                         fontFamily: "Inter-Regular",
-                        fontSize: 12,
+                        fontSize: 12.5,
                         lineHeight: 17,
                         textAlign: "center",
                       }}
@@ -1342,18 +1434,18 @@ export const SettingsScreen: React.FC = () => {
                       scaleTo={0.985}
                       onPress={() => toggleBankingExclusion(item.packageName)}
                       className="flex-row items-center justify-between py-2.5 border-b"
-                      style={{ borderBottomColor: tokens.borderSubtle }}
+                      style={{ borderBottomColor: surfaces.border }}
                     >
-                      <View className="flex-row items-center gap-2.5 flex-1 pr-3">
-                        <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={28} />
+                      <View className="flex-row items-center gap-3 flex-1 pr-3">
+                        <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={32} />
                         <Text
                           numberOfLines={1}
                           style={{
                             flex: 1,
-                            color: tokens.textPrimary,
+                            color: surfaces.textPrimary,
                             fontFamily: "Inter-Medium",
-                            fontSize: 13.5,
-                            lineHeight: 18,
+                            fontSize: 14,
+                            lineHeight: 19,
                           }}
                         >
                           {item.appName}
@@ -1375,21 +1467,19 @@ export const SettingsScreen: React.FC = () => {
 
             <SpringPressable
               haptic="tick"
-              scaleTo={0.97}
+              scaleTo={0.98}
               onPress={closeBankingModal}
               accessibilityRole="button"
               accessibilityLabel="Done"
               style={{
-                height: 38,
-                alignSelf: "center",
-                paddingHorizontal: 24,
-                borderRadius: 8,
+                height: 48,
+                borderRadius: 14,
                 backgroundColor: tokens.accent,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Text style={{ color: tokens.onAccent, fontFamily: "Inter-SemiBold", fontSize: 13, lineHeight: 18 }}>
+              <Text style={{ color: tokens.onAccent, fontFamily: "Inter-SemiBold", fontSize: 15, lineHeight: 20 }}>
                 Done
               </Text>
             </SpringPressable>

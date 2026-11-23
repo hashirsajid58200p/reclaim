@@ -757,6 +757,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       "screens/HomeScreen.tsx",
       "screens/AddAppScreen.tsx",
       "screens/StatsScreen.tsx",
+      "screens/SettingsScreen.tsx",
       "screens/ProfileScreen.tsx",
     ].forEach((relPath) => {
       const src = fs.readFileSync(path.join(SRC_ROOT, relPath), "utf-8");
@@ -764,6 +765,15 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       expect(src).not.toContain('"#1C1B1B"');
       expect(src).not.toContain('"#FAF1EC"');
     });
+  });
+
+  test("SettingsScreen includes Profile card, themed icon badges, and modern 22px bottom sheets", () => {
+    const settingsSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/SettingsScreen.tsx"), "utf-8");
+    expect(settingsSrc).toContain("<UserAvatar");
+    expect(settingsSrc).toContain('setCurrentScreen("profile")');
+    expect(settingsSrc).toContain("renderIconBadge");
+    expect(settingsSrc).toContain("borderRadius: 16");
+    expect(settingsSrc).toContain("borderTopLeftRadius: 22");
   });
 
   test("StatsScreen features themed cat illustrations, capsule bar chart, and unified hero metrics", () => {
