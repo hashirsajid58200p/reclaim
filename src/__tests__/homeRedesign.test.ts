@@ -716,11 +716,12 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     const rawRemainingMs = Math.max(0, totalWithTinyRemainder - topAppsSum);
     expect(rawRemainingMs >= MIN_APP_USAGE_MS).toBe(false);
 
-    // Focus Mode: 60 (1 hr), 30 (30 min), 15 (15 min) with reversed tile colors, no Create, Stop support
+    // Focus Mode: 120 (2 hr), 60 (1 hr), 30 (30 min) with reversed tile colors, no Target icon, no Create, Stop support
     expect(homeSrc).toContain("Focus Mode");
-    expect(homeSrc).toContain('label: "Work Time", durationMinutes: 60, durationLabel: "1 hr"');
-    expect(homeSrc).toContain('label: "Deep Study", durationMinutes: 30, durationLabel: "30 min"');
-    expect(homeSrc).toContain('label: "Me Time", durationMinutes: 15, durationLabel: "15 min"');
+    expect(homeSrc).not.toContain("<Target");
+    expect(homeSrc).toContain('label: "Work Time", durationMinutes: 120, durationLabel: "2 hr"');
+    expect(homeSrc).toContain('label: "Deep Study", durationMinutes: 60, durationLabel: "1 hr"');
+    expect(homeSrc).toContain('label: "Me Time", durationMinutes: 30, durationLabel: "30 min"');
     expect(homeSrc).toContain("backgroundColor: accentInk");
     expect(homeSrc).toContain("color={tokens.accentContainer}");
     expect(homeSrc).toContain("Briefcase");

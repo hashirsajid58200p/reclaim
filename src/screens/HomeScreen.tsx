@@ -30,7 +30,6 @@ import {
   ShieldAlert,
   ChevronDown,
   ChevronUp,
-  Target,
   LucideIcon,
 } from "lucide-react-native";
 import { TrackedApp } from "../types";
@@ -51,9 +50,9 @@ interface FocusPreset {
 }
 
 const FOCUS_PRESETS: FocusPreset[] = [
-  { id: "work", label: "Work Time", durationMinutes: 60, durationLabel: "1 hr", icon: Briefcase },
-  { id: "study", label: "Deep Study", durationMinutes: 30, durationLabel: "30 min", icon: BookOpen },
-  { id: "me", label: "Me Time", durationMinutes: 15, durationLabel: "15 min", icon: Coffee },
+  { id: "work", label: "Work Time", durationMinutes: 120, durationLabel: "2 hr", icon: Briefcase },
+  { id: "study", label: "Deep Study", durationMinutes: 60, durationLabel: "1 hr", icon: BookOpen },
+  { id: "me", label: "Me Time", durationMinutes: 30, durationLabel: "30 min", icon: Coffee },
 ];
 
 const CAT_ASPECT_RATIOS: Record<GreetingPeriod, number> = {
@@ -540,29 +539,18 @@ export const HomeScreen: React.FC = () => {
             >
               {focusSession?.active && focusRemainingSeconds > 0 ? (
                 <View>
-                  <View
+                  <Text
+                    numberOfLines={1}
                     style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 6,
+                      color: accentInk,
+                      fontFamily: "Inter-SemiBold",
+                      fontSize: 13.5,
+                      lineHeight: 18,
+                      includeFontPadding: false,
                     }}
                   >
-                    <Target size={16} color={tokens.accent} strokeWidth={2} />
-                    <Text
-                      numberOfLines={1}
-                      style={{
-                        flex: 1,
-                        flexShrink: 1,
-                        color: accentInk,
-                        fontFamily: "Inter-SemiBold",
-                        fontSize: 13.5,
-                        lineHeight: 18,
-                        includeFontPadding: false,
-                      }}
-                    >
-                      {activeFocusPreset ? `${activeFocusPreset.label} · Active` : "Focus Mode · Active"}
-                    </Text>
-                  </View>
+                    {activeFocusPreset ? `${activeFocusPreset.label} · Active` : "Focus Mode · Active"}
+                  </Text>
 
                   <Text
                     numberOfLines={1}
@@ -662,20 +650,17 @@ export const HomeScreen: React.FC = () => {
                 </View>
               ) : (
                 <View>
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
-                    <Target size={17} color={tokens.accent} strokeWidth={2} />
-                    <Text
-                      style={{
-                        color: titleColor,
-                        fontFamily: "Inter-SemiBold",
-                        fontSize: 14.5,
-                        lineHeight: 19,
-                        includeFontPadding: false,
-                      }}
-                    >
-                      Focus Mode
-                    </Text>
-                  </View>
+                  <Text
+                    style={{
+                      color: titleColor,
+                      fontFamily: "Inter-SemiBold",
+                      fontSize: 14.5,
+                      lineHeight: 19,
+                      includeFontPadding: false,
+                    }}
+                  >
+                    Focus Mode
+                  </Text>
                   <Text
                     style={{
                       color: subtitleColor,
