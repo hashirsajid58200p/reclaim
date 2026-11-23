@@ -162,7 +162,6 @@ export const HomeScreen: React.FC = () => {
   const trackBg = surfaces.track;
   const titleColor = surfaces.textPrimary;
   const subtitleColor = surfaces.textSecondary;
-  const tertiaryColor = surfaces.textTertiary;
 
   useEffect(() => {
     if (didMountRefreshRef.current) return;
@@ -539,116 +538,95 @@ export const HomeScreen: React.FC = () => {
               }}
             >
               {focusSession?.active && focusRemainingSeconds > 0 ? (
-                <View>
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: accentInk,
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      includeFontPadding: false,
-                    }}
-                  >
-                    {activeFocusPreset ? `${activeFocusPreset.label} · Active` : "Focus Mode · Active"}
-                  </Text>
-
-                  <Text
-                    numberOfLines={1}
-                    style={{
-                      color: subtitleColor,
-                      fontFamily: "Inter-Medium",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      marginTop: 2,
-                      includeFontPadding: false,
-                    }}
-                  >
-                    Non-essential apps locked
-                  </Text>
-
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      marginTop: 10,
-                      gap: 12,
-                    }}
-                  >
-                    <View style={{ flexDirection: "row", alignItems: "baseline", gap: 7 }}>
-                      <Text
-                        style={{
-                          color: tokens.accent,
-                          fontFamily: "Inter-Bold",
-                          fontSize: 28,
-                          lineHeight: 32,
-                          letterSpacing: -0.5,
-                          fontVariant: ["tabular-nums"],
-                          includeFontPadding: false,
-                        }}
-                      >
-                        {formatSeconds(focusRemainingSeconds)}
-                      </Text>
-                      <Text
-                        style={{
-                          color: subtitleColor,
-                          fontFamily: "Inter-Regular",
-                          fontSize: 12,
-                          lineHeight: 16,
-                          includeFontPadding: false,
-                        }}
-                      >
-                        remaining
-                      </Text>
-                    </View>
-
-                    <SpringPressable
-                      haptic="tick"
-                      scaleTo={0.95}
-                      onPress={() => {
-                        void stopFocusSession();
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel="Stop focus mode"
-                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                (() => {
+                  const ActiveIcon = activeFocusPreset?.icon ?? Coffee;
+                  return (
+                    <View
                       style={{
-                        backgroundColor: tokens.accentContainer,
-                        borderWidth: 1,
-                        borderColor: tokens.accent,
-                        borderRadius: 12,
-                        paddingHorizontal: 16,
-                        height: 36,
+                        flexDirection: "row",
                         alignItems: "center",
-                        justifyContent: "center",
+                        justifyContent: "space-between",
+                        gap: 12,
                       }}
                     >
-                      <Text
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 12, flex: 1 }}>
+                        <View
+                          style={{
+                            width: 44,
+                            height: 44,
+                            borderRadius: 14,
+                            backgroundColor: tokens.accent,
+                            alignItems: "center",
+                            justifyContent: "center",
+                          }}
+                        >
+                          <ActiveIcon size={20} color={tokens.onAccent} strokeWidth={2} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text
+                            numberOfLines={1}
+                            style={{
+                              color: subtitleColor,
+                              fontFamily: "Inter-Medium",
+                              fontSize: 12.5,
+                              lineHeight: 16,
+                              includeFontPadding: false,
+                            }}
+                          >
+                            {activeFocusPreset ? activeFocusPreset.label : "Focus Mode"}
+                          </Text>
+                          <Text
+                            style={{
+                              color: titleColor,
+                              fontFamily: "Inter-Bold",
+                              fontSize: 24,
+                              lineHeight: 28,
+                              letterSpacing: -0.4,
+                              marginTop: 2,
+                              fontVariant: ["tabular-nums"],
+                              includeFontPadding: false,
+                            }}
+                          >
+                            {formatSeconds(focusRemainingSeconds)}
+                          </Text>
+                        </View>
+                      </View>
+
+                      <SpringPressable
+                        haptic="tick"
+                        scaleTo={0.95}
+                        onPress={() => {
+                          void stopFocusSession();
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Stop focus mode"
+                        hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                         style={{
-                          color: accentInk,
-                          fontFamily: "Inter-SemiBold",
-                          fontSize: 13,
-                          lineHeight: 17,
-                          includeFontPadding: false,
+                          backgroundColor: screenBg,
+                          borderWidth: 1,
+                          borderColor: dividerColor,
+                          borderRadius: 12,
+                          paddingHorizontal: 16,
+                          height: 36,
+                          alignItems: "center",
+                          justifyContent: "center",
                         }}
                       >
-                        Stop
-                      </Text>
-                    </SpringPressable>
-                  </View>
-
-                  <Text
-                    style={{
-                      color: tertiaryColor,
-                      fontFamily: "Inter-Regular",
-                      fontSize: 11.5,
-                      lineHeight: 16,
-                      marginTop: 8,
-                    }}
-                  >
-                    Apps unlock when focus ends · Daily limits stay locked until 12:00 AM
-                  </Text>
-                </View>
+                        <Text
+                          style={{
+                            color: titleColor,
+                            fontFamily: "Inter-SemiBold",
+                            fontSize: 13,
+                            lineHeight: 17,
+                            includeFontPadding: false,
+                          }}
+                        >
+                          Stop
+                        </Text>
+                      </SpringPressable>
+                    </View>
+                  );
+                })()
               ) : (
                 <View>
                   <Text
@@ -716,7 +694,7 @@ export const HomeScreen: React.FC = () => {
                                 width: 48,
                                 height: 48,
                                 borderRadius: 14,
-                                backgroundColor: accentInk,
+                                backgroundColor: tokens.accent,
                                 alignItems: "center",
                                 justifyContent: "center",
                                 marginBottom: 6,
@@ -724,7 +702,7 @@ export const HomeScreen: React.FC = () => {
                             >
                               <IconComponent
                                 size={22}
-                                color={tokens.accentContainer}
+                                color={tokens.onAccent}
                                 strokeWidth={1.9}
                               />
                             </View>

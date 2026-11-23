@@ -726,14 +726,15 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(homeSrc.indexOf("Deep Study")).toBeLessThan(homeSrc.indexOf("Work Time"));
     expect(homeSrc).not.toContain("({trackedApps.length})");
     expect(homeSrc).not.toContain('accessibilityLabel="Add daily app limit"');
-    expect(homeSrc).toContain("backgroundColor: accentInk");
-    expect(homeSrc).toContain("color={tokens.accentContainer}");
+    expect(homeSrc).toContain("backgroundColor: tokens.accent");
+    expect(homeSrc).toContain("color={tokens.onAccent}");
     expect(homeSrc).toContain("Briefcase");
     expect(homeSrc).toContain("BookOpen");
     expect(homeSrc).toContain("Coffee");
     expect(homeSrc).not.toContain("Create");
     expect(homeSrc).toContain("stopFocusSession");
-    expect(homeSrc).toContain("Non-essential apps locked");
+    expect(homeSrc).not.toContain("Non-essential apps locked");
+    expect(homeSrc).not.toContain("Apps unlock when focus ends");
     expect(homeSrc).toContain('accessibilityLabel="Stop focus mode"');
   });
 

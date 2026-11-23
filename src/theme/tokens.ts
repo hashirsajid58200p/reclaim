@@ -77,11 +77,11 @@ export const THEME_DONUT_SHADES_DARK: Record<ColorTheme, string[]> = {
 };
 
 export const THEME_DONUT_SHADES_LIGHT: Record<ColorTheme, string[]> = {
-  coral: ["#8D3B2B", "#9E4736", "#AF5442", "#C06451", "#D07561", "#DE8874", "#E89B89", "#EEAEA0", "#F3C0B4", "#F7D1C8"],
-  ocean: ["#15544E", "#1D6760", "#267A72", "#328E85", "#40A198", "#52B0A7", "#68BEB6", "#80CBC4", "#98D7D1", "#B1E2DD"],
-  glacier: ["#1E447D", "#285392", "#3463A6", "#4275BA", "#5287CA", "#6497D8", "#79A8E2", "#90B9EC", "#A8C9F3", "#C1DAF8"],
-  mint: ["#1E5431", "#28673E", "#337A4C", "#408D5B", "#4FA06B", "#60AE7B", "#73BD8C", "#88CB9E", "#9FD8B2", "#B6E4C5"],
-  apricot: ["#7D3E12", "#8F4A19", "#A25721", "#B5662B", "#C77738", "#D78949", "#E39B5E", "#ECAD76", "#F2BF90", "#F7D0AC"],
+  coral: ["#D46F5A", "#DB7C68", "#E18976", "#E79785", "#EC9F8F", "#EFAB9D", "#F2B7AB", "#F5C3B9", "#F7CFC7", "#FADCD6"],
+  ocean: ["#3FA99F", "#4DB4AA", "#5BBFB5", "#6BC8BF", "#7CD1C9", "#8EDAD3", "#A1E2DC", "#B5EAE5", "#C8F1ED", "#DCF7F4"],
+  glacier: ["#5687D4", "#6493DC", "#729FE3", "#81ABE9", "#90B7EE", "#A0C3F3", "#B0CEF6", "#C0D9F8", "#D0E3FA", "#E0EDFC"],
+  mint: ["#4DA666", "#5CB274", "#6CBD82", "#7CC890", "#8DD29F", "#9EDCAD", "#AFE5BC", "#C0EDCA", "#D0F4D8", "#E1FAEA"],
+  apricot: ["#D18038", "#D98C47", "#E09756", "#E6A366", "#ECAF77", "#F0BA88", "#F4C699", "#F7D1AB", "#FADCBD", "#FCE6D0"],
 };
 
 export const getDonutSegmentColors = (colorTheme: ColorTheme = "coral", count: number = 10, isDark: boolean = true): string[] => {
