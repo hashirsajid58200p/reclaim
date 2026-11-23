@@ -139,6 +139,16 @@ class ReclaimAccessibilityService : AccessibilityService() {
         }
     }
 
+    private fun getNativeCountdownCatDrawable(): Int {
+        return when (getNativeThemeKey()) {
+            "ocean" -> R.drawable.countdown_cat_ocean
+            "glacier" -> R.drawable.countdown_cat_glacier
+            "mint" -> R.drawable.countdown_cat_mint
+            "apricot" -> R.drawable.countdown_cat_apricot
+            else -> R.drawable.countdown_cat_coral
+        }
+    }
+
     // Monotonic 10-Second Countdown Overlay State
     private var countdownOverlayView: View? = null
     private var isCountdownShowing = false
@@ -1205,33 +1215,50 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 countdownAppName = targetAppName
 
                 val density = resources.displayMetrics.density
-                val dark = isNativeDark()
                 val themeColors = getNativeThemeColors()
-                val surfaceColor = getNativeSurfaces(dark).canvas
-                val accentFillColor = Color.parseColor(themeColors.fill)
-                val accentTextColor = Color.parseColor(if (dark) themeColors.fill else themeColors.borderDark)
+                val widthPx = Math.round(70f * density)
+                val heightPx = Math.round(80f * density)
+                val accentTextColor = Color.parseColor(themeColors.fill)
+
                 val layout = FrameLayout(this).apply {
                     alpha = 1.0f
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setColor(surfaceColor)
-                        setStroke(Math.max(1, Math.round(1.5f * density)), accentFillColor)
-                        alpha = 255
-                    }
                     importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
                 }
+
+                val catImg = ImageView(this).apply {
+                    setImageResource(getNativeCountdownCatDrawable())
+                    scaleType = ImageView.ScaleType.FIT_XY
+                    importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                }
+                layout.addView(
+                    catImg,
+                    FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.MATCH_PARENT
+                    )
+                )
+
                 val numText = TextView(this).apply {
                     text = countdownSeconds.toString()
                     setTextColor(accentTextColor)
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-                    typeface = nativeFont("SemiBold")
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
+                    typeface = nativeFont("Bold")
                     fontFeatureSettings = "tnum"
                     includeFontPadding = false
                     gravity = Gravity.CENTER
                 }
                 countdownTv = numText
-                layout.addView(numText, FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+
+                val circleCx = 0.4473f * widthPx
+                val circleCy = 0.6929f * heightPx
+                val numBoxW = Math.round(0.54f * widthPx)
+                val numBoxH = Math.round(0.46f * heightPx)
+                val numLp = FrameLayout.LayoutParams(numBoxW, numBoxH).apply {
+                    gravity = Gravity.TOP or Gravity.START
+                    leftMargin = Math.round(circleCx - numBoxW / 2f)
+                    topMargin = Math.round(circleCy - numBoxH / 2f)
+                }
+                layout.addView(numText, numLp)
 
                 val layoutType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP_MR1) {
                     WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY
@@ -1240,10 +1267,9 @@ class ReclaimAccessibilityService : AccessibilityService() {
                     WindowManager.LayoutParams.TYPE_PHONE
                 }
 
-                val sizePx = (36 * density).toInt()
                 val params = WindowManager.LayoutParams(
-                    sizePx,
-                    sizePx,
+                    widthPx,
+                    heightPx,
                     layoutType,
                     WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
@@ -1252,10 +1278,10 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 ).apply {
                     alpha = 1.0f
                     gravity = Gravity.TOP or Gravity.START
-                    x = (14 * density).toInt()
+                    x = (12 * density).toInt()
                     val statusBarId = resources.getIdentifier("status_bar_height", "dimen", "android")
                     val statusBarHeight = if (statusBarId > 0) resources.getDimensionPixelSize(statusBarId) else (24 * density).toInt()
-                    y = statusBarHeight + (10 * density).toInt()
+                    y = statusBarHeight + (8 * density).toInt()
                 }
 
                 windowManager?.addView(layout, params)

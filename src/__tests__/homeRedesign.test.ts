@@ -792,8 +792,11 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     );
     expect(serviceSrc).toContain("getNativeSurfaces");
     expect(serviceSrc).toContain("getNativeOverlayCatDrawable");
+    expect(serviceSrc).toContain("getNativeCountdownCatDrawable");
     expect(serviceSrc).toContain("overlay_cat_coral");
     expect(serviceSrc).toContain("overlay_cat_mint");
+    expect(serviceSrc).toContain("countdown_cat_coral");
+    expect(serviceSrc).toContain("countdown_cat_mint");
     expect(serviceSrc).toContain("blockOverlayCatImage");
     expect(serviceSrc).toContain("blockOverlayBadge");
   });
