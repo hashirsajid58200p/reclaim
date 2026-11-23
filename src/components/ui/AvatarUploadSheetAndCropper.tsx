@@ -414,14 +414,12 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     width: 56,
                     height: 56,
                     borderRadius: 28,
-                    backgroundColor: cardBg,
-                    borderWidth: 1,
-                    borderColor,
+                    backgroundColor: tokens.accent,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Camera size={22} color={titleColor} strokeWidth={1.85} />
+                  <Camera size={22} color={tokens.onAccent} strokeWidth={1.9} />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -456,14 +454,12 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     width: 56,
                     height: 56,
                     borderRadius: 28,
-                    backgroundColor: cardBg,
-                    borderWidth: 1,
-                    borderColor,
+                    backgroundColor: tokens.accent,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <Images size={22} color={titleColor} strokeWidth={1.85} />
+                  <Images size={22} color={tokens.onAccent} strokeWidth={1.9} />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -498,14 +494,12 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     width: 56,
                     height: 56,
                     borderRadius: 28,
-                    backgroundColor: cardBg,
-                    borderWidth: 1,
-                    borderColor,
+                    backgroundColor: tokens.accent,
                     alignItems: "center",
                     justifyContent: "center",
                   }}
                 >
-                  <FolderOpen size={22} color={titleColor} strokeWidth={1.85} />
+                  <FolderOpen size={22} color={tokens.onAccent} strokeWidth={1.9} />
                 </View>
                 <Text
                   numberOfLines={1}
