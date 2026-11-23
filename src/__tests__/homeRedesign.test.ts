@@ -476,7 +476,8 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(nameIdx).toBeLessThan(genderIdx);
     expect(genderIdx).toBeLessThan(saveIdx);
 
-    // WelcomeScreen: Avatar Preview (with right-bottom upload button) -> Avatars -> Gender * -> Name * -> Theme -> Continue
+    // WelcomeScreen: Heading -> Avatar Preview (with right-bottom upload button) -> Avatars -> Gender * -> Full name * -> Theme (System/Light/Dark) -> Continue
+    expect(welcomeSrc).toContain("Before we begin, let's set up your profile");
     expect(welcomeSrc).toContain("<AvatarUploadSheetAndCropper");
     expect(welcomeSrc).toContain("right: -2");
     expect(welcomeSrc).toContain("bottom: -2");
@@ -489,11 +490,19 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(welcomeSrc).toContain("tileSize / 2");
     expect(welcomeSrc).toContain("borderRadius: tileRadius");
     expect(welcomeSrc).toContain("disabled={isSubmitting || !isFormComplete}");
-    expect(welcomeSrc).toContain('{"What would we call you? "}');
+    expect(welcomeSrc).toContain('{"Full name "}');
+    expect(welcomeSrc).not.toContain("What would we call you?");
     expect(welcomeSrc).toContain('{"Gender "}');
     expect(welcomeSrc).toContain("<UserAvatar");
     expect(welcomeSrc).toContain("backgroundColor: tokens.accent");
     expect(welcomeSrc).not.toContain("Max {maxAvatarMb} MB");
+
+    const wSystemIdx = welcomeSrc.indexOf('label: "System"');
+    const wLightIdx = welcomeSrc.indexOf('label: "Light"');
+    const wDarkIdx = welcomeSrc.indexOf('label: "Dark"');
+    expect(wSystemIdx).toBeGreaterThan(-1);
+    expect(wSystemIdx).toBeLessThan(wLightIdx);
+    expect(wLightIdx).toBeLessThan(wDarkIdx);
 
     const uploadCropSrc = fs.readFileSync(
       path.join(SRC_ROOT, "components/ui/AvatarUploadSheetAndCropper.tsx"),
@@ -570,13 +579,15 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       { compress: 0.9, format: "jpeg" }
     );
 
+    const wHeadingIdx = welcomeSrc.indexOf("Before we begin, let's set up your profile");
     const wPreviewIdx = welcomeSrc.indexOf("<UserAvatar");
     const wChooserIdx = welcomeSrc.indexOf("Choose an avatar");
     const wGenderIdx = welcomeSrc.indexOf('accessibilityRole="radiogroup"');
-    const wNameIdx = welcomeSrc.indexOf("What would we call you?");
+    const wNameIdx = welcomeSrc.indexOf('{"Full name "}');
     const wThemeIdx = welcomeSrc.indexOf("<SlidingSegmentedControl");
     const wBtnIdx = welcomeSrc.indexOf("disabled={isSubmitting || !isFormComplete}");
-    expect(wPreviewIdx).toBeGreaterThan(-1);
+    expect(wHeadingIdx).toBeGreaterThan(-1);
+    expect(wHeadingIdx).toBeLessThan(wPreviewIdx);
     expect(wPreviewIdx).toBeLessThan(wChooserIdx);
     expect(wChooserIdx).toBeLessThan(wGenderIdx);
     expect(wGenderIdx).toBeLessThan(wNameIdx);

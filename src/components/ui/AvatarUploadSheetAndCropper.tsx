@@ -12,6 +12,7 @@ import Svg, { Circle, Path, Rect } from "react-native-svg";
 import {
   Camera,
   Check,
+  ChevronRight,
   FolderOpen,
   Images,
   RefreshCw,
@@ -74,11 +75,11 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   const [sliderWidth, setSliderWidth] = useState(200);
 
   const cropSize = Math.min(276, Math.max(200, Math.round(windowWidth - 76)));
-  const titleColor = tokens.textPrimary;
-  const subtitleColor = tokens.textSecondary;
-  const sheetBg = isDark ? "#252323" : tokens.surface;
-  const cardBg = isDark ? "#1C1B1B" : tokens.surfaceRaised;
-  const borderColor = isDark ? "#2E2B2A" : tokens.borderSubtle;
+  const titleColor = isDark ? "#F5F3F0" : "#181715";
+  const subtitleColor = isDark ? "#ACA6A0" : "#5F5955";
+  const sheetBg = isDark ? "#252323" : "#FFFFFF";
+  const cardBg = isDark ? "#1C1B1B" : "#FAF1EC";
+  const borderColor = isDark ? "#2E2B2A" : "#E8DDD6";
 
   const zoomRef = useRef(zoom);
   const offsetRef = useRef(offset);
@@ -299,11 +300,11 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
 
   return (
     <>
-      {/* 1. Source Picker Modal: Camera / Photo Gallery / Files */}
+      {/* 1. Anchored Bottom Sheet: Camera / Photo Gallery / Files */}
       <Modal
         visible={visible && draftImage === null}
         transparent
-        animationType="fade"
+        animationType="slide"
         onRequestClose={() => {
           if (!isPickingSource) onClose();
         }}
@@ -311,42 +312,57 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
         <View
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.62)",
+            backgroundColor: "rgba(0,0,0,0.52)",
             justifyContent: "flex-end",
-            paddingHorizontal: 16,
-            paddingBottom: 24,
           }}
         >
           <View
             style={{
               width: "100%",
-              maxWidth: 440,
+              maxWidth: 480,
               alignSelf: "center",
               backgroundColor: sheetBg,
-              borderRadius: 22,
-              borderWidth: 1,
+              borderTopLeftRadius: 20,
+              borderTopRightRadius: 20,
+              borderTopWidth: 1,
+              borderLeftWidth: 1,
+              borderRightWidth: 1,
               borderColor,
-              padding: 18,
+              paddingTop: 10,
+              paddingHorizontal: 20,
+              paddingBottom: 28,
             }}
           >
+            {/* Drag handle */}
+            <View
+              style={{
+                width: 36,
+                height: 4,
+                borderRadius: 2,
+                backgroundColor: borderColor,
+                alignSelf: "center",
+                marginBottom: 14,
+              }}
+            />
+
             <View
               style={{
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
-                marginBottom: 4,
+                marginBottom: 14,
               }}
             >
               <Text
                 style={{
-                  fontFamily: "Inter-Bold",
-                  fontSize: 16.5,
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 16,
                   lineHeight: 22,
                   includeFontPadding: false,
                   color: titleColor,
                 }}
               >
-                Upload Profile Photo
+                Profile photo
               </Text>
               <SpringPressable
                 haptic="none"
@@ -367,27 +383,23 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   justifyContent: "center",
                 }}
               >
-                <X size={15} color={subtitleColor} strokeWidth={2.2} />
+                <X size={15} color={subtitleColor} strokeWidth={2} />
               </SpringPressable>
             </View>
 
-            <Text
+            {/* Single Grouped List with Hairline Dividers */}
+            <View
               style={{
-                fontFamily: "Inter-Regular",
-                fontSize: 12.5,
-                lineHeight: 17,
-                includeFontPadding: false,
-                color: subtitleColor,
-                marginBottom: 14,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor,
+                backgroundColor: cardBg,
+                overflow: "hidden",
               }}
             >
-              Choose where to pick your 1:1 avatar photo from
-            </Text>
-
-            <View style={{ gap: 10 }}>
               <SpringPressable
                 haptic="tick"
-                scaleTo={0.98}
+                scaleTo={0.99}
                 disabled={isPickingSource}
                 onPress={() => handleChooseSource("camera")}
                 accessibilityRole="button"
@@ -395,57 +407,32 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 12,
                   paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor,
-                  backgroundColor: cardBg,
+                  height: 50,
+                  gap: 12,
                 }}
               >
-                <View
+                <Camera size={18} color={titleColor} strokeWidth={1.85} />
+                <Text
                   style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 19,
-                    backgroundColor: tokens.accentContainer,
-                    alignItems: "center",
-                    justifyContent: "center",
+                    flex: 1,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 14.5,
+                    lineHeight: 20,
+                    includeFontPadding: false,
+                    color: titleColor,
                   }}
                 >
-                  <Camera size={18} color={tokens.accentInk} strokeWidth={2} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 14.5,
-                      lineHeight: 19,
-                      includeFontPadding: false,
-                      color: titleColor,
-                    }}
-                  >
-                    Camera
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      includeFontPadding: false,
-                      color: subtitleColor,
-                      marginTop: 2,
-                    }}
-                  >
-                    Take a new photo
-                  </Text>
-                </View>
+                  Camera
+                </Text>
+                <ChevronRight size={16} color={subtitleColor} strokeWidth={1.8} />
               </SpringPressable>
+
+              <View style={{ height: 1, backgroundColor: borderColor, marginLeft: 44 }} />
 
               <SpringPressable
                 haptic="tick"
-                scaleTo={0.98}
+                scaleTo={0.99}
                 disabled={isPickingSource}
                 onPress={() => handleChooseSource("gallery")}
                 accessibilityRole="button"
@@ -453,57 +440,32 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 12,
                   paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor,
-                  backgroundColor: cardBg,
+                  height: 50,
+                  gap: 12,
                 }}
               >
-                <View
+                <Images size={18} color={titleColor} strokeWidth={1.85} />
+                <Text
                   style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 19,
-                    backgroundColor: tokens.accentContainer,
-                    alignItems: "center",
-                    justifyContent: "center",
+                    flex: 1,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 14.5,
+                    lineHeight: 20,
+                    includeFontPadding: false,
+                    color: titleColor,
                   }}
                 >
-                  <Images size={18} color={tokens.accentInk} strokeWidth={2} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 14.5,
-                      lineHeight: 19,
-                      includeFontPadding: false,
-                      color: titleColor,
-                    }}
-                  >
-                    Photo Gallery
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      includeFontPadding: false,
-                      color: subtitleColor,
-                      marginTop: 2,
-                    }}
-                  >
-                    Select an image from your photos
-                  </Text>
-                </View>
+                  Photo Gallery
+                </Text>
+                <ChevronRight size={16} color={subtitleColor} strokeWidth={1.8} />
               </SpringPressable>
+
+              <View style={{ height: 1, backgroundColor: borderColor, marginLeft: 44 }} />
 
               <SpringPressable
                 haptic="tick"
-                scaleTo={0.98}
+                scaleTo={0.99}
                 disabled={isPickingSource}
                 onPress={() => handleChooseSource("files")}
                 accessibilityRole="button"
@@ -511,90 +473,63 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  gap: 12,
                   paddingHorizontal: 14,
-                  paddingVertical: 12,
-                  borderRadius: 14,
-                  borderWidth: 1,
-                  borderColor,
-                  backgroundColor: cardBg,
+                  height: 50,
+                  gap: 12,
                 }}
               >
-                <View
+                <FolderOpen size={18} color={titleColor} strokeWidth={1.85} />
+                <Text
                   style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 19,
-                    backgroundColor: tokens.accentContainer,
-                    alignItems: "center",
-                    justifyContent: "center",
+                    flex: 1,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 14.5,
+                    lineHeight: 20,
+                    includeFontPadding: false,
+                    color: titleColor,
                   }}
                 >
-                  <FolderOpen size={18} color={tokens.accentInk} strokeWidth={2} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text
-                    style={{
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 14.5,
-                      lineHeight: 19,
-                      includeFontPadding: false,
-                      color: titleColor,
-                    }}
-                  >
-                    Files
-                  </Text>
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      includeFontPadding: false,
-                      color: subtitleColor,
-                      marginTop: 2,
-                    }}
-                  >
-                    Browse device folders
-                  </Text>
-                </View>
+                  Files
+                </Text>
+                <ChevronRight size={16} color={subtitleColor} strokeWidth={1.8} />
               </SpringPressable>
 
               {hasCustomAvatar && onRemoveCustomAvatar ? (
-                <SpringPressable
-                  haptic="tick"
-                  scaleTo={0.98}
-                  disabled={isPickingSource}
-                  onPress={() => {
-                    onRemoveCustomAvatar();
-                    onClose();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove current custom photo"
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 8,
-                    paddingVertical: 11,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: `${tokens.danger}55`,
-                    backgroundColor: tokens.dangerContainer,
-                  }}
-                >
-                  <Trash2 size={15} color={tokens.danger} strokeWidth={2} />
-                  <Text
+                <>
+                  <View style={{ height: 1, backgroundColor: borderColor, marginLeft: 44 }} />
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.99}
+                    disabled={isPickingSource}
+                    onPress={() => {
+                      onRemoveCustomAvatar();
+                      onClose();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Remove current custom photo"
                     style={{
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      includeFontPadding: false,
-                      color: tokens.danger,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      paddingHorizontal: 14,
+                      height: 50,
+                      gap: 12,
                     }}
                   >
-                    Remove Custom Photo
-                  </Text>
-                </SpringPressable>
+                    <Trash2 size={18} color={tokens.danger} strokeWidth={1.85} />
+                    <Text
+                      style={{
+                        flex: 1,
+                        fontFamily: "Inter-Medium",
+                        fontSize: 14.5,
+                        lineHeight: 20,
+                        includeFontPadding: false,
+                        color: tokens.danger,
+                      }}
+                    >
+                      Remove photo
+                    </Text>
+                  </SpringPressable>
+                </>
               ) : null}
             </View>
 
@@ -616,7 +551,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     color: subtitleColor,
                   }}
                 >
-                  Opening picker...
+                  Opening...
                 </Text>
               </View>
             ) : null}

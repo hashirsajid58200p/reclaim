@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Camera, Check, CircleAlert, Monitor, Moon, Sun, User, X } from "lucide-react-native";
+import { Camera, Check, CircleAlert, User, X } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { AvatarUploadSheetAndCropper } from "../components/ui/AvatarUploadSheetAndCropper";
@@ -37,9 +37,9 @@ const STARTER_MIXED_AVATAR_IDS: AvatarId[] = [
 ];
 
 const APPEARANCE_OPTIONS = [
-  { mode: "light" as const, label: "Light", icon: Sun },
-  { mode: "dark" as const, label: "Dark", icon: Moon },
-  { mode: "system" as const, label: "System", icon: Monitor },
+  { mode: "system" as const, label: "System" },
+  { mode: "light" as const, label: "Light" },
+  { mode: "dark" as const, label: "Dark" },
 ];
 
 const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender | null => {
@@ -235,9 +235,9 @@ export const WelcomeScreen: React.FC = () => {
   const bottomPadding = Math.max(insets.bottom, 14) + (isCompactHeight ? 8 : 14);
 
   const formWidth = Math.min(Math.max(240, width - 40), 400);
-  const previewSize = isCompactHeight ? 86 : 98;
+  const previewSize = isCompactHeight ? 80 : 88;
   const tileGap = width < 360 ? 8 : 12;
-  const tileSize = Math.min(52, Math.floor((formWidth - tileGap * 4) / 5));
+  const tileSize = Math.min(48, Math.floor((formWidth - tileGap * 4) / 5));
   const tileRadius = tileSize / 2;
   const innerTileRadius = Math.max(0, tileRadius - 2);
 
@@ -266,11 +266,28 @@ export const WelcomeScreen: React.FC = () => {
             alignItems: "center",
           }}
         >
+          {/* Screen Heading */}
+          <Text
+            accessibilityRole="header"
+            style={{
+              fontFamily: "Inter-Bold",
+              fontSize: isCompactHeight ? 18.5 : 21,
+              lineHeight: isCompactHeight ? 24 : 27,
+              letterSpacing: -0.35,
+              textAlign: "center",
+              includeFontPadding: false,
+              color: titleColor,
+              marginBottom: isCompactHeight ? 12 : 16,
+            }}
+          >
+            {"Before we begin, let's set up your profile"}
+          </Text>
+
           {/* 1. Largest Circular Avatar Preview at Top with right-bottom Upload Button */}
           <View
             style={{
               alignItems: "center",
-              marginBottom: isCompactHeight ? 12 : 16,
+              marginBottom: isCompactHeight ? 10 : 14,
             }}
           >
             <View
@@ -599,7 +616,7 @@ export const WelcomeScreen: React.FC = () => {
                 marginBottom: 6,
               }}
             >
-              {"What would we call you? "}
+              {"Full name "}
               <Text style={{ color: tokens.accent }}>*</Text>
             </Text>
             <TextInput
@@ -610,13 +627,13 @@ export const WelcomeScreen: React.FC = () => {
               }}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
-              placeholder="Your name"
+              placeholder="Full name"
               placeholderTextColor={placeholderColor}
               maxLength={40}
               autoCapitalize="words"
               autoCorrect={false}
               returnKeyType="done"
-              accessibilityLabel="What would we call you?"
+              accessibilityLabel="Full name"
               style={{
                 width: "100%",
                 height: isCompactHeight ? 42 : 44,
@@ -639,37 +656,30 @@ export const WelcomeScreen: React.FC = () => {
               backgroundColor: surfaceBg,
               borderWidth: 1,
               borderColor,
-              borderRadius: 16,
+              borderRadius: 14,
               padding: 12,
               marginBottom: isCompactHeight ? 14 : 18,
               gap: 10,
             }}
           >
             <SlidingSegmentedControl
-              options={APPEARANCE_OPTIONS.map((item) => {
-                const IconComp = item.icon;
-                const isSelected = settings.themeMode === item.mode;
-                return {
-                  label: item.label,
-                  value: item.mode,
-                  icon: (
-                    <IconComp
-                      size={13.5}
-                      color={isSelected ? tokens.onAccentContainer : subtitleColor}
-                      strokeWidth={1.75}
-                    />
-                  ),
-                };
-              })}
+              options={APPEARANCE_OPTIONS.map((item) => ({
+                label: item.label,
+                value: item.mode,
+              }))}
               value={settings.themeMode}
               onChange={(mode) => {
                 HapticsService.tick();
                 void updateThemeMode(mode);
               }}
-              activeColor={tokens.accentContainer}
-              activeTextColor={tokens.onAccentContainer}
+              containerStyle={{
+                backgroundColor: inputBg,
+                borderColor,
+              }}
+              activeColor={tokens.accent}
+              activeTextColor={tokens.onAccent}
               inactiveTextColor={subtitleColor}
-              height={32}
+              height={36}
               borderRadius={10}
             />
 
@@ -704,9 +714,9 @@ export const WelcomeScreen: React.FC = () => {
                   >
                     <View
                       style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 14,
+                        width: 30,
+                        height: 30,
+                        borderRadius: 15,
                         backgroundColor: themeDef.accentFill,
                         borderWidth: isSelected ? 2 : 1,
                         borderColor: isSelected ? avatarOutlineColor : borderColor,

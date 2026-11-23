@@ -24,9 +24,6 @@ import { NativeBridge } from "../services/nativeBridge";
 import { inferAppCategory } from "../services/storage";
 import { sortCopy } from "../utils/sort";
 import {
-  Monitor,
-  Sun,
-  Moon,
   Check,
   ChevronRight,
   X,
@@ -289,10 +286,10 @@ export const SettingsScreen: React.FC = () => {
     setEditingCategory(null);
   };
 
-  const themeOptions: Array<{ mode: "system" | "light" | "dark"; label: string; icon: LucideIcon }> = [
-    { mode: "system", label: "System", icon: Monitor },
-    { mode: "light", label: "Light", icon: Sun },
-    { mode: "dark", label: "Dark", icon: Moon },
+  const themeOptions: Array<{ mode: "system" | "light" | "dark"; label: string }> = [
+    { mode: "system", label: "System" },
+    { mode: "light", label: "Light" },
+    { mode: "dark", label: "Dark" },
   ];
 
   const requiredGrantedCount = [
@@ -359,28 +356,21 @@ export const SettingsScreen: React.FC = () => {
           >
             {/* Segmented Mode: System | Light | Dark */}
             <SlidingSegmentedControl
-              options={themeOptions.map((item) => {
-                const IconComp = item.icon;
-                const isSelected = settings.themeMode === item.mode;
-                return {
-                  label: item.label,
-                  value: item.mode,
-                  icon: (
-                    <IconComp
-                      size={14}
-                      color={isSelected ? tokens.onAccentContainer : tokens.textSecondary}
-                      strokeWidth={1.65}
-                    />
-                  ),
-                };
-              })}
+              options={themeOptions.map((item) => ({
+                label: item.label,
+                value: item.mode,
+              }))}
               value={settings.themeMode}
               onChange={(mode) => updateThemeMode(mode)}
-              activeColor={tokens.accentContainer}
-              activeTextColor={tokens.onAccentContainer}
+              containerStyle={{
+                backgroundColor: tokens.background,
+                borderColor: tokens.borderSubtle,
+              }}
+              activeColor={tokens.accent}
+              activeTextColor={tokens.onAccent}
               inactiveTextColor={tokens.textSecondary}
-              height={34}
-              borderRadius={8}
+              height={36}
+              borderRadius={10}
             />
 
             {/* Color Theme Swatches */}
