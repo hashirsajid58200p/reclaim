@@ -7,8 +7,9 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { X } from "lucide-react-native";
+import { Minus, Plus, X } from "lucide-react-native";
 import { useApp } from "../../context/AppContext";
+import { getThemeSurfaces, resolveColorTheme } from "../../theme/tokens";
 import { useReducedMotion } from "../../utils/useReducedMotion";
 import { AppIcon } from "./AppIcon";
 import { SlidingSegmentedControl, SpringPressable } from "./AnimatedPrimitives";
@@ -59,9 +60,12 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
   onClose,
   onRemove,
 }) => {
-  const { tokens } = useApp();
+  const { tokens, colorTheme, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const isDark = effectiveTheme === "dark";
+  const surfaces = getThemeSurfaces(resolveColorTheme(colorTheme), isDark);
+  const accentInk = isDark ? tokens.accent : tokens.accentInk;
 
   const [hours, setHours] = useState(initialHours);
   const [minutes, setMinutes] = useState(initialMinutes);
@@ -90,32 +94,17 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
     }
   }, [visible, app?.packageName, initialHours, initialMinutes, initialScheduleType]);
 
-  const bumpHours = () => {
-    hoursBumpAnim.stopAnimation();
+  const bumpAnim = (anim: Animated.Value) => {
+    anim.stopAnimation();
     if (reduceMotion) {
-      hoursBumpAnim.setValue(1);
+      anim.setValue(1);
       return;
     }
-    hoursBumpAnim.setValue(1.1);
-    Animated.spring(hoursBumpAnim, {
+    anim.setValue(1.08);
+    Animated.spring(anim, {
       toValue: 1,
       friction: 6,
-      tension: 180,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const bumpMinutes = () => {
-    minutesBumpAnim.stopAnimation();
-    if (reduceMotion) {
-      minutesBumpAnim.setValue(1);
-      return;
-    }
-    minutesBumpAnim.setValue(1.1);
-    Animated.spring(minutesBumpAnim, {
-      toValue: 1,
-      friction: 6,
-      tension: 180,
+      tension: 190,
       useNativeDriver: true,
     }).start();
   };
@@ -132,14 +121,18 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
     }
   };
 
-  const summaryLabel =
+  const formattedLimit =
     hours > 0 && minutes === 0
-      ? `${hours}h / day`
+      ? `${hours}h`
       : hours > 0
-      ? `${hours}h ${minutes}m / day`
-      : `${minutes}m / day`;
+      ? `${hours}h ${minutes}m`
+      : `${minutes}m`;
 
+  const hasValidLimit = hours * 60 + minutes >= 1;
   const saveLabel = mode === "add" ? "Set limit" : "Save limit";
+  const ctaText = hasValidLimit
+    ? `${mode === "add" ? "Set" : "Save"} ${formattedLimit} limit`
+    : saveLabel;
 
   return (
     <RNModal
@@ -152,7 +145,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
         style={{
           flex: 1,
           justifyContent: "flex-end",
-          backgroundColor: "rgba(0,0,0,0.6)",
+          backgroundColor: "rgba(0,0,0,0.55)",
         }}
       >
         <TouchableWithoutFeedback onPress={onClose} accessible={false}>
@@ -162,31 +155,31 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
         <View
           style={{
             width: "100%",
-            backgroundColor: tokens.surface,
-            borderColor: tokens.borderSubtle,
+            backgroundColor: surfaces.surface,
+            borderColor: surfaces.border,
             borderTopWidth: 1,
             borderLeftWidth: 1,
             borderRightWidth: 1,
-            borderTopLeftRadius: 14,
-            borderTopRightRadius: 14,
-            paddingHorizontal: 16,
+            borderTopLeftRadius: 22,
+            borderTopRightRadius: 22,
+            paddingHorizontal: 20,
             paddingTop: 10,
-            paddingBottom: Math.max(insets.bottom, 18),
-            gap: 12,
+            paddingBottom: Math.max(insets.bottom, 20),
+            gap: 16,
           }}
         >
-          {/* Drag Handle */}
+          {/* Sheet Grabber */}
           <View
             style={{
-              width: 32,
-              height: 3.5,
+              width: 36,
+              height: 4,
               borderRadius: 2,
-              backgroundColor: tokens.borderSubtle,
+              backgroundColor: surfaces.border,
               alignSelf: "center",
             }}
           />
 
-          {/* Header */}
+          {/* Header: App Identity + Quiet Close */}
           <View
             style={{
               flexDirection: "row",
@@ -198,33 +191,41 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               style={{
                 flexDirection: "row",
                 alignItems: "center",
-                gap: 10,
+                gap: 12,
                 flex: 1,
-                paddingRight: 8,
+                paddingRight: 10,
               }}
             >
-              <AppIcon iconUri={app?.iconUri} iconBase64={app?.iconBase64} size={28} />
+              <AppIcon iconUri={app?.iconUri} iconBase64={app?.iconBase64} size={38} />
               <View style={{ flex: 1 }}>
                 <Text
                   numberOfLines={1}
                   style={{
-                    color: tokens.textPrimary,
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 16,
+                    color: surfaces.textPrimary,
+                    fontFamily: "Inter-Bold",
+                    fontSize: 17,
                     lineHeight: 22,
+                    letterSpacing: -0.25,
+                    includeFontPadding: false,
                   }}
                 >
                   {app?.appName || ""}
                 </Text>
                 <Text
                   style={{
-                    color: tokens.textSecondary,
-                    fontFamily: "Inter-Regular",
-                    fontSize: 12,
-                    lineHeight: 16,
+                    color: surfaces.textSecondary,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 12.5,
+                    lineHeight: 17,
+                    marginTop: 2,
+                    fontVariant: ["tabular-nums"],
                   }}
                 >
-                  Set daily allowance
+                  {mode === "add" ? "Daily limit" : "Edit daily limit"}
+                  {" · "}
+                  <Text style={{ color: accentInk, fontFamily: "Inter-SemiBold" }}>
+                    {formattedLimit} / day
+                  </Text>
                 </Text>
               </View>
             </View>
@@ -237,56 +238,241 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Close allowance editor"
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
+                width: 34,
+                height: 34,
+                borderRadius: 17,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: "transparent",
-                borderColor: tokens.borderSubtle,
-                borderWidth: 1,
+                backgroundColor: surfaces.canvas,
               }}
             >
-              <X size={16} color={tokens.textSecondary} strokeWidth={1.65} />
+              <X size={16} color={surfaces.textSecondary} strokeWidth={2} />
             </SpringPressable>
           </View>
 
-          {/* Summary Readout */}
+          {/* Unified Time Selector Card */}
           <View
             style={{
-              backgroundColor: tokens.accentContainer,
-              borderRadius: 8,
-              paddingVertical: 8,
-              paddingHorizontal: 12,
-              alignItems: "center",
-              justifyContent: "center",
+              borderRadius: 16,
+              backgroundColor: surfaces.canvas,
+              borderColor: surfaces.border,
+              borderWidth: 1,
+              padding: 14,
+              gap: 14,
             }}
           >
-            <Text
+            {/* Hours : Minutes Steppers */}
+            <View
               style={{
-                color: tokens.onAccentContainer,
-                fontFamily: "Inter-SemiBold",
-                fontSize: 20,
-                lineHeight: 26,
-                fontVariant: ["tabular-nums"],
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "center",
+                gap: 8,
               }}
             >
-              {summaryLabel}
-            </Text>
-          </View>
+              {/* Hours */}
+              <View style={{ flex: 1, alignItems: "center" }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 10,
+                  }}
+                >
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.9}
+                    onPress={() => {
+                      bumpAnim(hoursBumpAnim);
+                      setHours((prev) => Math.max(0, prev - 1));
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Decrease hours"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: surfaces.surface,
+                      borderWidth: 1,
+                      borderColor: surfaces.border,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Minus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
+                  </SpringPressable>
 
-          {/* Presets */}
-          <View style={{ gap: 6 }}>
-            <Text
-              style={{
-                color: tokens.textSecondary,
-                fontFamily: "Inter-Regular",
-                fontSize: 11.5,
-                lineHeight: 16,
-              }}
-            >
-              Presets
-            </Text>
+                  <Animated.View
+                    style={{
+                      transform: [{ scale: hoursBumpAnim }],
+                      minWidth: 42,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: surfaces.textPrimary,
+                        fontFamily: "Inter-Bold",
+                        fontSize: 28,
+                        lineHeight: 34,
+                        fontVariant: ["tabular-nums"],
+                        textAlign: "center",
+                        includeFontPadding: false,
+                      }}
+                    >
+                      {String(hours).padStart(2, "0")}
+                    </Text>
+                  </Animated.View>
+
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.9}
+                    onPress={() => {
+                      bumpAnim(hoursBumpAnim);
+                      setHours((prev) => Math.min(23, prev + 1));
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Increase hours"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: surfaces.surface,
+                      borderWidth: 1,
+                      borderColor: surfaces.border,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Plus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
+                  </SpringPressable>
+                </View>
+
+                <Text
+                  style={{
+                    color: surfaces.textTertiary,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 11.5,
+                    lineHeight: 15,
+                    marginTop: 4,
+                  }}
+                >
+                  hours
+                </Text>
+              </View>
+
+              <Text
+                style={{
+                  fontFamily: "Inter-Bold",
+                  fontSize: 24,
+                  lineHeight: 30,
+                  color: surfaces.textTertiary,
+                  marginBottom: 16,
+                }}
+              >
+                :
+              </Text>
+
+              {/* Minutes */}
+              <View style={{ flex: 1, alignItems: "center" }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    gap: 10,
+                  }}
+                >
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.9}
+                    onPress={() => {
+                      bumpAnim(minutesBumpAnim);
+                      setMinutes((prev) => Math.max(0, prev - 1));
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Decrease minutes"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: surfaces.surface,
+                      borderWidth: 1,
+                      borderColor: surfaces.border,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Minus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
+                  </SpringPressable>
+
+                  <Animated.View
+                    style={{
+                      transform: [{ scale: minutesBumpAnim }],
+                      minWidth: 42,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: surfaces.textPrimary,
+                        fontFamily: "Inter-Bold",
+                        fontSize: 28,
+                        lineHeight: 34,
+                        fontVariant: ["tabular-nums"],
+                        textAlign: "center",
+                        includeFontPadding: false,
+                      }}
+                    >
+                      {String(minutes).padStart(2, "0")}
+                    </Text>
+                  </Animated.View>
+
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.9}
+                    onPress={() => {
+                      bumpAnim(minutesBumpAnim);
+                      setMinutes((prev) => Math.min(59, prev + 1));
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Increase minutes"
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 17,
+                      backgroundColor: surfaces.surface,
+                      borderWidth: 1,
+                      borderColor: surfaces.border,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Plus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
+                  </SpringPressable>
+                </View>
+
+                <Text
+                  style={{
+                    color: surfaces.textTertiary,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 11.5,
+                    lineHeight: 15,
+                    marginTop: 4,
+                  }}
+                >
+                  minutes
+                </Text>
+              </View>
+            </View>
+
+            {/* Hairline Divider */}
+            <View style={{ height: 1, backgroundColor: surfaces.border }} />
+
+            {/* Quick Duration Presets */}
             <View style={{ flexDirection: "row", gap: 6 }}>
               {PRESETS.map((preset) => {
                 const isCurrent = hours === preset.h && minutes === preset.m;
@@ -296,8 +482,8 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     haptic="tick"
                     scaleTo={0.94}
                     onPress={() => {
-                      bumpHours();
-                      bumpMinutes();
+                      bumpAnim(hoursBumpAnim);
+                      bumpAnim(minutesBumpAnim);
                       setHours(preset.h);
                       setMinutes(preset.m);
                     }}
@@ -306,21 +492,22 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     accessibilityState={{ selected: isCurrent }}
                     style={{
                       flex: 1,
-                      minHeight: 32,
-                      borderRadius: 8,
+                      height: 34,
+                      borderRadius: 10,
                       borderWidth: 1,
-                      borderColor: isCurrent ? tokens.accent : tokens.borderSubtle,
-                      backgroundColor: isCurrent ? tokens.accent : tokens.background,
+                      borderColor: isCurrent ? tokens.accent : surfaces.border,
+                      backgroundColor: isCurrent ? tokens.accent : surfaces.surface,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
                     <Text
                       style={{
-                        color: isCurrent ? tokens.onAccent : tokens.textPrimary,
-                        fontFamily: "Inter-SemiBold",
-                        fontSize: 12,
+                        color: isCurrent ? tokens.onAccent : surfaces.textSecondary,
+                        fontFamily: isCurrent ? "Inter-SemiBold" : "Inter-Medium",
+                        fontSize: 12.5,
                         lineHeight: 16,
+                        includeFontPadding: false,
                       }}
                     >
                       {preset.label}
@@ -331,277 +518,54 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
             </View>
           </View>
 
-          {/* Time Steppers */}
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: 12,
-              padding: 10,
-              borderRadius: 8,
-              backgroundColor: tokens.background,
-              borderColor: tokens.borderSubtle,
-              borderWidth: 1,
+          {/* Active Days */}
+          <SlidingSegmentedControl
+            options={SCHEDULE_OPTIONS}
+            value={scheduleType}
+            onChange={setScheduleType}
+            containerStyle={{
+              backgroundColor: surfaces.canvas,
+              borderColor: surfaces.border,
             }}
-          >
-            {/* Hours */}
-            <View style={{ flex: 1, alignItems: "center" }}>
-              <Text
-                style={{
-                  color: tokens.textSecondary,
-                  fontFamily: "Inter-Medium",
-                  fontSize: 10.5,
-                  lineHeight: 14,
-                  marginBottom: 4,
-                }}
-              >
-                Hours
-              </Text>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                  width: "100%",
-                }}
-              >
-                <SpringPressable
-                  haptic="tick"
-                  scaleTo={0.9}
-                  onPress={() => {
-                    bumpHours();
-                    setHours((prev) => Math.max(0, prev - 1));
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Decrease hours"
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 8,
-                    backgroundColor: tokens.surface,
-                    borderWidth: 1,
-                    borderColor: tokens.borderSubtle,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 16,
-                      lineHeight: 22,
-                      color: tokens.textPrimary,
-                    }}
-                  >
-                    {"−"}
-                  </Text>
-                </SpringPressable>
-                <Animated.View
-                  style={{
-                    transform: [{ scale: hoursBumpAnim }],
-                    width: 32,
-                    height: 36,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: tokens.textPrimary,
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 16,
-                      lineHeight: 22,
-                      fontVariant: ["tabular-nums"],
-                      textAlign: "center",
-                    }}
-                  >
-                    {hours}
-                  </Text>
-                </Animated.View>
-                <SpringPressable
-                  haptic="tick"
-                  scaleTo={0.9}
-                  onPress={() => {
-                    bumpHours();
-                    setHours((prev) => Math.min(23, prev + 1));
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Increase hours"
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 8,
-                    backgroundColor: tokens.surface,
-                    borderWidth: 1,
-                    borderColor: tokens.borderSubtle,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 16,
-                      lineHeight: 22,
-                      color: tokens.textPrimary,
-                    }}
-                  >
-                    +
-                  </Text>
-                </SpringPressable>
-              </View>
-            </View>
+            activeColor={tokens.accent}
+            activeTextColor={tokens.onAccent}
+            inactiveTextColor={surfaces.textSecondary}
+            height={38}
+            borderRadius={10}
+            fontSize={12.5}
+          />
 
-            <Text
+          {/* Primary Action & Optional Remove Link */}
+          <View style={{ gap: 10 }}>
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.98}
+              onPress={handleSavePress}
+              disabled={saving}
+              accessibilityRole="button"
+              accessibilityLabel={saveLabel}
               style={{
-                fontFamily: "Inter-SemiBold",
-                fontSize: 16,
-                lineHeight: 22,
-                color: tokens.textSecondary,
-                marginTop: 14,
+                height: 48,
+                borderRadius: 14,
+                backgroundColor: tokens.accent,
+                opacity: saving ? 0.6 : 1,
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
-              :
-            </Text>
-
-            {/* Minutes */}
-            <View style={{ flex: 1, alignItems: "center" }}>
               <Text
                 style={{
-                  color: tokens.textSecondary,
-                  fontFamily: "Inter-Medium",
-                  fontSize: 10.5,
-                  lineHeight: 14,
-                  marginBottom: 4,
+                  color: tokens.onAccent,
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 15,
+                  lineHeight: 20,
+                  includeFontPadding: false,
                 }}
               >
-                Minutes
+                {ctaText}
               </Text>
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 6,
-                  width: "100%",
-                }}
-              >
-                <SpringPressable
-                  haptic="tick"
-                  scaleTo={0.9}
-                  onPress={() => {
-                    bumpMinutes();
-                    setMinutes((prev) => Math.max(0, prev - 1));
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Decrease minutes"
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 8,
-                    backgroundColor: tokens.surface,
-                    borderWidth: 1,
-                    borderColor: tokens.borderSubtle,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 16,
-                      lineHeight: 22,
-                      color: tokens.textPrimary,
-                    }}
-                  >
-                    {"−"}
-                  </Text>
-                </SpringPressable>
-                <Animated.View
-                  style={{
-                    transform: [{ scale: minutesBumpAnim }],
-                    width: 32,
-                    height: 36,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      color: tokens.textPrimary,
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 16,
-                      lineHeight: 22,
-                      fontVariant: ["tabular-nums"],
-                      textAlign: "center",
-                    }}
-                  >
-                    {String(minutes).padStart(2, "0")}
-                  </Text>
-                </Animated.View>
-                <SpringPressable
-                  haptic="tick"
-                  scaleTo={0.9}
-                  onPress={() => {
-                    bumpMinutes();
-                    setMinutes((prev) => Math.min(59, prev + 1));
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="Increase minutes"
-                  style={{
-                    width: 36,
-                    height: 36,
-                    borderRadius: 8,
-                    backgroundColor: tokens.surface,
-                    borderWidth: 1,
-                    borderColor: tokens.borderSubtle,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 16,
-                      lineHeight: 22,
-                      color: tokens.textPrimary,
-                    }}
-                  >
-                    +
-                  </Text>
-                </SpringPressable>
-              </View>
-            </View>
-          </View>
+            </SpringPressable>
 
-          {/* Schedule Selector */}
-          <View style={{ gap: 6 }}>
-            <Text
-              style={{
-                color: tokens.textSecondary,
-                fontFamily: "Inter-Regular",
-                fontSize: 11.5,
-                lineHeight: 16,
-              }}
-            >
-              Active days
-            </Text>
-            <SlidingSegmentedControl
-              options={SCHEDULE_OPTIONS}
-              value={scheduleType}
-              onChange={setScheduleType}
-              activeColor={tokens.accent}
-              activeTextColor={tokens.onAccent}
-              inactiveTextColor={tokens.textSecondary}
-              height={34}
-              borderRadius={8}
-            />
-          </View>
-
-          {/* Footer Actions */}
-          <View style={{ flexDirection: "row", justifyContent: "flex-end", alignItems: "center", gap: 8, paddingTop: 4 }}>
             {mode === "edit" && onRemove ? (
               <SpringPressable
                 haptic="stamp"
@@ -611,15 +575,9 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                 accessibilityRole="button"
                 accessibilityLabel="Remove limit"
                 style={{
-                  height: 38,
-                  borderRadius: 8,
-                  backgroundColor: tokens.dangerContainer,
-                  borderColor: tokens.danger,
-                  borderWidth: 1,
-                  paddingHorizontal: 14,
-                  marginRight: "auto",
-                  alignItems: "center",
-                  justifyContent: "center",
+                  alignSelf: "center",
+                  paddingVertical: 4,
+                  paddingHorizontal: 12,
                 }}
               >
                 <Text
@@ -630,69 +588,10 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     lineHeight: 18,
                   }}
                 >
-                  Remove
+                  Remove limit
                 </Text>
               </SpringPressable>
             ) : null}
-
-            <SpringPressable
-              haptic="tick"
-              scaleTo={0.96}
-              onPress={onClose}
-              disabled={saving}
-              accessibilityRole="button"
-              accessibilityLabel="Cancel"
-              style={{
-                height: 38,
-                borderRadius: 8,
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
-                borderWidth: 1,
-                paddingHorizontal: 16,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text
-                style={{
-                  color: tokens.textPrimary,
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 13,
-                  lineHeight: 18,
-                }}
-              >
-                Cancel
-              </Text>
-            </SpringPressable>
-
-            <SpringPressable
-              haptic="tick"
-              scaleTo={0.97}
-              onPress={handleSavePress}
-              disabled={saving}
-              accessibilityRole="button"
-              accessibilityLabel={saveLabel}
-              style={{
-                height: 38,
-                borderRadius: 8,
-                backgroundColor: tokens.accent,
-                paddingHorizontal: 18,
-                opacity: saving ? 0.6 : 1,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Text
-                style={{
-                  color: tokens.onAccent,
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 13,
-                  lineHeight: 18,
-                }}
-              >
-                {saveLabel}
-              </Text>
-            </SpringPressable>
           </View>
         </View>
       </View>

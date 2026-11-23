@@ -747,6 +747,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       "components/OrbitalUsageChart.tsx",
       "components/ui/UserAvatar.tsx",
       "components/ui/AvatarUploadSheetAndCropper.tsx",
+      "components/ui/AllowanceEditorModal.tsx",
       "screens/WelcomeScreen.tsx",
       "screens/OnboardingScreen.tsx",
       "screens/PermissionsScreen.tsx",
@@ -759,5 +760,24 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       expect(src).not.toContain('"#1C1B1B"');
       expect(src).not.toContain('"#FAF1EC"');
     });
+  });
+
+  test("AddAppScreen uses per-row Switch toggles and redesigned AllowanceEditorModal removes slop chrome", () => {
+    const addAppSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/AddAppScreen.tsx"), "utf-8");
+    const modalSrc = fs.readFileSync(
+      path.join(SRC_ROOT, "components/ui/AllowanceEditorModal.tsx"),
+      "utf-8"
+    );
+
+    expect(addAppSrc).toContain("<Switch");
+    expect(addAppSrc).not.toContain("<Plus");
+    expect(addAppSrc).toContain("removeTrackedApp");
+    expect(addAppSrc).toContain("updateAppAllowance");
+
+    expect(modalSrc).toContain("getThemeSurfaces");
+    expect(modalSrc).toContain("<Minus");
+    expect(modalSrc).toContain("<Plus");
+    expect(modalSrc).not.toContain("tokens.accentContainer");
+    expect(modalSrc).not.toContain('accessibilityLabel="Cancel"');
   });
 });

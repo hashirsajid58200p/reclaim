@@ -15,13 +15,14 @@ import { NavigationHeader } from "../components/NavigationHeader";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { Modal } from "../components/ui/Modal";
 import { StatusPill } from "../components/ui/StatusPill";
+import { Switch } from "../components/ui/MechanicalSwitch";
 import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { ADD_LIMIT_HERO_ASSETS } from "../constants/profileAssets";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { NativeBridge } from "../services/nativeBridge";
 import { inferAppCategory, getEffectiveDailyLimitMs } from "../services/storage";
-import { Search, Plus, X, ChevronDown, Check } from "lucide-react-native";
+import { Search, X, ChevronDown, Check } from "lucide-react-native";
 import { InstalledAppInfo, TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
 import { suggestDailyLimit } from "../utils/limitSuggestion";
@@ -50,7 +51,8 @@ export const AddAppScreen: React.FC = () => {
   const {
     trackedApps,
     addTrackedApp,
-    setCurrentScreen,
+    updateAppAllowance,
+    removeTrackedApp,
     tokens,
     effectiveTheme,
     colorTheme,
@@ -77,6 +79,7 @@ export const AddAppScreen: React.FC = () => {
 
   // Limit configuration modal state
   const [selectedApp, setSelectedApp] = useState<InstalledAppInfo | null>(null);
+  const [modalMode, setModalMode] = useState<"add" | "edit">("add");
   const [hours, setHours] = useState(0);
   const [minutes, setMinutes] = useState(30);
   const [scheduleType, setScheduleType] = useState<AllowanceScheduleType>("everyday");
@@ -137,8 +140,9 @@ export const AddAppScreen: React.FC = () => {
     }));
   }, [appsList, todayDeviceUsage]);
 
-  const openLimitModal = useCallback((app: InstalledAppInfo) => {
+  const openAddLimitModal = useCallback((app: InstalledAppInfo) => {
     HapticsService.tick();
+    setModalMode("add");
     setSelectedApp(app);
     const suggested = suggestDailyLimit(app.usedTodayMs);
     setHours(suggested.hours);
@@ -146,6 +150,48 @@ export const AddAppScreen: React.FC = () => {
     setScheduleType("everyday");
     setShowConfigModal(true);
   }, []);
+
+  const openEditLimitModal = useCallback((app: InstalledAppInfo, tracked: TrackedApp) => {
+    HapticsService.tick();
+    setModalMode("edit");
+    setSelectedApp(app);
+    const totalMinutes = Math.round(tracked.dailyLimitMs / (1000 * 60));
+    setHours(Math.floor(totalMinutes / 60));
+    setMinutes(totalMinutes % 60);
+    setScheduleType(tracked.scheduleType || "everyday");
+    setShowConfigModal(true);
+  }, []);
+
+  const handleRemoveLimit = useCallback(
+    async (packageName: string, appName: string) => {
+      const res = await removeTrackedApp(packageName);
+      if (!res.success) {
+        setDialogConfig({
+          visible: true,
+          title: `${appName} is locked`,
+          description: "Locked apps can't be removed until 12:00 AM",
+          variant: "info",
+          singleButton: true,
+          confirmLabel: "OK",
+          onCancel: closeDialog,
+        });
+        return;
+      }
+      HapticsService.stamp();
+    },
+    [removeTrackedApp]
+  );
+
+  const handleToggleApp = useCallback(
+    (app: InstalledAppInfo, nextValue: boolean) => {
+      if (nextValue) {
+        openAddLimitModal(app);
+      } else {
+        void handleRemoveLimit(app.packageName, app.appName);
+      }
+    },
+    [openAddLimitModal, handleRemoveLimit]
+  );
 
   const handleSaveLimit = async (
     savedHours: number,
@@ -168,8 +214,27 @@ export const AddAppScreen: React.FC = () => {
       return;
     }
 
-    HapticsService.stamp();
     setShowConfigModal(false);
+
+    if (modalMode === "edit") {
+      const res = await updateAppAllowance(selectedApp.packageName, totalMs, savedScheduleType);
+      if (!res.success) {
+        setDialogConfig({
+          visible: true,
+          title: "Limit locked today",
+          description: "Limits can't be raised until 12:00 AM",
+          variant: "info",
+          singleButton: true,
+          confirmLabel: "OK",
+          onCancel: closeDialog,
+        });
+        return;
+      }
+      HapticsService.tick();
+      return;
+    }
+
+    HapticsService.stamp();
     const res = await addTrackedApp(
       selectedApp.packageName,
       selectedApp.appName,
@@ -181,9 +246,7 @@ export const AddAppScreen: React.FC = () => {
       savedScheduleType
     );
 
-    if (res.success) {
-      setCurrentScreen("home");
-    } else {
+    if (!res.success) {
       setDialogConfig({
         visible: true,
         title: "Error",
@@ -264,8 +327,9 @@ export const AddAppScreen: React.FC = () => {
         <SpringPressable
           haptic="none"
           scaleTo={0.985}
-          disabled={isAlreadyTracked}
-          onPress={() => openLimitModal(item)}
+          onPress={() =>
+            tracked ? openEditLimitModal(item, tracked) : openAddLimitModal(item)
+          }
           style={{
             flexDirection: "row",
             alignItems: "center",
@@ -311,42 +375,41 @@ export const AddAppScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* Right: Action Indicator or Allowance + Status Pill */}
-          {isAlreadyTracked ? (
-            <View className="flex-row items-center gap-2">
-              {configuredLimitMs > 0 && (
-                <Text
-                  style={{
-                    color: subtitleColor,
-                    fontFamily: "Inter-Medium",
-                    fontSize: 12,
-                    lineHeight: 16,
-                    fontVariant: ["tabular-nums"],
-                  }}
-                >
-                  {formatAllowance(configuredLimitMs)}
-                </Text>
-              )}
-              <StatusPill isLocked={isLocked} />
-            </View>
-          ) : (
-            <View
-              style={{
-                width: 32,
-                height: 32,
-                borderRadius: 8,
-                backgroundColor: tokens.accent,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Plus size={16} color={tokens.onAccent} strokeWidth={2.3} />
-            </View>
-          )}
+          {/* Right: Allowance + Toggle */}
+          <View className="flex-row items-center gap-2.5">
+            {isAlreadyTracked && isLocked && <StatusPill isLocked={true} />}
+            {isAlreadyTracked && configuredLimitMs > 0 && (
+              <Text
+                style={{
+                  color: subtitleColor,
+                  fontFamily: "Inter-Medium",
+                  fontSize: 12,
+                  lineHeight: 16,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {formatAllowance(configuredLimitMs)}
+              </Text>
+            )}
+            <Switch
+              value={isAlreadyTracked}
+              onValueChange={(next) => handleToggleApp(item, next)}
+              accessibilityLabel={`Toggle daily limit for ${item.appName}`}
+            />
+          </View>
         </SpringPressable>
       );
     },
-    [openLimitModal, tokens, trackedMap, surfaceBg, borderColor, titleColor, subtitleColor]
+    [
+      openAddLimitModal,
+      openEditLimitModal,
+      handleToggleApp,
+      trackedMap,
+      surfaceBg,
+      borderColor,
+      titleColor,
+      subtitleColor,
+    ]
   );
 
   const listHeader = useMemo(() => {
@@ -674,13 +737,24 @@ export const AddAppScreen: React.FC = () => {
       {/* Modal: Limit Configuration Sheet */}
       <AllowanceEditorModal
         visible={showConfigModal}
-        mode="add"
+        mode={modalMode}
         app={selectedApp}
         initialHours={hours}
         initialMinutes={minutes}
         initialScheduleType={scheduleType}
         onSave={handleSaveLimit}
         onClose={() => setShowConfigModal(false)}
+        onRemove={
+          modalMode === "edit" &&
+          selectedApp &&
+          !trackedMap.get(selectedApp.packageName)?.isLocked
+            ? () => {
+                const target = selectedApp;
+                setShowConfigModal(false);
+                void handleRemoveLimit(target.packageName, target.appName);
+              }
+            : undefined
+        }
       />
 
       {/* Confirmation/Alert Dialog */}
