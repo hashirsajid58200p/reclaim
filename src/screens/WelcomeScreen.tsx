@@ -280,7 +280,8 @@ export const WelcomeScreen: React.FC = () => {
               marginBottom: isCompactHeight ? 12 : 16,
             }}
           >
-            {"Before we begin, let's set up your profile"}
+            {"Before we begin, let's set up "}
+            <Text style={{ color: tokens.accent }}>your profile</Text>
           </Text>
 
           {/* 1. Largest Circular Avatar Preview at Top with right-bottom Upload Button */}
@@ -548,47 +549,57 @@ export const WelcomeScreen: React.FC = () => {
               accessibilityRole="radiogroup"
               style={{
                 flexDirection: "row",
-                gap: 10,
+                alignItems: "center",
+                gap: 24,
               }}
             >
               {(["male", "female"] as UserGender[]).map((genderOption) => {
                 const isSelected = selectedGender === genderOption;
                 const label = genderOption === "male" ? "Male" : "Female";
-                const iconAndTextColor = isSelected ? tokens.onAccent : titleColor;
                 return (
                   <SpringPressable
                     key={genderOption}
                     haptic="none"
-                    scaleTo={0.97}
+                    scaleTo={0.96}
                     onPress={() => handleSelectGender(genderOption)}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: isSelected }}
                     accessibilityLabel={label}
+                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 8 }}
                     style={{
-                      flex: 1,
-                      minHeight: isCompactHeight ? 38 : 40,
-                      borderRadius: 12,
-                      borderWidth: 1,
-                      borderColor: isSelected ? tokens.accent : borderColor,
-                      backgroundColor: isSelected ? tokens.accent : surfaceBg,
+                      minHeight: 38,
+                      paddingVertical: 3,
+                      paddingRight: 8,
                       flexDirection: "row",
                       alignItems: "center",
-                      justifyContent: "center",
-                      gap: 7,
+                      gap: 9,
                     }}
                   >
-                    <GenderIcon
-                      gender={genderOption}
-                      size={15}
-                      color={iconAndTextColor}
-                    />
+                    <View
+                      style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 16,
+                        borderWidth: 1.5,
+                        borderColor: isSelected ? tokens.accent : borderColor,
+                        backgroundColor: isSelected ? tokens.accent : surfaceBg,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <GenderIcon
+                        gender={genderOption}
+                        size={15}
+                        color={isSelected ? tokens.onAccent : subtitleColor}
+                      />
+                    </View>
                     <Text
                       style={{
                         fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
-                        fontSize: 13.5,
+                        fontSize: 14,
                         lineHeight: 18,
                         includeFontPadding: false,
-                        color: iconAndTextColor,
+                        color: isSelected ? titleColor : subtitleColor,
                       }}
                     >
                       {label}

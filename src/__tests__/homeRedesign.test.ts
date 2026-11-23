@@ -477,7 +477,8 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(genderIdx).toBeLessThan(saveIdx);
 
     // WelcomeScreen: Heading -> Avatar Preview (with right-bottom upload button) -> Avatars -> Gender * -> Full name * -> Theme (System/Light/Dark) -> Continue
-    expect(welcomeSrc).toContain("Before we begin, let's set up your profile");
+    expect(welcomeSrc).toContain('{"Before we begin, let\'s set up "}');
+    expect(welcomeSrc).toContain("<Text style={{ color: tokens.accent }}>your profile</Text>");
     expect(welcomeSrc).toContain("<AvatarUploadSheetAndCropper");
     expect(welcomeSrc).toContain("right: -2");
     expect(welcomeSrc).toContain("bottom: -2");
@@ -579,7 +580,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       { compress: 0.9, format: "jpeg" }
     );
 
-    const wHeadingIdx = welcomeSrc.indexOf("Before we begin, let's set up your profile");
+    const wHeadingIdx = welcomeSrc.indexOf('{"Before we begin, let\'s set up "}');
     const wPreviewIdx = welcomeSrc.indexOf("<UserAvatar");
     const wChooserIdx = welcomeSrc.indexOf("Choose an avatar");
     const wGenderIdx = welcomeSrc.indexOf('accessibilityRole="radiogroup"');
