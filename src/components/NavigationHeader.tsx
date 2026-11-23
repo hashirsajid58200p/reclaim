@@ -11,6 +11,8 @@ interface NavigationHeaderProps {
   showBack?: boolean;
   onBackPress?: () => void;
   rightAction?: React.ReactNode;
+  backgroundColor?: string;
+  borderColor?: string;
 }
 
 export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
@@ -19,6 +21,8 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
   showBack = false,
   onBackPress,
   rightAction,
+  backgroundColor,
+  borderColor,
 }) => {
   const { setCurrentScreen, tokens } = useApp();
   const insets = useSafeAreaInsets();
@@ -40,8 +44,8 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
     <View
       style={{
         paddingTop: topPadding,
-        backgroundColor: tokens.background,
-        borderBottomColor: tokens.borderSubtle,
+        backgroundColor: backgroundColor ?? tokens.background,
+        borderBottomColor: borderColor ?? tokens.borderSubtle,
         borderBottomWidth: 1,
       }}
       className="z-40"

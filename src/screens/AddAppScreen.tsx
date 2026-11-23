@@ -2,9 +2,11 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import {
   View,
   Text,
+  Image,
   TextInput,
   ActivityIndicator,
   FlatList,
+  ScrollView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "../components/ui/AppIcon";
@@ -15,6 +17,8 @@ import { Modal } from "../components/ui/Modal";
 import { StatusPill } from "../components/ui/StatusPill";
 import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
+import { ADD_LIMIT_HERO_ASSETS } from "../constants/profileAssets";
+import { resolveColorTheme } from "../theme/tokens";
 import { NativeBridge } from "../services/nativeBridge";
 import { inferAppCategory, getEffectiveDailyLimitMs } from "../services/storage";
 import { Search, Plus, X, ChevronDown, Check } from "lucide-react-native";
@@ -43,8 +47,24 @@ type SortMode = "alpha" | "usage";
 
 export const AddAppScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
-  const { trackedApps, addTrackedApp, setCurrentScreen, tokens, todayDeviceUsage } = useApp();
-  const iconColor = tokens.textSecondary;
+  const {
+    trackedApps,
+    addTrackedApp,
+    setCurrentScreen,
+    tokens,
+    effectiveTheme,
+    colorTheme,
+    todayDeviceUsage,
+  } = useApp();
+  const resolvedTheme = resolveColorTheme(colorTheme);
+  const isDark = effectiveTheme === "dark";
+  const screenBg = isDark ? "#1C1B1B" : "#FAF1EC";
+  const surfaceBg = isDark ? "#252323" : "#FFFFFF";
+  const borderColor = isDark ? "#2E2B2A" : "#E8DDD6";
+  const titleColor = isDark ? "#F5F3F0" : "#181715";
+  const subtitleColor = isDark ? "#ACA6A0" : "#5F5955";
+  const accentInk = isDark ? tokens.accent : tokens.accentInk;
+  const iconColor = subtitleColor;
 
   const [appsList, setAppsList] = useState<InstalledAppInfo[]>([]);
   const [loading, setLoading] = useState(true);
@@ -245,34 +265,44 @@ export const AddAppScreen: React.FC = () => {
           scaleTo={0.985}
           disabled={isAlreadyTracked}
           onPress={() => openLimitModal(item)}
-          className="flex-row items-center justify-between py-2.5 border-b"
           style={{
-            borderBottomColor: tokens.borderSubtle,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            backgroundColor: surfaceBg,
+            borderColor,
+            borderWidth: 1,
+            borderRadius: 12,
+            paddingHorizontal: 12,
+            paddingVertical: 11,
+            marginBottom: 8,
           }}
         >
-          {/* Left: 28dp Icon + Names */}
-          <View className="flex-row items-center gap-2.5 flex-1 pr-3">
-            <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={28} />
+          {/* Left: 34dp Icon + Names */}
+          <View className="flex-row items-center gap-3 flex-1 pr-3">
+            <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={34} />
             <View className="flex-1">
               <Text
                 numberOfLines={1}
                 style={{
-                  color: tokens.textPrimary,
-                  fontFamily: "Inter-Medium",
-                  fontSize: 13.5,
-                  lineHeight: 18,
+                  color: titleColor,
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 14,
+                  lineHeight: 19,
+                  includeFontPadding: false,
                 }}
               >
                 {item.appName}
               </Text>
               <Text
                 style={{
-                  color: tokens.textSecondary,
+                  color: subtitleColor,
                   fontFamily: "Inter-Regular",
-                  fontSize: 11.5,
+                  fontSize: 12,
                   lineHeight: 16,
                   marginTop: 2,
                   fontVariant: ["tabular-nums"],
+                  includeFontPadding: false,
                 }}
               >
                 {formatUsage()}
@@ -286,7 +316,7 @@ export const AddAppScreen: React.FC = () => {
               {configuredLimitMs > 0 && (
                 <Text
                   style={{
-                    color: tokens.textSecondary,
+                    color: subtitleColor,
                     fontFamily: "Inter-Medium",
                     fontSize: 12,
                     lineHeight: 16,
@@ -301,50 +331,99 @@ export const AddAppScreen: React.FC = () => {
           ) : (
             <View
               style={{
-                width: 28,
-                height: 28,
+                width: 32,
+                height: 32,
                 borderRadius: 8,
-                backgroundColor: "transparent",
-                borderColor: tokens.borderSubtle,
-                borderWidth: 1,
+                backgroundColor: tokens.accent,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Plus size={14} color={tokens.accent} strokeWidth={2.2} />
+              <Plus size={16} color={tokens.onAccent} strokeWidth={2.3} />
             </View>
           )}
         </SpringPressable>
       );
     },
-    [openLimitModal, tokens, trackedMap]
+    [openLimitModal, tokens, trackedMap, surfaceBg, borderColor, titleColor, subtitleColor]
   );
 
   const listHeader = useMemo(() => {
     return (
-      <View className="flex-col gap-3 pt-2 pb-2">
+      <View className="flex-col gap-3 pt-3 pb-2">
+        {/* Cat Hero Banner */}
+        <View
+          style={{
+            backgroundColor: surfaceBg,
+            borderColor,
+            borderWidth: 1,
+            borderRadius: 12,
+            paddingHorizontal: 14,
+            paddingVertical: 12,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: 12,
+          }}
+        >
+          <View style={{ flex: 1 }}>
+            <Text
+              style={{
+                color: titleColor,
+                fontFamily: "Inter-Bold",
+                fontSize: 16,
+                lineHeight: 21,
+                letterSpacing: -0.25,
+                includeFontPadding: false,
+              }}
+            >
+              {"Set daily "}
+              <Text style={{ color: tokens.accent }}>app limits</Text>
+            </Text>
+            <Text
+              style={{
+                color: subtitleColor,
+                fontFamily: "Inter-Regular",
+                fontSize: 12,
+                lineHeight: 17,
+                marginTop: 4,
+              }}
+            >
+              Choose an app below to stay in control of your screen time.
+            </Text>
+          </View>
+
+          <Image
+            source={ADD_LIMIT_HERO_ASSETS[resolvedTheme] || ADD_LIMIT_HERO_ASSETS.coral}
+            resizeMode="contain"
+            accessible
+            accessibilityLabel="Cat setting an app timer limit"
+            style={{ width: 102, height: 76 }}
+          />
+        </View>
+
         {/* Search Bar */}
         <View
           className="flex-row items-center px-3"
           style={{
-            height: 38,
+            height: 42,
             borderRadius: 8,
-            backgroundColor: tokens.surface,
-            borderColor: tokens.borderSubtle,
+            backgroundColor: surfaceBg,
+            borderColor,
             borderWidth: 1,
           }}
         >
-          <Search size={16} color={iconColor} strokeWidth={1.65} />
+          <Search size={16} color={iconColor} strokeWidth={1.75} />
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholder="Search apps"
-            placeholderTextColor={tokens.textSecondary}
+            placeholderTextColor={subtitleColor}
             className="flex-1 px-2"
             style={{
-              color: tokens.textPrimary,
+              color: titleColor,
               fontFamily: "Inter-Regular",
-              fontSize: 13,
+              fontSize: 13.5,
               paddingVertical: 6,
             }}
           />
@@ -356,13 +435,17 @@ export const AddAppScreen: React.FC = () => {
               hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
               accessibilityLabel="Clear search"
             >
-              <X size={16} color={tokens.textSecondary} strokeWidth={1.65} />
+              <X size={16} color={subtitleColor} strokeWidth={1.75} />
             </SpringPressable>
           )}
         </View>
 
-        {/* Category Chips */}
-        <View className="flex-row flex-wrap gap-1.5">
+        {/* Horizontal Category Chips (Single Clean Row) */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8, paddingRight: 4 }}
+        >
           {CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat;
             return (
@@ -371,19 +454,24 @@ export const AddAppScreen: React.FC = () => {
                 haptic="tick"
                 scaleTo={0.95}
                 onPress={() => setSelectedCategory(cat)}
-                className="px-2.5 py-1.5 rounded-[8px] items-center justify-center"
                 style={{
-                  backgroundColor: isSelected ? tokens.accent : tokens.surface,
-                  borderColor: isSelected ? tokens.accent : tokens.borderSubtle,
+                  height: 34,
+                  paddingHorizontal: 13,
+                  borderRadius: 8,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: isSelected ? tokens.accent : surfaceBg,
+                  borderColor: isSelected ? tokens.accent : borderColor,
                   borderWidth: 1,
                 }}
               >
                 <Text
                   style={{
-                    fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
-                    fontSize: 12,
+                    fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
+                    fontSize: 12.5,
                     lineHeight: 16,
-                    color: isSelected ? tokens.onAccent : tokens.textSecondary,
+                    includeFontPadding: false,
+                    color: isSelected ? tokens.onAccent : subtitleColor,
                   }}
                 >
                   {cat}
@@ -391,30 +479,54 @@ export const AddAppScreen: React.FC = () => {
               </SpringPressable>
             );
           })}
-        </View>
+        </ScrollView>
 
         {/* Section Header: Installed apps + A – Z sort toggle */}
-        <View className="flex-row items-center justify-between mt-1 pt-0.5">
-          <Text
-            style={{ color: tokens.textSecondary, fontFamily: "Inter-Medium", fontSize: 13, lineHeight: 18 }}
-          >
-            Installed apps
-          </Text>
+        <View className="flex-row items-center justify-between mt-1 pt-0.5 pb-0.5">
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+            <Text
+              style={{
+                color: subtitleColor,
+                fontFamily: "Inter-SemiBold",
+                fontSize: 13,
+                lineHeight: 18,
+              }}
+            >
+              Installed apps
+            </Text>
+            <Text
+              style={{
+                color: subtitleColor,
+                opacity: 0.75,
+                fontFamily: "Inter-Medium",
+                fontSize: 12,
+                lineHeight: 16,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              ({filteredApps.length})
+            </Text>
+          </View>
 
           <SpringPressable
             haptic="tick"
             scaleTo={0.95}
             onPress={() => setShowSortDropdown(!showSortDropdown)}
-            className="flex-row items-center gap-1 py-1 px-2 rounded-[8px]"
             style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
+              height: 32,
+              paddingHorizontal: 10,
+              borderRadius: 8,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: 4,
+              backgroundColor: surfaceBg,
+              borderColor,
               borderWidth: 1,
             }}
           >
             <Text
               style={{
-                color: tokens.textSecondary,
+                color: subtitleColor,
                 fontFamily: "Inter-Medium",
                 fontSize: 12,
                 lineHeight: 16,
@@ -422,19 +534,19 @@ export const AddAppScreen: React.FC = () => {
             >
               {sortMode === "alpha" ? "A – Z" : "Most used"}
             </Text>
-            <ChevronDown size={14} color={tokens.textSecondary} strokeWidth={1.65} />
+            <ChevronDown size={14} color={subtitleColor} strokeWidth={1.75} />
           </SpringPressable>
         </View>
 
         {/* Sort Dropdown Menu */}
         {showSortDropdown && (
           <View
-            className="rounded-[12px] p-1 flex-col gap-0.5 self-end"
+            className="rounded-[10px] p-1 flex-col gap-0.5 self-end"
             style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
+              backgroundColor: surfaceBg,
+              borderColor,
               borderWidth: 1,
-              width: 130,
+              width: 132,
             }}
           >
             <SpringPressable
@@ -444,14 +556,14 @@ export const AddAppScreen: React.FC = () => {
                 setSortMode("alpha");
                 setShowSortDropdown(false);
               }}
-              className="py-1.5 px-2 rounded-[8px] flex-row items-center justify-between"
+              className="py-1.5 px-2.5 rounded-[8px] flex-row items-center justify-between"
               style={{
                 backgroundColor: sortMode === "alpha" ? tokens.accentContainer : "transparent",
               }}
             >
               <Text
                 style={{
-                  color: sortMode === "alpha" ? tokens.onAccentContainer : tokens.textPrimary,
+                  color: sortMode === "alpha" ? tokens.onAccentContainer : titleColor,
                   fontFamily: sortMode === "alpha" ? "Inter-Medium" : "Inter-Regular",
                   fontSize: 12,
                   lineHeight: 16,
@@ -459,7 +571,7 @@ export const AddAppScreen: React.FC = () => {
               >
                 A – Z
               </Text>
-              {sortMode === "alpha" && <Check size={14} color={tokens.accentInk} strokeWidth={1.65} />}
+              {sortMode === "alpha" && <Check size={14} color={accentInk} strokeWidth={1.75} />}
             </SpringPressable>
             <SpringPressable
               haptic="tick"
@@ -468,14 +580,14 @@ export const AddAppScreen: React.FC = () => {
                 setSortMode("usage");
                 setShowSortDropdown(false);
               }}
-              className="py-1.5 px-2 rounded-[8px] flex-row items-center justify-between"
+              className="py-1.5 px-2.5 rounded-[8px] flex-row items-center justify-between"
               style={{
                 backgroundColor: sortMode === "usage" ? tokens.accentContainer : "transparent",
               }}
             >
               <Text
                 style={{
-                  color: sortMode === "usage" ? tokens.onAccentContainer : tokens.textPrimary,
+                  color: sortMode === "usage" ? tokens.onAccentContainer : titleColor,
                   fontFamily: sortMode === "usage" ? "Inter-Medium" : "Inter-Regular",
                   fontSize: 12,
                   lineHeight: 16,
@@ -483,7 +595,7 @@ export const AddAppScreen: React.FC = () => {
               >
                 Most used
               </Text>
-              {sortMode === "usage" && <Check size={14} color={tokens.accentInk} strokeWidth={1.65} />}
+              {sortMode === "usage" && <Check size={14} color={accentInk} strokeWidth={1.75} />}
             </SpringPressable>
           </View>
         )}
@@ -491,18 +603,27 @@ export const AddAppScreen: React.FC = () => {
     );
   }, [
     tokens,
+    resolvedTheme,
+    surfaceBg,
+    borderColor,
+    titleColor,
+    subtitleColor,
+    accentInk,
     searchQuery,
     iconColor,
     selectedCategory,
+    filteredApps.length,
     sortMode,
     showSortDropdown,
   ]);
 
   return (
-    <View className="flex-1" style={{ backgroundColor: tokens.background }}>
+    <View className="flex-1" style={{ backgroundColor: screenBg }}>
       <NavigationHeader
         title="Add app limit"
         showBack
+        backgroundColor={screenBg}
+        borderColor={borderColor}
       />
 
       {loadError && !loading && (
@@ -513,10 +634,10 @@ export const AddAppScreen: React.FC = () => {
 
       {loading ? (
         <View className="py-14 items-center justify-center flex-col gap-3 flex-1">
-          <ActivityIndicator size="small" color={tokens.accentInk} />
+          <ActivityIndicator size="small" color={accentInk} />
           <Text
             style={{
-              color: tokens.textSecondary,
+              color: subtitleColor,
               fontFamily: "Inter-Regular",
               fontSize: 12,
               lineHeight: 16,
@@ -539,19 +660,19 @@ export const AddAppScreen: React.FC = () => {
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View
-              className="p-6 rounded-[12px] items-center justify-center mt-4"
+              className="p-6 rounded-[12px] items-center justify-center mt-2"
               style={{
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
+                backgroundColor: surfaceBg,
+                borderColor,
                 borderWidth: 1,
               }}
             >
               <Text
                 style={{
-                  color: tokens.textSecondary,
+                  color: subtitleColor,
                   fontFamily: "Inter-Regular",
-                  fontSize: 12,
-                  lineHeight: 17,
+                  fontSize: 12.5,
+                  lineHeight: 18,
                   textAlign: "center",
                 }}
               >

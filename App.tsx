@@ -53,6 +53,7 @@ const MainContent: React.FC = () => {
     currentScreen === "onboarding" ||
     currentScreen === "permissions" ||
     currentScreen === "home" ||
+    currentScreen === "add_app" ||
     currentScreen === "profile"
       ? isDark
         ? "#1C1B1B"

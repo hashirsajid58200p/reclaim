@@ -59,6 +59,11 @@ for (const period of GREETING_PERIODS) {
   }
 }
 
+for (const theme of THEME_NAMES) {
+  const token = `add-limit-hero-${theme}.png`;
+  jest.doMock(`../../assets/redesign/add-limit-hero-${theme}.png`, () => token);
+}
+
 for (const id of AVATAR_IDS) {
   for (const theme of THEME_NAMES) {
     const token = `${id}-${theme}.png`;
@@ -68,6 +73,7 @@ for (const id of AVATAR_IDS) {
 
 const {
   HOME_CAT_ASSETS,
+  ADD_LIMIT_HERO_ASSETS,
   PRESET_AVATARS,
   getGreetingMeta,
   getDefaultAvatarId,
@@ -239,6 +245,11 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     expect(homeSrc).toContain('setCurrentScreen("add_app")');
     expect(homeSrc).toContain("Focus Mode");
     expect(homeSrc).toContain("Daily App Limits");
+    expect(homeSrc).toContain("ADD_LIMIT_HERO_ASSETS");
+    expect(homeSrc).toContain("height: 6");
+    expect(addAppSrc).toContain("ADD_LIMIT_HERO_ASSETS");
+    expect(addAppSrc).toContain("horizontal");
+    expect(addAppSrc).toContain("backgroundColor: screenBg");
     expect(homeSrc).not.toContain("HOME_HERO_ASSETS");
     expect(homeSrc).not.toContain("updateUserName");
     expect(homeSrc).not.toContain("Bell");
@@ -322,6 +333,16 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
         expect(header.equals(PNG_MAGIC)).toBe(true);
         expect(HOME_CAT_ASSETS[period][theme]).toBe(`home-cat-${period}-${theme}.png`);
       }
+    }
+
+    for (const theme of THEME_NAMES) {
+      const addLimitPath = path.join(ROOT_DIR, `assets/redesign/add-limit-hero-${theme}.png`);
+      expect(fs.existsSync(addLimitPath)).toBe(true);
+      const stat = fs.statSync(addLimitPath);
+      expect(stat.size).toBeGreaterThan(0);
+      const header = fs.readFileSync(addLimitPath).subarray(0, 4);
+      expect(header.equals(PNG_MAGIC)).toBe(true);
+      expect(ADD_LIMIT_HERO_ASSETS[theme]).toBe(`add-limit-hero-${theme}.png`);
     }
 
     for (const id of AVATAR_IDS) {

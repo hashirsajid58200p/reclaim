@@ -48,13 +48,21 @@ export const HOME_CAT_ASSETS: Record<
     mint: require("../../assets/redesign/home-cat-evening-mint.png"),
     apricot: require("../../assets/redesign/home-cat-evening-apricot.png"),
   },
-  night: {
-    coral: require("../../assets/redesign/home-cat-night-coral.png"),
-    ocean: require("../../assets/redesign/home-cat-night-ocean.png"),
-    glacier: require("../../assets/redesign/home-cat-night-glacier.png"),
-    mint: require("../../assets/redesign/home-cat-night-mint.png"),
-    apricot: require("../../assets/redesign/home-cat-night-apricot.png"),
-  },
+    night: {
+      coral: require("../../assets/redesign/home-cat-night-coral.png"),
+      ocean: require("../../assets/redesign/home-cat-night-ocean.png"),
+      glacier: require("../../assets/redesign/home-cat-night-glacier.png"),
+      mint: require("../../assets/redesign/home-cat-night-mint.png"),
+      apricot: require("../../assets/redesign/home-cat-night-apricot.png"),
+    },
+};
+
+export const ADD_LIMIT_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
+  coral: require("../../assets/redesign/add-limit-hero-coral.png"),
+  ocean: require("../../assets/redesign/add-limit-hero-ocean.png"),
+  glacier: require("../../assets/redesign/add-limit-hero-glacier.png"),
+  mint: require("../../assets/redesign/add-limit-hero-mint.png"),
+  apricot: require("../../assets/redesign/add-limit-hero-apricot.png"),
 };
 
 export const PRESET_AVATARS: PresetAvatarOption[] = [
