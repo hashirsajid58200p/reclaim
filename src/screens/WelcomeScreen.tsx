@@ -39,14 +39,17 @@ const WELCOME_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
   apricot: require("../../assets/redesign/welcome-hero-apricot.png"),
 };
 
-const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender => {
+const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender | null => {
   if (userGender === "female" || userGender === "male") {
     return userGender;
   }
   if (avatarId?.startsWith("female_")) {
     return "female";
   }
-  return "male";
+  if (avatarId?.startsWith("male_")) {
+    return "male";
+  }
+  return null;
 };
 
 const resolvePresetForGender = (candidateId: string | undefined, gender: UserGender): AvatarId => {
@@ -67,10 +70,12 @@ export const WelcomeScreen: React.FC = () => {
   const { width, height } = useWindowDimensions();
 
   const initialGender = inferInitialGender(settings.userGender, settings.avatarId);
-  const initialAvatarId = resolvePresetForGender(settings.avatarId, initialGender);
+  const initialAvatarId = initialGender
+    ? resolvePresetForGender(settings.avatarId, initialGender)
+    : getDefaultAvatarId("male");
 
   const [nameInput, setNameInput] = useState(settings.userName || "");
-  const [selectedGender, setSelectedGender] = useState<UserGender>(initialGender);
+  const [selectedGender, setSelectedGender] = useState<UserGender | null>(initialGender);
   const [selectedAvatarId, setSelectedAvatarId] = useState<AvatarId>(initialAvatarId);
   const [customAvatarUri, setCustomAvatarUri] = useState<string | null>(
     settings.customAvatarUri || null
@@ -80,6 +85,10 @@ export const WelcomeScreen: React.FC = () => {
   const [isPickingAvatar, setIsPickingAvatar] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [validationError, setValidationError] = useState<{
+    field: "name" | "gender";
+    message: string;
+  } | null>(null);
 
   const sessionUploadsRef = useRef<Set<string>>(new Set());
   const persistedCustomUriRef = useRef<string | undefined>(settings.customAvatarUri);
@@ -91,7 +100,9 @@ export const WelcomeScreen: React.FC = () => {
     const nextGender = inferInitialGender(settings.userGender, settings.avatarId);
     setNameInput(settings.userName || "");
     setSelectedGender(nextGender);
-    setSelectedAvatarId(resolvePresetForGender(settings.avatarId, nextGender));
+    if (nextGender) {
+      setSelectedAvatarId(resolvePresetForGender(settings.avatarId, nextGender));
+    }
     setCustomAvatarUri(settings.customAvatarUri || null);
   }, [settings.userName, settings.userGender, settings.avatarId, settings.customAvatarUri]);
 
@@ -127,18 +138,24 @@ export const WelcomeScreen: React.FC = () => {
   const placeholderColor = isDark ? "#857F79" : "#8A827C";
 
   const genderPresets = useMemo(
-    () => PRESET_AVATARS.filter((preset) => preset.gender === selectedGender),
+    () => (selectedGender ? PRESET_AVATARS.filter((preset) => preset.gender === selectedGender) : []),
     [selectedGender]
   );
 
-  const activePresetId = resolvePresetForGender(selectedAvatarId, selectedGender);
+  const effectiveGender = selectedGender ?? "male";
+  const activePresetId = resolvePresetForGender(selectedAvatarId, effectiveGender);
   const maxAvatarMb = Math.round(MAX_AVATAR_BYTES / (1024 * 1024));
+  const trimmedName = nameInput.trim();
+  const isFormComplete = trimmedName.length > 0 && selectedGender !== null;
 
   const handleSelectGender = (gender: UserGender) => {
-    if (gender === selectedGender) return;
     hasDirtyDraftRef.current = true;
     HapticsService.selection();
     setAvatarError(null);
+    if (validationError?.field === "gender") {
+      setValidationError(null);
+    }
+    if (gender === selectedGender) return;
     setSelectedGender(gender);
     setSelectedAvatarId((prev) => resolvePresetForGender(prev, gender));
   };
@@ -185,13 +202,24 @@ export const WelcomeScreen: React.FC = () => {
 
   const handleGetStarted = async () => {
     if (isSubmitting) return;
+    if (!trimmedName) {
+      HapticsService.strike();
+      setValidationError({ field: "name", message: "Please enter your name to continue." });
+      return;
+    }
+    if (!selectedGender) {
+      HapticsService.strike();
+      setValidationError({ field: "gender", message: "Please select your gender to continue." });
+      return;
+    }
+    setValidationError(null);
     setIsSubmitting(true);
     const keptCustomUri = customAvatarUri ?? null;
     try {
       await updateProfile({
-        userName: nameInput.trim(),
+        userName: trimmedName,
         userGender: selectedGender,
-        avatarId: activePresetId,
+        avatarId: resolvePresetForGender(selectedAvatarId, selectedGender),
         customAvatarUri: keptCustomUri,
       });
       sessionUploadsRef.current.forEach((uri) => {
@@ -330,6 +358,9 @@ export const WelcomeScreen: React.FC = () => {
               onChangeText={(text) => {
                 hasDirtyDraftRef.current = true;
                 setNameInput(text);
+                if (validationError?.field === "name" && text.trim().length > 0) {
+                  setValidationError(null);
+                }
               }}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
@@ -345,7 +376,12 @@ export const WelcomeScreen: React.FC = () => {
                 height: isCompactHeight ? 44 : 46,
                 borderRadius: 14,
                 borderWidth: 1,
-                borderColor: isFocused ? tokens.accent : borderColor,
+                borderColor:
+                  validationError?.field === "name"
+                    ? tokens.danger
+                    : isFocused
+                      ? tokens.accent
+                      : borderColor,
                 backgroundColor: inputBg,
                 paddingHorizontal: 14,
                 fontFamily: "Inter-Medium",
@@ -399,7 +435,12 @@ export const WelcomeScreen: React.FC = () => {
                       minHeight: isCompactHeight ? 40 : 42,
                       borderRadius: 12,
                       borderWidth: 1,
-                      borderColor: isSelected ? tokens.accent : borderColor,
+                      borderColor:
+                        validationError?.field === "gender" && !selectedGender
+                          ? tokens.danger
+                          : isSelected
+                            ? tokens.accent
+                            : borderColor,
                       backgroundColor: isSelected ? tokens.accent : surfaceBg,
                       flexDirection: "row",
                       alignItems: "center",
@@ -504,15 +545,16 @@ export const WelcomeScreen: React.FC = () => {
               )}
             </View>
 
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: tileGap,
-              }}
-            >
-              {genderPresets.map((preset) => {
+            {selectedGender ? (
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: tileGap,
+                }}
+              >
+                {genderPresets.map((preset) => {
                 const isSelected = !customAvatarUri && activePresetId === preset.id;
                 return (
                   <SpringPressable
@@ -667,9 +709,39 @@ export const WelcomeScreen: React.FC = () => {
                   </View>
                 )}
               </SpringPressable>
-            </View>
+              </View>
+            ) : (
+              <View
+                style={{
+                  width: "100%",
+                  height: tileSize,
+                  borderRadius: 14,
+                  borderWidth: 1,
+                  borderColor,
+                  backgroundColor: surfaceBg,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingHorizontal: 14,
+                }}
+              >
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                  style={{
+                    fontFamily: "Inter-Medium",
+                    fontSize: 12.5,
+                    lineHeight: 16,
+                    includeFontPadding: false,
+                    color: subtitleColor,
+                  }}
+                >
+                  Select Male or Female above to choose an avatar
+                </Text>
+              </View>
+            )}
 
-            {avatarError ? (
+            {validationError || avatarError ? (
               <View
                 style={{
                   marginTop: 8,
@@ -695,7 +767,7 @@ export const WelcomeScreen: React.FC = () => {
                     color: tokens.danger,
                   }}
                 >
-                  {avatarError}
+                  {validationError?.message || avatarError}
                 </Text>
               </View>
             ) : null}
@@ -741,7 +813,7 @@ export const WelcomeScreen: React.FC = () => {
               backgroundColor: tokens.accent,
               alignItems: "center",
               justifyContent: "center",
-              opacity: isSubmitting ? 0.65 : 1,
+              opacity: isSubmitting ? 0.65 : isFormComplete ? 1 : 0.55,
             }}
           >
             {isSubmitting ? (

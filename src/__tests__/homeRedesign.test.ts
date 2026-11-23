@@ -453,7 +453,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(nameIdx).toBeLessThan(genderIdx);
     expect(genderIdx).toBeLessThan(saveIdx);
 
-    // WelcomeScreen: circular preset + Upload tiles and GenderIcon on Male/Female
+    // WelcomeScreen: circular preset + Upload tiles, GenderIcon, and required name + gender validation
     expect(welcomeSrc).toContain("pickAndStoreCustomAvatar");
     expect(welcomeSrc).toContain("MAX_AVATAR_BYTES");
     expect(welcomeSrc).toContain("updateProfile");
@@ -461,6 +461,9 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(welcomeSrc).toContain("<GenderIcon");
     expect(welcomeSrc).toContain("tileSize / 2");
     expect(welcomeSrc).toContain("borderRadius: tileRadius");
+    expect(welcomeSrc).toContain("Please enter your name to continue.");
+    expect(welcomeSrc).toContain("Please select your gender to continue.");
+    expect(welcomeSrc).toContain("Select Male or Female above to choose an avatar");
   });
 
   test("THEME_DONUT_SHADES_DARK and THEME_DONUT_SHADES_LIGHT have strictly monotonic relative luminance across all 5 themes", () => {
