@@ -215,7 +215,7 @@ export const WelcomeScreen: React.FC = () => {
   const bottomPadding = Math.max(insets.bottom, 16) + (isCompactHeight ? 8 : 16);
 
   const maxContentWidth = Math.min(width, 480);
-  const heroWidth = Math.min(maxContentWidth - 164, isCompactHeight ? 136 : 172);
+  const heroWidth = Math.min(maxContentWidth - 140, isCompactHeight ? 148 : 196);
   const heroHeight = Math.round(heroWidth * (708 / 960));
   const formWidth = Math.min(Math.max(240, width - 40), 400);
   const tileGap = width < 360 ? 6 : 8;
@@ -238,7 +238,7 @@ export const WelcomeScreen: React.FC = () => {
           paddingBottom: bottomPadding,
           paddingHorizontal: 20,
           alignItems: "center",
-          justifyContent: "space-between",
+          justifyContent: "center",
         }}
       >
         <View
@@ -246,8 +246,8 @@ export const WelcomeScreen: React.FC = () => {
             width: "100%",
             maxWidth: maxContentWidth,
             alignItems: "center",
-            paddingTop: isCompactHeight ? 2 : 8,
-            paddingBottom: isCompactHeight ? 10 : 16,
+            paddingTop: isCompactHeight ? 2 : 6,
+            marginBottom: isCompactHeight ? 20 : 28,
           }}
         >
           <Image
