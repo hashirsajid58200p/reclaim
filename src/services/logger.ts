@@ -1,6 +1,6 @@
 import { NativeBridge } from "./nativeBridge";
 
-export const BlackoutLog = {
+export const ReclaimLog = {
   debug(tag: string, message: string) {
     NativeBridge.logMessage("DEBUG", tag, message);
   },
@@ -22,5 +22,6 @@ export const BlackoutLog = {
   },
 };
 
-export const TimeCellLog = BlackoutLog;
+export const BlackoutLog = ReclaimLog;
+export const TimeCellLog = ReclaimLog;
 

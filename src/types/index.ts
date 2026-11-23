@@ -41,8 +41,13 @@ export interface DailyMotivationState {
 
 export type ColorTheme = "coral" | "ocean" | "glacier" | "mint" | "apricot";
 export type AppearanceMode = "system" | "light" | "dark";
+export type UserGender = "male" | "female";
 
 export interface Settings {
+  userName?: string;
+  userGender?: UserGender;
+  avatarId?: string;
+  customAvatarUri?: string;
   themeMode: AppearanceMode; // default: "system"
   colorTheme?: ColorTheme; // default: "coral"
   logoVersion?: "light" | "dark"; // default: "light"

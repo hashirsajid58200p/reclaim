@@ -1,5 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { TrackedApp, Settings } from "../types";
+import { TrackedApp, Settings, UserGender } from "../types";
 import { NativeBridge } from "./nativeBridge";
 
 const TRACKED_APPS_KEY = "tracked_apps";
@@ -166,6 +166,15 @@ export const getNextMidnightTimestamp = (): number => {
   return d.getTime();
 };
 
+const sanitizeUserGender = (gender: unknown): UserGender | undefined =>
+  gender === "male" || gender === "female" ? gender : undefined;
+
+const sanitizeOptionalString = (value: unknown): string | undefined => {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim();
+  return trimmed || undefined;
+};
+
 export const StorageService = {
   getNextMidnightTimestamp,
 
@@ -192,6 +201,10 @@ export const StorageService = {
           statusBarNotification: true,
           bankingExclusions: [],
           ...parsed,
+          userName: sanitizeOptionalString(parsed.userName),
+          userGender: sanitizeUserGender(parsed.userGender),
+          avatarId: sanitizeOptionalString(parsed.avatarId),
+          customAvatarUri: sanitizeOptionalString(parsed.customAvatarUri),
           enforcementPaused: false,
           downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
           colorTheme: sanitizedTheme,
@@ -217,6 +230,10 @@ export const StorageService = {
     const sanitizedTheme = validThemes.includes(settings.colorTheme as any) ? settings.colorTheme : "coral";
     const sanitizedSettings: Settings = {
       ...settings,
+      userName: sanitizeOptionalString(settings.userName),
+      userGender: sanitizeUserGender(settings.userGender),
+      avatarId: sanitizeOptionalString(settings.avatarId),
+      customAvatarUri: sanitizeOptionalString(settings.customAvatarUri),
       enforcementPaused: false,
       downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
       colorTheme: sanitizedTheme,
@@ -567,7 +584,7 @@ export const StorageService = {
     if (target.isLocked && isToday && target.lockExpirationTimestamp && now < target.lockExpirationTimestamp) {
       return {
         success: false,
-        error: "This application is locked and cannot be unlocked until midnight in accordance with Blackout rules.",
+        error: "This application is locked and cannot be unlocked until midnight in accordance with Reclaim rules.",
       };
     }
 
@@ -670,7 +687,7 @@ export const StorageService = {
     if (currentlyLocked) {
       return {
         success: false,
-        error: "This application is locked and cannot be removed until midnight in accordance with Blackout rules.",
+        error: "This application is locked and cannot be removed until midnight in accordance with Reclaim rules.",
       };
     }
 

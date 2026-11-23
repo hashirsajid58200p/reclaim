@@ -85,7 +85,7 @@ describe("Stats Screen Redesign - Specifications & Logic", () => {
   });
 
   describe("Requirement 21: Complete Range PDF HTML Generation", () => {
-    it("generates complete HTML with Blackout branding, metrics, charts, and complete app breakdown", () => {
+    it("generates complete HTML with Reclaim branding, metrics, charts, and complete app breakdown", () => {
       const from = new Date(2026, 9, 7);
       const to = new Date(2026, 9, 7);
       const days: RangeDayRecord[] = [
@@ -110,7 +110,7 @@ describe("Stats Screen Redesign - Specifications & Logic", () => {
         accentColor: "#EDB075",
       });
 
-      expect(html).toContain("Blackout");
+      expect(html).toContain("Reclaim");
       expect(html).toContain("Screen time report");
       expect(html).toContain("6h 06m");
       expect(html).toContain("Instagram");

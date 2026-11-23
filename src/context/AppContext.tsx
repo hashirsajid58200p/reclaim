@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useColorScheme as useRNColorScheme, Appearance, AppState, DeviceEventEmitter, Platform } from "react-native";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
-import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState, ColorTheme } from "../types";
+import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState, ColorTheme, UserGender } from "../types";
 import { ThemeColors, getThemeTokens, resolveColorTheme } from "../theme/tokens";
 import {
   StorageService,
@@ -10,6 +10,7 @@ import {
   getEffectiveDailyLimitMs,
   FocusStreakRecord,
 } from "../services/storage";
+import { deleteCustomAvatarFile } from "../services/profileAvatar";
 import { NativeBridge, NativePermissionsStatus } from "../services/nativeBridge";
 import { evaluateDailyBehavior } from "../services/motivationEngine";
 import {
@@ -18,14 +19,17 @@ import {
   checkNewStreakMilestone,
 } from "../utils/streak";
 
-type ScreenType =
+export type { UserGender } from "../types";
+
+export type ScreenType =
   | "welcome"
   | "onboarding"
   | "permissions"
   | "home"
   | "add_app"
   | "stats"
-  | "settings";
+  | "settings"
+  | "profile";
 
 export interface DeviceAppUsage {
   packageName: string;
@@ -44,6 +48,13 @@ interface AppContextType {
   permissions: NativePermissionsStatus;
   refreshPermissions: () => Promise<boolean>;
   updateThemeMode: (mode: "system" | "light" | "dark") => Promise<void>;
+  updateUserName: (name: string) => Promise<void>;
+  updateProfile: (updates: {
+    userName?: string;
+    userGender?: UserGender;
+    avatarId?: string;
+    customAvatarUri?: string | null;
+  }) => Promise<void>;
   colorTheme: ColorTheme;
   updateColorTheme: (theme: ColorTheme) => Promise<void>;
   tokens: ThemeColors;
@@ -84,6 +95,7 @@ interface AppContextType {
   isInitialized: boolean;
   focusSession: FocusSessionState;
   startFocusSession: (durationMinutes: number) => Promise<void>;
+  stopFocusSession: () => Promise<void>;
   refreshFocusSession: () => Promise<void>;
   updateCategoryLimit: (category: string, limitMs: number) => Promise<void>;
   dailyMotivation: DailyMotivationState | null;
@@ -202,6 +214,66 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateColorTheme = useCallback(async (theme: ColorTheme) => {
     await mutateSettings({ colorTheme: resolveColorTheme(theme) });
   }, [mutateSettings]);
+
+  const updateUserName = useCallback(async (name: string) => {
+    const trimmed = name.trim();
+    await mutateSettings({ userName: trimmed || undefined });
+  }, [mutateSettings]);
+
+  const updateProfile = useCallback(
+    async (updates: {
+      userName?: string;
+      userGender?: UserGender;
+      avatarId?: string;
+      customAvatarUri?: string | null;
+    }) => {
+      await withMutationLock(async () => {
+        const current = await StorageService.getSettings();
+        const patch: Partial<Settings> = {};
+
+        if (updates.userName !== undefined) {
+          patch.userName = updates.userName.trim() || undefined;
+        }
+
+        let resolvedCustomAvatarUri = current.customAvatarUri;
+        if (updates.customAvatarUri === null) {
+          patch.customAvatarUri = undefined;
+          resolvedCustomAvatarUri = undefined;
+        } else if (updates.customAvatarUri !== undefined) {
+          const trimmedUri = updates.customAvatarUri.trim();
+          patch.customAvatarUri = trimmedUri || undefined;
+          resolvedCustomAvatarUri = patch.customAvatarUri;
+        }
+
+        if (updates.userGender !== undefined) {
+          patch.userGender = updates.userGender;
+        }
+
+        if (updates.avatarId !== undefined) {
+          patch.avatarId = updates.avatarId.trim() || undefined;
+        } else if (
+          updates.userGender !== undefined &&
+          updates.userGender !== current.userGender &&
+          !resolvedCustomAvatarUri &&
+          !(current.avatarId && current.avatarId.startsWith(`${updates.userGender}_`))
+        ) {
+          patch.avatarId = `${updates.userGender}_1`;
+        }
+
+        const next: Settings = { ...current, ...patch, enforcementPaused: false };
+        await StorageService.saveSettings(next);
+        setSettings(next);
+
+        if (
+          current.customAvatarUri &&
+          current.customAvatarUri !== resolvedCustomAvatarUri
+        ) {
+          await deleteCustomAvatarFile(current.customAvatarUri);
+        }
+      });
+    },
+    [withMutationLock]
+  );
 
   useEffect(() => {
     NativeBridge.syncTheme(colorTheme, settings.themeMode, effectiveTheme === "dark");
@@ -649,6 +721,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setFocusSession(await NativeBridge.getFocusSessionStatus());
   };
 
+  const stopFocusSession = useCallback(async () => {
+    await NativeBridge.stopFocusSession();
+    NativeBridge.triggerHaptic("tick");
+    setFocusSession(await NativeBridge.getFocusSessionStatus());
+  }, []);
+
   const updateCategoryLimit = async (category: string, limitMs: number) => {
     return withMutationLock(async () => {
       const persisted = await StorageService.getSettings();
@@ -775,6 +853,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         permissions,
         refreshPermissions,
         updateThemeMode,
+        updateUserName,
+        updateProfile,
         colorTheme,
         updateColorTheme,
         tokens,
@@ -797,6 +877,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isInitialized,
         focusSession,
         startFocusSession,
+        stopFocusSession,
         refreshFocusSession,
         updateCategoryLimit,
         dailyMotivation,

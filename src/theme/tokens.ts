@@ -1,7 +1,7 @@
 import { ColorTheme } from "../types";
 
 /**
- * Blackout Semantic Design Tokens
+ * Reclaim Semantic Design Tokens
  * 
  * Five-theme personalization system:
  * - Coral (Default)
@@ -69,19 +69,19 @@ export const getThemeShades = (colorTheme: ColorTheme = "coral", isDark: boolean
 };
 
 export const THEME_DONUT_SHADES_DARK: Record<ColorTheme, string[]> = {
-  coral: ["#E8A08F", "#D9826F", "#F2B8AC", "#C66854", "#F7CCC3", "#AD5240", "#FADBD3", "#943D2D", "#FDEBE7", "#7D3022"],
-  ocean: ["#8ED3CC", "#6FBDB5", "#AEE3DE", "#55A69D", "#C8EFEA", "#3D8E85", "#DEF7F4", "#2A756C", "#EEFAF8", "#1A5C54"],
-  glacier: ["#9CBFF0", "#7FA6E0", "#B9D4F6", "#648DCF", "#D2E4FA", "#4C75BE", "#E4EFFC", "#365EAC", "#F2F7FD", "#23499A"],
-  mint: ["#A9D8B2", "#8FC299", "#C3E5CB", "#73AB7E", "#D8EFE0", "#599464", "#EAF7EF", "#427D4D", "#F4FBF6", "#2D6638"],
-  apricot: ["#EDB075", "#D99757", "#F5C799", "#C27E3B", "#FADDBE", "#AA6624", "#FCEEE0", "#915012", "#FFF7F0", "#783D06"],
+  coral: ["#FAD3CB", "#F1B9AC", "#E8A08F", "#D98876", "#C7725F", "#B45E4C", "#9F4C3B", "#8A3D2E", "#743023", "#5E251A"],
+  ocean: ["#D3F0ED", "#B4E3DE", "#8ED3CC", "#71C0B8", "#58ABA3", "#43948C", "#327D76", "#256761", "#1B524D", "#143F3B"],
+  glacier: ["#DCE9FA", "#BFD6F6", "#9CBFF0", "#82AAE3", "#6994D4", "#5480C5", "#436BB3", "#34579E", "#284688", "#1F3772"],
+  mint: ["#E2F4E6", "#C6E7CD", "#A9D8B2", "#8EC498", "#75AE80", "#5E9869", "#4A8154", "#386B42", "#2A5533", "#1F4126"],
+  apricot: ["#FAE7D4", "#F4CCA4", "#EDB075", "#DF9B5B", "#CD8644", "#B87231", "#A15E22", "#8A4D16", "#723D0E", "#5C2F08"],
 };
 
 export const THEME_DONUT_SHADES_LIGHT: Record<ColorTheme, string[]> = {
-  coral: ["#C66854", "#E8A08F", "#AD5240", "#F0B5A7", "#943D2D", "#F7CCC3", "#7D3022", "#FADBD3", "#632419", "#FDEBE7"],
-  ocean: ["#489990", "#8ED3CC", "#358178", "#ADE1DB", "#246A61", "#CEEEEA", "#17524A", "#DEF7F4", "#0C3C35", "#EEFAF8"],
-  glacier: ["#5883C6", "#9CBFF0", "#426DAE", "#BDD5F6", "#2F5796", "#DDEBFC", "#1E417D", "#E4EFFC", "#102D65", "#F2F7FD"],
-  mint: ["#659F71", "#A9D8B2", "#4F875B", "#C4E6CB", "#3B6E45", "#DFF3E4", "#285631", "#EAF7EF", "#183F20", "#F4FBF6"],
-  apricot: ["#C27E3B", "#EDB075", "#A86524", "#F5C799", "#8E4C10", "#FADEC0", "#743603", "#FCEEE0", "#5B2400", "#FFF7F0"],
+  coral: ["#8D3B2B", "#9E4736", "#AF5442", "#C06451", "#D07561", "#DE8874", "#E89B89", "#EEAEA0", "#F3C0B4", "#F7D1C8"],
+  ocean: ["#15544E", "#1D6760", "#267A72", "#328E85", "#40A198", "#52B0A7", "#68BEB6", "#80CBC4", "#98D7D1", "#B1E2DD"],
+  glacier: ["#1E447D", "#285392", "#3463A6", "#4275BA", "#5287CA", "#6497D8", "#79A8E2", "#90B9EC", "#A8C9F3", "#C1DAF8"],
+  mint: ["#1E5431", "#28673E", "#337A4C", "#408D5B", "#4FA06B", "#60AE7B", "#73BD8C", "#88CB9E", "#9FD8B2", "#B6E4C5"],
+  apricot: ["#7D3E12", "#8F4A19", "#A25721", "#B5662B", "#C77738", "#D78949", "#E39B5E", "#ECAD76", "#F2BF90", "#F7D0AC"],
 };
 
 export const getDonutSegmentColors = (colorTheme: ColorTheme = "coral", count: number = 10, isDark: boolean = true): string[] => {

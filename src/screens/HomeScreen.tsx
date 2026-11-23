@@ -2,35 +2,68 @@ import React, { useState, useEffect, useRef, useMemo } from "react";
 import {
   View,
   Text,
+  Image,
   ScrollView,
   Platform,
   StatusBar,
+  AppState,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { AppIcon } from "../components/ui/AppIcon";
-import { BlackoutLogo } from "../components/ui/BlackoutLogo";
-import { ProgressBar } from "../components/ui/ProgressBar";
-import { StatusPill } from "../components/ui/StatusPill";
 import { Modal } from "../components/ui/Modal";
 import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
-import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
-import { DonutChart, DonutChartSlice } from "../components/DonutChart";
-import { getDonutSegmentColors } from "../theme/tokens";
+import { SpringPressable } from "../components/ui/AnimatedPrimitives";
+import { UserAvatar } from "../components/ui/UserAvatar";
+import { OrbitalUsageChart } from "../components/OrbitalUsageChart";
 import { sortCopy } from "../utils/sort";
 import {
-  Play,
+  BookOpen,
+  Briefcase,
+  Coffee,
   Plus,
-  ShieldAlert,
-  Trash2,
   Layers,
-  ChevronRight,
+  Lock,
+  ShieldAlert,
+  ChevronDown,
+  ChevronUp,
+  Target,
+  LucideIcon,
 } from "lucide-react-native";
 import { TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
 import { getEffectiveDailyLimitMs, isScheduleActiveToday } from "../services/storage";
+import {
+  GreetingPeriod,
+  HOME_CAT_ASSETS,
+  getGreetingMeta,
+} from "../constants/profileAssets";
+
+interface FocusPreset {
+  id: "work" | "study" | "me";
+  label: string;
+  durationMinutes: number;
+  durationLabel: string;
+  icon: LucideIcon;
+}
+
+const FOCUS_PRESETS: FocusPreset[] = [
+  { id: "work", label: "Work Time", durationMinutes: 60, durationLabel: "1 hr", icon: Briefcase },
+  { id: "study", label: "Deep Study", durationMinutes: 30, durationLabel: "30 min", icon: BookOpen },
+  { id: "me", label: "Me Time", durationMinutes: 15, durationLabel: "15 min", icon: Coffee },
+];
+
+const CAT_ASPECT_RATIOS: Record<GreetingPeriod, number> = {
+  morning: 672 / 960,
+  afternoon: 809 / 960,
+  evening: 733 / 960,
+  night: 765 / 960,
+};
+
+const MAX_COLLAPSED_LIMITS = 3;
 
 const formatMs = (ms: number): string => {
   if (ms <= 0) return "0m";
@@ -41,16 +74,6 @@ const formatMs = (ms: number): string => {
     return `${hours}h ${minsRem}m`;
   }
   return `${minsRem}m`;
-};
-
-const formatHeroUsage = (ms: number): string => {
-  if (ms <= 0) return "0m";
-  const totalMinutes = Math.round(ms / (1000 * 60));
-  if (totalMinutes === 0) return "0m";
-  const hours = Math.floor(totalMinutes / 60);
-  const mins = totalMinutes % 60;
-  if (hours === 0) return `${mins}m`;
-  return `${hours}h ${mins}m`;
 };
 
 const formatRemaining = (limitMs: number, usedMs: number): string => {
@@ -72,10 +95,16 @@ interface DialogConfig {
   onCancel: () => void;
 }
 
+/**
+ * Main Home Hub featuring a personalized greeting + lounging cat hero,
+ * centered OrbitalUsageChart, bounded Daily App Limits, Focus Session launcher, and floating + FAB.
+ */
 export const HomeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const {
     trackedApps,
+    settings,
     setCurrentScreen,
     permissions,
     effectiveTheme,
@@ -90,6 +119,7 @@ export const HomeScreen: React.FC = () => {
     isInitialized,
     focusSession,
     startFocusSession,
+    stopFocusSession,
     refreshFocusSession,
   } = useApp();
 
@@ -97,12 +127,42 @@ export const HomeScreen: React.FC = () => {
   const [editHours, setEditHours] = useState(0);
   const [editMinutes, setEditMinutes] = useState(30);
   const [editScheduleType, setEditScheduleType] = useState<AllowanceScheduleType>("everyday");
-  const [selectedFocusDuration, setSelectedFocusDuration] = useState<number>(25);
   const [focusRemainingSeconds, setFocusRemainingSeconds] = useState(0);
   const [selectedSliceKey, setSelectedSliceKey] = useState<string | null>(null);
+  const [showAllLimits, setShowAllLimits] = useState(false);
+  const [greetingMeta, setGreetingMeta] = useState(() => getGreetingMeta());
 
   const isDark = effectiveTheme === "dark";
   const didMountRefreshRef = useRef(false);
+
+  useEffect(() => {
+    const updateGreeting = () => {
+      const next = getGreetingMeta();
+      setGreetingMeta((prev) =>
+        prev.period === next.period && prev.greeting === next.greeting ? prev : next
+      );
+    };
+    updateGreeting();
+    const interval = setInterval(updateGreeting, 60_000);
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        updateGreeting();
+      }
+    });
+    return () => {
+      clearInterval(interval);
+      subscription.remove();
+    };
+  }, []);
+
+  // Open matte canvas with crisp hairline dividers matching the Screen 01–04 visual language.
+  const screenBg = isDark ? "#1C1B1B" : "#FAF1EC";
+  const surfaceBg = isDark ? "#252323" : "#FFFFFF";
+  const dividerColor = isDark ? "#2E2B2A" : "#E8DDD6";
+  const trackBg = isDark ? "#312E2D" : "#EAE0D9";
+  const titleColor = isDark ? "#F5F3F0" : "#181715";
+  const subtitleColor = isDark ? "#ACA6A0" : "#5F5955";
+  const tertiaryColor = isDark ? "#7F7A74" : "#8A827C";
 
   useEffect(() => {
     if (didMountRefreshRef.current) return;
@@ -233,759 +293,792 @@ export const HomeScreen: React.FC = () => {
     });
   };
 
-  const handleUnlockPress = async (app: TrackedApp) => {
-    if (app.isLocked) {
-      HapticsService.stamp();
-      setDialogConfig({
-        visible: true,
-        title: `${app.appName} is locked`,
-        description: "Locked apps can't be removed until 12:00 AM",
-        variant: "info",
-        singleButton: true,
-        confirmLabel: "OK",
-        onCancel: closeDialog,
-      });
-    } else {
-      promptRemoveApp(app);
-    }
-  };
-
-  // Aggregate total screen time
   const totalUsedTodayMs =
     todayTotalUsageMs > 0
       ? todayTotalUsageMs
       : todayDeviceUsage.reduce((acc, curr) => acc + curr.usedMs, 0);
 
-  // Filter valid device usage apps (excluding negligible <= 1m usage)
   const validDeviceApps = useMemo(() => {
     return sortCopy(
-      todayDeviceUsage.filter((u) => u.usedMs > 60000),
+      todayDeviceUsage.filter((u) => u.usedMs >= 60_000),
       (a, b) => b.usedMs - a.usedMs
     );
   }, [todayDeviceUsage]);
 
-  // Exactly top 3 most-used apps for activity section
-  const top3Apps = useMemo(() => {
-    return validDeviceApps.slice(0, 3);
-  }, [validDeviceApps]);
-
-  const maxTop3Ms = useMemo(() => {
-    if (top3Apps.length === 0) return 1;
-    return Math.max(...top3Apps.map((a) => a.usedMs), 1);
-  }, [top3Apps]);
-
-  // Donut chart slices using theme shade family (up to 10 segments, Finding 30)
-  const donutSlices: DonutChartSlice[] = useMemo(() => {
-    if (validDeviceApps.length === 0) {
-      if (totalUsedTodayMs >= 30000) {
-        return [{ key: "all", name: "Screen time", value: totalUsedTodayMs, color: tokens.shades[0] }];
-      }
-      return [];
-    }
-
-    const topApps = validDeviceApps.slice(0, 9);
-    const topSum = topApps.reduce((acc, curr) => acc + curr.usedMs, 0);
-    const remainder = Math.max(0, totalUsedTodayMs - topSum);
-    const hasRemainder = remainder > 0;
-    const totalSlicesCount = hasRemainder ? topApps.length + 1 : topApps.length;
-    const palette = getDonutSegmentColors(colorTheme, totalSlicesCount, isDark);
-
-    const result: DonutChartSlice[] = topApps.map((app, idx) => ({
-      key: app.packageName,
-      name: app.appName.length > 14 ? app.appName.substring(0, 13) + "…" : app.appName,
-      value: app.usedMs,
-      color: palette[idx] || tokens.shades[idx % tokens.shades.length],
-    }));
-
-    if (hasRemainder) {
-      result.push({
-        key: "remaining",
-        name: "Remaining apps",
-        value: remainder,
-        color: palette[topApps.length] || tokens.shades[topApps.length % tokens.shades.length],
-      });
-    }
-
-    return result;
-  }, [validDeviceApps, totalUsedTodayMs, colorTheme, isDark, tokens.shades]);
-
-  // Clear slice selection if selected app disappears from data
   useEffect(() => {
-    if (selectedSliceKey && !donutSlices.some((s) => s.key === selectedSliceKey)) {
+    if (!selectedSliceKey) return;
+    const topApps = validDeviceApps.slice(0, 5);
+    if (selectedSliceKey === "__other__") {
+      const topAppsSum = topApps.reduce((sum, app) => sum + app.usedMs, 0);
+      if (totalUsedTodayMs - topAppsSum < 60_000) {
+        setSelectedSliceKey(null);
+      }
+      return;
+    }
+    if (!topApps.some((app) => app.packageName === selectedSliceKey)) {
       setSelectedSliceKey(null);
     }
-  }, [donutSlices, selectedSliceKey]);
+  }, [validDeviceApps, selectedSliceKey, totalUsedTodayMs]);
 
-  const handleSelectSlice = (slice: DonutChartSlice | null) => {
-    setSelectedSliceKey(slice ? slice.key : null);
-  };
+  // Prioritize Locked / highest-ratio tracked apps so the Home view stays scannable.
+  const prioritizedTrackedApps = useMemo(() => {
+    return sortCopy(trackedApps, (a, b) => {
+      const aLimit = getEffectiveDailyLimitMs(a.dailyLimitMs, a.weekendLimitMs) || 1;
+      const bLimit = getEffectiveDailyLimitMs(b.dailyLimitMs, b.weekendLimitMs) || 1;
+      const aLocked = a.isLocked || (isScheduleActiveToday(a.scheduleType) && (a.usedTodayMs || 0) >= aLimit);
+      const bLocked = b.isLocked || (isScheduleActiveToday(b.scheduleType) && (b.usedTodayMs || 0) >= bLimit);
+      if (aLocked !== bLocked) return aLocked ? -1 : 1;
+      const aRatio = (a.usedTodayMs || 0) / aLimit;
+      const bRatio = (b.usedTodayMs || 0) / bLimit;
+      if (Math.abs(bRatio - aRatio) > 0.01) return bRatio - aRatio;
+      return a.appName.localeCompare(b.appName);
+    });
+  }, [trackedApps]);
 
-  const handleToggleAppRow = (packageName: string) => {
-    HapticsService.tick();
-    setSelectedSliceKey((prev) => (prev === packageName ? null : packageName));
-  };
+  const visibleLimits = showAllLimits
+    ? prioritizedTrackedApps
+    : prioritizedTrackedApps.slice(0, MAX_COLLAPSED_LIMITS);
+  const hiddenLimitsCount = Math.max(0, prioritizedTrackedApps.length - MAX_COLLAPSED_LIMITS);
+
+  const missingRequiredPermissions =
+    isInitialized &&
+    (!permissions.usageStats || !permissions.overlay || !permissions.accessibility);
 
   const topSafeAreaPadding =
-    Platform.OS === "android"
-      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
-      : Math.max(insets.top, 20);
+    (Platform.OS === "android"
+      ? Math.max(insets.top, StatusBar.currentHeight || 0)
+      : insets.top) + 16;
+
+  const maxContentWidth = Math.min(width, 520);
+  const heroImgWidth = Math.min(Math.round((maxContentWidth - 40) * 0.46), 156);
+  const heroImgHeight = Math.round(heroImgWidth * CAT_ASPECT_RATIOS[greetingMeta.period]);
+
+  const trimmedUserName = settings.userName?.trim() || "";
+  const accentInk = isDark ? tokens.accent : tokens.accentInk;
+  const activeFocusPreset = FOCUS_PRESETS.find(
+    (preset) => preset.durationMinutes === focusSession?.durationMinutes
+  );
 
   return (
-    <View style={{ flex: 1, backgroundColor: tokens.background }}>
-      {/* 1. Compact Brand Header */}
-      <View
-        style={{
-          paddingTop: topSafeAreaPadding,
-          paddingHorizontal: 20,
-          backgroundColor: tokens.background,
-        }}
-        className="pb-1.5"
-      >
-        <View className="flex-row items-center">
-          <BlackoutLogo size={18} accessible={false} />
-          <Text
-            style={{
-              color: tokens.textPrimary,
-              fontFamily: "Inter-SemiBold",
-              fontSize: 17,
-              lineHeight: 22,
-              letterSpacing: -0.2,
-              marginLeft: 8,
-            }}
-          >
-            Blackout
-          </Text>
-        </View>
-      </View>
-
+    <View style={{ flex: 1, backgroundColor: screenBg }}>
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 76 + Math.max(insets.bottom, 12) }}
-        className="px-5 pt-1 flex-1"
+        contentContainerStyle={{
+          paddingTop: topSafeAreaPadding,
+          paddingHorizontal: 20,
+          paddingBottom: 144 + Math.max(insets.bottom, 12),
+          alignItems: "center",
+        }}
       >
-        {/* Permission Required Banner */}
-        {isInitialized &&
-          (!permissions.usageStats ||
-            !permissions.overlay ||
-            !permissions.accessibility) && (
+        <View style={{ width: "100%", maxWidth: maxContentWidth }}>
+          {/* Permission Required Banner */}
+          {missingRequiredPermissions && (
             <SpringPressable
               haptic="tick"
-              scaleTo={0.98}
+              scaleTo={0.985}
               onPress={() => setCurrentScreen("permissions")}
               style={{
-                borderColor: `${tokens.warning}50`,
+                borderColor: `${tokens.warning}44`,
                 backgroundColor: tokens.warningContainer,
                 borderWidth: 1,
-                padding: 12,
+                paddingHorizontal: 12,
+                paddingVertical: 10,
                 marginBottom: 14,
                 borderRadius: 12,
               }}
-              className="flex-col"
             >
-              <View className="flex-row items-center gap-2 mb-0.5">
-                <ShieldAlert size={16} color={tokens.warning} strokeWidth={1.65} />
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 }}>
+                <ShieldAlert size={15} color={tokens.warning} strokeWidth={1.8} />
                 <Text
-                  style={{ color: tokens.warning, fontFamily: "Inter-SemiBold", fontSize: 13.5, lineHeight: 18 }}
-                  className="flex-1"
+                  style={{
+                    flex: 1,
+                    color: tokens.warning,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 13,
+                    lineHeight: 18,
+                  }}
                 >
                   Permissions required
                 </Text>
               </View>
               <Text
-                style={{ color: tokens.warning, opacity: 0.9, fontFamily: "Inter-Regular", fontSize: 11.5, lineHeight: 16 }}
-              >
-                Tap to grant permissions so Blackout can track and enforce daily limits
-              </Text>
-            </SpringPressable>
-          )}
-
-        {usageError && <InlineNotice message={usageError} onRetry={() => { refreshUsageStats(); }} />}
-
-        {/* 2. Screen-Time Hero (Horizontal layout: Metric Left, Donut Right) */}
-        <View className="mt-1 mb-5" style={{ zIndex: 50, elevation: 10, overflow: "visible" }}>
-          <View className="flex-row items-center justify-between" style={{ overflow: "visible" }}>
-            {/* Metric Column (Left) */}
-            <View className="flex-1 pr-2 justify-center">
-              <Text
                 style={{
-                  color: tokens.textSecondary,
-                  fontFamily: "Inter-Medium",
-                  fontSize: 11.5,
-                  lineHeight: 15,
-                }}
-              >
-                Today
-              </Text>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                style={{
-                  color: tokens.textPrimary,
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 32,
-                  lineHeight: 36,
-                  letterSpacing: -0.6,
-                  fontVariant: ["tabular-nums"],
-                  marginVertical: 2,
-                }}
-              >
-                {formatHeroUsage(totalUsedTodayMs)}
-              </Text>
-              <Text
-                style={{
-                  color: tokens.textSecondary,
+                  color: tokens.warning,
+                  opacity: 0.9,
                   fontFamily: "Inter-Regular",
                   fontSize: 11.5,
-                  lineHeight: 15,
-                }}
-              >
-                Screen time
-              </Text>
-            </View>
-
-            {/* Interactive Donut Chart (Right) */}
-            <View
-              style={{
-                width: 116,
-                height: 116,
-                alignItems: "center",
-                justifyContent: "center",
-                overflow: "visible",
-                zIndex: 50,
-                elevation: 10,
-              }}
-            >
-              <DonutChart
-                size={116}
-                strokeWidth={14}
-                totalMs={totalUsedTodayMs}
-                slices={donutSlices}
-                tokens={tokens}
-                showCenterText={false}
-                showLegend={false}
-                selectedSliceKey={selectedSliceKey}
-                onSelectSlice={handleSelectSlice}
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* 3. App Activity Section */}
-        <View className="mb-4" style={{ zIndex: 1 }}>
-          <View className="flex-row items-center justify-between mb-2 px-0.5">
-            <Text
-              style={{
-                color: tokens.textSecondary,
-                fontFamily: "Inter-Medium",
-                fontSize: 13,
-                lineHeight: 18,
-              }}
-            >
-              App activity
-            </Text>
-            <SpringPressable
-              haptic="tick"
-              scaleTo={0.96}
-              onPress={() => setCurrentScreen("stats")}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-              className="flex-row items-center gap-0.5"
-            >
-              <Text
-                style={{
-                  color: tokens.textSecondary,
-                  fontFamily: "Inter-Medium",
-                  fontSize: 12,
                   lineHeight: 16,
                 }}
               >
-                View more apps
+                Tap to grant permissions so Reclaim can track and enforce daily limits
               </Text>
-              <ChevronRight size={14} color={tokens.textSecondary} strokeWidth={1.65} />
             </SpringPressable>
-          </View>
-
-          {/* Top 3 App Activity Rows */}
-          {top3Apps.length === 0 ? (
-            <View
-              style={{
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
-                borderWidth: 1,
-                borderRadius: 12,
-                padding: 12,
-              }}
-              className="items-center justify-center"
-            >
-              <Text
-                style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 12, lineHeight: 16 }}
-                className="text-center"
-              >
-                No app activity recorded yet today
-              </Text>
-            </View>
-          ) : (
-            <View
-              style={{
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
-                borderWidth: 1,
-                borderRadius: 12,
-                overflow: "hidden",
-              }}
-            >
-              {top3Apps.map((app, idx) => {
-                const isSelected = selectedSliceKey === app.packageName;
-                const isFirst = idx === 0;
-                const isLast = idx === top3Apps.length - 1;
-                const shadeColor = donutSlices.find((s) => s.key === app.packageName)?.color || tokens.shades[idx];
-                const widthPercent = Math.max(6, Math.min(100, Math.round((app.usedMs / maxTop3Ms) * 100)));
-
-                return (
-                  <View key={app.packageName}>
-                    <SpringPressable
-                      haptic="none"
-                      scaleTo={0.985}
-                      onPress={() => handleToggleAppRow(app.packageName)}
-                      style={{
-                        backgroundColor: isSelected ? tokens.accentContainer : "transparent",
-                        borderColor: isSelected ? tokens.accent : "transparent",
-                        borderWidth: 1,
-                        borderTopLeftRadius: isFirst ? 11 : 0,
-                        borderTopRightRadius: isFirst ? 11 : 0,
-                        borderBottomLeftRadius: isLast ? 11 : 0,
-                        borderBottomRightRadius: isLast ? 11 : 0,
-                        paddingHorizontal: 12,
-                        paddingVertical: 10,
-                        flexDirection: "row",
-                        alignItems: "center",
-                      }}
-                    >
-                      <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} size={28} style={{ marginRight: 10 }} />
-
-                      {/* App Name and Normalized Usage Bar */}
-                      <View className="flex-1 mr-3 justify-center">
-                        <Text
-                          numberOfLines={1}
-                          style={{
-                            color: tokens.textPrimary,
-                            fontFamily: "Inter-Medium",
-                            fontSize: 13.5,
-                            lineHeight: 18,
-                            marginBottom: 4,
-                          }}
-                        >
-                          {app.appName}
-                        </Text>
-
-                        {/* Usage bar track */}
-                        <View
-                          style={{
-                            height: 4,
-                            borderRadius: 2,
-                            backgroundColor: tokens.background,
-                            borderWidth: 1,
-                            borderColor: tokens.borderSubtle,
-                            width: "100%",
-                            overflow: "hidden",
-                          }}
-                        >
-                          <View
-                            style={{
-                              height: "100%",
-                              borderRadius: 1,
-                              backgroundColor: shadeColor,
-                              width: `${widthPercent}%`,
-                            }}
-                          />
-                        </View>
-                      </View>
-
-                      {/* Formatted Usage Time */}
-                      <Text
-                        style={{
-                          color: tokens.textPrimary,
-                          fontFamily: "Inter-Medium",
-                          fontSize: 12,
-                          lineHeight: 16,
-                          fontVariant: ["tabular-nums"],
-                          textAlign: "right",
-                        }}
-                      >
-                        {formatMs(app.usedMs)}
-                      </Text>
-                    </SpringPressable>
-
-                    {!isLast && !isSelected && top3Apps[idx + 1]?.packageName !== selectedSliceKey && (
-                      <View
-                        style={{
-                          height: 1,
-                          backgroundColor: tokens.borderSubtle,
-                          marginLeft: 50,
-                        }}
-                      />
-                    )}
-                  </View>
-                );
-              })}
-            </View>
           )}
-        </View>
 
-        {/* 4. Focus Session Section */}
-        <View className="mb-4" style={{ zIndex: 1 }}>
-          <Text
-            style={{
-              color: tokens.textSecondary,
-              fontFamily: "Inter-Medium",
-              fontSize: 13,
-              lineHeight: 18,
-              marginBottom: 8,
-              paddingHorizontal: 2,
-            }}
-          >
-            Focus session
-          </Text>
+          {usageError && (
+            <InlineNotice
+              message={usageError}
+              onRetry={() => {
+                refreshUsageStats();
+              }}
+            />
+          )}
 
-          <View
-            style={{
-              backgroundColor: tokens.surface,
-              borderColor: tokens.borderSubtle,
-              borderWidth: 1,
-              borderRadius: 12,
-              padding: 12,
-            }}
-          >
-            {focusSession?.active && focusRemainingSeconds > 0 ? (
-              <View>
-                <View className="flex-row items-center justify-between mb-1">
-                  <View className="flex-row items-center gap-1.5">
-                    <View
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: 3,
-                        backgroundColor: tokens.accent,
-                      }}
-                    />
-                    <Text
-                      style={{ color: tokens.accentInk, fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16 }}
-                    >
-                      Focus active
-                    </Text>
-                  </View>
-                  <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 11.5, lineHeight: 16 }}>
-                    Non-essential apps locked
-                  </Text>
-                </View>
-
-                <View className="flex-row items-baseline gap-2 py-1">
-                  <Text
-                    style={{
-                      color: tokens.accent,
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 24,
-                      lineHeight: 28,
-                      letterSpacing: -0.5,
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
-                    {formatSeconds(focusRemainingSeconds)}
-                  </Text>
-                  <Text
-                    style={{
-                      color: tokens.textSecondary,
-                      fontFamily: "Inter-Regular",
-                      fontSize: 12,
-                      lineHeight: 16,
-                    }}
-                  >
-                    remaining
-                  </Text>
-                </View>
-
-                <Text style={{ color: tokens.textSecondary, fontFamily: "Inter-Regular", fontSize: 11.5, lineHeight: 16 }}>
-                  Apps unlock when focus ends · Daily limits stay locked until 12:00 AM
-                </Text>
-              </View>
-            ) : (
-              <View>
-                <Text
-                  style={{
-                    color: tokens.textSecondary,
-                    fontFamily: "Inter-Regular",
-                    fontSize: 11.5,
-                    lineHeight: 16,
-                    marginBottom: 8,
-                  }}
-                >
-                  Choose a duration
-                </Text>
-
-                <View className="flex-row items-center gap-2">
-                  {/* Sliding Segmented Duration Selector */}
-                  <SlidingSegmentedControl
-                    options={[
-                      { label: "15m", value: 15 },
-                      { label: "25m", value: 25 },
-                      { label: "45m", value: 45 },
-                      { label: "60m", value: 60 },
-                    ]}
-                    value={selectedFocusDuration}
-                    onChange={(v) => setSelectedFocusDuration(v)}
-                    containerStyle={{ flex: 1 }}
-                    activeColor={tokens.accent}
-                    activeTextColor={tokens.onAccent}
-                    inactiveTextColor={tokens.textSecondary}
-                    height={32}
-                    borderRadius={8}
-                  />
-
-                  {/* Start Button */}
-                  <SpringPressable
-                    haptic="stamp"
-                    scaleTo={0.96}
-                    onPress={() => startFocusSession(selectedFocusDuration)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={{
-                      backgroundColor: tokens.accent,
-                      borderRadius: 8,
-                      paddingHorizontal: 12,
-                      minHeight: 32,
-                      height: 32,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 5,
-                    }}
-                  >
-                    <Play size={14} color={tokens.onAccent} fill={tokens.onAccent} strokeWidth={1.65} />
-                    <Text
-                      style={{
-                        color: tokens.onAccent,
-                        fontFamily: "Inter-SemiBold",
-                        fontSize: 12,
-                        lineHeight: 16,
-                      }}
-                    >
-                      Start
-                    </Text>
-                  </SpringPressable>
-                </View>
-              </View>
-            )}
-          </View>
-        </View>
-
-        {/* 5. App Limits Section */}
-        <View className="mb-4" style={{ zIndex: 1 }}>
-          <View className="flex-row items-center justify-between mb-2 px-0.5">
-            <Text
+          {/* 1. Top-Left Profile Avatar + Time-of-Day Greeting + Cat Hero */}
+          <View style={{ paddingTop: 2, paddingBottom: 10 }}>
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.93}
+              onPress={() => setCurrentScreen("profile")}
+              accessibilityRole="button"
+              accessibilityLabel="Open profile"
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               style={{
-                color: tokens.textSecondary,
-                fontFamily: "Inter-Medium",
-                fontSize: 13,
-                lineHeight: 18,
+                alignSelf: "flex-start",
+                borderRadius: 22,
+                marginBottom: 22,
               }}
             >
-              App limits
-            </Text>
+              <UserAvatar
+                size={44}
+                avatarId={settings.avatarId}
+                userGender={settings.userGender}
+                customAvatarUri={settings.customAvatarUri}
+                colorTheme={colorTheme}
+                isDark={isDark}
+                tokens={tokens}
+              />
+            </SpringPressable>
 
-            {/* When populated: compact 26dp plus button in header */}
-            {trackedApps.length > 0 && (
-              <SpringPressable
-                haptic="tick"
-                scaleTo={0.92}
-                onPress={() => setCurrentScreen("add_app")}
-                accessibilityRole="button"
-                accessibilityLabel="Add an app limit"
-                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "flex-end",
+                justifyContent: "space-between",
+                paddingTop: 4,
+                gap: 6,
+              }}
+            >
+              <View
                 style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 8,
-                  backgroundColor: tokens.accent,
-                  alignItems: "center",
-                  justifyContent: "center",
+                  flex: 1,
+                  paddingRight: 4,
+                  paddingBottom: 2,
+                  justifyContent: "flex-end",
                 }}
               >
-                <Plus size={14} color={tokens.onAccent} strokeWidth={2.2} />
-              </SpringPressable>
-            )}
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: accentInk,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 13.5,
+                    lineHeight: 18,
+                    includeFontPadding: false,
+                  }}
+                >
+                  {`${greetingMeta.greeting},`}
+                </Text>
+
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.7}
+                  style={{
+                    color: titleColor,
+                    fontFamily: "Inter-Bold",
+                    fontSize: 28,
+                    lineHeight: 34,
+                    letterSpacing: -0.6,
+                    marginTop: 2,
+                    includeFontPadding: false,
+                  }}
+                >
+                  {trimmedUserName || "Friend"}
+                </Text>
+              </View>
+
+              <View style={{ alignItems: "flex-end", justifyContent: "flex-end" }}>
+                <Image
+                  source={HOME_CAT_ASSETS[greetingMeta.period][colorTheme]}
+                  resizeMode="contain"
+                  accessible
+                  accessibilityLabel={`${greetingMeta.accessibilityLabel} cat illustration`}
+                  style={{
+                    width: heroImgWidth,
+                    height: heroImgHeight,
+                  }}
+                />
+              </View>
+            </View>
           </View>
 
-          {/* EMPTY STATE: Compact horizontal grouped row */}
-          {trackedApps.length === 0 ? (
+          <View style={{ height: 1, backgroundColor: dividerColor, marginBottom: 4 }} />
+
+          {/* 2. Centered Large Orbital Usage Chart (View Full Stats inside donut center) */}
+          <View style={{ alignItems: "center", marginTop: 14, marginBottom: 8 }}>
+            <OrbitalUsageChart
+              totalMs={totalUsedTodayMs}
+              apps={validDeviceApps}
+              tokens={tokens}
+              colorTheme={colorTheme}
+              isDark={isDark}
+              selectedKey={selectedSliceKey}
+              onSelectApp={setSelectedSliceKey}
+              onPressViewStats={() => setCurrentScreen("stats")}
+            />
+          </View>
+
+          <View style={{ height: 1, backgroundColor: dividerColor, marginBottom: 10 }} />
+
+          {/* 3. Focus Mode Card (3 Icon Presets + Active Stop Control) */}
+          <View style={{ marginBottom: 16 }}>
             <View
               style={{
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
+                backgroundColor: surfaceBg,
+                borderColor: dividerColor,
                 borderWidth: 1,
-                borderRadius: 12,
+                borderRadius: 16,
                 padding: 12,
               }}
-              className="flex-row items-center justify-between"
             >
-              <View className="flex-row items-center flex-1 mr-3">
-                <Layers size={16} color={tokens.textSecondary} strokeWidth={1.65} />
-                <View className="ml-2.5 flex-1">
+              {focusSession?.active && focusRemainingSeconds > 0 ? (
+                <View>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                    }}
+                  >
+                    <Target size={16} color={tokens.accent} strokeWidth={2} />
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        flex: 1,
+                        flexShrink: 1,
+                        color: accentInk,
+                        fontFamily: "Inter-SemiBold",
+                        fontSize: 13.5,
+                        lineHeight: 18,
+                        includeFontPadding: false,
+                      }}
+                    >
+                      {activeFocusPreset ? `${activeFocusPreset.label} · Active` : "Focus Mode · Active"}
+                    </Text>
+                  </View>
+
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: subtitleColor,
+                      fontFamily: "Inter-Medium",
+                      fontSize: 12,
+                      lineHeight: 16,
+                      marginTop: 2,
+                      includeFontPadding: false,
+                    }}
+                  >
+                    Non-essential apps locked
+                  </Text>
+
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      marginTop: 10,
+                      gap: 12,
+                    }}
+                  >
+                    <View style={{ flexDirection: "row", alignItems: "baseline", gap: 7 }}>
+                      <Text
+                        style={{
+                          color: tokens.accent,
+                          fontFamily: "Inter-Bold",
+                          fontSize: 28,
+                          lineHeight: 32,
+                          letterSpacing: -0.5,
+                          fontVariant: ["tabular-nums"],
+                          includeFontPadding: false,
+                        }}
+                      >
+                        {formatSeconds(focusRemainingSeconds)}
+                      </Text>
+                      <Text
+                        style={{
+                          color: subtitleColor,
+                          fontFamily: "Inter-Regular",
+                          fontSize: 12,
+                          lineHeight: 16,
+                          includeFontPadding: false,
+                        }}
+                      >
+                        remaining
+                      </Text>
+                    </View>
+
+                    <SpringPressable
+                      haptic="tick"
+                      scaleTo={0.95}
+                      onPress={() => {
+                        void stopFocusSession();
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel="Stop focus mode"
+                      hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                      style={{
+                        backgroundColor: tokens.accentContainer,
+                        borderWidth: 1,
+                        borderColor: tokens.accent,
+                        borderRadius: 12,
+                        paddingHorizontal: 16,
+                        height: 36,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: accentInk,
+                          fontFamily: "Inter-SemiBold",
+                          fontSize: 13,
+                          lineHeight: 17,
+                          includeFontPadding: false,
+                        }}
+                      >
+                        Stop
+                      </Text>
+                    </SpringPressable>
+                  </View>
+
                   <Text
                     style={{
-                      color: tokens.textPrimary,
+                      color: tertiaryColor,
+                      fontFamily: "Inter-Regular",
+                      fontSize: 11.5,
+                      lineHeight: 16,
+                      marginTop: 8,
+                    }}
+                  >
+                    Apps unlock when focus ends · Daily limits stay locked until 12:00 AM
+                  </Text>
+                </View>
+              ) : (
+                <View>
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 7 }}>
+                    <Target size={17} color={tokens.accent} strokeWidth={2} />
+                    <Text
+                      style={{
+                        color: titleColor,
+                        fontFamily: "Inter-SemiBold",
+                        fontSize: 14.5,
+                        lineHeight: 19,
+                        includeFontPadding: false,
+                      }}
+                    >
+                      Focus Mode
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      color: subtitleColor,
+                      fontFamily: "Inter-Regular",
+                      fontSize: 12,
+                      lineHeight: 17,
+                      marginTop: 3,
+                    }}
+                  >
+                    Avoid distractions from your phone and keep your life in focus.
+                  </Text>
+
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "stretch",
+                      marginTop: 10,
+                    }}
+                  >
+                    {FOCUS_PRESETS.map((preset, index) => {
+                      const IconComponent = preset.icon;
+                      return (
+                        <React.Fragment key={preset.id}>
+                          {index > 0 && (
+                            <View
+                              style={{
+                                width: 1,
+                                backgroundColor: dividerColor,
+                                marginVertical: 4,
+                              }}
+                            />
+                          )}
+                          <SpringPressable
+                            haptic="stamp"
+                            scaleTo={0.95}
+                            onPress={() => {
+                              void startFocusSession(preset.durationMinutes);
+                            }}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Start ${preset.label}, ${preset.durationMinutes} minutes`}
+                            style={{
+                              flex: 1,
+                              alignItems: "center",
+                              justifyContent: "center",
+                              paddingVertical: 4,
+                              paddingHorizontal: 6,
+                              borderRadius: 12,
+                            }}
+                          >
+                            <View
+                              style={{
+                                width: 48,
+                                height: 48,
+                                borderRadius: 14,
+                                backgroundColor: accentInk,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                marginBottom: 6,
+                              }}
+                            >
+                              <IconComponent
+                                size={22}
+                                color={tokens.accentContainer}
+                                strokeWidth={1.9}
+                              />
+                            </View>
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              minimumFontScale={0.85}
+                              style={{
+                                color: titleColor,
+                                fontFamily: "Inter-SemiBold",
+                                fontSize: 12.5,
+                                lineHeight: 16,
+                                textAlign: "center",
+                                includeFontPadding: false,
+                              }}
+                            >
+                              {preset.label}
+                            </Text>
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                color: subtitleColor,
+                                fontFamily: "Inter-Medium",
+                                fontSize: 11,
+                                lineHeight: 14,
+                                marginTop: 2,
+                                fontVariant: ["tabular-nums"],
+                                textAlign: "center",
+                                includeFontPadding: false,
+                              }}
+                            >
+                              {preset.durationLabel}
+                            </Text>
+                          </SpringPressable>
+                        </React.Fragment>
+                      );
+                    })}
+                  </View>
+                </View>
+              )}
+            </View>
+          </View>
+
+          <View style={{ height: 1, backgroundColor: dividerColor, marginBottom: 16 }} />
+
+          {/* 4. Bounded Daily App Limits (Priority sorted, capped at 3 with expand toggle) */}
+          <View>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 6,
+                marginBottom: 10,
+              }}
+            >
+              <Text
+                style={{
+                  color: titleColor,
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 14.5,
+                  lineHeight: 19,
+                }}
+              >
+                Daily App Limits
+              </Text>
+              {trackedApps.length > 0 && (
+                <Text
+                  style={{
+                    color: tertiaryColor,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 12,
+                    lineHeight: 16,
+                    fontVariant: ["tabular-nums"],
+                  }}
+                >
+                  ({trackedApps.length})
+                </Text>
+              )}
+            </View>
+
+            {trackedApps.length === 0 ? (
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.985}
+                onPress={() => setCurrentScreen("add_app")}
+                style={{
+                  paddingVertical: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 11,
+                  borderRadius: 12,
+                }}
+              >
+                <Layers size={17} color={subtitleColor} strokeWidth={1.75} />
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      color: titleColor,
                       fontFamily: "Inter-Medium",
                       fontSize: 13.5,
                       lineHeight: 18,
                     }}
                   >
-                    No limits set
+                    No daily limits set
                   </Text>
                   <Text
                     style={{
-                      color: tokens.textSecondary,
+                      color: subtitleColor,
                       fontFamily: "Inter-Regular",
                       fontSize: 11.5,
                       lineHeight: 16,
                       marginTop: 1,
                     }}
                   >
-                    Add a daily allowance
+                    Tap + below to set a daily allowance
                   </Text>
                 </View>
-              </View>
-
-              <SpringPressable
-                haptic="tick"
-                scaleTo={0.92}
-                hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                onPress={() => setCurrentScreen("add_app")}
-                accessibilityRole="button"
-                accessibilityLabel="Add an app limit"
-                style={{
-                  width: 26,
-                  height: 26,
-                  borderRadius: 8,
-                  backgroundColor: tokens.accent,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Plus size={14} color={tokens.onAccent} strokeWidth={2.2} />
               </SpringPressable>
-            </View>
-          ) : (
-            /* POPULATED STATE: Compact list of configured limits */
-            <View
-              style={{
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
-                borderWidth: 1,
-                borderRadius: 12,
-              }}
-              className="overflow-hidden"
-            >
-              {trackedApps.map((app, index) => {
-                const used = app.usedTodayMs || 0;
-                const limit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs) || 1;
-                const scheduleActive = isScheduleActiveToday(app.scheduleType);
-                const progressPct = Math.min(100, (used / limit) * 100);
-                const isOver = app.isLocked || (scheduleActive && used >= limit);
-                const isLast = index === trackedApps.length - 1;
+            ) : (
+              <View>
+                {visibleLimits.map((app, index) => {
+                  const used = app.usedTodayMs || 0;
+                  const limit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs) || 1;
+                  const scheduleActive = isScheduleActiveToday(app.scheduleType);
+                  const progressPct = Math.min(100, (used / limit) * 100);
+                  const isOver = app.isLocked || (scheduleActive && used >= limit);
+                  const isLast = index === visibleLimits.length - 1 && hiddenLimitsCount === 0;
 
-                return (
-                  <View key={app.packageName}>
-                    <SpringPressable
-                      haptic="none"
-                      scaleTo={0.985}
-                      onPress={() => openEditModal(app)}
-                      style={{ paddingHorizontal: 12, paddingVertical: 10 }}
-                      className="flex-col"
-                    >
-                      {/* Top Row: Icon + Name + Status */}
-                      <View className="flex-row items-center justify-between mb-2">
-                        <View className="flex-row items-center flex-1 pr-2 gap-2.5">
-                          <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} size={28} />
+                  return (
+                    <View key={app.packageName}>
+                      <SpringPressable
+                        haptic="none"
+                        scaleTo={0.988}
+                        onPress={() => openEditModal(app)}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${app.appName}, ${formatMs(used)} of ${formatMs(limit)}`}
+                        style={{
+                          paddingVertical: 10,
+                          flexDirection: "row",
+                          alignItems: "center",
+                          gap: 11,
+                          borderRadius: 12,
+                        }}
+                      >
+                        <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} size={28} />
 
-                          <View className="flex-1">
-                            <Text
-                              numberOfLines={1}
+                        <View style={{ flex: 1 }}>
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                              gap: 8,
+                              marginBottom: 5,
+                            }}
+                          >
+                            <View style={{ flexDirection: "row", alignItems: "baseline", gap: 7, flex: 1 }}>
+                              <Text
+                                numberOfLines={1}
+                                style={{
+                                  flexShrink: 1,
+                                  color: titleColor,
+                                  fontFamily: "Inter-Medium",
+                                  fontSize: 13.5,
+                                  lineHeight: 18,
+                                  includeFontPadding: false,
+                                }}
+                              >
+                                {app.appName}
+                              </Text>
+                              <Text
+                                numberOfLines={1}
+                                style={{
+                                  color: tertiaryColor,
+                                  fontFamily: "Inter-Regular",
+                                  fontSize: 11,
+                                  lineHeight: 14,
+                                  fontVariant: ["tabular-nums"],
+                                  includeFontPadding: false,
+                                }}
+                              >
+                                {formatMs(used)} / {formatMs(limit)}
+                              </Text>
+                            </View>
+
+                            {isOver ? (
+                              <View
+                                style={{
+                                  flexDirection: "row",
+                                  alignItems: "center",
+                                  gap: 4,
+                                  paddingHorizontal: 8,
+                                  paddingVertical: 3,
+                                  borderRadius: 10,
+                                  backgroundColor: surfaceBg,
+                                  borderWidth: 1,
+                                  borderColor: dividerColor,
+                                }}
+                              >
+                                <Lock size={10} color={tokens.accent} strokeWidth={2.2} />
+                                <Text
+                                  style={{
+                                    color: accentInk,
+                                    fontFamily: "Inter-SemiBold",
+                                    fontSize: 11,
+                                    lineHeight: 14,
+                                    includeFontPadding: false,
+                                  }}
+                                >
+                                  Locked
+                                </Text>
+                              </View>
+                            ) : (
+                              <Text
+                                style={{
+                                  color: accentInk,
+                                  fontFamily: "Inter-Medium",
+                                  fontSize: 11.5,
+                                  lineHeight: 15,
+                                  fontVariant: ["tabular-nums"],
+                                  includeFontPadding: false,
+                                }}
+                              >
+                                {formatRemaining(limit, used)}
+                              </Text>
+                            )}
+                          </View>
+
+                          <View
+                            style={{
+                              height: 4,
+                              borderRadius: 2,
+                              backgroundColor: trackBg,
+                              width: "100%",
+                              overflow: "hidden",
+                            }}
+                          >
+                            <View
                               style={{
-                                color: tokens.textPrimary,
-                                fontFamily: "Inter-Medium",
-                                fontSize: 13.5,
-                                lineHeight: 18,
+                                height: "100%",
+                                borderRadius: 2,
+                                backgroundColor: tokens.accent,
+                                width: `${Math.max(progressPct > 0 ? 4 : 0, progressPct)}%`,
                               }}
-                            >
-                              {app.appName}
-                            </Text>
-                            <Text
-                              style={{
-                                color: tokens.textSecondary,
-                                fontFamily: "Inter-Regular",
-                                fontSize: 11.5,
-                                lineHeight: 16,
-                                fontVariant: ["tabular-nums"],
-                              }}
-                            >
-                              {formatMs(used)} of {formatMs(limit)}
-                              {app.scheduleType && app.scheduleType !== "everyday"
-                                ? ` · ${app.scheduleType}`
-                                : ""}
-                            </Text>
+                            />
                           </View>
                         </View>
+                      </SpringPressable>
 
-                        {/* Status / Remaining */}
-                        <View className="flex-row items-center gap-2">
-                          {isOver ? (
-                            <StatusPill isLocked={true} label="Locked" />
-                          ) : (
-                            <Text
-                              style={{
-                                color: tokens.textSecondary,
-                                fontFamily: "Inter-Medium",
-                                fontSize: 12,
-                                lineHeight: 16,
-                                fontVariant: ["tabular-nums"],
-                              }}
-                            >
-                              {formatRemaining(limit, used)}
-                            </Text>
-                          )}
+                      {!isLast && (
+                        <View
+                          style={{
+                            height: 1,
+                            backgroundColor: dividerColor,
+                            marginLeft: 39,
+                          }}
+                        />
+                      )}
+                    </View>
+                  );
+                })}
 
-                          <SpringPressable
-                            haptic="none"
-                            scaleTo={0.88}
-                            onPress={() => handleUnlockPress(app)}
-                            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                            className="p-0.5"
-                            accessibilityRole="button"
-                            accessibilityLabel={`Options for ${app.appName}`}
-                          >
-                            <Trash2 size={16} color={tokens.textTertiary} strokeWidth={1.65} />
-                          </SpringPressable>
-                        </View>
-                      </View>
-
-                      {/* Thin Progress Track */}
-                      <ProgressBar progressPercent={progressPct} isLocked={isOver} />
-                    </SpringPressable>
-
-                    {!isLast && (
-                      <View
-                        style={{
-                          height: 1,
-                          backgroundColor: tokens.borderSubtle,
-                          marginLeft: 50,
-                        }}
-                      />
+                {hiddenLimitsCount > 0 && (
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.97}
+                    onPress={() => setShowAllLimits((prev) => !prev)}
+                    accessibilityRole="button"
+                    accessibilityLabel={
+                      showAllLimits
+                        ? "Show fewer app limits"
+                        : `Show all ${prioritizedTrackedApps.length} app limits`
+                    }
+                    style={{
+                      marginTop: 6,
+                      paddingVertical: 8,
+                      borderRadius: 12,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      gap: 5,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: subtitleColor,
+                        fontFamily: "Inter-Medium",
+                        fontSize: 12,
+                        lineHeight: 16,
+                      }}
+                    >
+                      {showAllLimits
+                        ? "Show fewer limits"
+                        : `Show all ${prioritizedTrackedApps.length} limits`}
+                    </Text>
+                    {showAllLimits ? (
+                      <ChevronUp size={14} color={subtitleColor} strokeWidth={1.85} />
+                    ) : (
+                      <ChevronDown size={14} color={subtitleColor} strokeWidth={1.85} />
                     )}
-                  </View>
-                );
-              })}
-            </View>
-          )}
+                  </SpringPressable>
+                )}
+              </View>
+            )}
+          </View>
         </View>
       </ScrollView>
+
+      {/* Floating + FAB Button Above Footer */}
+      <SpringPressable
+        haptic="tick"
+        scaleTo={0.93}
+        onPress={() => setCurrentScreen("add_app")}
+        accessibilityRole="button"
+        accessibilityLabel="Add an app limit"
+        style={{
+          position: "absolute",
+          right: 20,
+          bottom: 72 + Math.max(insets.bottom, 6),
+          width: 52,
+          height: 52,
+          borderRadius: 16,
+          backgroundColor: tokens.accent,
+          alignItems: "center",
+          justifyContent: "center",
+          zIndex: 40,
+          shadowColor: "#000000",
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: isDark ? 0.36 : 0.16,
+          shadowRadius: 8,
+          elevation: 6,
+        }}
+      >
+        <Plus size={24} color={tokens.onAccent} strokeWidth={2.4} />
+      </SpringPressable>
 
       {/* EDIT ALLOWANCE MODAL */}
       <AllowanceEditorModal

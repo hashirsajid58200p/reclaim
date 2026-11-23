@@ -18,6 +18,7 @@ import { HomeScreen } from "./src/screens/HomeScreen";
 import { AddAppScreen } from "./src/screens/AddAppScreen";
 import { StatsScreen } from "./src/screens/StatsScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
+import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { AnimatedScreen } from "./src/components/AnimatedScreen";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -50,7 +51,9 @@ const MainContent: React.FC = () => {
   const activeBackground =
     currentScreen === "welcome" ||
     currentScreen === "onboarding" ||
-    currentScreen === "permissions"
+    currentScreen === "permissions" ||
+    currentScreen === "home" ||
+    currentScreen === "profile"
       ? isDark
         ? "#1C1B1B"
         : "#FAF1EC"
@@ -90,6 +93,8 @@ const MainContent: React.FC = () => {
         return <StatsScreen />;
       case "settings":
         return <SettingsScreen />;
+      case "profile":
+        return <ProfileScreen />;
       default:
         return <HomeScreen />;
     }

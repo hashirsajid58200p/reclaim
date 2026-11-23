@@ -1,0 +1,44 @@
+{
+  "brand": "Reclaim",
+  "tagline": "Take back your time, one calm break at a time.",
+  "brief": "An offline-first Android habit controller and screen-break companion. Warm matte dark and cream surfaces paired with a cozy cat mascot \u2014 friendly, tactile, and free of harsh productivity clich\u00e9s.",
+  "adjectives": [
+    "warm",
+    "calm",
+    "tactile",
+    "playful",
+    "focused"
+  ],
+  "criteria": "Distinct from harsh detox blockers, sharp at 16 px, works in 1 colour across 5 pastel themes.",
+  "industry": "consumer-app",
+  "nav": [
+    "Features",
+    "Focus Mode",
+    "Download"
+  ],
+  "brand_color": "#E8A08F",
+  "greyscale": false,
+  "round": 2,
+  "concepts": [
+    {
+      "name": "Cat Mug",
+      "symbol": "/home/hashirsajid58200p/Documents/Coding/Projects/apps/blackout/reclaim-logo-kit/svg/reclaim-symbol-mono-e8a08f.svg",
+      "lockup": "/home/hashirsajid58200p/Documents/Coding/Projects/apps/blackout/reclaim-logo-kit/svg/reclaim-lockup-horizontal.svg",
+      "symbol_on_tile": "/home/hashirsajid58200p/Documents/Coding/Projects/apps/blackout/reclaim-logo-kit/svg/reclaim-symbol-app-icon.svg",
+      "lockup_on_dark": "/home/hashirsajid58200p/Documents/Coding/Projects/apps/blackout/reclaim-logo-kit/svg/reclaim-lockup-horizontal-mono-e8a08f.svg",
+      "tile_color": "#E8A08F",
+      "idea": "A cozy coffee-break mug fused with the app's soft-nose cat companion.",
+      "rationale": [
+        "Combines the warmth of a break ritual with Reclaim's cat mascot",
+        "Pure negative-space facial features with zero hairlines or gradients",
+        "Passes 16 px legibility and Android adaptive safe-zone masking"
+      ]
+    }
+  ],
+  "recommendation": "Approved Soft-Nose Cat Mug \u2014 paired with Coral (#E8A08F) primary and 5-theme support.",
+  "next_steps": [
+    "Sync Android adaptive, notification, and splash icons via scripts/sync_logos.py",
+    "Deploy Reclaim (com.reclaim.app) across React Native, Android, and iOS",
+    "Verify on physical Android hardware"
+  ]
+}

@@ -3,8 +3,8 @@ import { TrackedApp } from "../types";
 import { sortCopy } from "../utils/sort";
 import * as IntentLauncher from "expo-intent-launcher";
 
-const { BlackoutModule, TimeCellModule } = NativeModules || {};
-const NativeBlackout = BlackoutModule || TimeCellModule;
+const { ReclaimModule, BlackoutModule, TimeCellModule } = NativeModules || {};
+const NativeReclaim = ReclaimModule || BlackoutModule || TimeCellModule;
 
 export interface NativePermissionsStatus {
   usageStats: boolean;
@@ -23,9 +23,9 @@ export interface InstalledAppsResult {
 
 export const NativeBridge = {
   async isDeviceAdminActive(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.isDeviceAdminActive) {
+    if (Platform.OS === "android" && NativeReclaim?.isDeviceAdminActive) {
       try {
-        return await NativeBlackout.isDeviceAdminActive();
+        return await NativeReclaim.isDeviceAdminActive();
       } catch {
         return false;
       }
@@ -34,9 +34,9 @@ export const NativeBridge = {
   },
 
   async requestDeviceAdmin(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.requestDeviceAdmin) {
+    if (Platform.OS === "android" && NativeReclaim?.requestDeviceAdmin) {
       try {
-        return await NativeBlackout.requestDeviceAdmin();
+        return await NativeReclaim.requestDeviceAdmin();
       } catch {
         return false;
       }
@@ -45,9 +45,9 @@ export const NativeBridge = {
   },
 
   async checkUsageStatsPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.hasUsageStatsPermission) {
+    if (Platform.OS === "android" && NativeReclaim?.hasUsageStatsPermission) {
       try {
-        return await NativeBlackout.hasUsageStatsPermission();
+        return await NativeReclaim.hasUsageStatsPermission();
       } catch {
         return false;
       }
@@ -57,8 +57,8 @@ export const NativeBridge = {
 
   openUsageStatsSettings(): void {
     if (Platform.OS === "android") {
-      if (NativeBlackout?.openUsageStatsSettings) {
-        NativeBlackout.openUsageStatsSettings();
+      if (NativeReclaim?.openUsageStatsSettings) {
+        NativeReclaim.openUsageStatsSettings();
       } else {
         IntentLauncher.startActivityAsync("android.settings.USAGE_ACCESS_SETTINGS").catch(() => {});
       }
@@ -66,9 +66,9 @@ export const NativeBridge = {
   },
 
   async checkOverlayPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.hasOverlayPermission) {
+    if (Platform.OS === "android" && NativeReclaim?.hasOverlayPermission) {
       try {
-        return await NativeBlackout.hasOverlayPermission();
+        return await NativeReclaim.hasOverlayPermission();
       } catch {
         return false;
       }
@@ -78,8 +78,8 @@ export const NativeBridge = {
 
   openOverlaySettings(): void {
     if (Platform.OS === "android") {
-      if (NativeBlackout?.openOverlaySettings) {
-        NativeBlackout.openOverlaySettings();
+      if (NativeReclaim?.openOverlaySettings) {
+        NativeReclaim.openOverlaySettings();
       } else {
         IntentLauncher.startActivityAsync("android.settings.action.MANAGE_OVERLAY_PERMISSION").catch(() => {});
       }
@@ -87,9 +87,9 @@ export const NativeBridge = {
   },
 
   async checkAccessibilityPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.hasAccessibilityPermission) {
+    if (Platform.OS === "android" && NativeReclaim?.hasAccessibilityPermission) {
       try {
-        return await NativeBlackout.hasAccessibilityPermission();
+        return await NativeReclaim.hasAccessibilityPermission();
       } catch {
         return false;
       }
@@ -99,8 +99,8 @@ export const NativeBridge = {
 
   openAccessibilitySettings(): void {
     if (Platform.OS === "android") {
-      if (NativeBlackout?.openAccessibilitySettings) {
-        NativeBlackout.openAccessibilitySettings();
+      if (NativeReclaim?.openAccessibilitySettings) {
+        NativeReclaim.openAccessibilitySettings();
       } else {
         IntentLauncher.startActivityAsync("android.settings.ACCESSIBILITY_SETTINGS").catch(() => {});
       }
@@ -108,21 +108,21 @@ export const NativeBridge = {
   },
 
   syncLockedPackages(packageNames: string[]): void {
-    if (Platform.OS === "android" && NativeBlackout?.setLockedPackages) {
-      NativeBlackout.setLockedPackages(packageNames);
+    if (Platform.OS === "android" && NativeReclaim?.setLockedPackages) {
+      NativeReclaim.setLockedPackages(packageNames);
     }
   },
 
   syncLockedAppsToNative(lockedAppsJson: string): void {
-    if (Platform.OS === "android" && NativeBlackout?.syncLockedAppsToNative) {
-      NativeBlackout.syncLockedAppsToNative(lockedAppsJson);
+    if (Platform.OS === "android" && NativeReclaim?.syncLockedAppsToNative) {
+      NativeReclaim.syncLockedAppsToNative(lockedAppsJson);
     }
   },
 
   async getLockedApps(): Promise<TrackedApp[]> {
-    if (Platform.OS === "android" && NativeBlackout?.getLockedApps) {
+    if (Platform.OS === "android" && NativeReclaim?.getLockedApps) {
       try {
-        const value = await NativeBlackout.getLockedApps();
+        const value = await NativeReclaim.getLockedApps();
         const apps = JSON.parse(value);
         return Array.isArray(apps) ? apps : [];
       } catch (e) {
@@ -135,30 +135,30 @@ export const NativeBridge = {
 
   async getTodayUsageStats(packageName: string): Promise<number> {
     if (Platform.OS !== "android") return 0;
-    if (!NativeBlackout?.getTodayUsage) throw new Error("Android usage tracking is unavailable.");
-    return await NativeBlackout.getTodayUsage(packageName);
+    if (!NativeReclaim?.getTodayUsage) throw new Error("Android usage tracking is unavailable.");
+    return await NativeReclaim.getTodayUsage(packageName);
   },
 
   async getWeeklyUsageStats(): Promise<Array<{ day: string; dateStr: string; totalUsageMs: number }>> {
     if (Platform.OS !== "android") return [];
-    if (!NativeBlackout?.getWeeklyUsageStats) throw new Error("Android usage tracking is unavailable.");
-    const stats = await NativeBlackout.getWeeklyUsageStats();
+    if (!NativeReclaim?.getWeeklyUsageStats) throw new Error("Android usage tracking is unavailable.");
+    const stats = await NativeReclaim.getWeeklyUsageStats();
     if (!Array.isArray(stats)) throw new Error("Weekly activity could not be loaded.");
     return stats;
   },
 
   async getDayUsageStats(dayOffset: number): Promise<Array<{ packageName: string; appName: string; usedMs: number; openCount?: number; iconBase64?: string; iconUri?: string }>> {
     if (Platform.OS !== "android") return [];
-    if (!NativeBlackout?.getDayUsageStats) throw new Error("Android usage tracking is unavailable.");
-    const stats = await NativeBlackout.getDayUsageStats(dayOffset);
+    if (!NativeReclaim?.getDayUsageStats) throw new Error("Android usage tracking is unavailable.");
+    const stats = await NativeReclaim.getDayUsageStats(dayOffset);
     if (!Array.isArray(stats)) throw new Error("Daily activity could not be loaded.");
     return stats;
   },
 
   async uninstallPackage(packageName: string): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.uninstallPackage) {
+    if (Platform.OS === "android" && NativeReclaim?.uninstallPackage) {
       try {
-        return await NativeBlackout.uninstallPackage(packageName);
+        return await NativeReclaim.uninstallPackage(packageName);
       } catch {
         return false;
       }
@@ -167,9 +167,9 @@ export const NativeBridge = {
   },
 
   async unlockPackage(packageName: string): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.unlockPackage) {
+    if (Platform.OS === "android" && NativeReclaim?.unlockPackage) {
       try {
-        return await NativeBlackout.unlockPackage(packageName);
+        return await NativeReclaim.unlockPackage(packageName);
       } catch (error) {
         console.error("NativeBridge.unlockPackage error:", error);
         return false;
@@ -180,11 +180,11 @@ export const NativeBridge = {
 
   async getInstalledAppsResult(): Promise<InstalledAppsResult> {
     if (Platform.OS === "android") {
-      if (!NativeBlackout?.getInstalledApps) {
-        return { status: "failure", apps: [], errorMessage: "NativeBlackout.getInstalledApps unavailable" };
+      if (!NativeReclaim?.getInstalledApps) {
+        return { status: "failure", apps: [], errorMessage: "NativeReclaim.getInstalledApps unavailable" };
       }
       try {
-        const apps = await NativeBlackout.getInstalledApps();
+        const apps = await NativeReclaim.getInstalledApps();
         if (Array.isArray(apps)) {
           const sorted = sortCopy(apps, (a, b) => a.appName.localeCompare(b.appName));
           return { status: "success", apps: sorted };
@@ -215,9 +215,9 @@ export const NativeBridge = {
   },
 
   async syncBankingExclusions(packageNames: string[]): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.syncBankingExclusions) {
+    if (Platform.OS === "android" && NativeReclaim?.syncBankingExclusions) {
       try {
-        NativeBlackout.syncBankingExclusions(JSON.stringify(packageNames));
+        NativeReclaim.syncBankingExclusions(JSON.stringify(packageNames));
         return true;
       } catch (e) {
         console.error("NativeBridge.syncBankingExclusions error:", e);
@@ -228,9 +228,9 @@ export const NativeBridge = {
   },
 
   async pauseEnforcement(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.pauseEnforcement) {
+    if (Platform.OS === "android" && NativeReclaim?.pauseEnforcement) {
       try {
-        return await NativeBlackout.pauseEnforcement();
+        return await NativeReclaim.pauseEnforcement();
       } catch (e) {
         console.error("NativeBridge.pauseEnforcement error:", e);
         return false;
@@ -240,11 +240,11 @@ export const NativeBridge = {
   },
 
   async resumeEnforcement(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.resumeEnforcement) {
+    if (Platform.OS === "android" && NativeReclaim?.resumeEnforcement) {
       try {
         // Startup, settings saves and foreground refreshes call this method.
         // Permission settings must only open following an explicit user action.
-        return await NativeBlackout.resumeEnforcement();
+        return await NativeReclaim.resumeEnforcement();
       } catch (e) {
         console.error("NativeBridge.resumeEnforcement error:", e);
         return false;
@@ -254,9 +254,9 @@ export const NativeBridge = {
   },
 
   async isEnforcementPaused(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.isEnforcementPaused) {
+    if (Platform.OS === "android" && NativeReclaim?.isEnforcementPaused) {
       try {
-        return await NativeBlackout.isEnforcementPaused();
+        return await NativeReclaim.isEnforcementPaused();
       } catch {
         return false;
       }
@@ -265,9 +265,9 @@ export const NativeBridge = {
   },
 
   async removeDeviceAdmin(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.removeDeviceAdmin) {
+    if (Platform.OS === "android" && NativeReclaim?.removeDeviceAdmin) {
       try {
-        return await NativeBlackout.removeDeviceAdmin();
+        return await NativeReclaim.removeDeviceAdmin();
       } catch (e) {
         console.error("NativeBridge.removeDeviceAdmin error:", e);
         return false;
@@ -277,9 +277,9 @@ export const NativeBridge = {
   },
 
   async hasNotificationPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.hasNotificationPermission) {
+    if (Platform.OS === "android" && NativeReclaim?.hasNotificationPermission) {
       try {
-        return await NativeBlackout.hasNotificationPermission();
+        return await NativeReclaim.hasNotificationPermission();
       } catch {
         return false;
       }
@@ -288,9 +288,9 @@ export const NativeBridge = {
   },
 
   async requestNotificationPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.requestNotificationPermission) {
+    if (Platform.OS === "android" && NativeReclaim?.requestNotificationPermission) {
       try {
-        return await NativeBlackout.requestNotificationPermission();
+        return await NativeReclaim.requestNotificationPermission();
       } catch {
         return false;
       }
@@ -299,9 +299,9 @@ export const NativeBridge = {
   },
 
   async isBatteryOptimizationIgnored(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.isBatteryOptimizationIgnored) {
+    if (Platform.OS === "android" && NativeReclaim?.isBatteryOptimizationIgnored) {
       try {
-        return await NativeBlackout.isBatteryOptimizationIgnored();
+        return await NativeReclaim.isBatteryOptimizationIgnored();
       } catch {
         return false;
       }
@@ -310,9 +310,9 @@ export const NativeBridge = {
   },
 
   async requestIgnoreBatteryOptimization(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.requestIgnoreBatteryOptimization) {
+    if (Platform.OS === "android" && NativeReclaim?.requestIgnoreBatteryOptimization) {
       try {
-        return await NativeBlackout.requestIgnoreBatteryOptimization();
+        return await NativeReclaim.requestIgnoreBatteryOptimization();
       } catch {
         return false;
       }
@@ -321,9 +321,9 @@ export const NativeBridge = {
   },
 
   syncNotificationSettings(warningsEnabled: boolean, locksEnabled: boolean, resetEnabled: boolean, statusEnabled: boolean = true): void {
-    if (Platform.OS === "android" && NativeBlackout?.syncNotificationSettings) {
+    if (Platform.OS === "android" && NativeReclaim?.syncNotificationSettings) {
       try {
-        NativeBlackout.syncNotificationSettings(warningsEnabled, locksEnabled, resetEnabled, statusEnabled);
+        NativeReclaim.syncNotificationSettings(warningsEnabled, locksEnabled, resetEnabled, statusEnabled);
       } catch (e) {
         console.warn("Failed to syncNotificationSettings", e);
       }
@@ -338,12 +338,12 @@ export const NativeBridge = {
     endMinute: number;
     activeDays: string;
   }): void {
-    if (Platform.OS === "android" && NativeBlackout?.syncDowntimeSettings) {
+    if (Platform.OS === "android" && NativeReclaim?.syncDowntimeSettings) {
       try {
         if (!downtime) {
-          NativeBlackout.syncDowntimeSettings(false, 22, 0, 6, 0, "everyday");
+          NativeReclaim.syncDowntimeSettings(false, 22, 0, 6, 0, "everyday");
         } else {
-          NativeBlackout.syncDowntimeSettings(
+          NativeReclaim.syncDowntimeSettings(
             downtime.enabled,
             downtime.startHour,
             downtime.startMinute,
@@ -359,9 +359,9 @@ export const NativeBridge = {
   },
 
   syncHapticSetting(enabled: boolean): void {
-    if (Platform.OS === "android" && NativeBlackout?.syncHapticSetting) {
+    if (Platform.OS === "android" && NativeReclaim?.syncHapticSetting) {
       try {
-        NativeBlackout.syncHapticSetting(enabled);
+        NativeReclaim.syncHapticSetting(enabled);
       } catch (e) {
         console.warn("Failed to syncHapticSetting", e);
       }
@@ -369,9 +369,9 @@ export const NativeBridge = {
   },
 
   triggerHaptic(type: "tick" | "pulse" | "stamp" | "strike" | "heavy" | "success" | "test" | "selection"): void {
-    if (Platform.OS === "android" && NativeBlackout?.triggerHaptic) {
+    if (Platform.OS === "android" && NativeReclaim?.triggerHaptic) {
       try {
-        NativeBlackout.triggerHaptic(type);
+        NativeReclaim.triggerHaptic(type);
       } catch (e) {
         console.warn("Failed to triggerHaptic", e);
       }
@@ -385,9 +385,9 @@ export const NativeBridge = {
     isDeviceAdminActive: boolean;
     nextMidnightTimestamp: number;
   }> {
-    if (Platform.OS === "android" && NativeBlackout?.rearmDiagnostics) {
+    if (Platform.OS === "android" && NativeReclaim?.rearmDiagnostics) {
       try {
-        return await NativeBlackout.rearmDiagnostics();
+        return await NativeReclaim.rearmDiagnostics();
       } catch (e) {
         console.warn("rearmDiagnostics failed", e);
       }
@@ -402,9 +402,9 @@ export const NativeBridge = {
     isDeviceAdminActive: boolean;
     nextMidnightTimestamp: number;
   }> {
-    if (Platform.OS === "android" && NativeBlackout?.getDiagnostics) {
+    if (Platform.OS === "android" && NativeReclaim?.getDiagnostics) {
       try {
-        return await NativeBlackout.getDiagnostics();
+        return await NativeReclaim.getDiagnostics();
       } catch (e) {
         console.warn("getDiagnostics failed", e);
       }
@@ -419,9 +419,9 @@ export const NativeBridge = {
   },
 
   async setAppIcon(iconVersion: "light" | "dark"): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.setAppIcon) {
+    if (Platform.OS === "android" && NativeReclaim?.setAppIcon) {
       try {
-        return await NativeBlackout.setAppIcon(iconVersion);
+        return await NativeReclaim.setAppIcon(iconVersion);
       } catch (e) {
         console.warn("setAppIcon failed", e);
         return false;
@@ -431,9 +431,9 @@ export const NativeBridge = {
   },
 
   syncTheme(colorTheme: string, appearanceMode: string, isDark: boolean): void {
-    if (Platform.OS === "android" && NativeBlackout?.syncTheme) {
+    if (Platform.OS === "android" && NativeReclaim?.syncTheme) {
       try {
-        NativeBlackout.syncTheme(colorTheme, appearanceMode, isDark);
+        NativeReclaim.syncTheme(colorTheme, appearanceMode, isDark);
       } catch (e) {
         console.warn("Failed syncTheme", e);
       }
@@ -441,9 +441,9 @@ export const NativeBridge = {
   },
 
   syncCategoryLimits(categoryLimits: Record<string, number>): void {
-    if (Platform.OS === "android" && NativeBlackout?.syncCategoryLimits) {
+    if (Platform.OS === "android" && NativeReclaim?.syncCategoryLimits) {
       try {
-        NativeBlackout.syncCategoryLimits(JSON.stringify(categoryLimits));
+        NativeReclaim.syncCategoryLimits(JSON.stringify(categoryLimits));
       } catch (e) {
         console.warn("Failed syncCategoryLimits", e);
       }
@@ -451,16 +451,28 @@ export const NativeBridge = {
   },
 
   async startFocusSession(durationMinutes: number): Promise<number> {
-    if (Platform.OS === "android" && NativeBlackout?.startFocusSession) {
-      return await NativeBlackout.startFocusSession(durationMinutes);
+    if (Platform.OS === "android" && NativeReclaim?.startFocusSession) {
+      return await NativeReclaim.startFocusSession(durationMinutes);
     }
     return Date.now() + durationMinutes * 60 * 1000;
   },
 
-  async getFocusSessionStatus(): Promise<{ active: boolean; endTimestamp: number; durationMinutes: number }> {
-    if (Platform.OS === "android" && NativeBlackout?.getFocusSessionStatus) {
+  async stopFocusSession(): Promise<boolean> {
+    if (Platform.OS === "android" && NativeReclaim?.stopFocusSession) {
       try {
-        return await NativeBlackout.getFocusSessionStatus();
+        return await NativeReclaim.stopFocusSession();
+      } catch (e) {
+        console.warn("Failed stopFocusSession", e);
+        return false;
+      }
+    }
+    return true;
+  },
+
+  async getFocusSessionStatus(): Promise<{ active: boolean; endTimestamp: number; durationMinutes: number }> {
+    if (Platform.OS === "android" && NativeReclaim?.getFocusSessionStatus) {
+      try {
+        return await NativeReclaim.getFocusSessionStatus();
       } catch (e) {
         console.warn("Failed getFocusSessionStatus", e);
       }
@@ -470,16 +482,16 @@ export const NativeBridge = {
 
   async getMonthlyUsageStats(): Promise<Array<{ day: string; dateStr: string; totalUsageMs: number; dayOfMonth?: number; month?: number; year?: number; timestamp?: number }>> {
     if (Platform.OS !== "android") return [];
-    if (!NativeBlackout?.getMonthlyUsageStats) throw new Error("Android usage tracking is unavailable.");
-    const stats = await NativeBlackout.getMonthlyUsageStats();
+    if (!NativeReclaim?.getMonthlyUsageStats) throw new Error("Android usage tracking is unavailable.");
+    const stats = await NativeReclaim.getMonthlyUsageStats();
     if (!Array.isArray(stats)) throw new Error("Monthly activity could not be loaded.");
     return stats;
   },
 
   async exportLogs(): Promise<string> {
-    if (Platform.OS === "android" && NativeBlackout?.exportLogs) {
+    if (Platform.OS === "android" && NativeReclaim?.exportLogs) {
       try {
-        return await NativeBlackout.exportLogs();
+        return await NativeReclaim.exportLogs();
       } catch (e) {
         return `Error reading logs: ${e}`;
       }
@@ -488,9 +500,9 @@ export const NativeBridge = {
   },
 
   async clearLogs(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.clearLogs) {
+    if (Platform.OS === "android" && NativeReclaim?.clearLogs) {
       try {
-        return await NativeBlackout.clearLogs();
+        return await NativeReclaim.clearLogs();
       } catch {
         return false;
       }
@@ -499,17 +511,17 @@ export const NativeBridge = {
   },
 
   logMessage(level: "DEBUG" | "INFO" | "WARN" | "ERROR", tag: string, message: string): void {
-    if (Platform.OS === "android" && NativeBlackout?.logMessage) {
+    if (Platform.OS === "android" && NativeReclaim?.logMessage) {
       try {
-        NativeBlackout.logMessage(level, tag, message);
+        NativeReclaim.logMessage(level, tag, message);
       } catch {}
     }
   },
 
   async getNativePrefsSnapshot(): Promise<string> {
-    if (Platform.OS === "android" && NativeBlackout?.getNativePrefsSnapshot) {
+    if (Platform.OS === "android" && NativeReclaim?.getNativePrefsSnapshot) {
       try {
-        return await NativeBlackout.getNativePrefsSnapshot();
+        return await NativeReclaim.getNativePrefsSnapshot();
       } catch (e) {
         console.warn("getNativePrefsSnapshot failed", e);
       }
@@ -518,9 +530,9 @@ export const NativeBridge = {
   },
 
   async restoreNativePrefsSnapshot(snapshotJson: string): Promise<boolean> {
-    if (Platform.OS === "android" && NativeBlackout?.restoreNativePrefsSnapshot) {
+    if (Platform.OS === "android" && NativeReclaim?.restoreNativePrefsSnapshot) {
       try {
-        return await NativeBlackout.restoreNativePrefsSnapshot(snapshotJson);
+        return await NativeReclaim.restoreNativePrefsSnapshot(snapshotJson);
       } catch (e) {
         console.warn("restoreNativePrefsSnapshot failed", e);
         return false;

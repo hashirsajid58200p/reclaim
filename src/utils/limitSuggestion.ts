@@ -61,7 +61,12 @@ export const getFrequentlyUsedUntrackedApps = (
   return installedApps
     .filter((app) => {
       if (trackedSet.has(app.packageName)) return false;
-      if (app.packageName === "com.blackout.app" || app.packageName === "com.timecell.app") return false;
+      if (
+        app.packageName === "com.reclaim.app" ||
+        app.packageName === "com.blackout.app" ||
+        app.packageName === "com.timecell.app"
+      )
+        return false;
       const lower = app.packageName.toLowerCase();
       if (
         lower.includes("launcher") ||

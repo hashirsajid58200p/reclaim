@@ -47,6 +47,7 @@ describe("Limit Suggestion Utility", () => {
       { packageName: "com.youtube.android", appName: "YouTube", usedTodayMs: 60 * 60 * 1000 },
       { packageName: "com.reddit.frontpage", appName: "Reddit", usedTodayMs: 40 * 60 * 1000 },
       { packageName: "com.android.launcher", appName: "Launcher", usedTodayMs: 200 * 60 * 1000 },
+      { packageName: "com.reclaim.app", appName: "Reclaim", usedTodayMs: 58 * 60 * 1000 },
       { packageName: "com.blackout.app", appName: "Blackout", usedTodayMs: 55 * 60 * 1000 },
       { packageName: "com.timecell.app", appName: "Time Cell", usedTodayMs: 50 * 60 * 1000 },
     ];

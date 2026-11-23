@@ -17,7 +17,7 @@ const triggerNative = (
 export const HapticsService = {
   /**
    * Synchronize JS-side haptic preference guard.
-   * NativeBridge.triggerHaptic also checks BlackoutPrefs["haptic_feedback_enabled"].
+   * NativeBridge.triggerHaptic also checks ReclaimPrefs["haptic_feedback_enabled"].
    */
   setEnabled(enabled: boolean): void {
     hapticsEnabled = enabled;

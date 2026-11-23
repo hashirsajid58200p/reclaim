@@ -14,7 +14,7 @@ interface NavigationHeaderProps {
 }
 
 export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
-  title = "Blackout",
+  title = "Reclaim",
   subtitle,
   showBack = false,
   onBackPress,

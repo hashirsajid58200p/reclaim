@@ -423,7 +423,7 @@ export const PermissionsScreen: React.FC = () => {
             accessibilityLabel={buttonLabel}
             style={{
               height: 50,
-              borderRadius: 25,
+              borderRadius: 14,
               alignSelf: "center",
               paddingHorizontal: 40,
               backgroundColor: tokens.accent,

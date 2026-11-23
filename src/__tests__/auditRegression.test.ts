@@ -209,10 +209,10 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
         projectRoot,
         "android/app/src/main/res/xml/accessibility_service_config.xml"
       );
-      const pluginPath = path.join(projectRoot, "plugins/withBlackoutNativeModule.js");
+      const pluginPath = path.join(projectRoot, "plugins/withReclaimNativeModule.js");
       const servicePath = path.join(
         projectRoot,
-        "android/app/src/main/java/com/blackout/app/BlackoutAccessibilityService.kt"
+        "android/app/src/main/java/com/reclaim/app/ReclaimAccessibilityService.kt"
       );
 
       const xmlSrc = fs.readFileSync(xmlPath, "utf-8");
@@ -239,10 +239,10 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
       const projectRoot = path.resolve(__dirname, "../..");
       const blockedActivityPath = path.join(
         projectRoot,
-        "android/app/src/main/java/com/blackout/app/BlockedAppActivity.kt"
+        "android/app/src/main/java/com/reclaim/app/BlockedAppActivity.kt"
       );
       const manifestPath = path.join(projectRoot, "android/app/src/main/AndroidManifest.xml");
-      const pluginPath = path.join(projectRoot, "plugins/withBlackoutNativeModule.js");
+      const pluginPath = path.join(projectRoot, "plugins/withReclaimNativeModule.js");
 
       expect(fs.existsSync(blockedActivityPath)).toBe(false);
 
@@ -256,7 +256,7 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
         expect(src).toContain("android.intent.action.TIME_SET");
         expect(src).toContain("android.intent.action.TIMEZONE_CHANGED");
         expect(src).toContain("android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED");
-        expect(src).toContain("com.blackout.app.ACTION_FOCUS_END");
+        expect(src).toContain("com.reclaim.app.ACTION_FOCUS_END");
       });
     });
   });

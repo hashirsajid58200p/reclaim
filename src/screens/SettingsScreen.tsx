@@ -975,7 +975,7 @@ export const SettingsScreen: React.FC = () => {
                   color: tokens.textPrimary,
                 }}
               >
-                Blackout
+                Reclaim
               </Text>
               <Text
                 style={{

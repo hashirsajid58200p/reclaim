@@ -4,7 +4,7 @@ import * as DocumentPicker from "expo-document-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { StorageService, FocusStreakRecord } from "./storage";
 import { NativeBridge } from "./nativeBridge";
-import { BlackoutLog } from "./logger";
+import { ReclaimLog } from "./logger";
 import { Settings, TrackedApp } from "../types";
 
 export interface BackupPayload {
@@ -34,7 +34,7 @@ export const BackupService = {
       const focusStreak = await StorageService.getFocusStreakRecord();
 
       const payload: BackupPayload = {
-        app: "Blackout",
+        app: "Reclaim",
         version: 1,
         timestamp: Date.now(),
         date: new Date().toISOString(),
@@ -47,29 +47,29 @@ export const BackupService = {
         },
       };
 
-      const fileName = `blackout_backup_${Date.now()}.json`;
+      const fileName = `reclaim_backup_${Date.now()}.json`;
       const fileUri = `${FileSystem.documentDirectory}${fileName}`;
       await FileSystem.writeAsStringAsync(fileUri, JSON.stringify(payload, null, 2));
 
       if (await Sharing.isAvailableAsync()) {
         await Sharing.shareAsync(fileUri, {
           mimeType: "application/json",
-          dialogTitle: "Export Blackout Backup",
+          dialogTitle: "Export Reclaim Backup",
           UTI: "public.json",
         });
       }
 
-      BlackoutLog.info("BackupService", `Backup exported successfully: ${fileName}`);
+      ReclaimLog.info("BackupService", `Backup exported successfully: ${fileName}`);
       return { success: true, fileUri };
     } catch (e) {
-      BlackoutLog.error("BackupService", "Export backup failed", e);
+      ReclaimLog.error("BackupService", "Export backup failed", e);
       return { success: false, error: e instanceof Error ? e.message : String(e) };
     }
   },
 
   /**
    * Imports a .json backup file, validating and restoring across both JS AsyncStorage
-   * and native SharedPreferences. Supports current "Blackout" format as well as legacy "Time Cell".
+   * and native SharedPreferences. Supports current "Reclaim" format as well as legacy "Blackout" and "Time Cell".
    */
   async restoreBackup(): Promise<{ success: boolean; appCount?: number; error?: string }> {
     try {
@@ -96,11 +96,11 @@ export const BackupService = {
         return { success: false, error: "Invalid backup format: root must be an object." };
       }
 
-      const validAppNames = ["Blackout", "Time Cell", "TimeCell"];
+      const validAppNames = ["Reclaim", "Blackout", "Time Cell", "TimeCell"];
       if (parsed.app && !validAppNames.includes(parsed.app)) {
         return {
           success: false,
-          error: `Unrecognized backup application '${parsed.app}'. Expected 'Blackout'.`,
+          error: `Unrecognized backup application '${parsed.app}'. Expected 'Reclaim'.`,
         };
       }
 
@@ -183,10 +183,10 @@ export const BackupService = {
         NativeBridge.syncCategoryLimits(settings.categoryLimits);
       }
 
-      BlackoutLog.info("BackupService", `Restored ${normalizedApps.length} tracked apps from backup`);
+      ReclaimLog.info("BackupService", `Restored ${normalizedApps.length} tracked apps from backup`);
       return { success: true, appCount: normalizedApps.length };
     } catch (e) {
-      BlackoutLog.error("BackupService", "Restore backup failed", e);
+      ReclaimLog.error("BackupService", "Restore backup failed", e);
       return { success: false, error: e instanceof Error ? e.message : String(e) };
     }
   },

@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "Blackout",
-    "slug": "blackout",
-    "scheme": "blackout",
+    "name": "Reclaim",
+    "slug": "reclaim",
+    "scheme": "reclaim",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -15,7 +15,7 @@
     },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.blackout.app"
+      "bundleIdentifier": "com.reclaim.app"
     },
     "android": {
       "compileSdkVersion": 35,
@@ -23,9 +23,9 @@
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#E8A08F",
-        "monochromeImage": "./assets/blackout-monochrome.png"
+        "monochromeImage": "./assets/reclaim-monochrome.png"
       },
-      "package": "com.blackout.app",
+      "package": "com.reclaim.app",
       "permissions": [
         "PACKAGE_USAGE_STATS",
         "SYSTEM_ALERT_WINDOW",
@@ -37,7 +37,7 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "./plugins/withBlackoutNativeModule.js"
+      "./plugins/withReclaimNativeModule.js"
     ]
   }
 }

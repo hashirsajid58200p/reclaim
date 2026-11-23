@@ -29,12 +29,12 @@
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH" android:value="ALWAYS"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS" android:value="0"/>
     <service
-        android:name=".BlackoutAccessibilityService"
+        android:name=".ReclaimAccessibilityService"
         android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
         android:exported="true"
         android:stopWithTask="false"
         android:foregroundServiceType="specialUse"
-        android:label="Blackout Accessibility Service">
+        android:label="Reclaim Accessibility Service">
       <property
           android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
           android:value="accessibility_app_limit_enforcement"/>
@@ -43,7 +43,7 @@
       </intent-filter>
       <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_service_config"/>
     </service>
-    <receiver android:name=".BlackoutDeviceAdminReceiver" android:label="Blackout Protection" android:description="@string/device_admin_description" android:permission="android.permission.BIND_DEVICE_ADMIN" android:exported="true">
+    <receiver android:name=".ReclaimDeviceAdminReceiver" android:label="Reclaim Protection" android:description="@string/device_admin_description" android:permission="android.permission.BIND_DEVICE_ADMIN" android:exported="true">
       <meta-data android:name="android.app.device_admin" android:resource="@xml/device_admin"/>
       <intent-filter>
         <action android:name="android.app.action.DEVICE_ADMIN_ENABLED"/>
@@ -58,7 +58,7 @@
         <action android:name="android.intent.action.TIME_SET"/>
         <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
         <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
-        <action android:name="com.blackout.app.ACTION_FOCUS_END"/>
+        <action android:name="com.reclaim.app.ACTION_FOCUS_END"/>
       </intent-filter>
     </receiver>
     <receiver android:name=".WeeklySummaryReceiver" android:exported="false">
@@ -72,13 +72,13 @@
         <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
       </intent-filter>
     </receiver>
-    <receiver android:name=".BlackoutWidgetProvider" android:label="Blackout" android:exported="true">
+    <receiver android:name=".ReclaimWidgetProvider" android:label="Reclaim" android:exported="true">
       <intent-filter>
         <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
       </intent-filter>
-      <meta-data android:name="android.appwidget.provider" android:resource="@xml/blackout_widget_info"/>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/reclaim_widget_info"/>
     </receiver>
-    <service android:name=".BlackoutTileService" android:label="Focus Session" android:icon="@drawable/blackout_notification" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
+    <service android:name=".ReclaimTileService" android:label="Focus Session" android:icon="@drawable/reclaim_notification" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE" android:exported="true">
       <intent-filter>
         <action android:name="android.service.quicksettings.action.QS_TILE"/>
       </intent-filter>
@@ -88,9 +88,9 @@
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
-        <data android:scheme="blackout"/>
-        <data android:scheme="exp+blackout"/>
-        <data android:scheme="com.blackout.app"/>
+        <data android:scheme="reclaim"/>
+        <data android:scheme="exp+reclaim"/>
+        <data android:scheme="com.reclaim.app"/>
         <data android:scheme="timecell"/>
         <data android:scheme="com.timecell.app"/>
       </intent-filter>

@@ -109,7 +109,7 @@ export const generateTextReport = (data: LedgerExportData): string => {
   const avgWeeklyMs = Math.round(totalWeeklyMs / Math.max(1, data.weeklyUsage.length));
 
   const lines: string[] = [];
-  lines.push("Blackout — Screen time report");
+  lines.push("Reclaim — Screen time report");
   lines.push(`Generated ${dateStr}`);
   lines.push("");
   lines.push("Summary");
@@ -203,7 +203,7 @@ export const generateRangePdfHtml = (
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light" />
-  <title>Blackout Screen Time Report</title>
+  <title>Reclaim Screen Time Report</title>
   <style>
     @layer reset, tokens, layout, components;
 
@@ -566,10 +566,9 @@ export const generateRangePdfHtml = (
       <div class="brand-row">
         <div class="brand-left">
           <svg width="18" height="18" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-            <path fill-rule="evenodd" d="M23.68 155.95Q38.74 142.6 52.89 148.13A80 80 0 0 1 203.02 107.89Q212.5 100.16 232.32 100.05Q217.26 113.4 203.11 107.87A80 80 0 0 1 52.98 148.11Q43.5 155.84 23.68 155.95Z M71.98 132.68A58 58 0 0 1 180.84 103.51L160.19 109.04A36 36 0 0 0 92.63 127.14Z M184.02 123.32A58 58 0 0 1 75.16 152.49L95.81 146.96A36 36 0 0 0 163.37 128.86Z" fill="#181715" />
-            <path d="M164.2 128A36.2 36.2 0 1 1 91.8 128A36.2 36.2 0 1 1 164.2 128Z" fill="${safeAccentHex}" />
+            <path fill-rule="evenodd" d="M 44 44 C 52 44 65 56 76 70 H 136 C 147 56 160 44 168 44 C 174 44 176 56 176 74 V 88 A 42 42 0 0 1 176 172 A 48 48 0 0 1 128 208 H 84 A 48 48 0 0 1 36 160 V 74 C 36 56 38 44 44 44 Z M 176 108 A 22 22 0 0 1 176 152 Z M 80 112 A 8 12 0 1 0 80 136 A 8 12 0 1 0 80 112 Z M 132 112 A 8 12 0 1 0 132 136 A 8 12 0 1 0 132 112 Z M 106 140 C 113 140 116 142.5 116 146 C 116 149 113 151 109.5 151.5 V 155 C 109.5 159 117 160 120 155 A 4.5 4.5 0 0 1 128 159 C 123 167 111 169 106 162 C 101 169 89 167 84 159 A 4.5 4.5 0 0 1 92 155 C 95 160 102.5 159 102.5 155 V 151.5 C 99 151 96 149 96 146 C 96 142.5 99 140 106 140 Z" fill="${safeAccentHex}" />
           </svg>
-          <h1 class="brand-name">Blackout</h1>
+          <h1 class="brand-name">Reclaim</h1>
         </div>
         <span class="report-subtitle">Screen time report</span>
       </div>
@@ -706,7 +705,7 @@ export const generateRangePdfHtml = (
 
     <footer class="footer">
       <span>Generated on-device · <time datetime="${escapeHtml(generatedIsoStr)}">${escapeHtml(generatedDateStr)}</time></span>
-      <span>Blackout</span>
+      <span>Reclaim</span>
     </footer>
   </div>
 </body>
@@ -783,7 +782,7 @@ export const ExportService = {
       const result = await Share.share(
         {
           message: content,
-          title: "Blackout — Screen time report",
+          title: "Reclaim — Screen time report",
         },
         {
           dialogTitle: "Share screen time report",

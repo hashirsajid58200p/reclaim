@@ -40,7 +40,7 @@ const FEATURE_HIGHLIGHTS: FeatureHighlight[] = [
 ];
 
 /**
- * Second step of first-launch setup (Screen 02) highlighting Blackout's core boundaries.
+ * Second step of first-launch setup (Screen 02) highlighting Reclaim's core boundaries.
  */
 export const OnboardingScreen: React.FC = () => {
   const { setCurrentScreen, refreshPermissions, effectiveTheme, colorTheme, tokens } = useApp();
@@ -247,7 +247,7 @@ export const OnboardingScreen: React.FC = () => {
             accessibilityState={{ disabled: saving, busy: saving }}
             style={{
               height: 50,
-              borderRadius: 25,
+              borderRadius: 14,
               alignSelf: "center",
               paddingHorizontal: 46,
               backgroundColor: tokens.accent,

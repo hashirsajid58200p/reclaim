@@ -94,9 +94,21 @@ const NAV_ITEMS: NavItem[] = [
 ];
 
 export const BottomNavBar: React.FC = () => {
-  const { currentScreen, setCurrentScreen, tokens } = useApp();
+  const { currentScreen, setCurrentScreen, tokens, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
+  const isDark = effectiveTheme === "dark";
+  const isRedesignedHome = currentScreen === "home";
+  const barBackground = isRedesignedHome
+    ? isDark
+      ? "#1C1B1B"
+      : "#FAF1EC"
+    : tokens.background;
+  const barBorderTop = isRedesignedHome
+    ? isDark
+      ? "#2E2B2A"
+      : "#E8DCD5"
+    : tokens.borderSubtle;
 
   const [barWidth, setBarWidth] = useState(0);
   const translateX = useRef(new Animated.Value(0)).current;
@@ -135,8 +147,8 @@ export const BottomNavBar: React.FC = () => {
       style={{
         paddingTop: 6,
         paddingBottom: Math.max(insets.bottom, 6),
-        backgroundColor: tokens.background,
-        borderTopColor: tokens.borderSubtle,
+        backgroundColor: barBackground,
+        borderTopColor: barBorderTop,
         borderTopWidth: 1,
         elevation: 0,
       }}
@@ -155,7 +167,7 @@ export const BottomNavBar: React.FC = () => {
               left: 0,
               width: pillWidth,
               height: 25,
-              borderRadius: 8,
+              borderRadius: 10,
               backgroundColor: tokens.accentContainer,
               transform: [{ translateX }],
             }}

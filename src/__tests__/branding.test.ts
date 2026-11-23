@@ -2,27 +2,27 @@ import fs from "fs";
 import path from "path";
 
 const ROOT_DIR = path.resolve(__dirname, "../..");
-const KIT_DIR = path.join(ROOT_DIR, "blackout-logo-kit");
+const KIT_DIR = path.join(ROOT_DIR, "reclaim-logo-kit");
 const ASSETS_DIR = path.join(ROOT_DIR, "assets");
 const ANDROID_RES_DIR = path.join(ROOT_DIR, "android/app/src/main/res");
 
-describe("Blackout Branding & Logo Kit Integration", () => {
-  test("master blackout-logo-kit is intact and contains required assets", () => {
+describe("Reclaim Branding & Logo Kit Integration", () => {
+  test("master reclaim-logo-kit is intact and contains required assets", () => {
     expect(fs.existsSync(KIT_DIR)).toBe(true);
     expect(fs.existsSync(path.join(KIT_DIR, "USAGE-GUIDE.md"))).toBe(true);
     expect(fs.existsSync(path.join(KIT_DIR, "asset-manifest.json"))).toBe(true);
-    expect(fs.existsSync(path.join(KIT_DIR, "svg/blackout-symbol.svg"))).toBe(true);
-    expect(fs.existsSync(path.join(KIT_DIR, "svg/blackout-lockup-horizontal.svg"))).toBe(true);
-    expect(fs.existsSync(path.join(KIT_DIR, "png/blackout-google-play-512.png"))).toBe(true);
-    expect(fs.existsSync(path.join(KIT_DIR, "png/blackout-adaptive-foreground-432.png"))).toBe(true);
-    expect(fs.existsSync(path.join(KIT_DIR, "png/blackout-monochrome-432.png"))).toBe(true);
+    expect(fs.existsSync(path.join(KIT_DIR, "svg/reclaim-symbol.svg"))).toBe(true);
+    expect(fs.existsSync(path.join(KIT_DIR, "svg/reclaim-lockup-horizontal.svg"))).toBe(true);
+    expect(fs.existsSync(path.join(KIT_DIR, "png/reclaim-google-play-512.png"))).toBe(true);
+    expect(fs.existsSync(path.join(KIT_DIR, "png/reclaim-adaptive-foreground-432.png"))).toBe(true);
+    expect(fs.existsSync(path.join(KIT_DIR, "png/reclaim-monochrome-432.png"))).toBe(true);
   });
 
   test("runtime assets directory contains all approved outputs", () => {
     const requiredAssets = [
       "icon.png",
       "adaptive-icon.png",
-      "blackout-monochrome.png",
+      "reclaim-monochrome.png",
       "splash-icon.png",
       "favicon.png",
     ];
@@ -37,10 +37,10 @@ describe("Blackout Branding & Logo Kit Integration", () => {
 
   test("android res drawables and XML adaptive descriptors exist and match specifications", () => {
     const drawables = [
-      "blackout_background.xml",
-      "blackout_foreground.xml",
-      "blackout_monochrome.xml",
-      "blackout_notification.xml",
+      "reclaim_background.xml",
+      "reclaim_foreground.xml",
+      "reclaim_monochrome.xml",
+      "reclaim_notification.xml",
     ];
     drawables.forEach((file) => {
       const p = path.join(ANDROID_RES_DIR, "drawable", file);
@@ -51,16 +51,16 @@ describe("Blackout Branding & Logo Kit Integration", () => {
     const v26Launcher = path.join(ANDROID_RES_DIR, "mipmap-anydpi-v26/ic_launcher.xml");
     expect(fs.existsSync(v26Launcher)).toBe(true);
     const v26Content = fs.readFileSync(v26Launcher, "utf-8");
-    expect(v26Content).toContain("@drawable/blackout_background");
-    expect(v26Content).toContain("@drawable/blackout_foreground");
+    expect(v26Content).toContain("@drawable/reclaim_background");
+    expect(v26Content).toContain("@drawable/reclaim_foreground");
 
     // API 33 monochrome themed icon descriptor
     const v33Launcher = path.join(ANDROID_RES_DIR, "mipmap-anydpi-v33/ic_launcher.xml");
     expect(fs.existsSync(v33Launcher)).toBe(true);
     const v33Content = fs.readFileSync(v33Launcher, "utf-8");
-    expect(v33Content).toContain("@drawable/blackout_background");
-    expect(v33Content).toContain("@drawable/blackout_foreground");
-    expect(v33Content).toContain("@drawable/blackout_monochrome");
+    expect(v33Content).toContain("@drawable/reclaim_background");
+    expect(v33Content).toContain("@drawable/reclaim_foreground");
+    expect(v33Content).toContain("@drawable/reclaim_monochrome");
   });
 
   test("obsolete TimeCell and legacy files are eradicated from res/drawable", () => {
@@ -68,6 +68,10 @@ describe("Blackout Branding & Logo Kit Integration", () => {
       "time_cell_master_logo.png",
       "time_cell_master_logo_light.png",
       "time_cell_master_logo_dark.png",
+      "blackout_background.xml",
+      "blackout_foreground.xml",
+      "blackout_monochrome.xml",
+      "blackout_notification.xml",
     ];
     obsolete.forEach((file) => {
       const p = path.join(ANDROID_RES_DIR, "drawable", file);
@@ -80,12 +84,14 @@ describe("Blackout Branding & Logo Kit Integration", () => {
     const appJson = JSON.parse(fs.readFileSync(appJsonPath, "utf-8"));
     const expo = appJson.expo;
 
+    expect(expo.name).toBe("Reclaim");
+    expect(expo.android.package).toBe("com.reclaim.app");
     expect(expo.icon).toBe("./assets/icon.png");
     expect(expo.splash.image).toBe("./assets/splash-icon.png");
     expect(expo.splash.backgroundColor).toBe("#000000");
     expect(expo.android.adaptiveIcon.backgroundColor).toBe("#E8A08F");
     expect(expo.android.adaptiveIcon.foregroundImage).toBe("./assets/adaptive-icon.png");
-    expect(expo.android.adaptiveIcon.monochromeImage).toBe("./assets/blackout-monochrome.png");
+    expect(expo.android.adaptiveIcon.monochromeImage).toBe("./assets/reclaim-monochrome.png");
     expect(expo.web.favicon).toBe("./assets/favicon.png");
   });
 

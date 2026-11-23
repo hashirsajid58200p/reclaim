@@ -53,7 +53,7 @@ describe("Export Service - generateTextReport", () => {
 
     const report = generateTextReport(data);
 
-    expect(report).toContain("Blackout — Screen time report");
+    expect(report).toContain("Reclaim — Screen time report");
     expect(report).toMatch(/Generated \d{4}-\d{2}-\d{2} \d{2}:\d{2}/);
     expect(report).toContain("Focus streak: 14 days");
     expect(report).toContain("Instagram: 30m / 45m (Active)");
@@ -119,7 +119,7 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).toContain('<footer class="footer">');
 
     // Sequential headings (h1 -> h2)
-    expect(html).toContain('<h1 class="brand-name">Blackout</h1>');
+    expect(html).toContain('<h1 class="brand-name">Reclaim</h1>');
     expect(html).toContain("<h2 ");
     expect(html).not.toContain("<h3");
     expect(html).not.toContain("<h4");

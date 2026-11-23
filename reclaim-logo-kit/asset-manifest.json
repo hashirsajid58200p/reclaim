@@ -1,0 +1,14 @@
+{
+  "brand": "Reclaim",
+  "packageId": "com.reclaim.app",
+  "direction": "Soft-Nose Cat Mug",
+  "themes": {
+    "coral": "#E8A08F",
+    "ocean": "#8ED3CC",
+    "glacier": "#9CBFF0",
+    "mint": "#A9D8B2",
+    "apricot": "#EDB075"
+  },
+  "svgCount": 28,
+  "pngCount": 26
+}

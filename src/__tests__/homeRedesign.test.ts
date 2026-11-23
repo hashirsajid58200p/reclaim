@@ -1,7 +1,58 @@
 import fs from "fs";
 import path from "path";
-import { getThemeTokens, getThemeShades, COLOR_THEMES } from "../theme/tokens";
+import * as DocumentPicker from "expo-document-picker";
+import * as FileSystem from "expo-file-system/legacy";
+import {
+  getThemeTokens,
+  getThemeShades,
+  COLOR_THEMES,
+  THEME_DONUT_SHADES_DARK,
+  THEME_DONUT_SHADES_LIGHT,
+  getDonutSegmentColors,
+} from "../theme/tokens";
+import { MAX_AVATAR_BYTES, pickAndStoreCustomAvatar } from "../services/profileAvatar";
 import { ColorTheme } from "../types";
+
+jest.mock("expo-document-picker", () => ({
+  getDocumentAsync: jest.fn(),
+}));
+
+const GREETING_PERIODS = ["morning", "afternoon", "evening", "night"] as const;
+const THEME_NAMES: ColorTheme[] = ["coral", "ocean", "glacier", "mint", "apricot"];
+const AVATAR_IDS = [
+  "male_1",
+  "male_2",
+  "male_3",
+  "male_4",
+  "male_5",
+  "female_1",
+  "female_2",
+  "female_3",
+  "female_4",
+  "female_5",
+] as const;
+
+for (const period of GREETING_PERIODS) {
+  for (const theme of THEME_NAMES) {
+    const token = `home-cat-${period}-${theme}.png`;
+    jest.doMock(`../../assets/redesign/home-cat-${period}-${theme}.png`, () => token);
+  }
+}
+
+for (const id of AVATAR_IDS) {
+  for (const theme of THEME_NAMES) {
+    const token = `${id}-${theme}.png`;
+    jest.doMock(`../../assets/avatars/${id}-${theme}.png`, () => token);
+  }
+}
+
+const {
+  HOME_CAT_ASSETS,
+  PRESET_AVATARS,
+  getGreetingMeta,
+  getDefaultAvatarId,
+  getAvatarImageSource,
+} = require("../constants/profileAssets") as typeof import("../constants/profileAssets");
 
 describe("Home Redesign — Data Aggregation & Theme Shades", () => {
   const THEMES: ColorTheme[] = ["coral", "ocean", "glacier", "mint", "apricot"];
@@ -37,7 +88,7 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
 
     const totalUsedMs = rawUsage.reduce((acc, curr) => acc + curr.usedMs, 0); // 21,360,000 ms (5h 56m)
     const valid = rawUsage
-      .filter((u) => u.usedMs > 60000 && !u.packageName.startsWith("com.blackout.app"))
+      .filter((u) => u.usedMs > 60000 && !u.packageName.startsWith("com.reclaim.app"))
       .sort((a, b) => b.usedMs - a.usedMs);
 
     const top3 = valid.slice(0, 3);
@@ -151,13 +202,27 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     expect(modalSrc).not.toContain("minutes - 5");
     expect(modalSrc).not.toContain("minutes + 5");
 
-    [homeSrc, statsSrc, settingsSrc, modalSrc].forEach((src) => {
+    [statsSrc, settingsSrc, modalSrc].forEach((src) => {
       expect(src).toContain("SlidingSegmentedControl");
     });
 
     [homeSrc, addAppSrc, statsSrc, settingsSrc, modalSrc].forEach((src) => {
       expect(src).toContain("SpringPressable");
     });
+
+    expect(homeSrc).toContain("HOME_CAT_ASSETS");
+    expect(homeSrc).toContain("getGreetingMeta");
+    expect(homeSrc).toContain("<OrbitalUsageChart");
+    expect(homeSrc).toContain("<UserAvatar");
+    expect(homeSrc).toContain("settings.userName");
+    expect(homeSrc).toContain('setCurrentScreen("profile")');
+    expect(homeSrc).toContain('setCurrentScreen("add_app")');
+    expect(homeSrc).toContain("Focus Mode");
+    expect(homeSrc).toContain("Daily App Limits");
+    expect(homeSrc).not.toContain("HOME_HERO_ASSETS");
+    expect(homeSrc).not.toContain("updateUserName");
+    expect(homeSrc).not.toContain("Bell");
+    expect(homeSrc).not.toContain("borderRadius: 999");
 
     expect(navHeaderSrc).toContain("w-8 h-8 -ml-1 mr-2");
     expect(navHeaderSrc).toContain("size={18}");
@@ -169,6 +234,7 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
   test("micro-minimalist sizing: 116dp / 14dp DonutChart with zero-grey hairline track and 34dp Stats calendar cells", () => {
     const srcRoot = path.resolve(__dirname, "..");
     const donutSrc = fs.readFileSync(path.join(srcRoot, "components/DonutChart.tsx"), "utf-8");
+    const orbitalSrc = fs.readFileSync(path.join(srcRoot, "components/OrbitalUsageChart.tsx"), "utf-8");
     const homeSrc = fs.readFileSync(path.join(srcRoot, "screens/HomeScreen.tsx"), "utf-8");
     const statsSrc = fs.readFileSync(path.join(srcRoot, "screens/StatsScreen.tsx"), "utf-8");
 
@@ -181,9 +247,13 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     expect(donutSrc).toContain("verticalDir > 0.35");
     expect(donutSrc).toContain("zIndex: 80");
 
-    expect(homeSrc).toContain("size={116}");
-    expect(homeSrc).toContain("strokeWidth={14}");
-    expect(homeSrc).toContain("zIndex: 50");
+    expect(homeSrc).toContain("<OrbitalUsageChart");
+    expect(homeSrc).toContain('onPressViewStats={() => setCurrentScreen("stats")}');
+    expect(homeSrc).not.toContain("View full stats");
+    expect(orbitalSrc).toContain("View full stats");
+    expect(homeSrc).toContain("width: 52");
+    expect(homeSrc).toContain("height: 52");
+    expect(homeSrc).toContain("borderRadius: 16");
 
     expect(statsSrc).toContain("height: 34");
     expect(statsSrc).toContain("borderRadius: 6");
@@ -208,5 +278,290 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     const bottomTooltip = Math.max(4, Math.min(maxTop, bottomPy - 40 - 8)); // 54
     expect(bottomTooltip).toBeGreaterThanOrEqual(4);
     expect(bottomTooltip).toBeLessThanOrEqual(maxTop);
+  });
+});
+
+describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & Orbital Polish", () => {
+  const ROOT_DIR = path.resolve(__dirname, "../..");
+  const SRC_ROOT = path.resolve(__dirname, "..");
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  test("all 20 time-of-day cat assets and 50 theme-tinted avatar assets exist on disk and match profileAssets manifest", () => {
+    const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+
+    for (const period of GREETING_PERIODS) {
+      for (const theme of THEME_NAMES) {
+        const catPath = path.join(ROOT_DIR, `assets/redesign/home-cat-${period}-${theme}.png`);
+        expect(fs.existsSync(catPath)).toBe(true);
+        const stat = fs.statSync(catPath);
+        expect(stat.size).toBeGreaterThan(0);
+        const header = fs.readFileSync(catPath).subarray(0, 4);
+        expect(header.equals(PNG_MAGIC)).toBe(true);
+        expect(HOME_CAT_ASSETS[period][theme]).toBe(`home-cat-${period}-${theme}.png`);
+      }
+    }
+
+    for (const id of AVATAR_IDS) {
+      for (const theme of THEME_NAMES) {
+        const avatarPath = path.join(ROOT_DIR, `assets/avatars/${id}-${theme}.png`);
+        expect(fs.existsSync(avatarPath)).toBe(true);
+        const stat = fs.statSync(avatarPath);
+        expect(stat.size).toBeGreaterThan(0);
+        const header = fs.readFileSync(avatarPath).subarray(0, 4);
+        expect(header.equals(PNG_MAGIC)).toBe(true);
+      }
+    }
+
+    expect(PRESET_AVATARS).toHaveLength(10);
+    PRESET_AVATARS.forEach((preset) => {
+      THEME_NAMES.forEach((theme) => {
+        expect(preset.assets[theme]).toBe(`${preset.id}-${theme}.png`);
+      });
+    });
+  });
+
+  test("getGreetingMeta maps all 4 time-of-day boundary pairs accurately", () => {
+    const boundaries: Array<{
+      hour: number;
+      period: "morning" | "afternoon" | "evening" | "night";
+      greeting: string;
+    }> = [
+      { hour: 4, period: "night", greeting: "Good Night" },
+      { hour: 5, period: "morning", greeting: "Good Morning" },
+      { hour: 11, period: "morning", greeting: "Good Morning" },
+      { hour: 12, period: "afternoon", greeting: "Good Afternoon" },
+      { hour: 15, period: "afternoon", greeting: "Good Afternoon" },
+      { hour: 16, period: "evening", greeting: "Good Evening" },
+      { hour: 19, period: "evening", greeting: "Good Evening" },
+      { hour: 20, period: "night", greeting: "Good Night" },
+    ];
+
+    boundaries.forEach(({ hour, period, greeting }) => {
+      const fromHour = getGreetingMeta(hour);
+      expect(fromHour).toEqual({
+        period,
+        greeting,
+        accessibilityLabel: greeting,
+      });
+
+      const fromDate = getGreetingMeta(new Date(2026, 0, 1, hour, 30, 0));
+      expect(fromDate).toEqual({
+        period,
+        greeting,
+        accessibilityLabel: greeting,
+      });
+    });
+  });
+
+  test("enforces MAX_AVATAR_BYTES === 10 MB, gender-filtered preset helpers, circular avatars, GenderIcon, and clean Profile layout", async () => {
+    expect(MAX_AVATAR_BYTES).toBe(10 * 1024 * 1024);
+
+    // Reject files larger than 10 MB
+    (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: "file:///tmp/huge.png", name: "huge.png", size: MAX_AVATAR_BYTES + 1 }],
+    });
+    (FileSystem.getInfoAsync as jest.Mock).mockResolvedValueOnce({
+      exists: true,
+      size: MAX_AVATAR_BYTES + 1,
+    });
+    const oversizedResult = await pickAndStoreCustomAvatar();
+    expect(oversizedResult.success).toBe(false);
+    expect(oversizedResult.error).toContain("10 MB");
+
+    // Accept files at exactly 10 MB
+    (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: "file:///tmp/ok.png", name: "ok.png", size: MAX_AVATAR_BYTES }],
+    });
+    (FileSystem.getInfoAsync as jest.Mock).mockResolvedValueOnce({
+      exists: true,
+      size: MAX_AVATAR_BYTES,
+    });
+    const validResult = await pickAndStoreCustomAvatar();
+    expect(validResult.success).toBe(true);
+    expect(validResult.uri).toMatch(/^file:\/\/\/mock\/documents\/profile_avatar_\d+\.png$/);
+
+    // Gender-filtered preset helpers
+    expect(getDefaultAvatarId("male")).toBe("male_1");
+    expect(getDefaultAvatarId("female")).toBe("female_1");
+    expect(getDefaultAvatarId(undefined)).toBe("male_1");
+
+    const malePresets = PRESET_AVATARS.filter((p) => p.gender === "male");
+    const femalePresets = PRESET_AVATARS.filter((p) => p.gender === "female");
+    expect(malePresets.map((p) => p.id)).toEqual(["male_1", "male_2", "male_3", "male_4", "male_5"]);
+    expect(femalePresets.map((p) => p.id)).toEqual([
+      "female_1",
+      "female_2",
+      "female_3",
+      "female_4",
+      "female_5",
+    ]);
+
+    expect(getAvatarImageSource("female_4", "mint", "female")).toBe("female_4-mint.png");
+    expect(getAvatarImageSource("unknown_id", "ocean", "female")).toBe("female_1-ocean.png");
+    expect(getAvatarImageSource(undefined, "apricot", "male")).toBe("male_1-apricot.png");
+
+    // No borderRadius: 999 across onboarding, profile, avatar, home, orbital
+    const uiFiles = [
+      "screens/WelcomeScreen.tsx",
+      "screens/ProfileScreen.tsx",
+      "components/ui/UserAvatar.tsx",
+      "screens/HomeScreen.tsx",
+      "components/OrbitalUsageChart.tsx",
+    ];
+    uiFiles.forEach((relPath) => {
+      const content = fs.readFileSync(path.join(SRC_ROOT, relPath), "utf-8");
+      expect(content).not.toContain("borderRadius: 999");
+    });
+
+    const genderIconSrc = fs.readFileSync(path.join(SRC_ROOT, "components/ui/GenderIcon.tsx"), "utf-8");
+    const userAvatarSrc = fs.readFileSync(path.join(SRC_ROOT, "components/ui/UserAvatar.tsx"), "utf-8");
+    const profileSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/ProfileScreen.tsx"), "utf-8");
+    const welcomeSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/WelcomeScreen.tsx"), "utf-8");
+
+    expect(genderIconSrc).toContain("react-native-svg");
+    expect(genderIconSrc).toContain('gender === "female"');
+
+    // Circular avatar frame (size / 2)
+    expect(userAvatarSrc).toContain("const borderRadius = size / 2;");
+    expect(userAvatarSrc).toContain("Math.max(0, size / 2 - borderWidth)");
+    expect(userAvatarSrc).toContain("onError");
+
+    // ProfileScreen: circular preset chooser directly below preview, no preset subtitle clutter, GenderIcon on Male/Female
+    expect(profileSrc).toContain("pickAndStoreCustomAvatar");
+    expect(profileSrc).toContain("MAX_AVATAR_BYTES");
+    expect(profileSrc).toContain("updateProfile");
+    expect(profileSrc).toContain('setCurrentScreen("home")');
+    expect(profileSrc).toContain("<GenderIcon");
+    expect(profileSrc).toContain("tileSize / 2");
+    expect(profileSrc).toContain("borderRadius: tileRadius");
+    expect(profileSrc).not.toContain("activePreset?.label");
+    expect(profileSrc).not.toContain("Zip Jacket");
+
+    const avatarIdx = profileSrc.indexOf("<UserAvatar");
+    const chooserIdx = profileSrc.indexOf("Choose Avatar");
+    const nameIdx = profileSrc.indexOf("Display Name");
+    const genderIdx = profileSrc.indexOf('accessibilityRole="radiogroup"');
+    const saveIdx = profileSrc.indexOf("Save Changes");
+    expect(avatarIdx).toBeGreaterThan(-1);
+    expect(avatarIdx).toBeLessThan(chooserIdx);
+    expect(chooserIdx).toBeLessThan(nameIdx);
+    expect(nameIdx).toBeLessThan(genderIdx);
+    expect(genderIdx).toBeLessThan(saveIdx);
+
+    // WelcomeScreen: circular preset + Upload tiles and GenderIcon on Male/Female
+    expect(welcomeSrc).toContain("pickAndStoreCustomAvatar");
+    expect(welcomeSrc).toContain("MAX_AVATAR_BYTES");
+    expect(welcomeSrc).toContain("updateProfile");
+    expect(welcomeSrc).toContain('setCurrentScreen("onboarding")');
+    expect(welcomeSrc).toContain("<GenderIcon");
+    expect(welcomeSrc).toContain("tileSize / 2");
+    expect(welcomeSrc).toContain("borderRadius: tileRadius");
+  });
+
+  test("THEME_DONUT_SHADES_DARK and THEME_DONUT_SHADES_LIGHT have strictly monotonic relative luminance across all 5 themes", () => {
+    const relativeLuminance = (hex: string): number => {
+      const clean = hex.replace(/^#/, "");
+      const r = parseInt(clean.slice(0, 2), 16) / 255;
+      const g = parseInt(clean.slice(2, 4), 16) / 255;
+      const b = parseInt(clean.slice(4, 6), 16) / 255;
+      const toLinear = (c: number) =>
+        c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
+    };
+
+    THEME_NAMES.forEach((theme) => {
+      const darkRamp = THEME_DONUT_SHADES_DARK[theme];
+      const lightRamp = THEME_DONUT_SHADES_LIGHT[theme];
+
+      expect(darkRamp).toHaveLength(10);
+      expect(lightRamp).toHaveLength(10);
+      expect(new Set(darkRamp).size).toBe(10);
+      expect(new Set(lightRamp).size).toBe(10);
+
+      const darkLuminances = darkRamp.map(relativeLuminance);
+      const lightLuminances = lightRamp.map(relativeLuminance);
+
+      for (let i = 0; i < 9; i++) {
+        expect(darkLuminances[i]).toBeGreaterThan(darkLuminances[i + 1]);
+        expect(lightLuminances[i]).toBeLessThan(lightLuminances[i + 1]);
+      }
+      expect(darkLuminances[9]).toBeGreaterThanOrEqual(0.035);
+      expect(getDonutSegmentColors(theme, 3, true)).toEqual(darkRamp.slice(0, 3));
+      expect(getDonutSegmentColors(theme, 3, false)).toEqual(lightRamp.slice(0, 3));
+    });
+  });
+
+  test("HomeScreen and OrbitalUsageChart implement top-left avatar, 60/30/15 reversed Focus Mode, sharp butt segments, no 0m Other slice, no yesterday delta, circular orbital badges, and no empty bubbles", () => {
+    const homeSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/HomeScreen.tsx"), "utf-8");
+    const orbitalSrc = fs.readFileSync(path.join(SRC_ROOT, "components/OrbitalUsageChart.tsx"), "utf-8");
+
+    // Time-of-day greeting + cat hero + top-left circular avatar before greeting
+    expect(homeSrc).toContain("getGreetingMeta");
+    expect(homeSrc).toContain("HOME_CAT_ASSETS[greetingMeta.period][colorTheme]");
+    expect(homeSrc).not.toContain("openNameModal");
+    expect(homeSrc).not.toContain("nameModalVisible");
+    expect(homeSrc).not.toContain("updateUserName");
+    expect(homeSrc).not.toContain("Tap to add name");
+    expect(homeSrc).toContain("<UserAvatar");
+    expect(homeSrc).toContain('alignSelf: "flex-start"');
+    expect(homeSrc).toContain('setCurrentScreen("profile")');
+    expect(homeSrc).toContain('accessibilityLabel="Open profile"');
+    expect(homeSrc.indexOf("<UserAvatar")).toBeLessThan(homeSrc.indexOf("greetingMeta.greeting"));
+
+    // No yesterday delta passed or rendered
+    expect(homeSrc).not.toContain("yesterdayDeltaText");
+    expect(homeSrc).not.toContain("yesterdayDeltaDown");
+    expect(orbitalSrc).not.toContain("yesterdayDeltaText");
+    expect(orbitalSrc).not.toContain("yesterdayDeltaDown");
+
+    // OrbitalUsageChart: sharp butt caps, badge.color outlines, < MIN_APP_USAGE_MS suppression, ORBIT_DECOR_CIRCLES, View full stats
+    expect(homeSrc).toContain('onPressViewStats={() => setCurrentScreen("stats")}');
+    expect(homeSrc).not.toContain("View full stats");
+    expect(orbitalSrc).toContain("View full stats");
+    expect(orbitalSrc).not.toContain("ambientDots");
+    expect(orbitalSrc).toContain('strokeLinecap="butt"');
+    expect(orbitalSrc).not.toContain('strokeLinecap="round"');
+    expect(orbitalSrc).toContain("const badgeBorderColor = badge.color;");
+    expect(orbitalSrc).toContain("apps.filter((app) => app.usedMs >= MIN_APP_USAGE_MS)");
+    expect(orbitalSrc).toContain("const hasOtherSegment = rawRemainingMs >= MIN_APP_USAGE_MS;");
+    expect(orbitalSrc).toContain("const effectiveTotal = hasOtherSegment ? resolvedTotalMs : topAppsSum;");
+    expect(orbitalSrc).not.toContain("ORBIT_DECOR_CIRCLES");
+    expect(orbitalSrc).not.toContain("decorCircles");
+    expect(orbitalSrc).toContain("borderRadius: badge.badgeSize / 2");
+    expect(orbitalSrc).toContain("borderRadius: iconSize / 2");
+    expect(orbitalSrc).toContain("ringRadius - strokeWidth * 1.6");
+    expect(orbitalSrc).toContain("ringRadius + strokeWidth * 1.8");
+
+    // Sub-minute remainder (< 60_000 ms) must not generate a 0m "__other__" slice
+    const MIN_APP_USAGE_MS = 60_000;
+    const sampleApps = [
+      { usedMs: 90 * 60_000 },
+      { usedMs: 45 * 60_000 },
+      { usedMs: 15 * 60_000 },
+    ];
+    const topAppsSum = sampleApps.reduce((sum, app) => sum + app.usedMs, 0);
+    const totalWithTinyRemainder = topAppsSum + 25_000;
+    const rawRemainingMs = Math.max(0, totalWithTinyRemainder - topAppsSum);
+    expect(rawRemainingMs >= MIN_APP_USAGE_MS).toBe(false);
+
+    // Focus Mode: 60 (1 hr), 30 (30 min), 15 (15 min) with reversed tile colors, no Create, Stop support
+    expect(homeSrc).toContain("Focus Mode");
+    expect(homeSrc).toContain('label: "Work Time", durationMinutes: 60, durationLabel: "1 hr"');
+    expect(homeSrc).toContain('label: "Deep Study", durationMinutes: 30, durationLabel: "30 min"');
+    expect(homeSrc).toContain('label: "Me Time", durationMinutes: 15, durationLabel: "15 min"');
+    expect(homeSrc).toContain("backgroundColor: accentInk");
+    expect(homeSrc).toContain("color={tokens.accentContainer}");
+    expect(homeSrc).toContain("Briefcase");
+    expect(homeSrc).toContain("BookOpen");
+    expect(homeSrc).toContain("Coffee");
+    expect(homeSrc).not.toContain("Create");
+    expect(homeSrc).toContain("stopFocusSession");
+    expect(homeSrc).toContain("Non-essential apps locked");
+    expect(homeSrc).toContain('accessibilityLabel="Stop focus mode"');
   });
 });
