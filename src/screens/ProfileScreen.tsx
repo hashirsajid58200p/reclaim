@@ -619,6 +619,7 @@ export const ProfileScreen: React.FC = () => {
               {(["male", "female"] as UserGender[]).map((genderOption) => {
                 const isSelected = selectedGender === genderOption;
                 const label = genderOption === "male" ? "Male" : "Female";
+                const iconAndTextColor = isSelected ? tokens.onAccent : subtitleColor;
                 return (
                   <SpringPressable
                     key={genderOption}
@@ -632,40 +633,27 @@ export const ProfileScreen: React.FC = () => {
                       flex: 1,
                       height: 46,
                       borderRadius: 8,
-                      borderWidth: isSelected ? 1.5 : 1,
+                      borderWidth: 1,
                       borderColor: isSelected ? tokens.accent : borderColor,
-                      backgroundColor: inputBg,
+                      backgroundColor: isSelected ? tokens.accent : inputBg,
                       flexDirection: "row",
                       alignItems: "center",
                       justifyContent: "center",
-                      gap: 9,
+                      gap: 8,
                     }}
                   >
-                    <View
-                      style={{
-                        width: 28,
-                        height: 28,
-                        borderRadius: 14,
-                        backgroundColor: isSelected ? tokens.accent : surfaceBg,
-                        borderWidth: isSelected ? 0 : 1,
-                        borderColor,
-                        alignItems: "center",
-                        justifyContent: "center",
-                      }}
-                    >
-                      <GenderIcon
-                        gender={genderOption}
-                        size={14}
-                        color={isSelected ? tokens.onAccent : subtitleColor}
-                      />
-                    </View>
+                    <GenderIcon
+                      gender={genderOption}
+                      size={16}
+                      color={iconAndTextColor}
+                    />
                     <Text
                       style={{
                         fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
                         fontSize: 14.5,
                         lineHeight: 18,
                         includeFontPadding: false,
-                        color: isSelected ? titleColor : subtitleColor,
+                        color: iconAndTextColor,
                       }}
                     >
                       {label}

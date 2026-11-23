@@ -12,7 +12,6 @@ import Svg, { Circle, Path, Rect } from "react-native-svg";
 import {
   Camera,
   Check,
-  ChevronRight,
   FolderOpen,
   Images,
   RefreshCw,
@@ -350,7 +349,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "space-between",
-                marginBottom: 14,
+                marginBottom: 20,
               }}
             >
               <Text
@@ -362,7 +361,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   color: titleColor,
                 }}
               >
-                Profile photo
+                Upload your profile pic
               </Text>
               <SpringPressable
                 haptic="none"
@@ -387,151 +386,181 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
               </SpringPressable>
             </View>
 
-            {/* Single Grouped List with Hairline Dividers */}
+            {/* 3-Column Circular Source Options */}
             <View
               style={{
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor,
-                backgroundColor: cardBg,
-                overflow: "hidden",
+                flexDirection: "row",
+                alignItems: "flex-start",
+                justifyContent: "space-between",
+                gap: 12,
+                paddingVertical: 4,
               }}
             >
               <SpringPressable
                 haptic="tick"
-                scaleTo={0.99}
+                scaleTo={0.95}
                 disabled={isPickingSource}
                 onPress={() => handleChooseSource("camera")}
                 accessibilityRole="button"
                 accessibilityLabel="Take photo with camera"
                 style={{
-                  flexDirection: "row",
+                  flex: 1,
                   alignItems: "center",
-                  paddingHorizontal: 14,
-                  height: 50,
-                  gap: 12,
+                  gap: 8,
                 }}
               >
-                <Camera size={18} color={titleColor} strokeWidth={1.85} />
-                <Text
+                <View
                   style={{
-                    flex: 1,
+                    width: 56,
+                    height: 56,
+                    borderRadius: 28,
+                    backgroundColor: cardBg,
+                    borderWidth: 1,
+                    borderColor,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Camera size={22} color={titleColor} strokeWidth={1.85} />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={{
                     fontFamily: "Inter-Medium",
-                    fontSize: 14.5,
-                    lineHeight: 20,
+                    fontSize: 13,
+                    lineHeight: 17,
+                    textAlign: "center",
                     includeFontPadding: false,
                     color: titleColor,
                   }}
                 >
                   Camera
                 </Text>
-                <ChevronRight size={16} color={subtitleColor} strokeWidth={1.8} />
               </SpringPressable>
-
-              <View style={{ height: 1, backgroundColor: borderColor, marginLeft: 44 }} />
 
               <SpringPressable
                 haptic="tick"
-                scaleTo={0.99}
+                scaleTo={0.95}
                 disabled={isPickingSource}
                 onPress={() => handleChooseSource("gallery")}
                 accessibilityRole="button"
                 accessibilityLabel="Choose photo from gallery"
                 style={{
-                  flexDirection: "row",
+                  flex: 1,
                   alignItems: "center",
-                  paddingHorizontal: 14,
-                  height: 50,
-                  gap: 12,
+                  gap: 8,
                 }}
               >
-                <Images size={18} color={titleColor} strokeWidth={1.85} />
-                <Text
+                <View
                   style={{
-                    flex: 1,
+                    width: 56,
+                    height: 56,
+                    borderRadius: 28,
+                    backgroundColor: cardBg,
+                    borderWidth: 1,
+                    borderColor,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Images size={22} color={titleColor} strokeWidth={1.85} />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={{
                     fontFamily: "Inter-Medium",
-                    fontSize: 14.5,
-                    lineHeight: 20,
+                    fontSize: 13,
+                    lineHeight: 17,
+                    textAlign: "center",
                     includeFontPadding: false,
                     color: titleColor,
                   }}
                 >
                   Photo Gallery
                 </Text>
-                <ChevronRight size={16} color={subtitleColor} strokeWidth={1.8} />
               </SpringPressable>
-
-              <View style={{ height: 1, backgroundColor: borderColor, marginLeft: 44 }} />
 
               <SpringPressable
                 haptic="tick"
-                scaleTo={0.99}
+                scaleTo={0.95}
                 disabled={isPickingSource}
                 onPress={() => handleChooseSource("files")}
                 accessibilityRole="button"
                 accessibilityLabel="Browse image files"
                 style={{
-                  flexDirection: "row",
+                  flex: 1,
                   alignItems: "center",
-                  paddingHorizontal: 14,
-                  height: 50,
-                  gap: 12,
+                  gap: 8,
                 }}
               >
-                <FolderOpen size={18} color={titleColor} strokeWidth={1.85} />
-                <Text
+                <View
                   style={{
-                    flex: 1,
+                    width: 56,
+                    height: 56,
+                    borderRadius: 28,
+                    backgroundColor: cardBg,
+                    borderWidth: 1,
+                    borderColor,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <FolderOpen size={22} color={titleColor} strokeWidth={1.85} />
+                </View>
+                <Text
+                  numberOfLines={1}
+                  style={{
                     fontFamily: "Inter-Medium",
-                    fontSize: 14.5,
-                    lineHeight: 20,
+                    fontSize: 13,
+                    lineHeight: 17,
+                    textAlign: "center",
                     includeFontPadding: false,
                     color: titleColor,
                   }}
                 >
                   Files
                 </Text>
-                <ChevronRight size={16} color={subtitleColor} strokeWidth={1.8} />
               </SpringPressable>
-
-              {hasCustomAvatar && onRemoveCustomAvatar ? (
-                <>
-                  <View style={{ height: 1, backgroundColor: borderColor, marginLeft: 44 }} />
-                  <SpringPressable
-                    haptic="tick"
-                    scaleTo={0.99}
-                    disabled={isPickingSource}
-                    onPress={() => {
-                      onRemoveCustomAvatar();
-                      onClose();
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Remove current custom photo"
-                    style={{
-                      flexDirection: "row",
-                      alignItems: "center",
-                      paddingHorizontal: 14,
-                      height: 50,
-                      gap: 12,
-                    }}
-                  >
-                    <Trash2 size={18} color={tokens.danger} strokeWidth={1.85} />
-                    <Text
-                      style={{
-                        flex: 1,
-                        fontFamily: "Inter-Medium",
-                        fontSize: 14.5,
-                        lineHeight: 20,
-                        includeFontPadding: false,
-                        color: tokens.danger,
-                      }}
-                    >
-                      Remove photo
-                    </Text>
-                  </SpringPressable>
-                </>
-              ) : null}
             </View>
+
+            {hasCustomAvatar && onRemoveCustomAvatar ? (
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.98}
+                disabled={isPickingSource}
+                onPress={() => {
+                  onRemoveCustomAvatar();
+                  onClose();
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Remove current custom photo"
+                style={{
+                  marginTop: 18,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  height: 42,
+                  borderRadius: 8,
+                  borderWidth: 1,
+                  borderColor: `${tokens.danger}55`,
+                  backgroundColor: tokens.dangerContainer,
+                  gap: 8,
+                }}
+              >
+                <Trash2 size={16} color={tokens.danger} strokeWidth={1.85} />
+                <Text
+                  style={{
+                    fontFamily: "Inter-Medium",
+                    fontSize: 13.5,
+                    lineHeight: 18,
+                    includeFontPadding: false,
+                    color: tokens.danger,
+                  }}
+                >
+                  Remove photo
+                </Text>
+              </SpringPressable>
+            ) : null}
 
             {isPickingSource ? (
               <View

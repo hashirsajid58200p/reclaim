@@ -512,6 +512,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       path.join(SRC_ROOT, "components/ui/AvatarUploadSheetAndCropper.tsx"),
       "utf-8"
     );
+    expect(uploadCropSrc).toContain("Upload your profile pic");
     expect(uploadCropSrc).toContain("Camera");
     expect(uploadCropSrc).toContain("Photo Gallery");
     expect(uploadCropSrc).toContain("Files");
