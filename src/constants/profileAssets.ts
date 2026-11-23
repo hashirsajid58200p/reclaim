@@ -65,6 +65,22 @@ export const ADD_LIMIT_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
   apricot: require("../../assets/redesign/add-limit-hero-apricot.png"),
 };
 
+export const STATS_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
+  coral: require("../../assets/redesign/stats-hero-coral.png"),
+  ocean: require("../../assets/redesign/stats-hero-ocean.png"),
+  glacier: require("../../assets/redesign/stats-hero-glacier.png"),
+  mint: require("../../assets/redesign/stats-hero-mint.png"),
+  apricot: require("../../assets/redesign/stats-hero-apricot.png"),
+};
+
+export const STATS_CALENDAR_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
+  coral: require("../../assets/redesign/stats-calendar-coral.png"),
+  ocean: require("../../assets/redesign/stats-calendar-ocean.png"),
+  glacier: require("../../assets/redesign/stats-calendar-glacier.png"),
+  mint: require("../../assets/redesign/stats-calendar-mint.png"),
+  apricot: require("../../assets/redesign/stats-calendar-apricot.png"),
+};
+
 export const PRESET_AVATARS: PresetAvatarOption[] = [
   {
     id: "male_1",

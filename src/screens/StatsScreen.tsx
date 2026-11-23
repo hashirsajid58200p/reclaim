@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef, useMemo } from "react";
 import {
   View,
   Text,
+  Image,
   ScrollView,
   ActivityIndicator,
   Modal as RNModal,
@@ -20,6 +21,8 @@ import { SpringPressable, SlidingSegmentedControl } from "../components/ui/Anima
 import { NativeBridge } from "../services/nativeBridge";
 import { WeeklyStats } from "../types";
 import { sortCopy } from "../utils/sort";
+import { STATS_CALENDAR_ASSETS, STATS_HERO_ASSETS } from "../constants/profileAssets";
+import { getDonutSegmentColors, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import {
   ChevronLeft,
   ChevronRight,
@@ -51,6 +54,7 @@ const MONTH_NAMES_SHORT = [
 export const StatsScreen: React.FC = () => {
   const {
     effectiveTheme,
+    colorTheme,
     tokens,
     todayDeviceUsage,
     todayTotalUsageMs,
@@ -61,6 +65,12 @@ export const StatsScreen: React.FC = () => {
   } = useApp();
   const insets = useSafeAreaInsets();
   const isDark = effectiveTheme === "dark";
+  const resolvedTheme = resolveColorTheme(colorTheme);
+  const surfaces = getThemeSurfaces(resolvedTheme, isDark);
+  const donutColors = useMemo(
+    () => getDonutSegmentColors(resolvedTheme, 10, isDark),
+    [resolvedTheme, isDark]
+  );
   const didMountRefreshRef = useRef(false);
 
   const [localDay, setLocalDay] = useState(getTodayDateString);
@@ -351,6 +361,26 @@ export const StatsScreen: React.FC = () => {
   const scaleMaxHours = Math.max(4, maxWeeklyHours % 2 === 0 ? maxWeeklyHours : maxWeeklyHours + 1);
   const scaleMidHours = Math.round(scaleMaxHours / 2);
 
+  const comparisonLabel = useMemo(() => {
+    if (selectedIndex > 0) {
+      const prevDayMs = activeWeeklyStats[selectedIndex - 1]?.totalUsageMs ?? 0;
+      const diffMs = selectedDayTotalMs - prevDayMs;
+      if (prevDayMs > 0 && Math.abs(diffMs) >= 60_000) {
+        const direction = diffMs < 0 ? "less" : "more";
+        const prevWord = selectedDayOffset === 0 ? "yesterday" : "previous day";
+        return `${formatDuration(Math.abs(diffMs))} ${direction} than ${prevWord}`;
+      }
+    }
+    return `Daily avg ${formatDuration(weeklyAverageMs)}`;
+  }, [selectedIndex, activeWeeklyStats, selectedDayTotalMs, selectedDayOffset, weeklyAverageMs]);
+
+  const monthlyAverageMs = useMemo(() => {
+    const activeDays = monthlyStats.filter((d) => d.totalUsageMs > 0);
+    if (activeDays.length === 0) return 0;
+    const sum = activeDays.reduce((acc, d) => acc + d.totalUsageMs, 0);
+    return Math.round(sum / activeDays.length);
+  }, [monthlyStats]);
+
   // 30-Day Range Computation
   const thirtyDayRange = useMemo(() => {
     const end = new Date();
@@ -599,30 +629,69 @@ export const StatsScreen: React.FC = () => {
   };
 
   return (
-    <View className="flex-1" style={{ backgroundColor: tokens.background }}>
-      {/* 1. Header: "Your activity" */}
+    <View className="flex-1" style={{ backgroundColor: surfaces.canvas }}>
+      {/* 1. Header: "Your activity" + Export Pill + Segmented Tabs */}
       <View
         style={{
           paddingTop:
             Platform.OS === "android"
-              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
-              : Math.max(insets.top, 20),
+              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 18
+              : Math.max(insets.top, 18),
           paddingHorizontal: 20,
-          paddingBottom: 6,
-          backgroundColor: tokens.background,
+          paddingBottom: 8,
+          backgroundColor: surfaces.canvas,
         }}
       >
-        <Text
+        <View
           style={{
-            color: tokens.textPrimary,
-            fontFamily: "Inter-SemiBold",
-            fontSize: 20,
-            lineHeight: 26,
-            letterSpacing: -0.3,
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
           }}
         >
-          Your activity
-        </Text>
+          <Text
+            style={{
+              color: surfaces.textPrimary,
+              fontFamily: "Inter-Bold",
+              fontSize: 22,
+              lineHeight: 28,
+              letterSpacing: -0.35,
+            }}
+          >
+            Your activity
+          </Text>
+
+          <SpringPressable
+            haptic="tick"
+            scaleTo={0.95}
+            onPress={handleOpenExport}
+            accessibilityRole="button"
+            accessibilityLabel="Export activity report"
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              height: 34,
+              paddingHorizontal: 12,
+              borderRadius: 10,
+              backgroundColor: surfaces.surface,
+              borderWidth: 1,
+              borderColor: surfaces.border,
+              gap: 6,
+            }}
+          >
+            <Download size={14} color={tokens.accentInk} strokeWidth={1.9} />
+            <Text
+              style={{
+                fontFamily: "Inter-SemiBold",
+                fontSize: 12.5,
+                lineHeight: 16,
+                color: surfaces.textPrimary,
+              }}
+            >
+              Export
+            </Text>
+          </SpringPressable>
+        </View>
 
         {(usageError || monthlyError) && (
           <InlineNotice
@@ -631,7 +700,7 @@ export const StatsScreen: React.FC = () => {
           />
         )}
 
-        {/* 2. Internal Segmented Tabs: Overview | Last 30 days */}
+        {/* Internal Segmented Tabs: Overview | Last 30 days */}
         <SlidingSegmentedControl
           options={[
             { label: "Overview", value: "overview" as const },
@@ -639,12 +708,16 @@ export const StatsScreen: React.FC = () => {
           ]}
           value={activeTab}
           onChange={setActiveTab}
-          containerStyle={{ marginTop: 10 }}
-          activeColor={tokens.accentContainer}
-          activeTextColor={tokens.onAccentContainer}
-          inactiveTextColor={tokens.textSecondary}
-          height={34}
-          borderRadius={8}
+          containerStyle={{
+            marginTop: 12,
+            backgroundColor: surfaces.surface,
+            borderColor: surfaces.border,
+          }}
+          activeColor={tokens.accent}
+          activeTextColor={tokens.onAccent}
+          inactiveTextColor={surfaces.textSecondary}
+          height={36}
+          borderRadius={10}
         />
       </View>
 
@@ -652,166 +725,142 @@ export const StatsScreen: React.FC = () => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 76 + Math.max(insets.bottom, 12), paddingHorizontal: 20, paddingTop: 10 }}
+        contentContainerStyle={{ paddingBottom: 80 + Math.max(insets.bottom, 12), paddingHorizontal: 20, paddingTop: 6 }}
         className="flex-1"
       >
         {activeTab === "overview" ? (
           <>
-            {/* OVERVIEW: Date Navigation */}
+            {/* OVERVIEW: Unified Hero + 7-Day Capsule Bar Chart Card */}
             <View
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
+                backgroundColor: surfaces.surface,
+                borderColor: surfaces.border,
                 borderWidth: 1,
-                borderRadius: 12,
-                padding: 4,
-                marginBottom: 10,
+                borderRadius: 18,
+                padding: 16,
+                marginBottom: 16,
               }}
             >
-              <SpringPressable
-                haptic="tick"
-                scaleTo={0.92}
-                disabled={selectedDayOffset <= -6}
-                onPress={() => setSelectedDayOffset((prev) => Math.max(-6, prev - 1))}
-                accessibilityRole="button"
-                accessibilityLabel="Previous day"
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: "transparent",
-                  borderWidth: 1,
-                  borderColor: selectedDayOffset <= -6 ? "transparent" : tokens.borderSubtle,
-                  opacity: selectedDayOffset <= -6 ? 0.3 : 1,
-                }}
-              >
-                <ChevronLeft size={16} color={tokens.textPrimary} strokeWidth={1.65} />
-              </SpringPressable>
-
-              <Text
-                style={{
-                  fontFamily: "Inter-Medium",
-                  fontSize: 13,
-                  lineHeight: 18,
-                  color: tokens.textPrimary,
-                }}
-              >
-                {getOverviewDateLabel()}
-              </Text>
-
-              <SpringPressable
-                haptic="tick"
-                scaleTo={0.92}
-                disabled={selectedDayOffset >= 0}
-                onPress={() => setSelectedDayOffset((prev) => Math.min(0, prev + 1))}
-                accessibilityRole="button"
-                accessibilityLabel="Next day"
-                style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: "transparent",
-                  borderWidth: 1,
-                  borderColor: selectedDayOffset >= 0 ? "transparent" : tokens.borderSubtle,
-                  opacity: selectedDayOffset >= 0 ? 0.3 : 1,
-                }}
-              >
-                <ChevronRight size={16} color={tokens.textPrimary} strokeWidth={1.65} />
-              </SpringPressable>
-            </View>
-
-            {/* OVERVIEW: Screen Time & Daily Average Summary */}
-            <View
-              style={{
-                flexDirection: "row",
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
-                borderWidth: 1,
-                borderRadius: 12,
-                paddingVertical: 12,
-                paddingHorizontal: 12,
-                marginBottom: 12,
-              }}
-            >
-              <View style={{ flex: 1, alignItems: "center" }}>
-                <Text
-                  style={{
-                    fontFamily: "Inter-Regular",
-                    fontSize: 11.5,
-                    lineHeight: 16,
-                    color: tokens.textSecondary,
-                    marginBottom: 2,
-                  }}
-                >
-                  Screen time
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 24,
-                    lineHeight: 28,
-                    color: tokens.textPrimary,
-                    letterSpacing: -0.5,
-                    fontVariant: ["tabular-nums"],
-                  }}
-                >
-                  {formatDuration(selectedDayTotalMs)}
-                </Text>
-              </View>
-
+              {/* Top Hero Row: Metrics Left + Cat Analytics Right */}
               <View
                 style={{
-                  width: 1,
-                  backgroundColor: tokens.borderSubtle,
-                  marginVertical: 2,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 12,
+                }}
+              >
+                <View style={{ flex: 1 }}>
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 6,
+                      marginBottom: 6,
+                    }}
+                  >
+                    <SpringPressable
+                      haptic="tick"
+                      scaleTo={0.9}
+                      disabled={selectedDayOffset <= -6}
+                      onPress={() => setSelectedDayOffset((prev) => Math.max(-6, prev - 1))}
+                      accessibilityRole="button"
+                      accessibilityLabel="Previous day"
+                      hitSlop={6}
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 7,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: surfaces.canvas,
+                        opacity: selectedDayOffset <= -6 ? 0.35 : 1,
+                      }}
+                    >
+                      <ChevronLeft size={14} color={surfaces.textPrimary} strokeWidth={2} />
+                    </SpringPressable>
+
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: "Inter-SemiBold",
+                        fontSize: 12.5,
+                        lineHeight: 16,
+                        color: surfaces.textSecondary,
+                      }}
+                    >
+                      {getOverviewDateLabel()}
+                    </Text>
+
+                    <SpringPressable
+                      haptic="tick"
+                      scaleTo={0.9}
+                      disabled={selectedDayOffset >= 0}
+                      onPress={() => setSelectedDayOffset((prev) => Math.min(0, prev + 1))}
+                      accessibilityRole="button"
+                      accessibilityLabel="Next day"
+                      hitSlop={6}
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 7,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: surfaces.canvas,
+                        opacity: selectedDayOffset >= 0 ? 0.35 : 1,
+                      }}
+                    >
+                      <ChevronRight size={14} color={surfaces.textPrimary} strokeWidth={2} />
+                    </SpringPressable>
+                  </View>
+
+                  <Text
+                    style={{
+                      fontFamily: "Inter-Bold",
+                      fontSize: 30,
+                      lineHeight: 35,
+                      color: surfaces.textPrimary,
+                      letterSpacing: -0.6,
+                      fontVariant: ["tabular-nums"],
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {formatDuration(selectedDayTotalMs)}
+                  </Text>
+
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      fontFamily: "Inter-Regular",
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: surfaces.textSecondary,
+                      marginTop: 4,
+                    }}
+                  >
+                    {comparisonLabel}
+                  </Text>
+                </View>
+
+                <Image
+                  source={STATS_HERO_ASSETS[resolvedTheme] || STATS_HERO_ASSETS.coral}
+                  resizeMode="contain"
+                  accessible
+                  accessibilityLabel="Cat checking weekly screen time chart"
+                  style={{ width: 102, height: 76 }}
+                />
+              </View>
+
+              {/* Soft Hairline Divider */}
+              <View
+                style={{
+                  height: 1,
+                  backgroundColor: surfaces.border,
+                  marginVertical: 14,
                 }}
               />
 
-              <View style={{ flex: 1, alignItems: "center" }}>
-                <Text
-                  style={{
-                    fontFamily: "Inter-Regular",
-                    fontSize: 11.5,
-                    lineHeight: 16,
-                    color: tokens.textSecondary,
-                    marginBottom: 2,
-                  }}
-                >
-                  Daily average
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 24,
-                    lineHeight: 28,
-                    color: tokens.textPrimary,
-                    letterSpacing: -0.5,
-                    fontVariant: ["tabular-nums"],
-                  }}
-                >
-                  {formatDuration(weeklyAverageMs)}
-                </Text>
-              </View>
-            </View>
-
-            {/* OVERVIEW: 7-Day Activity Chart */}
-            <View
-              style={{
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
-                borderWidth: 1,
-                borderRadius: 12,
-                padding: 12,
-                marginBottom: 14,
-              }}
-            >
+              {/* Chart Header */}
               <View
                 style={{
                   flexDirection: "row",
@@ -822,174 +871,249 @@ export const StatsScreen: React.FC = () => {
               >
                 <Text
                   style={{
-                    fontFamily: "Inter-Medium",
+                    fontFamily: "Inter-SemiBold",
                     fontSize: 13,
                     lineHeight: 18,
-                    color: tokens.textSecondary,
+                    color: surfaces.textPrimary,
                   }}
                 >
                   This week
                 </Text>
                 <Text
                   style={{
-                    fontFamily: "Inter-Regular",
-                    fontSize: 11.5,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 12,
                     lineHeight: 16,
                     fontVariant: ["tabular-nums"],
-                    color: tokens.textSecondary,
+                    color: surfaces.textSecondary,
                   }}
                 >
                   {formatDuration(totalWeeklyMs)} total
                 </Text>
               </View>
 
-              {/* Chart Grid with Y-axis */}
-              <View style={{ flexDirection: "row", height: 120 }}>
-                {/* Y-Axis Labels */}
+              {/* Capsule Bar Chart + Right-Aligned Y-Axis Guides */}
+              <View style={{ position: "relative" }}>
+                {/* Horizontal Reference Guides */}
                 <View
+                  pointerEvents="none"
                   style={{
-                    width: 32,
+                    position: "absolute",
+                    top: 0,
+                    left: 0,
+                    right: 30,
+                    height: 112,
                     justifyContent: "space-between",
-                    paddingBottom: 18,
-                    alignItems: "flex-end",
-                    paddingRight: 6,
                   }}
                 >
-                  <Text
-                    numberOfLines={1}
-                    style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, fontVariant: ["tabular-nums"], color: tokens.textSecondary }}
-                  >
-                    {scaleMaxHours}h
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, fontVariant: ["tabular-nums"], color: tokens.textSecondary }}
-                  >
-                    {scaleMidHours}h
-                  </Text>
-                  <Text
-                    numberOfLines={1}
-                    style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, fontVariant: ["tabular-nums"], color: tokens.textSecondary }}
-                  >
-                    0
-                  </Text>
+                  <View style={{ borderTopWidth: 1, borderStyle: "dashed", borderColor: surfaces.border }} />
+                  <View style={{ borderTopWidth: 1, borderStyle: "dashed", borderColor: surfaces.border }} />
+                  <View style={{ borderTopWidth: 1, borderColor: surfaces.border }} />
                 </View>
 
-                {/* 7 Bars */}
-                <View
-                  style={{
-                    flex: 1,
-                    flexDirection: "row",
-                    justifyContent: "space-between",
-                    alignItems: "flex-end",
-                  }}
-                >
-                  {activeWeeklyStats.map((item, idx) => {
-                    const isSelected = idx === selectedIndex;
-                    const hasUsage = item.totalUsageMs > 0;
-                    const maxBarPx = 96;
-                    const barHeightPx = Math.min(
-                      maxBarPx,
-                      Math.max(hasUsage ? 14 : 3, Math.round((item.totalUsageMs / (scaleMaxHours * 3600 * 1000)) * maxBarPx))
-                    );
-                    const dayOffset = idx - 6;
-                    const dayLabel = item.day ? (item.day.charAt(0).toUpperCase() + item.day.slice(1).toLowerCase()) : "";
+                <View style={{ flexDirection: "row", alignItems: "flex-start" }}>
+                  {/* 7 Capsule Columns */}
+                  <View
+                    style={{
+                      flex: 1,
+                      flexDirection: "row",
+                      justifyContent: "space-between",
+                      alignItems: "flex-end",
+                    }}
+                  >
+                    {activeWeeklyStats.map((item, idx) => {
+                      const isSelected = idx === selectedIndex;
+                      const hasUsage = item.totalUsageMs > 0;
+                      const maxBarPx = 108;
+                      const barHeightPx = Math.min(
+                        maxBarPx,
+                        Math.max(
+                          hasUsage ? 16 : 5,
+                          Math.round((item.totalUsageMs / (scaleMaxHours * 3600 * 1000)) * maxBarPx)
+                        )
+                      );
+                      const dayOffset = idx - 6;
+                      const barDate = new Date();
+                      barDate.setDate(barDate.getDate() + dayOffset);
+                      const dayNum = barDate.getDate();
+                      const dayLabel = item.day
+                        ? item.day.slice(0, 3).toUpperCase()
+                        : WEEKDAY_NAMES_SHORT[barDate.getDay()].toUpperCase();
 
-                    return (
-                      <SpringPressable
-                        key={`bar-${idx}`}
-                        haptic="tick"
-                        scaleTo={0.95}
-                        onPress={() => setSelectedDayOffset(dayOffset)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${dayLabel}: ${formatDuration(item.totalUsageMs)}`}
-                        style={{
-                          flex: 1,
-                          alignItems: "center",
-                          height: "100%",
-                          justifyContent: "flex-end",
-                        }}
-                      >
-                        {/* Bar Body */}
-                        <View
+                      return (
+                        <SpringPressable
+                          key={`bar-${idx}`}
+                          haptic="tick"
+                          scaleTo={0.95}
+                          onPress={() => setSelectedDayOffset(dayOffset)}
+                          accessibilityRole="button"
+                          accessibilityLabel={`${dayLabel} ${dayNum}: ${formatDuration(item.totalUsageMs)}`}
                           style={{
-                            width: "66%",
-                            maxWidth: 20,
-                            height: barHeightPx,
-                            backgroundColor: isSelected
-                              ? tokens.accent
-                              : hasUsage
-                              ? tokens.accentContainer
-                              : tokens.background,
-                            borderWidth: isSelected ? 0 : 1,
-                            borderColor: isSelected
-                              ? "transparent"
-                              : hasUsage
-                              ? `${tokens.accent}55`
-                              : tokens.borderSubtle,
-                            borderRadius: 4,
+                            flex: 1,
                             alignItems: "center",
-                            justifyContent: "center",
-                            overflow: "hidden",
                           }}
                         >
-                          {hasUsage && barHeightPx >= 48 && (
+                          <View
+                            style={{
+                              height: 112,
+                              justifyContent: "flex-end",
+                              alignItems: "center",
+                              width: "100%",
+                            }}
+                          >
+                            <View
+                              style={{
+                                width: 18,
+                                height: barHeightPx,
+                                backgroundColor: isSelected
+                                  ? tokens.accent
+                                  : hasUsage
+                                  ? (isDark ? surfaces.elevated : tokens.accentContainer)
+                                  : surfaces.canvas,
+                                borderRadius: 999,
+                                alignItems: "center",
+                                justifyContent: "center",
+                                overflow: "hidden",
+                              }}
+                            >
+                              {isSelected && hasUsage && barHeightPx >= 48 && (
+                                <Text
+                                  numberOfLines={1}
+                                  adjustsFontSizeToFit
+                                  minimumFontScale={0.7}
+                                  style={{
+                                    fontSize: 9,
+                                    fontFamily: "Inter-SemiBold",
+                                    color: tokens.onAccent,
+                                    position: "absolute",
+                                    width: barHeightPx - 8,
+                                    height: 12,
+                                    lineHeight: 12,
+                                    includeFontPadding: false,
+                                    textAlign: "center",
+                                    textAlignVertical: "center",
+                                    fontVariant: ["tabular-nums"],
+                                    transform: [{ rotate: "-90deg" }],
+                                  }}
+                                >
+                                  {formatDuration(item.totalUsageMs)}
+                                </Text>
+                              )}
+                            </View>
+                          </View>
+
+                          {/* Two-line Date + Weekday Label Pill */}
+                          <View
+                            style={{
+                              marginTop: 8,
+                              paddingVertical: 5,
+                              paddingHorizontal: 3,
+                              borderRadius: 10,
+                              alignItems: "center",
+                              backgroundColor: isSelected ? surfaces.canvas : "transparent",
+                              borderWidth: isSelected ? 1 : 0,
+                              borderColor: isSelected ? tokens.accent : "transparent",
+                              minWidth: 36,
+                            }}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                fontFamily: isSelected ? "Inter-Bold" : "Inter-SemiBold",
+                                fontSize: 11.5,
+                                lineHeight: 14,
+                                fontVariant: ["tabular-nums"],
+                                color: isSelected ? surfaces.textPrimary : surfaces.textSecondary,
+                                includeFontPadding: false,
+                              }}
+                            >
+                              {dayNum}
+                            </Text>
                             <Text
                               numberOfLines={1}
                               adjustsFontSizeToFit
-                              minimumFontScale={0.7}
+                              minimumFontScale={0.8}
                               style={{
+                                fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
                                 fontSize: 9.5,
-                                fontFamily: "Inter-SemiBold",
-                                color: isSelected ? tokens.onAccent : tokens.onAccentContainer,
-                                position: "absolute",
-                                width: barHeightPx - 6,
-                                height: 12,
                                 lineHeight: 12,
+                                marginTop: 1,
+                                color: isSelected ? tokens.accentInk : surfaces.textTertiary,
                                 includeFontPadding: false,
-                                textAlign: "center",
-                                textAlignVertical: "center",
-                                fontVariant: ["tabular-nums"],
-                                transform: [{ rotate: "-90deg" }],
                               }}
                             >
-                              {formatDuration(item.totalUsageMs)}
+                              {dayLabel}
                             </Text>
-                          )}
-                        </View>
+                          </View>
+                        </SpringPressable>
+                      );
+                    })}
+                  </View>
 
-                        {/* Weekday Label */}
-                        <Text
-                          style={{
-                            fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
-                            fontSize: 10.5,
-                            lineHeight: 14,
-                            color: isSelected ? tokens.textPrimary : tokens.textSecondary,
-                            marginTop: 5,
-                          }}
-                        >
-                          {dayLabel}
-                        </Text>
-                      </SpringPressable>
-                    );
-                  })}
+                  {/* Right Y-Axis Labels */}
+                  <View
+                    style={{
+                      width: 28,
+                      height: 112,
+                      justifyContent: "space-between",
+                      alignItems: "flex-end",
+                      paddingLeft: 4,
+                    }}
+                  >
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: "Inter-Medium",
+                        fontSize: 10,
+                        lineHeight: 13,
+                        fontVariant: ["tabular-nums"],
+                        color: surfaces.textTertiary,
+                      }}
+                    >
+                      {scaleMaxHours}h
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: "Inter-Medium",
+                        fontSize: 10,
+                        lineHeight: 13,
+                        fontVariant: ["tabular-nums"],
+                        color: surfaces.textTertiary,
+                      }}
+                    >
+                      {scaleMidHours}h
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: "Inter-Medium",
+                        fontSize: 10,
+                        lineHeight: 13,
+                        fontVariant: ["tabular-nums"],
+                        color: surfaces.textTertiary,
+                      }}
+                    >
+                      0h
+                    </Text>
+                  </View>
                 </View>
               </View>
             </View>
 
-            {/* OVERVIEW: App Breakdown */}
+            {/* OVERVIEW: Most Used Apps */}
             <View style={{ marginBottom: 14 }}>
               <Text
                 style={{
-                  fontFamily: "Inter-Medium",
-                  fontSize: 13,
-                  lineHeight: 18,
-                  color: tokens.textSecondary,
-                  marginBottom: 8,
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 15,
+                  lineHeight: 20,
+                  color: surfaces.textPrimary,
+                  marginBottom: 10,
                   paddingHorizontal: 2,
                 }}
               >
-                App breakdown
+                Most used apps
               </Text>
 
               <AppBreakdownCard
@@ -1004,72 +1128,112 @@ export const StatsScreen: React.FC = () => {
                 expanded={isOverviewExpanded}
                 onToggleExpanded={() => setIsOverviewExpanded((prev) => !prev)}
                 tokens={tokens}
+                colors={donutColors}
                 formatDuration={formatDuration}
               />
             </View>
-
-            {/* OVERVIEW: Bottom Export Action */}
-            <SpringPressable
-              haptic="tick"
-              scaleTo={0.97}
-              onPress={handleOpenExport}
-              accessibilityRole="button"
-              accessibilityLabel="Export activity report"
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                alignSelf: "center",
-                height: 38,
-                paddingHorizontal: 18,
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: tokens.borderSubtle,
-                backgroundColor: tokens.surface,
-                gap: 7,
-                marginTop: 2,
-                marginBottom: 16,
-              }}
-            >
-              <Download size={16} color={tokens.accentInk} strokeWidth={1.65} />
-              <Text
-                style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 13,
-                  lineHeight: 18,
-                  color: tokens.textPrimary,
-                }}
-              >
-                Export activity report
-              </Text>
-            </SpringPressable>
           </>
         ) : (
           /* LAST 30 DAYS TAB */
           <>
-            {/* Calendar Heatmap Card */}
+            {/* Monthly Cat Hero Card */}
             <View
               style={{
-                backgroundColor: tokens.surface,
-                borderColor: tokens.borderSubtle,
+                backgroundColor: surfaces.surface,
+                borderColor: surfaces.border,
                 borderWidth: 1,
-                borderRadius: 12,
+                borderRadius: 18,
+                padding: 16,
                 marginBottom: 12,
-                padding: 12,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
               }}
             >
-              {/* Header */}
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 10 }}>
-                <CalendarIcon size={16} color={tokens.textSecondary} strokeWidth={1.65} />
+              <View style={{ flex: 1 }}>
                 <Text
                   style={{
                     fontFamily: "Inter-SemiBold",
-                    fontSize: 13.5,
-                    lineHeight: 18,
-                    color: tokens.textPrimary,
+                    fontSize: 12.5,
+                    lineHeight: 16,
+                    color: surfaces.textSecondary,
+                  }}
+                >
+                  Daily average · 30 days
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: "Inter-Bold",
+                    fontSize: 28,
+                    lineHeight: 33,
+                    color: surfaces.textPrimary,
+                    letterSpacing: -0.5,
+                    fontVariant: ["tabular-nums"],
+                    marginTop: 4,
+                    includeFontPadding: false,
+                  }}
+                >
+                  {formatDuration(monthlyAverageMs)}
+                </Text>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    fontFamily: "Inter-Regular",
+                    fontSize: 12,
+                    lineHeight: 16,
+                    color: surfaces.textSecondary,
+                    marginTop: 4,
                   }}
                 >
                   {thirtyDayRangeLabel}
+                </Text>
+              </View>
+
+              <Image
+                source={STATS_CALENDAR_ASSETS[resolvedTheme] || STATS_CALENDAR_ASSETS.coral}
+                resizeMode="contain"
+                accessible
+                accessibilityLabel="Cat resting beside monthly progress calendar"
+                style={{ width: 106, height: 74 }}
+              />
+            </View>
+
+            {/* Calendar Heatmap Card */}
+            <View
+              style={{
+                backgroundColor: surfaces.surface,
+                borderColor: surfaces.border,
+                borderWidth: 1,
+                borderRadius: 16,
+                marginBottom: 14,
+                padding: 14,
+              }}
+            >
+              {/* Header */}
+              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                  <CalendarIcon size={15} color={surfaces.textSecondary} strokeWidth={1.75} />
+                  <Text
+                    style={{
+                      fontFamily: "Inter-SemiBold",
+                      fontSize: 13.5,
+                      lineHeight: 18,
+                      color: surfaces.textPrimary,
+                    }}
+                  >
+                    Daily consistency
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    fontFamily: "Inter-Medium",
+                    fontSize: 11.5,
+                    lineHeight: 15,
+                    color: surfaces.textSecondary,
+                  }}
+                >
+                  Tap a day
                 </Text>
               </View>
 
@@ -1077,14 +1241,14 @@ export const StatsScreen: React.FC = () => {
               <View style={{ flexDirection: "row", gap: 4, marginBottom: 6 }}>
                 {["S", "M", "T", "W", "T", "F", "S"].map((d, idx) => (
                   <View key={`cal-dow-${idx}`} style={{ flex: 1, alignItems: "center" }}>
-                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 10.5, lineHeight: 14, color: tokens.textSecondary }}>
+                    <Text style={{ fontFamily: "Inter-Medium", fontSize: 10.5, lineHeight: 14, color: surfaces.textTertiary }}>
                       {d}
                     </Text>
                   </View>
                 ))}
               </View>
 
-              {/* Calendar Grid Rows (explicit 7-column week rows) */}
+              {/* Calendar Grid Rows */}
               <View style={{ gap: 4 }}>
                 {calendarWeeks.map((week, weekIdx) => (
                   <View key={`week-${weekIdx}`} style={{ flexDirection: "row", gap: 4 }}>
@@ -1104,16 +1268,16 @@ export const StatsScreen: React.FC = () => {
                       const isSelected = cell.index === selectedCalendarIndex;
                       const ratio = (cell.totalUsageMs || 0) / maxMonthUsage;
 
-                      let cellBg = tokens.background;
-                      let cellText = tokens.textSecondary;
+                      let cellBg = surfaces.canvas;
+                      let cellText = surfaces.textSecondary;
 
                       if ((cell.totalUsageMs || 0) > 0) {
                         if (ratio < 0.25) {
                           cellBg = tokens.accentContainer;
-                          cellText = tokens.textPrimary;
+                          cellText = surfaces.textPrimary;
                         } else if (ratio < 0.5) {
                           cellBg = isDark ? tokens.accent + "66" : tokens.accent + "88";
-                          cellText = tokens.textPrimary;
+                          cellText = surfaces.textPrimary;
                         } else if (ratio < 0.75) {
                           cellBg = isDark ? tokens.accent + "B3" : tokens.accent + "CC";
                           cellText = tokens.onAccent;
@@ -1142,14 +1306,14 @@ export const StatsScreen: React.FC = () => {
                             borderRadius: 6,
                             backgroundColor: cellBg,
                             borderWidth: isSelected ? 1.5 : 1,
-                            borderColor: isSelected ? tokens.textPrimary : tokens.borderSubtle,
+                            borderColor: isSelected ? surfaces.textPrimary : surfaces.border,
                             alignItems: "center",
                             justifyContent: "center",
                           }}
                         >
                           <Text
                             style={{
-                              fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
+                              fontFamily: isSelected ? "Inter-Bold" : "Inter-Medium",
                               fontSize: 12,
                               lineHeight: 15,
                               includeFontPadding: false,
@@ -1167,7 +1331,7 @@ export const StatsScreen: React.FC = () => {
                 ))}
               </View>
 
-              {/* Simplified Heatmap Legend: Less [swatches] More */}
+              {/* Simplified Heatmap Legend */}
               <View
                 style={{
                   flexDirection: "row",
@@ -1177,46 +1341,52 @@ export const StatsScreen: React.FC = () => {
                   marginTop: 12,
                   paddingTop: 10,
                   borderTopWidth: 1,
-                  borderTopColor: tokens.borderSubtle,
+                  borderTopColor: surfaces.border,
                 }}
               >
-                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, color: tokens.textSecondary }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, color: surfaces.textSecondary }}>
                   Less
                 </Text>
                 <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }}>
-                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: tokens.background, borderWidth: 1, borderColor: tokens.borderSubtle }} />
+                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: surfaces.canvas, borderWidth: 1, borderColor: surfaces.border }} />
                   <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: tokens.accentContainer }} />
                   <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: isDark ? tokens.accent + "66" : tokens.accent + "88" }} />
                   <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: isDark ? tokens.accent + "B3" : tokens.accent + "CC" }} />
                   <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: tokens.accent }} />
                 </View>
-                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, color: tokens.textSecondary }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, color: surfaces.textSecondary }}>
                   More
                 </Text>
               </View>
             </View>
 
             {/* Selected-Day Header & Metric */}
-            <View style={{ marginBottom: 12, paddingHorizontal: 2 }}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "baseline",
+                justifyContent: "space-between",
+                marginBottom: 10,
+                paddingHorizontal: 2,
+              }}
+            >
               <Text
                 style={{
-                  fontFamily: "Inter-Medium",
-                  fontSize: 12,
-                  lineHeight: 16,
-                  color: tokens.textSecondary,
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 15,
+                  lineHeight: 20,
+                  color: surfaces.textPrimary,
                 }}
               >
                 {selectedCalendarDateLabel}
               </Text>
               <Text
                 style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 28,
-                  lineHeight: 34,
-                  color: tokens.textPrimary,
-                  letterSpacing: -0.5,
+                  fontFamily: "Inter-Bold",
+                  fontSize: 18,
+                  lineHeight: 22,
+                  color: tokens.accentInk,
                   fontVariant: ["tabular-nums"],
-                  marginTop: 2,
                 }}
               >
                 {formatDuration(selectedCalendarTotalMs)}
@@ -1225,19 +1395,6 @@ export const StatsScreen: React.FC = () => {
 
             {/* Selected-Day App Usage */}
             <View style={{ marginBottom: 14 }}>
-              <Text
-                style={{
-                  fontFamily: "Inter-Medium",
-                  fontSize: 13,
-                  lineHeight: 18,
-                  color: tokens.textSecondary,
-                  marginBottom: 8,
-                  paddingHorizontal: 2,
-                }}
-              >
-                App usage
-              </Text>
-
               <AppBreakdownCard
                 apps={calendarDayApps}
                 totalMs={selectedCalendarTotalMs}
@@ -1250,46 +1407,11 @@ export const StatsScreen: React.FC = () => {
                 expanded={isCalendarAppsExpanded}
                 onToggleExpanded={() => setIsCalendarAppsExpanded((prev) => !prev)}
                 tokens={tokens}
+                colors={donutColors}
                 formatDuration={formatDuration}
                 collapsedCount={3}
               />
             </View>
-
-            {/* LAST 30 DAYS: Bottom Export Action */}
-            <SpringPressable
-              haptic="tick"
-              scaleTo={0.97}
-              onPress={handleOpenExport}
-              accessibilityRole="button"
-              accessibilityLabel="Export activity report"
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                alignSelf: "center",
-                height: 38,
-                paddingHorizontal: 18,
-                borderRadius: 8,
-                borderWidth: 1,
-                borderColor: tokens.borderSubtle,
-                backgroundColor: tokens.surface,
-                gap: 7,
-                marginTop: 2,
-                marginBottom: 16,
-              }}
-            >
-              <Download size={16} color={tokens.accentInk} strokeWidth={1.65} />
-              <Text
-                style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 13,
-                  lineHeight: 18,
-                  color: tokens.textPrimary,
-                }}
-              >
-                Export activity report
-              </Text>
-            </SpringPressable>
           </>
         )}
       </ScrollView>

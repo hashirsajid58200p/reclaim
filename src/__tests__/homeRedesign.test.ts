@@ -62,6 +62,8 @@ for (const period of GREETING_PERIODS) {
 for (const theme of THEME_NAMES) {
   const token = `add-limit-hero-${theme}.png`;
   jest.doMock(`../../assets/redesign/add-limit-hero-${theme}.png`, () => token);
+  jest.doMock(`../../assets/redesign/stats-hero-${theme}.png`, () => `stats-hero-${theme}.png`);
+  jest.doMock(`../../assets/redesign/stats-calendar-${theme}.png`, () => `stats-calendar-${theme}.png`);
 }
 
 for (const id of AVATAR_IDS) {
@@ -754,6 +756,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       "screens/PermissionsScreen.tsx",
       "screens/HomeScreen.tsx",
       "screens/AddAppScreen.tsx",
+      "screens/StatsScreen.tsx",
       "screens/ProfileScreen.tsx",
     ].forEach((relPath) => {
       const src = fs.readFileSync(path.join(SRC_ROOT, relPath), "utf-8");
@@ -761,6 +764,15 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       expect(src).not.toContain('"#1C1B1B"');
       expect(src).not.toContain('"#FAF1EC"');
     });
+  });
+
+  test("StatsScreen features themed cat illustrations, capsule bar chart, and unified hero metrics", () => {
+    const statsSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/StatsScreen.tsx"), "utf-8");
+    expect(statsSrc).toContain("STATS_HERO_ASSETS");
+    expect(statsSrc).toContain("STATS_CALENDAR_ASSETS");
+    expect(statsSrc).toContain("borderRadius: 999");
+    expect(statsSrc).toContain("Most used apps");
+    expect(statsSrc).toContain("getDonutSegmentColors");
   });
 
   test("AddAppScreen uses per-row Switch toggles and redesigned AllowanceEditorModal removes slop chrome", () => {

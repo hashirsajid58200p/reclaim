@@ -130,7 +130,7 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
           backgroundColor: tokens.surface,
           borderColor: tokens.borderSubtle,
           borderWidth: 1,
-          borderRadius: 12,
+          borderRadius: 16,
           overflow: "hidden",
         }}
       >
@@ -151,22 +151,22 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
                 style={{
                   flexDirection: "row",
                   alignItems: "center",
-                  paddingVertical: 10,
-                  paddingHorizontal: 12,
+                  paddingVertical: 12,
+                  paddingHorizontal: 14,
                 }}
               >
                 <AppIcon
                   iconUri={app.iconUri}
                   iconBase64={app.iconBase64}
-                  size={28}
-                  style={{ marginRight: 10 }}
+                  size={32}
+                  style={{ marginRight: 12 }}
                 />
 
                 <View style={{ flex: 1, marginRight: 12 }}>
                   <Text
                     numberOfLines={1}
                     style={{
-                      fontFamily: "Inter-Medium",
+                      fontFamily: "Inter-SemiBold",
                       fontSize: 13.5,
                       lineHeight: 18,
                       color: tokens.textPrimary,
@@ -180,10 +180,8 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
                       width: "100%",
                       height: 4,
                       backgroundColor: tokens.background,
-                      borderWidth: 1,
-                      borderColor: tokens.borderSubtle,
-                      borderRadius: 2,
-                      marginTop: 5,
+                      borderRadius: 999,
+                      marginTop: 6,
                       overflow: "hidden",
                     }}
                   >
@@ -192,7 +190,7 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
                         width: `${barWidthPct}%`,
                         height: "100%",
                         backgroundColor: barColor,
-                        borderRadius: 1,
+                        borderRadius: 999,
                       }}
                     />
                   </View>
@@ -200,8 +198,8 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
 
                 <Text
                   style={{
-                    fontFamily: "Inter-Medium",
-                    fontSize: 12,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 12.5,
                     lineHeight: 16,
                     fontVariant: ["tabular-nums"],
                     color: tokens.textPrimary,
@@ -216,7 +214,7 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
                   style={{
                     height: 1,
                     backgroundColor: tokens.borderSubtle,
-                    marginLeft: 50,
+                    marginLeft: 58,
                   }}
                 />
               ) : null}
