@@ -37,7 +37,8 @@
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
-      "./plugins/withReclaimNativeModule.js"
+      "./plugins/withReclaimNativeModule.js",
+      "expo-image-picker"
     ]
   }
 }

@@ -12,9 +12,10 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, ChevronLeft, CircleAlert, ImagePlus, Trash2 } from "lucide-react-native";
+import { Camera, Check, ChevronLeft, CircleAlert, X } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
+import { AvatarUploadSheetAndCropper } from "../components/ui/AvatarUploadSheetAndCropper";
 import { GenderIcon } from "../components/ui/GenderIcon";
 import { UserAvatar } from "../components/ui/UserAvatar";
 import { UserGender } from "../types";
@@ -23,11 +24,7 @@ import {
   getDefaultAvatarId,
   PRESET_AVATARS,
 } from "../constants/profileAssets";
-import {
-  deleteCustomAvatarFile,
-  MAX_AVATAR_BYTES,
-  pickAndStoreCustomAvatar,
-} from "../services/profileAvatar";
+import { deleteCustomAvatarFile } from "../services/profileAvatar";
 import { resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
@@ -75,7 +72,7 @@ export const ProfileScreen: React.FC = () => {
   const [customAvatarUri, setCustomAvatarUri] = useState<string | null>(
     settings.customAvatarUri || null
   );
-  const [isPickingAvatar, setIsPickingAvatar] = useState(false);
+  const [isUploadSheetOpen, setIsUploadSheetOpen] = useState(false);
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -124,7 +121,7 @@ export const ProfileScreen: React.FC = () => {
   );
 
   const activePresetId = resolvePresetForGender(selectedAvatarId, selectedGender);
-  const maxAvatarMb = Math.round(MAX_AVATAR_BYTES / (1024 * 1024));
+  const avatarOutlineColor = isDark ? "#F5F3F0" : "#181715";
   const previewDisplayName = nameInput.trim() || "Friend";
 
   const handleBack = () => {
@@ -156,29 +153,20 @@ export const ProfileScreen: React.FC = () => {
     setCustomAvatarUri(null);
   };
 
-  const handlePickCustomAvatar = async () => {
-    if (isPickingAvatar) return;
+  const handleOpenAvatarUpload = () => {
     setAvatarError(null);
     setSaveError(null);
-    setIsPickingAvatar(true);
-    try {
-      const result = await pickAndStoreCustomAvatar();
-      if (result.canceled) {
-        return;
-      }
-      if (!result.success || !result.uri) {
-        setAvatarError(result.error || `Image must be ${maxAvatarMb} MB or smaller.`);
-        return;
-      }
-      hasDirtyDraftRef.current = true;
-      sessionUploadsRef.current.add(result.uri);
-      HapticsService.stamp();
-      setCustomAvatarUri(result.uri);
-    } catch {
-      setAvatarError("Could not load selected image.");
-    } finally {
-      setIsPickingAvatar(false);
-    }
+    HapticsService.tick();
+    setIsUploadSheetOpen(true);
+  };
+
+  const handleCroppedAvatar = (croppedUri: string) => {
+    hasDirtyDraftRef.current = true;
+    sessionUploadsRef.current.add(croppedUri);
+    HapticsService.stamp();
+    setAvatarError(null);
+    setSaveError(null);
+    setCustomAvatarUri(croppedUri);
   };
 
   const handleRemovePhoto = () => {
@@ -306,24 +294,49 @@ export const ProfileScreen: React.FC = () => {
         }}
       >
         <View style={{ width: "100%", maxWidth: maxContentWidth }}>
-          {/* Centered Large Circular UserAvatar Preview */}
+          {/* Centered Large Circular UserAvatar Preview with right-bottom Upload Button */}
           <View
             style={{
               alignItems: "center",
               marginBottom: 16,
             }}
           >
-            <UserAvatar
-              size={96}
-              avatarId={activePresetId}
-              userGender={selectedGender}
-              customAvatarUri={customAvatarUri}
-              colorTheme={resolvedTheme}
-              isDark={isDark}
-              tokens={tokens}
-              showBorder
-              accessibilityLabel="Current profile avatar"
-            />
+            <View style={{ position: "relative", width: 96, height: 96 }}>
+              <UserAvatar
+                size={96}
+                avatarId={activePresetId}
+                userGender={selectedGender}
+                customAvatarUri={customAvatarUri}
+                colorTheme={resolvedTheme}
+                isDark={isDark}
+                tokens={tokens}
+                showBorder
+                accessibilityLabel="Current profile avatar"
+              />
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.92}
+                onPress={handleOpenAvatarUpload}
+                accessibilityRole="button"
+                accessibilityLabel={customAvatarUri ? "Change profile photo" : "Upload profile photo"}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                style={{
+                  position: "absolute",
+                  right: -2,
+                  bottom: -2,
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  borderWidth: 2,
+                  borderColor: screenBg,
+                  backgroundColor: avatarOutlineColor,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Camera size={15} color={screenBg} strokeWidth={2.2} />
+              </SpringPressable>
+            </View>
 
             <Text
               numberOfLines={1}
@@ -373,18 +386,38 @@ export const ProfileScreen: React.FC = () => {
                 Choose Avatar
               </Text>
               {customAvatarUri ? (
-                <Text
-                  numberOfLines={1}
+                <SpringPressable
+                  haptic="none"
+                  scaleTo={0.95}
+                  onPress={handleRemovePhoto}
+                  accessibilityRole="button"
+                  accessibilityLabel="Remove Photo"
+                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                   style={{
-                    fontFamily: "Inter-Medium",
-                    fontSize: 12,
-                    lineHeight: 16,
-                    includeFontPadding: false,
-                    color: tokens.accentInk,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 4,
+                    paddingHorizontal: 8,
+                    paddingVertical: 3,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor,
+                    backgroundColor: inputBg,
                   }}
                 >
-                  Custom photo
-                </Text>
+                  <X size={11} color={subtitleColor} strokeWidth={2.2} />
+                  <Text
+                    style={{
+                      fontFamily: "Inter-Medium",
+                      fontSize: 11,
+                      lineHeight: 14,
+                      includeFontPadding: false,
+                      color: subtitleColor,
+                    }}
+                  >
+                    Remove photo
+                  </Text>
+                </SpringPressable>
               ) : null}
             </View>
 
@@ -460,106 +493,6 @@ export const ProfileScreen: React.FC = () => {
                 );
               })}
             </View>
-
-            <View
-              style={{
-                marginTop: 14,
-                flexDirection: "row",
-                flexWrap: "wrap",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: 10,
-              }}
-            >
-              <SpringPressable
-                haptic="tick"
-                scaleTo={0.97}
-                disabled={isPickingAvatar}
-                onPress={handlePickCustomAvatar}
-                accessibilityRole="button"
-                accessibilityLabel={`Upload Photo, maximum ${maxAvatarMb} MB`}
-                style={{
-                  flex: 1,
-                  minWidth: 140,
-                  minHeight: 42,
-                  paddingHorizontal: 14,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: customAvatarUri ? tokens.accent : borderColor,
-                  backgroundColor: inputBg,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 8,
-                }}
-              >
-                {isPickingAvatar ? (
-                  <ActivityIndicator size="small" color={tokens.accent} />
-                ) : (
-                  <ImagePlus size={16} color={tokens.accentInk} strokeWidth={1.85} />
-                )}
-                <Text
-                  style={{
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 13.5,
-                    lineHeight: 18,
-                    includeFontPadding: false,
-                    color: titleColor,
-                  }}
-                >
-                  {isPickingAvatar ? "Opening picker..." : "Upload Photo"}
-                </Text>
-              </SpringPressable>
-
-              {customAvatarUri ? (
-                <SpringPressable
-                  haptic="tick"
-                  scaleTo={0.97}
-                  onPress={handleRemovePhoto}
-                  accessibilityRole="button"
-                  accessibilityLabel="Remove Photo"
-                  style={{
-                    minHeight: 42,
-                    paddingHorizontal: 14,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: `${tokens.danger}55`,
-                    backgroundColor: tokens.dangerContainer,
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: 6,
-                  }}
-                >
-                  <Trash2 size={15} color={tokens.danger} strokeWidth={2} />
-                  <Text
-                    style={{
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      includeFontPadding: false,
-                      color: tokens.danger,
-                    }}
-                  >
-                    Remove Photo
-                  </Text>
-                </SpringPressable>
-              ) : null}
-            </View>
-
-            <Text
-              style={{
-                marginTop: 8,
-                textAlign: "center",
-                fontFamily: "Inter-Regular",
-                fontSize: 11.5,
-                lineHeight: 15,
-                includeFontPadding: false,
-                color: subtitleColor,
-              }}
-            >
-              Max {maxAvatarMb} MB · JPG, PNG, WebP
-            </Text>
 
             {avatarError ? (
               <View
@@ -798,6 +731,18 @@ export const ProfileScreen: React.FC = () => {
           </SpringPressable>
         </View>
       </ScrollView>
+
+      <AvatarUploadSheetAndCropper
+        visible={isUploadSheetOpen}
+        hasCustomAvatar={Boolean(customAvatarUri)}
+        isDark={isDark}
+        tokens={tokens}
+        onClose={() => setIsUploadSheetOpen(false)}
+        onRequestReplace={() => setIsUploadSheetOpen(true)}
+        onCropped={handleCroppedAvatar}
+        onError={(message) => setAvatarError(message)}
+        onRemoveCustomAvatar={handleRemovePhoto}
+      />
     </KeyboardAvoidingView>
   );
 };

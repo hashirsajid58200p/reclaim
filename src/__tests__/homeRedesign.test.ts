@@ -2,6 +2,8 @@ import fs from "fs";
 import path from "path";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
+import * as ImageManipulator from "expo-image-manipulator";
+import * as ImagePicker from "expo-image-picker";
 import {
   getThemeTokens,
   getThemeShades,
@@ -10,11 +12,29 @@ import {
   THEME_DONUT_SHADES_LIGHT,
   getDonutSegmentColors,
 } from "../theme/tokens";
-import { MAX_AVATAR_BYTES, pickAndStoreCustomAvatar } from "../services/profileAvatar";
+import {
+  computeSquareCropRect,
+  cropAndStoreCustomAvatar,
+  MAX_AVATAR_BYTES,
+  pickAndStoreCustomAvatar,
+  pickAvatarSourceAsset,
+} from "../services/profileAvatar";
 import { ColorTheme } from "../types";
 
 jest.mock("expo-document-picker", () => ({
   getDocumentAsync: jest.fn(),
+}));
+
+jest.mock("expo-image-picker", () => ({
+  requestCameraPermissionsAsync: jest.fn(),
+  requestMediaLibraryPermissionsAsync: jest.fn(),
+  launchCameraAsync: jest.fn(),
+  launchImageLibraryAsync: jest.fn(),
+}));
+
+jest.mock("expo-image-manipulator", () => ({
+  SaveFormat: { JPEG: "jpeg", PNG: "png", WEBP: "webp" },
+  manipulateAsync: jest.fn(),
 }));
 
 const GREETING_PERIODS = ["morning", "afternoon", "evening", "night"] as const;
@@ -431,9 +451,12 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(userAvatarSrc).toContain("Math.max(0, size / 2 - borderWidth)");
     expect(userAvatarSrc).toContain("onError");
 
-    // ProfileScreen: circular preset chooser directly below preview, no preset subtitle clutter, GenderIcon on Male/Female
-    expect(profileSrc).toContain("pickAndStoreCustomAvatar");
-    expect(profileSrc).toContain("MAX_AVATAR_BYTES");
+    // ProfileScreen: circular preset chooser + right-bottom upload button + AvatarUploadSheetAndCropper
+    expect(profileSrc).toContain("<AvatarUploadSheetAndCropper");
+    expect(profileSrc).toContain("right: -2");
+    expect(profileSrc).toContain("bottom: -2");
+    expect(profileSrc).not.toContain('"Upload Photo"');
+    expect(profileSrc).not.toContain("Max {maxAvatarMb} MB");
     expect(profileSrc).toContain("updateProfile");
     expect(profileSrc).toContain('setCurrentScreen("home")');
     expect(profileSrc).toContain("<GenderIcon");
@@ -453,9 +476,11 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(nameIdx).toBeLessThan(genderIdx);
     expect(genderIdx).toBeLessThan(saveIdx);
 
-    // WelcomeScreen: Avatar Preview -> Avatars + Upload Photo (no static Max 10 MB) -> Gender * -> Name * -> Theme -> Continue
-    expect(welcomeSrc).toContain("pickAndStoreCustomAvatar");
-    expect(welcomeSrc).toContain("MAX_AVATAR_BYTES");
+    // WelcomeScreen: Avatar Preview (with right-bottom upload button) -> Avatars -> Gender * -> Name * -> Theme -> Continue
+    expect(welcomeSrc).toContain("<AvatarUploadSheetAndCropper");
+    expect(welcomeSrc).toContain("right: -2");
+    expect(welcomeSrc).toContain("bottom: -2");
+    expect(welcomeSrc).not.toContain('"Upload Photo"');
     expect(welcomeSrc).toContain("updateProfile");
     expect(welcomeSrc).toContain("updateColorTheme");
     expect(welcomeSrc).toContain("updateThemeMode");
@@ -469,6 +494,81 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(welcomeSrc).toContain("<UserAvatar");
     expect(welcomeSrc).toContain("backgroundColor: tokens.accent");
     expect(welcomeSrc).not.toContain("Max {maxAvatarMb} MB");
+
+    const uploadCropSrc = fs.readFileSync(
+      path.join(SRC_ROOT, "components/ui/AvatarUploadSheetAndCropper.tsx"),
+      "utf-8"
+    );
+    expect(uploadCropSrc).toContain("Camera");
+    expect(uploadCropSrc).toContain("Photo Gallery");
+    expect(uploadCropSrc).toContain("Files");
+    expect(uploadCropSrc).toContain("1:1");
+    expect(uploadCropSrc).toContain("ZoomIn");
+    expect(uploadCropSrc).toContain("ZoomOut");
+    expect(uploadCropSrc).toContain("cropAndStoreCustomAvatar");
+
+    // 1:1 Crop Math & Multi-Source Picker Verification
+    const baseCrop = computeSquareCropRect({
+      imageWidth: 1000,
+      imageHeight: 2000,
+      viewportSize: 280,
+      zoom: 1,
+      offsetX: 0,
+      offsetY: 0,
+    });
+    expect(baseCrop.crop).toEqual({ originX: 0, originY: 500, width: 1000, height: 1000 });
+
+    const zoomedCrop = computeSquareCropRect({
+      imageWidth: 1000,
+      imageHeight: 2000,
+      viewportSize: 280,
+      zoom: 2,
+      offsetX: 0,
+      offsetY: 0,
+    });
+    expect(zoomedCrop.crop).toEqual({ originX: 250, originY: 750, width: 500, height: 500 });
+
+    (ImagePicker.requestCameraPermissionsAsync as jest.Mock).mockResolvedValueOnce({ granted: true });
+    (ImagePicker.launchCameraAsync as jest.Mock).mockResolvedValueOnce({
+      canceled: false,
+      assets: [{ uri: "file:///tmp/cam.jpg", width: 1200, height: 1600, fileSize: 500_000 }],
+    });
+    (FileSystem.getInfoAsync as jest.Mock).mockResolvedValueOnce({ exists: true, size: 500_000 });
+    (ImageManipulator.manipulateAsync as jest.Mock).mockResolvedValueOnce({
+      uri: "file:///tmp/cam_norm.jpg",
+      width: 1200,
+      height: 1600,
+    });
+    const camDraft = await pickAvatarSourceAsset("camera");
+    expect(camDraft).toEqual({
+      success: true,
+      uri: "file:///tmp/cam_norm.jpg",
+      width: 1200,
+      height: 1600,
+    });
+
+    (ImageManipulator.manipulateAsync as jest.Mock).mockResolvedValueOnce({
+      uri: "file:///tmp/cropped.jpg",
+      width: 600,
+      height: 600,
+    });
+    (FileSystem.getInfoAsync as jest.Mock).mockResolvedValueOnce({ exists: true, size: 120_000 });
+    const croppedSaved = await cropAndStoreCustomAvatar({
+      uri: "file:///tmp/cam_norm.jpg",
+      imageWidth: 1200,
+      imageHeight: 1600,
+      viewportSize: 280,
+      zoom: 2,
+      offsetX: 0,
+      offsetY: 0,
+    });
+    expect(croppedSaved.success).toBe(true);
+    expect(croppedSaved.uri).toMatch(/^file:\/\/\/mock\/documents\/profile_avatar_\d+\.jpg$/);
+    expect(ImageManipulator.manipulateAsync).toHaveBeenLastCalledWith(
+      "file:///tmp/cam_norm.jpg",
+      [{ crop: { originX: 300, originY: 500, width: 600, height: 600 } }],
+      { compress: 0.9, format: "jpeg" }
+    );
 
     const wPreviewIdx = welcomeSrc.indexOf("<UserAvatar");
     const wChooserIdx = welcomeSrc.indexOf("Choose an avatar");

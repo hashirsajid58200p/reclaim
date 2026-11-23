@@ -12,9 +12,10 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, CircleAlert, ImagePlus, Monitor, Moon, Sun, User, X } from "lucide-react-native";
+import { Camera, Check, CircleAlert, Monitor, Moon, Sun, User, X } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
+import { AvatarUploadSheetAndCropper } from "../components/ui/AvatarUploadSheetAndCropper";
 import { GenderIcon } from "../components/ui/GenderIcon";
 import { UserAvatar } from "../components/ui/UserAvatar";
 import { ColorTheme, UserGender } from "../types";
@@ -23,11 +24,7 @@ import {
   getDefaultAvatarId,
   PRESET_AVATARS,
 } from "../constants/profileAssets";
-import {
-  deleteCustomAvatarFile,
-  MAX_AVATAR_BYTES,
-  pickAndStoreCustomAvatar,
-} from "../services/profileAvatar";
+import { deleteCustomAvatarFile } from "../services/profileAvatar";
 import { COLOR_THEMES, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
@@ -67,8 +64,8 @@ const resolvePresetForGender = (candidateId: string | undefined, gender: UserGen
 
 /**
  * Step 1 of 4: Profile & Theme Setup screen.
- * Top-to-bottom hierarchy: Large Circular Avatar Preview (themed fill + light/dark outline)
- * -> Avatars + Upload Photo -> Required Gender -> Required Name ->
+ * Top-to-bottom hierarchy: Large Circular Avatar Preview (with right-bottom upload button + themed fill & light/dark outline)
+ * -> Preset Avatars -> Required Gender -> Required Name ->
  * Theme Customization (Light/Dark/System + 5 profile colors) -> 4-step dots & Continue CTA.
  */
 export const WelcomeScreen: React.FC = () => {
@@ -98,7 +95,7 @@ export const WelcomeScreen: React.FC = () => {
   );
   const [customPreviewFailed, setCustomPreviewFailed] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
-  const [isPickingAvatar, setIsPickingAvatar] = useState(false);
+  const [isUploadSheetOpen, setIsUploadSheetOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
 
@@ -162,7 +159,6 @@ export const WelcomeScreen: React.FC = () => {
   const activePresetId = selectedGender
     ? resolvePresetForGender(selectedAvatarId, selectedGender)
     : selectedAvatarId;
-  const maxAvatarMb = Math.round(MAX_AVATAR_BYTES / (1024 * 1024));
   const trimmedName = nameInput.trim();
   const isFormComplete = trimmedName.length > 0 && selectedGender !== null;
   const hasPreviewAvatar = Boolean(customAvatarUri && !customPreviewFailed) || selectedGender !== null;
@@ -185,29 +181,19 @@ export const WelcomeScreen: React.FC = () => {
     setCustomAvatarUri(null);
   };
 
-  const handlePickCustomAvatar = async () => {
-    if (isPickingAvatar) return;
+  const handleOpenAvatarUpload = () => {
     setAvatarError(null);
-    setIsPickingAvatar(true);
-    try {
-      const result = await pickAndStoreCustomAvatar();
-      if (result.canceled) {
-        return;
-      }
-      if (!result.success || !result.uri) {
-        setAvatarError(result.error || `Image must be ${maxAvatarMb} MB or smaller.`);
-        return;
-      }
-      hasDirtyDraftRef.current = true;
-      sessionUploadsRef.current.add(result.uri);
-      HapticsService.stamp();
-      setCustomPreviewFailed(false);
-      setCustomAvatarUri(result.uri);
-    } catch {
-      setAvatarError("Could not load selected image.");
-    } finally {
-      setIsPickingAvatar(false);
-    }
+    HapticsService.tick();
+    setIsUploadSheetOpen(true);
+  };
+
+  const handleCroppedAvatar = (croppedUri: string) => {
+    hasDirtyDraftRef.current = true;
+    sessionUploadsRef.current.add(croppedUri);
+    HapticsService.stamp();
+    setAvatarError(null);
+    setCustomPreviewFailed(false);
+    setCustomAvatarUri(croppedUri);
   };
 
   const handleClearCustomAvatar = () => {
@@ -280,44 +266,76 @@ export const WelcomeScreen: React.FC = () => {
             alignItems: "center",
           }}
         >
-          {/* 1. Largest Circular Avatar Preview at Top (Color theme bg + Light/Dark outline) */}
+          {/* 1. Largest Circular Avatar Preview at Top with right-bottom Upload Button */}
           <View
             style={{
               alignItems: "center",
               marginBottom: isCompactHeight ? 12 : 16,
             }}
           >
-            {hasPreviewAvatar ? (
-              <UserAvatar
-                size={previewSize}
-                avatarId={activePresetId}
-                userGender={selectedGender ?? "male"}
-                customAvatarUri={customAvatarUri}
-                colorTheme={resolvedTheme}
-                isDark={isDark}
-                tokens={tokens}
-              />
-            ) : (
-              <View
-                accessible
-                accessibilityLabel="Avatar preview placeholder"
+            <View
+              style={{
+                position: "relative",
+                width: previewSize,
+                height: previewSize,
+              }}
+            >
+              {hasPreviewAvatar ? (
+                <UserAvatar
+                  size={previewSize}
+                  avatarId={activePresetId}
+                  userGender={selectedGender ?? "male"}
+                  customAvatarUri={customAvatarUri}
+                  colorTheme={resolvedTheme}
+                  isDark={isDark}
+                  tokens={tokens}
+                />
+              ) : (
+                <View
+                  accessible
+                  accessibilityLabel="Avatar preview placeholder"
+                  style={{
+                    width: previewSize,
+                    height: previewSize,
+                    borderRadius: previewSize / 2,
+                    borderWidth: 2,
+                    borderColor: avatarOutlineColor,
+                    backgroundColor: tokens.accent,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <User size={Math.round(previewSize * 0.42)} color={tokens.onAccent} strokeWidth={1.7} />
+                </View>
+              )}
+
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.92}
+                onPress={handleOpenAvatarUpload}
+                accessibilityRole="button"
+                accessibilityLabel={customAvatarUri ? "Change profile photo" : "Upload profile photo"}
+                hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 style={{
-                  width: previewSize,
-                  height: previewSize,
-                  borderRadius: previewSize / 2,
+                  position: "absolute",
+                  right: -2,
+                  bottom: -2,
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
                   borderWidth: 2,
-                  borderColor: avatarOutlineColor,
-                  backgroundColor: tokens.accent,
+                  borderColor: screenBg,
+                  backgroundColor: avatarOutlineColor,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <User size={Math.round(previewSize * 0.42)} color={tokens.onAccent} strokeWidth={1.7} />
-              </View>
-            )}
+                <Camera size={15} color={screenBg} strokeWidth={2.2} />
+              </SpringPressable>
+            </View>
           </View>
 
-          {/* 2. Avatar Picker + Dedicated Upload Photo */}
+          {/* 2. Avatar Picker */}
           <View
             style={{
               width: "100%",
@@ -454,85 +472,6 @@ export const WelcomeScreen: React.FC = () => {
                   </SpringPressable>
                 );
               })}
-            </View>
-
-            <View
-              style={{
-                marginTop: isCompactHeight ? 8 : 10,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10,
-              }}
-            >
-              <SpringPressable
-                haptic="tick"
-                scaleTo={0.97}
-                disabled={isPickingAvatar}
-                onPress={handlePickCustomAvatar}
-                accessibilityRole="button"
-                accessibilityState={{ selected: Boolean(customAvatarUri) }}
-                accessibilityLabel={
-                  customAvatarUri ? "Change uploaded custom photo" : "Upload Photo"
-                }
-                style={{
-                  flex: 1,
-                  minHeight: isCompactHeight ? 38 : 40,
-                  paddingHorizontal: 14,
-                  borderRadius: 12,
-                  borderWidth: 1,
-                  borderColor: customAvatarUri ? avatarOutlineColor : borderColor,
-                  backgroundColor: customAvatarUri ? elevatedBg : surfaceBg,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: 8,
-                }}
-              >
-                {isPickingAvatar ? (
-                  <ActivityIndicator size="small" color={tokens.accent} />
-                ) : customAvatarUri && !customPreviewFailed ? (
-                  <View
-                    style={{
-                      width: 22,
-                      height: 22,
-                      borderRadius: 11,
-                      overflow: "hidden",
-                      borderWidth: 1,
-                      borderColor: avatarOutlineColor,
-                      backgroundColor: tokens.accent,
-                    }}
-                  >
-                    <Image
-                      source={{ uri: customAvatarUri }}
-                      resizeMode="cover"
-                      onError={() => {
-                        setCustomPreviewFailed(true);
-                        setCustomAvatarUri(null);
-                        setAvatarError("Could not load selected image.");
-                      }}
-                      style={{ width: "100%", height: "100%" }}
-                    />
-                  </View>
-                ) : (
-                  <ImagePlus size={15} color={tokens.accentInk} strokeWidth={1.85} />
-                )}
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 13,
-                    lineHeight: 18,
-                    includeFontPadding: false,
-                    color: titleColor,
-                  }}
-                >
-                  {isPickingAvatar
-                    ? "Opening picker..."
-                    : customAvatarUri
-                      ? "Change Custom Photo"
-                      : "Upload Photo"}
-                </Text>
-              </SpringPressable>
             </View>
 
             {/* Shown only when selected file exceeds 10 MB or fails to load */}
@@ -860,6 +799,18 @@ export const WelcomeScreen: React.FC = () => {
           </SpringPressable>
         </View>
       </ScrollView>
+
+      <AvatarUploadSheetAndCropper
+        visible={isUploadSheetOpen}
+        hasCustomAvatar={Boolean(customAvatarUri)}
+        isDark={isDark}
+        tokens={tokens}
+        onClose={() => setIsUploadSheetOpen(false)}
+        onRequestReplace={() => setIsUploadSheetOpen(true)}
+        onCropped={handleCroppedAvatar}
+        onError={(message) => setAvatarError(message)}
+        onRemoveCustomAvatar={handleClearCustomAvatar}
+      />
     </KeyboardAvoidingView>
   );
 };
