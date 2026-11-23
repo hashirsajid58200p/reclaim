@@ -775,6 +775,19 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(statsSrc).toContain("getDonutSegmentColors");
   });
 
+  test("Native ReclaimAccessibilityService block overlay uses themed cat illustration and blended surfaces", () => {
+    const serviceSrc = fs.readFileSync(
+      path.resolve(__dirname, "../../android/app/src/main/java/com/reclaim/app/ReclaimAccessibilityService.kt"),
+      "utf-8"
+    );
+    expect(serviceSrc).toContain("getNativeSurfaces");
+    expect(serviceSrc).toContain("getNativeOverlayCatDrawable");
+    expect(serviceSrc).toContain("overlay_cat_coral");
+    expect(serviceSrc).toContain("overlay_cat_mint");
+    expect(serviceSrc).toContain("blockOverlayCatImage");
+    expect(serviceSrc).toContain("blockOverlayBadge");
+  });
+
   test("AddAppScreen uses per-row Switch toggles and redesigned AllowanceEditorModal removes slop chrome", () => {
     const addAppSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/AddAppScreen.tsx"), "utf-8");
     const modalSrc = fs.readFileSync(

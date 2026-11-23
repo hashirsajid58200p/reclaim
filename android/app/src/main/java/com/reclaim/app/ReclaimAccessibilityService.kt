@@ -56,6 +56,13 @@ class ReclaimAccessibilityService : AccessibilityService() {
     private var lastBlockLaunchedAt: Long = 0L
 
     data class ThemeColorSet(val fill: String, val onFill: String, val containerDark: String, val borderDark: String)
+    data class NativeSurfaceSet(
+        val canvas: Int,
+        val surface: Int,
+        val border: Int,
+        val primary: Int,
+        val secondary: Int
+    )
 
     private fun nativeFont(weight: String = "Regular"): android.graphics.Typeface {
         val assetWeight = when (weight) {
@@ -79,15 +86,56 @@ class ReclaimAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun getNativeThemeColors(): ThemeColorSet {
+    private fun getNativeThemeKey(): String {
         val prefs = SecurityHelper.getAppPrefs(this)
-        val theme = (prefs.getString("pref_color_theme", "coral") ?: "coral").lowercase()
-        return when (theme) {
+        return (prefs.getString("pref_color_theme", "coral") ?: "coral").lowercase()
+    }
+
+    private fun getNativeThemeColors(): ThemeColorSet {
+        return when (getNativeThemeKey()) {
             "ocean" -> ThemeColorSet("#8ED3CC", "#102D2A", "#1A3B37", "#276862")
             "glacier" -> ThemeColorSet("#9CBFF0", "#142438", "#1F3147", "#315D94")
             "mint" -> ThemeColorSet("#A9D8B2", "#193322", "#1F3826", "#326343")
             "apricot" -> ThemeColorSet("#EDB075", "#302113", "#402816", "#8B4C1F")
             else -> ThemeColorSet("#E8A08F", "#2A1714", "#3B231E", "#965043") // Coral fallback
+        }
+    }
+
+    private fun getNativeSurfaces(dark: Boolean): NativeSurfaceSet {
+        val key = getNativeThemeKey()
+        val hexes = if (dark) {
+            when (key) {
+                "ocean" -> arrayOf("#151D1C", "#1D2726", "#2D3C3A", "#F0F6F5", "#A0B0AE")
+                "glacier" -> arrayOf("#161A22", "#1F242F", "#30384A", "#F0F4FA", "#A1AAB8")
+                "mint" -> arrayOf("#161D18", "#1E2721", "#2E3D33", "#F0F7F2", "#A1B0A6")
+                "apricot" -> arrayOf("#1E1A15", "#27221B", "#393127", "#F7F3EE", "#B3AAA0")
+                else -> arrayOf("#1D1817", "#26201E", "#382E2B", "#F7F2F0", "#B3A6A2")
+            }
+        } else {
+            when (key) {
+                "ocean" -> arrayOf("#EDF7F6", "#FAFEFD", "#CFE5E3", "#141C1B", "#4F6361")
+                "glacier" -> arrayOf("#EEF4FB", "#FBFDFF", "#D2DFF0", "#151922", "#525D70")
+                "mint" -> arrayOf("#EEF7F0", "#FAFEFB", "#D0E5D5", "#141D17", "#506356")
+                "apricot" -> arrayOf("#FAF3E8", "#FFFDF9", "#EAE0D0", "#1C1915", "#635B52")
+                else -> arrayOf("#FAF0EC", "#FFFDFC", "#EADAD4", "#1C1716", "#635855")
+            }
+        }
+        return NativeSurfaceSet(
+            canvas = Color.parseColor(hexes[0]),
+            surface = Color.parseColor(hexes[1]),
+            border = Color.parseColor(hexes[2]),
+            primary = Color.parseColor(hexes[3]),
+            secondary = Color.parseColor(hexes[4])
+        )
+    }
+
+    private fun getNativeOverlayCatDrawable(): Int {
+        return when (getNativeThemeKey()) {
+            "ocean" -> R.drawable.overlay_cat_ocean
+            "glacier" -> R.drawable.overlay_cat_glacier
+            "mint" -> R.drawable.overlay_cat_mint
+            "apricot" -> R.drawable.overlay_cat_apricot
+            else -> R.drawable.overlay_cat_coral
         }
     }
 
@@ -104,7 +152,8 @@ class ReclaimAccessibilityService : AccessibilityService() {
     // Foreground-bound TYPE_ACCESSIBILITY_OVERLAY Block Screen State
     private var blockOverlayView: FrameLayout? = null
     private var blockOverlayAttached = false
-    private var blockOverlayLockIcon: ImageView? = null
+    private var blockOverlayBadge: TextView? = null
+    private var blockOverlayCatImage: ImageView? = null
     private var blockOverlayHeadline: TextView? = null
     private var blockOverlayMeta: TextView? = null
     private var blockOverlayCloseBtn: Button? = null
@@ -595,66 +644,89 @@ class ReclaimAccessibilityService : AccessibilityService() {
         val centerContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            val padH = (24 * density).toInt()
-            val padV = (32 * density).toInt()
+            val padH = (28 * density).toInt()
+            val padV = (36 * density).toInt()
             setPadding(padH, padV, padH, padV)
         }
 
-        val lockIcon = ImageView(this).apply {
-            setImageResource(R.drawable.reclaim_lock)
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            val sizePx = (20 * density).toInt()
-            layoutParams = LinearLayout.LayoutParams(sizePx, sizePx).apply {
-                bottomMargin = (12 * density).toInt()
-            }
-        }
-        blockOverlayLockIcon = lockIcon
-        centerContainer.addView(lockIcon)
-
-        val headlineTv = TextView(this).apply {
+        val badgeTv = TextView(this).apply {
             typeface = nativeFont("SemiBold")
             includeFontPadding = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            gravity = Gravity.CENTER
+            val hPad = (14 * density).toInt()
+            val vPad = (6 * density).toInt()
+            setPadding(hPad, vPad, hPad, vPad)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                bottomMargin = (20 * density).toInt()
+            }
+        }
+        blockOverlayBadge = badgeTv
+        centerContainer.addView(badgeTv)
+
+        val catImg = ImageView(this).apply {
+            setImageResource(getNativeOverlayCatDrawable())
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            val widthPx = (220 * density).toInt()
+            val heightPx = (168 * density).toInt()
+            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx).apply {
+                bottomMargin = (22 * density).toInt()
+            }
+        }
+        blockOverlayCatImage = catImg
+        centerContainer.addView(catImg)
+
+        val headlineTv = TextView(this).apply {
+            typeface = nativeFont("Bold")
+            letterSpacing = -0.02f
+            includeFontPadding = false
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = (6 * density).toInt()
+                bottomMargin = (8 * density).toInt()
             }
         }
         blockOverlayHeadline = headlineTv
         centerContainer.addView(headlineTv)
 
         val metaTv = TextView(this).apply {
-            typeface = nativeFont("Regular")
+            typeface = nativeFont("Medium")
             fontFeatureSettings = "tnum"
             includeFontPadding = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+            setLineSpacing(0f, 1.25f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
             gravity = Gravity.CENTER
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                bottomMargin = (22 * density).toInt()
+                bottomMargin = (30 * density).toInt()
             }
         }
         blockOverlayMeta = metaTv
         centerContainer.addView(metaTv)
 
-        val btnHeight = (38 * density).toInt()
-        val btnHPad = (20 * density).toInt()
+        val btnHeight = (48 * density).toInt()
+        val btnHPad = (32 * density).toInt()
+        val btnMinW = (200 * density).toInt()
         val btn = Button(this).apply {
-            text = "Close"
+            text = "Close App"
             isAllCaps = false
             stateListAnimator = null
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
             typeface = nativeFont("SemiBold")
             includeFontPadding = false
             gravity = Gravity.CENTER
             setPadding(btnHPad, 0, btnHPad, 0)
-            minWidth = 0
-            minimumWidth = 0
+            minWidth = btnMinW
+            minimumWidth = btnMinW
             minHeight = btnHeight
             minimumHeight = btnHeight
             layoutParams = LinearLayout.LayoutParams(
@@ -681,23 +753,37 @@ class ReclaimAccessibilityService : AccessibilityService() {
         return root
     }
 
-    private fun applyBlockOverlayTheme() {
+    private fun applyBlockOverlayTheme(mode: BlockMode) {
         val density = resources.displayMetrics.density
         val dark = isNativeDark()
-        val bgColor = Color.parseColor(if (dark) "#000000" else "#FAF9F5")
-        val primary = Color.parseColor(if (dark) "#F5F4F0" else "#181715")
-        val secondary = Color.parseColor(if (dark) "#A6A49E" else "#5F5D57")
+        val surfaces = getNativeSurfaces(dark)
         val themeColors = getNativeThemeColors()
+        val badgeText = when (mode) {
+            BlockMode.FOCUS_SESSION -> "Focus mode"
+            BlockMode.DOWNTIME -> "Downtime"
+            BlockMode.CATEGORY_LIMIT -> "Category limit"
+            BlockMode.DAILY_LIMIT -> "Daily limit"
+        }
 
-        blockOverlayView?.setBackgroundColor(bgColor)
-        blockOverlayLockIcon?.setColorFilter(secondary)
-        blockOverlayHeadline?.setTextColor(primary)
-        blockOverlayMeta?.setTextColor(secondary)
+        blockOverlayView?.setBackgroundColor(surfaces.canvas)
+        blockOverlayBadge?.apply {
+            text = badgeText
+            setTextColor(Color.parseColor(if (dark) themeColors.fill else themeColors.borderDark))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 999f * density
+                setColor(surfaces.surface)
+                setStroke(Math.max(1, Math.round(1f * density)), surfaces.border)
+            }
+        }
+        blockOverlayCatImage?.setImageResource(getNativeOverlayCatDrawable())
+        blockOverlayHeadline?.setTextColor(surfaces.primary)
+        blockOverlayMeta?.setTextColor(surfaces.secondary)
         blockOverlayCloseBtn?.apply {
             setTextColor(Color.parseColor(themeColors.onFill))
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 8f * density
+                cornerRadius = 14f * density
                 setColor(Color.parseColor(themeColors.fill))
             }
         }
@@ -719,7 +805,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 }
 
                 val view = ensureBlockOverlayView()
-                applyBlockOverlayTheme()
+                applyBlockOverlayTheme(mode)
                 blockOverlayHeadline?.text = headline
                 blockOverlayMeta?.text = meta
 
@@ -1121,7 +1207,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 val density = resources.displayMetrics.density
                 val dark = isNativeDark()
                 val themeColors = getNativeThemeColors()
-                val surfaceColor = Color.parseColor(if (dark) "#000000" else "#FAF9F5")
+                val surfaceColor = getNativeSurfaces(dark).canvas
                 val accentFillColor = Color.parseColor(themeColors.fill)
                 val accentTextColor = Color.parseColor(if (dark) themeColors.fill else themeColors.borderDark)
                 val layout = FrameLayout(this).apply {
