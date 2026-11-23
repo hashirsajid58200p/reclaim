@@ -412,8 +412,8 @@ export const ProfileScreen: React.FC = () => {
                       height: tileSize,
                       borderRadius: tileRadius,
                       borderWidth: isSelected ? 2 : 1,
-                      borderColor: isSelected ? tokens.accent : borderColor,
-                      backgroundColor: elevatedBg,
+                      borderColor: isSelected ? (isDark ? "#F5F3F0" : "#181715") : borderColor,
+                      backgroundColor: tokens.accent,
                       position: "relative",
                       alignItems: "center",
                       justifyContent: "center",
@@ -446,14 +446,14 @@ export const ProfileScreen: React.FC = () => {
                           width: 20,
                           height: 20,
                           borderRadius: 7,
-                          backgroundColor: tokens.accent,
+                          backgroundColor: isDark ? "#F5F3F0" : "#181715",
                           borderWidth: 1.5,
                           borderColor: surfaceBg,
                           alignItems: "center",
                           justifyContent: "center",
                         }}
                       >
-                        <Check size={11} color={tokens.onAccent} strokeWidth={3} />
+                        <Check size={11} color={isDark ? "#1C1B1B" : "#FAF1EC"} strokeWidth={3} />
                       </View>
                     )}
                   </SpringPressable>

@@ -453,10 +453,12 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(nameIdx).toBeLessThan(genderIdx);
     expect(genderIdx).toBeLessThan(saveIdx);
 
-    // WelcomeScreen: top-to-bottom Avatar Preview -> Avatars + Upload Photo -> Name * -> Gender * -> Continue (4-step flow)
+    // WelcomeScreen: Avatar Preview -> Avatars + Upload Photo (no static Max 10 MB) -> Gender * -> Name * -> Theme -> Continue
     expect(welcomeSrc).toContain("pickAndStoreCustomAvatar");
     expect(welcomeSrc).toContain("MAX_AVATAR_BYTES");
     expect(welcomeSrc).toContain("updateProfile");
+    expect(welcomeSrc).toContain("updateColorTheme");
+    expect(welcomeSrc).toContain("updateThemeMode");
     expect(welcomeSrc).toContain('setCurrentScreen("onboarding")');
     expect(welcomeSrc).toContain("<GenderIcon");
     expect(welcomeSrc).toContain("tileSize / 2");
@@ -465,17 +467,21 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(welcomeSrc).toContain('{"What would we call you? "}');
     expect(welcomeSrc).toContain('{"Gender "}');
     expect(welcomeSrc).toContain("<UserAvatar");
+    expect(welcomeSrc).toContain("backgroundColor: tokens.accent");
+    expect(welcomeSrc).not.toContain("Max {maxAvatarMb} MB");
 
     const wPreviewIdx = welcomeSrc.indexOf("<UserAvatar");
     const wChooserIdx = welcomeSrc.indexOf("Choose an avatar");
-    const wNameIdx = welcomeSrc.indexOf("What would we call you?");
     const wGenderIdx = welcomeSrc.indexOf('accessibilityRole="radiogroup"');
+    const wNameIdx = welcomeSrc.indexOf("What would we call you?");
+    const wThemeIdx = welcomeSrc.indexOf("<SlidingSegmentedControl");
     const wBtnIdx = welcomeSrc.indexOf("disabled={isSubmitting || !isFormComplete}");
     expect(wPreviewIdx).toBeGreaterThan(-1);
     expect(wPreviewIdx).toBeLessThan(wChooserIdx);
-    expect(wChooserIdx).toBeLessThan(wNameIdx);
-    expect(wNameIdx).toBeLessThan(wGenderIdx);
-    expect(wGenderIdx).toBeLessThan(wBtnIdx);
+    expect(wChooserIdx).toBeLessThan(wGenderIdx);
+    expect(wGenderIdx).toBeLessThan(wNameIdx);
+    expect(wNameIdx).toBeLessThan(wThemeIdx);
+    expect(wThemeIdx).toBeLessThan(wBtnIdx);
 
     const onboardingSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/OnboardingScreen.tsx"), "utf-8");
     expect(onboardingSrc).toContain("Take back ");

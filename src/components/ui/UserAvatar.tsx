@@ -45,7 +45,8 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   const borderRadius = size / 2;
   const borderWidth = showBorder ? (size >= 72 ? 2 : 1.5) : 0;
   const innerRadius = Math.max(0, size / 2 - borderWidth);
-  const frameBg = isDark ? "#272525" : resolvedTokens.accentContainer;
+  const frameBg = resolvedTokens.accent;
+  const outlineColor = isDark ? "#F5F3F0" : "#181715";
 
   const trimmedCustomUri = typeof customAvatarUri === "string" ? customAvatarUri.trim() : "";
   const useCustomPhoto = Boolean(trimmedCustomUri) && !customLoadFailed;
@@ -67,7 +68,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
           height: size,
           borderRadius,
           borderWidth,
-          borderColor: showBorder ? resolvedTokens.accent : "transparent",
+          borderColor: showBorder ? outlineColor : "transparent",
           backgroundColor: frameBg,
           overflow: "hidden",
           alignItems: "center",

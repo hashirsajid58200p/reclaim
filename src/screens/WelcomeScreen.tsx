@@ -12,12 +12,12 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, CircleAlert, ImagePlus, User, X } from "lucide-react-native";
+import { Check, CircleAlert, ImagePlus, Monitor, Moon, Sun, User, X } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
-import { SpringPressable } from "../components/ui/AnimatedPrimitives";
+import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { GenderIcon } from "../components/ui/GenderIcon";
 import { UserAvatar } from "../components/ui/UserAvatar";
-import { UserGender } from "../types";
+import { ColorTheme, UserGender } from "../types";
 import {
   AvatarId,
   getDefaultAvatarId,
@@ -28,7 +28,7 @@ import {
   MAX_AVATAR_BYTES,
   pickAndStoreCustomAvatar,
 } from "../services/profileAvatar";
-import { resolveColorTheme } from "../theme/tokens";
+import { COLOR_THEMES, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
 const STARTER_MIXED_AVATAR_IDS: AvatarId[] = [
@@ -37,6 +37,12 @@ const STARTER_MIXED_AVATAR_IDS: AvatarId[] = [
   "male_2",
   "female_2",
   "male_3",
+];
+
+const APPEARANCE_OPTIONS = [
+  { mode: "light" as const, label: "Light", icon: Sun },
+  { mode: "dark" as const, label: "Dark", icon: Moon },
+  { mode: "system" as const, label: "System", icon: Monitor },
 ];
 
 const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender | null => {
@@ -60,12 +66,22 @@ const resolvePresetForGender = (candidateId: string | undefined, gender: UserGen
 };
 
 /**
- * Step 1 of 4: Profile Setup screen.
- * Top-to-bottom hierarchy: Large Circular Avatar Preview -> Avatars + Upload Photo ->
- * Required Name -> Required Gender -> 4-step dots & Continue CTA.
+ * Step 1 of 4: Profile & Theme Setup screen.
+ * Top-to-bottom hierarchy: Large Circular Avatar Preview (themed fill + light/dark outline)
+ * -> Avatars + Upload Photo -> Required Gender -> Required Name ->
+ * Theme Customization (Light/Dark/System + 5 profile colors) -> 4-step dots & Continue CTA.
  */
 export const WelcomeScreen: React.FC = () => {
-  const { setCurrentScreen, effectiveTheme, colorTheme, tokens, settings, updateProfile } = useApp();
+  const {
+    setCurrentScreen,
+    effectiveTheme,
+    colorTheme,
+    updateColorTheme,
+    updateThemeMode,
+    tokens,
+    settings,
+    updateProfile,
+  } = useApp();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
 
@@ -132,6 +148,7 @@ export const WelcomeScreen: React.FC = () => {
   const inactiveDotColor = isDark ? "#3D3A38" : "#DED5CE";
   const inputBg = isDark ? "#272525" : "#FFFFFF";
   const placeholderColor = isDark ? "#857F79" : "#8A827C";
+  const avatarOutlineColor = isDark ? "#F5F3F0" : "#181715";
 
   const displayedPresets = useMemo(() => {
     if (!selectedGender) {
@@ -228,13 +245,13 @@ export const WelcomeScreen: React.FC = () => {
   const topPadding =
     (Platform.OS === "android"
       ? Math.max(insets.top, StatusBar.currentHeight || 0)
-      : insets.top) + (isCompactHeight ? 14 : 22);
-  const bottomPadding = Math.max(insets.bottom, 16) + (isCompactHeight ? 10 : 16);
+      : insets.top) + (isCompactHeight ? 10 : 16);
+  const bottomPadding = Math.max(insets.bottom, 14) + (isCompactHeight ? 8 : 14);
 
   const formWidth = Math.min(Math.max(240, width - 40), 400);
-  const previewSize = isCompactHeight ? 98 : 114;
+  const previewSize = isCompactHeight ? 86 : 98;
   const tileGap = width < 360 ? 8 : 12;
-  const tileSize = Math.min(56, Math.floor((formWidth - tileGap * 4) / 5));
+  const tileSize = Math.min(52, Math.floor((formWidth - tileGap * 4) / 5));
   const tileRadius = tileSize / 2;
   const innerTileRadius = Math.max(0, tileRadius - 2);
 
@@ -263,11 +280,11 @@ export const WelcomeScreen: React.FC = () => {
             alignItems: "center",
           }}
         >
-          {/* 1. Largest Circular Avatar Preview at Top */}
+          {/* 1. Largest Circular Avatar Preview at Top (Color theme bg + Light/Dark outline) */}
           <View
             style={{
               alignItems: "center",
-              marginBottom: isCompactHeight ? 18 : 24,
+              marginBottom: isCompactHeight ? 12 : 16,
             }}
           >
             {hasPreviewAvatar ? (
@@ -289,13 +306,13 @@ export const WelcomeScreen: React.FC = () => {
                   height: previewSize,
                   borderRadius: previewSize / 2,
                   borderWidth: 2,
-                  borderColor,
-                  backgroundColor: surfaceBg,
+                  borderColor: avatarOutlineColor,
+                  backgroundColor: tokens.accent,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <User size={Math.round(previewSize * 0.42)} color={subtitleColor} strokeWidth={1.6} />
+                <User size={Math.round(previewSize * 0.42)} color={tokens.onAccent} strokeWidth={1.7} />
               </View>
             )}
           </View>
@@ -304,7 +321,7 @@ export const WelcomeScreen: React.FC = () => {
           <View
             style={{
               width: "100%",
-              marginBottom: isCompactHeight ? 14 : 18,
+              marginBottom: isCompactHeight ? 12 : 14,
             }}
           >
             <View
@@ -360,19 +377,7 @@ export const WelcomeScreen: React.FC = () => {
                     Remove photo
                   </Text>
                 </SpringPressable>
-              ) : (
-                <Text
-                  style={{
-                    fontFamily: "Inter-Regular",
-                    fontSize: 11.5,
-                    lineHeight: 15,
-                    includeFontPadding: false,
-                    color: subtitleColor,
-                  }}
-                >
-                  Max {maxAvatarMb} MB
-                </Text>
-              )}
+              ) : null}
             </View>
 
             <View
@@ -402,8 +407,8 @@ export const WelcomeScreen: React.FC = () => {
                       height: tileSize,
                       borderRadius: tileRadius,
                       borderWidth: isSelected ? 2 : 1,
-                      borderColor: isSelected ? tokens.accent : borderColor,
-                      backgroundColor: elevatedBg,
+                      borderColor: isSelected ? avatarOutlineColor : borderColor,
+                      backgroundColor: tokens.accent,
                       position: "relative",
                       alignItems: "center",
                       justifyContent: "center",
@@ -436,14 +441,14 @@ export const WelcomeScreen: React.FC = () => {
                           width: 18,
                           height: 18,
                           borderRadius: 6,
-                          backgroundColor: tokens.accent,
+                          backgroundColor: avatarOutlineColor,
                           borderWidth: 1.5,
                           borderColor: screenBg,
                           alignItems: "center",
                           justifyContent: "center",
                         }}
                       >
-                        <Check size={10} color={tokens.onAccent} strokeWidth={3} />
+                        <Check size={10} color={screenBg} strokeWidth={3} />
                       </View>
                     )}
                   </SpringPressable>
@@ -453,7 +458,7 @@ export const WelcomeScreen: React.FC = () => {
 
             <View
               style={{
-                marginTop: isCompactHeight ? 10 : 12,
+                marginTop: isCompactHeight ? 8 : 10,
                 flexDirection: "row",
                 alignItems: "center",
                 gap: 10,
@@ -467,17 +472,15 @@ export const WelcomeScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityState={{ selected: Boolean(customAvatarUri) }}
                 accessibilityLabel={
-                  customAvatarUri
-                    ? "Change uploaded custom photo"
-                    : `Upload Photo, maximum ${maxAvatarMb} MB`
+                  customAvatarUri ? "Change uploaded custom photo" : "Upload Photo"
                 }
                 style={{
                   flex: 1,
-                  minHeight: isCompactHeight ? 40 : 42,
+                  minHeight: isCompactHeight ? 38 : 40,
                   paddingHorizontal: 14,
                   borderRadius: 12,
                   borderWidth: 1,
-                  borderColor: customAvatarUri ? tokens.accent : borderColor,
+                  borderColor: customAvatarUri ? avatarOutlineColor : borderColor,
                   backgroundColor: customAvatarUri ? elevatedBg : surfaceBg,
                   flexDirection: "row",
                   alignItems: "center",
@@ -490,12 +493,13 @@ export const WelcomeScreen: React.FC = () => {
                 ) : customAvatarUri && !customPreviewFailed ? (
                   <View
                     style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: 12,
+                      width: 22,
+                      height: 22,
+                      borderRadius: 11,
                       overflow: "hidden",
                       borderWidth: 1,
-                      borderColor: tokens.accent,
+                      borderColor: avatarOutlineColor,
+                      backgroundColor: tokens.accent,
                     }}
                   >
                     <Image
@@ -531,6 +535,7 @@ export const WelcomeScreen: React.FC = () => {
               </SpringPressable>
             </View>
 
+            {/* Shown only when selected file exceeds 10 MB or fails to load */}
             {avatarError ? (
               <View
                 style={{
@@ -563,61 +568,11 @@ export const WelcomeScreen: React.FC = () => {
             ) : null}
           </View>
 
-          {/* 3. Required Name */}
+          {/* 3. Required Gender (Directly Below Avatars) */}
           <View
             style={{
               width: "100%",
-              marginBottom: isCompactHeight ? 12 : 16,
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: "Inter-Medium",
-                fontSize: 12.5,
-                lineHeight: 16,
-                includeFontPadding: false,
-                color: subtitleColor,
-                marginBottom: 6,
-              }}
-            >
-              {"What would we call you? "}
-              <Text style={{ color: tokens.accent }}>*</Text>
-            </Text>
-            <TextInput
-              value={nameInput}
-              onChangeText={(text) => {
-                hasDirtyDraftRef.current = true;
-                setNameInput(text);
-              }}
-              onFocus={() => setIsFocused(true)}
-              onBlur={() => setIsFocused(false)}
-              placeholder="Your name"
-              placeholderTextColor={placeholderColor}
-              maxLength={40}
-              autoCapitalize="words"
-              autoCorrect={false}
-              returnKeyType="done"
-              accessibilityLabel="What would we call you?"
-              style={{
-                width: "100%",
-                height: isCompactHeight ? 44 : 46,
-                borderRadius: 14,
-                borderWidth: 1,
-                borderColor: isFocused ? tokens.accent : borderColor,
-                backgroundColor: inputBg,
-                paddingHorizontal: 14,
-                fontFamily: "Inter-Medium",
-                fontSize: 14.5,
-                color: titleColor,
-              }}
-            />
-          </View>
-
-          {/* 4. Required Gender */}
-          <View
-            style={{
-              width: "100%",
-              marginBottom: isCompactHeight ? 18 : 24,
+              marginBottom: isCompactHeight ? 10 : 12,
             }}
           >
             <Text
@@ -655,7 +610,7 @@ export const WelcomeScreen: React.FC = () => {
                     accessibilityLabel={label}
                     style={{
                       flex: 1,
-                      minHeight: isCompactHeight ? 40 : 42,
+                      minHeight: isCompactHeight ? 38 : 40,
                       borderRadius: 12,
                       borderWidth: 1,
                       borderColor: isSelected ? tokens.accent : borderColor,
@@ -688,7 +643,162 @@ export const WelcomeScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* 5. 4-Step Indicator + Primary Continue Button */}
+          {/* 4. Required Name (Directly Below Gender) */}
+          <View
+            style={{
+              width: "100%",
+              marginBottom: isCompactHeight ? 10 : 12,
+            }}
+          >
+            <Text
+              style={{
+                fontFamily: "Inter-Medium",
+                fontSize: 12.5,
+                lineHeight: 16,
+                includeFontPadding: false,
+                color: subtitleColor,
+                marginBottom: 6,
+              }}
+            >
+              {"What would we call you? "}
+              <Text style={{ color: tokens.accent }}>*</Text>
+            </Text>
+            <TextInput
+              value={nameInput}
+              onChangeText={(text) => {
+                hasDirtyDraftRef.current = true;
+                setNameInput(text);
+              }}
+              onFocus={() => setIsFocused(true)}
+              onBlur={() => setIsFocused(false)}
+              placeholder="Your name"
+              placeholderTextColor={placeholderColor}
+              maxLength={40}
+              autoCapitalize="words"
+              autoCorrect={false}
+              returnKeyType="done"
+              accessibilityLabel="What would we call you?"
+              style={{
+                width: "100%",
+                height: isCompactHeight ? 42 : 44,
+                borderRadius: 14,
+                borderWidth: 1,
+                borderColor: isFocused ? tokens.accent : borderColor,
+                backgroundColor: inputBg,
+                paddingHorizontal: 14,
+                fontFamily: "Inter-Medium",
+                fontSize: 14.5,
+                color: titleColor,
+              }}
+            />
+          </View>
+
+          {/* 5. Theme & Profile Color Customization */}
+          <View
+            style={{
+              width: "100%",
+              backgroundColor: surfaceBg,
+              borderWidth: 1,
+              borderColor,
+              borderRadius: 16,
+              padding: 12,
+              marginBottom: isCompactHeight ? 14 : 18,
+              gap: 10,
+            }}
+          >
+            <SlidingSegmentedControl
+              options={APPEARANCE_OPTIONS.map((item) => {
+                const IconComp = item.icon;
+                const isSelected = settings.themeMode === item.mode;
+                return {
+                  label: item.label,
+                  value: item.mode,
+                  icon: (
+                    <IconComp
+                      size={13.5}
+                      color={isSelected ? tokens.onAccentContainer : subtitleColor}
+                      strokeWidth={1.75}
+                    />
+                  ),
+                };
+              })}
+              value={settings.themeMode}
+              onChange={(mode) => {
+                HapticsService.tick();
+                void updateThemeMode(mode);
+              }}
+              activeColor={tokens.accentContainer}
+              activeTextColor={tokens.onAccentContainer}
+              inactiveTextColor={subtitleColor}
+              height={32}
+              borderRadius={10}
+            />
+
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 6,
+              }}
+            >
+              {(Object.keys(COLOR_THEMES) as ColorTheme[]).map((key) => {
+                const themeDef = COLOR_THEMES[key];
+                const isSelected = resolvedTheme === key;
+                return (
+                  <SpringPressable
+                    key={key}
+                    haptic="tick"
+                    scaleTo={0.93}
+                    onPress={() => {
+                      void updateColorTheme(key);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${themeDef.displayName} theme`}
+                    accessibilityState={{ selected: isSelected }}
+                    style={{
+                      flex: 1,
+                      alignItems: "center",
+                      justifyContent: "center",
+                      paddingVertical: 2,
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 14,
+                        backgroundColor: themeDef.accentFill,
+                        borderWidth: isSelected ? 2 : 1,
+                        borderColor: isSelected ? avatarOutlineColor : borderColor,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        marginBottom: 3,
+                      }}
+                    >
+                      {isSelected && (
+                        <Check size={13} color={themeDef.onAccentText} strokeWidth={2.4} />
+                      )}
+                    </View>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
+                        fontSize: 10.5,
+                        lineHeight: 14,
+                        includeFontPadding: false,
+                        color: isSelected ? titleColor : subtitleColor,
+                      }}
+                    >
+                      {themeDef.displayName}
+                    </Text>
+                  </SpringPressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* 6. 4-Step Indicator + Primary Continue Button */}
           <View
             accessible
             accessibilityLabel="Profile setup, step 1 of 4"
@@ -697,7 +807,7 @@ export const WelcomeScreen: React.FC = () => {
               alignItems: "center",
               justifyContent: "center",
               gap: 8,
-              marginBottom: isCompactHeight ? 12 : 16,
+              marginBottom: isCompactHeight ? 10 : 14,
             }}
           >
             {[0, 1, 2, 3].map((dotIndex) => (
@@ -722,7 +832,7 @@ export const WelcomeScreen: React.FC = () => {
             accessibilityLabel="Continue"
             accessibilityState={{ disabled: isSubmitting || !isFormComplete, busy: isSubmitting }}
             style={{
-              height: 50,
+              height: 48,
               borderRadius: 14,
               alignSelf: "center",
               paddingHorizontal: 44,
