@@ -613,8 +613,7 @@ export const ProfileScreen: React.FC = () => {
               accessibilityRole="radiogroup"
               style={{
                 flexDirection: "row",
-                alignItems: "center",
-                gap: 24,
+                gap: 10,
               }}
             >
               {(["male", "female"] as UserGender[]).map((genderOption) => {
@@ -624,43 +623,46 @@ export const ProfileScreen: React.FC = () => {
                   <SpringPressable
                     key={genderOption}
                     haptic="none"
-                    scaleTo={0.96}
+                    scaleTo={0.97}
                     onPress={() => handleSelectGender(genderOption)}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: isSelected }}
                     accessibilityLabel={label}
-                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 8 }}
                     style={{
-                      minHeight: 40,
-                      paddingVertical: 3,
-                      paddingRight: 8,
+                      flex: 1,
+                      height: 46,
+                      borderRadius: 14,
+                      borderWidth: isSelected ? 1.5 : 1,
+                      borderColor: isSelected ? tokens.accent : borderColor,
+                      backgroundColor: inputBg,
                       flexDirection: "row",
                       alignItems: "center",
+                      justifyContent: "center",
                       gap: 9,
                     }}
                   >
                     <View
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
-                        borderWidth: 1.5,
-                        borderColor: isSelected ? tokens.accent : borderColor,
-                        backgroundColor: isSelected ? tokens.accent : inputBg,
+                        width: 28,
+                        height: 28,
+                        borderRadius: 14,
+                        backgroundColor: isSelected ? tokens.accent : surfaceBg,
+                        borderWidth: isSelected ? 0 : 1,
+                        borderColor,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
                     >
                       <GenderIcon
                         gender={genderOption}
-                        size={15}
+                        size={14}
                         color={isSelected ? tokens.onAccent : subtitleColor}
                       />
                     </View>
                     <Text
                       style={{
                         fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
-                        fontSize: 14,
+                        fontSize: 14.5,
                         lineHeight: 18,
                         includeFontPadding: false,
                         color: isSelected ? titleColor : subtitleColor,

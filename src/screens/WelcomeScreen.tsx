@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Camera, Check, CircleAlert, User, X } from "lucide-react-native";
+import { Camera, Check, CircleAlert, X } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { AvatarUploadSheetAndCropper } from "../components/ui/AvatarUploadSheetAndCropper";
@@ -28,31 +28,20 @@ import { deleteCustomAvatarFile } from "../services/profileAvatar";
 import { COLOR_THEMES, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
-const STARTER_MIXED_AVATAR_IDS: AvatarId[] = [
-  "male_1",
-  "female_1",
-  "male_2",
-  "female_2",
-  "male_3",
-];
-
 const APPEARANCE_OPTIONS = [
   { mode: "system" as const, label: "System" },
   { mode: "light" as const, label: "Light" },
   { mode: "dark" as const, label: "Dark" },
 ];
 
-const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender | null => {
+const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender => {
   if (userGender === "female" || userGender === "male") {
     return userGender;
   }
   if (avatarId?.startsWith("female_")) {
     return "female";
   }
-  if (avatarId?.startsWith("male_")) {
-    return "male";
-  }
-  return null;
+  return "male";
 };
 
 const resolvePresetForGender = (candidateId: string | undefined, gender: UserGender): AvatarId => {
@@ -83,17 +72,14 @@ export const WelcomeScreen: React.FC = () => {
   const { width, height } = useWindowDimensions();
 
   const initialGender = inferInitialGender(settings.userGender, settings.avatarId);
-  const initialAvatarId = initialGender
-    ? resolvePresetForGender(settings.avatarId, initialGender)
-    : getDefaultAvatarId("male");
+  const initialAvatarId = resolvePresetForGender(settings.avatarId, initialGender);
 
   const [nameInput, setNameInput] = useState(settings.userName || "");
-  const [selectedGender, setSelectedGender] = useState<UserGender | null>(initialGender);
+  const [selectedGender, setSelectedGender] = useState<UserGender>(initialGender);
   const [selectedAvatarId, setSelectedAvatarId] = useState<AvatarId>(initialAvatarId);
   const [customAvatarUri, setCustomAvatarUri] = useState<string | null>(
     settings.customAvatarUri || null
   );
-  const [customPreviewFailed, setCustomPreviewFailed] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [isUploadSheetOpen, setIsUploadSheetOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -109,15 +95,9 @@ export const WelcomeScreen: React.FC = () => {
     const nextGender = inferInitialGender(settings.userGender, settings.avatarId);
     setNameInput(settings.userName || "");
     setSelectedGender(nextGender);
-    if (nextGender) {
-      setSelectedAvatarId(resolvePresetForGender(settings.avatarId, nextGender));
-    }
+    setSelectedAvatarId(resolvePresetForGender(settings.avatarId, nextGender));
     setCustomAvatarUri(settings.customAvatarUri || null);
   }, [settings.userName, settings.userGender, settings.avatarId, settings.customAvatarUri]);
-
-  useEffect(() => {
-    setCustomPreviewFailed(false);
-  }, [customAvatarUri]);
 
   useEffect(() => {
     const uploads = sessionUploadsRef.current;
@@ -147,21 +127,14 @@ export const WelcomeScreen: React.FC = () => {
   const placeholderColor = isDark ? "#857F79" : "#8A827C";
   const avatarOutlineColor = isDark ? "#F5F3F0" : "#181715";
 
-  const displayedPresets = useMemo(() => {
-    if (!selectedGender) {
-      return STARTER_MIXED_AVATAR_IDS.map((id) =>
-        PRESET_AVATARS.find((preset) => preset.id === id)
-      ).filter((preset): preset is (typeof PRESET_AVATARS)[number] => Boolean(preset));
-    }
-    return PRESET_AVATARS.filter((preset) => preset.gender === selectedGender);
-  }, [selectedGender]);
+  const displayedPresets = useMemo(
+    () => PRESET_AVATARS.filter((preset) => preset.gender === selectedGender),
+    [selectedGender]
+  );
 
-  const activePresetId = selectedGender
-    ? resolvePresetForGender(selectedAvatarId, selectedGender)
-    : selectedAvatarId;
+  const activePresetId = resolvePresetForGender(selectedAvatarId, selectedGender);
   const trimmedName = nameInput.trim();
-  const isFormComplete = trimmedName.length > 0 && selectedGender !== null;
-  const hasPreviewAvatar = Boolean(customAvatarUri && !customPreviewFailed) || selectedGender !== null;
+  const isFormComplete = trimmedName.length > 0;
 
   const handleSelectGender = (gender: UserGender) => {
     hasDirtyDraftRef.current = true;
@@ -192,7 +165,6 @@ export const WelcomeScreen: React.FC = () => {
     sessionUploadsRef.current.add(croppedUri);
     HapticsService.stamp();
     setAvatarError(null);
-    setCustomPreviewFailed(false);
     setCustomAvatarUri(croppedUri);
   };
 
@@ -298,34 +270,15 @@ export const WelcomeScreen: React.FC = () => {
                 height: previewSize,
               }}
             >
-              {hasPreviewAvatar ? (
-                <UserAvatar
-                  size={previewSize}
-                  avatarId={activePresetId}
-                  userGender={selectedGender ?? "male"}
-                  customAvatarUri={customAvatarUri}
-                  colorTheme={resolvedTheme}
-                  isDark={isDark}
-                  tokens={tokens}
-                />
-              ) : (
-                <View
-                  accessible
-                  accessibilityLabel="Avatar preview placeholder"
-                  style={{
-                    width: previewSize,
-                    height: previewSize,
-                    borderRadius: previewSize / 2,
-                    borderWidth: 2,
-                    borderColor: avatarOutlineColor,
-                    backgroundColor: tokens.accent,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <User size={Math.round(previewSize * 0.42)} color={tokens.onAccent} strokeWidth={1.7} />
-                </View>
-              )}
+              <UserAvatar
+                size={previewSize}
+                avatarId={activePresetId}
+                userGender={selectedGender}
+                customAvatarUri={customAvatarUri}
+                colorTheme={resolvedTheme}
+                isDark={isDark}
+                tokens={tokens}
+              />
 
               <SpringPressable
                 haptic="tick"
@@ -425,10 +378,7 @@ export const WelcomeScreen: React.FC = () => {
               }}
             >
               {displayedPresets.map((preset) => {
-                const isSelected =
-                  !customAvatarUri &&
-                  selectedGender !== null &&
-                  activePresetId === preset.id;
+                const isSelected = !customAvatarUri && activePresetId === preset.id;
                 return (
                   <SpringPressable
                     key={preset.id}
@@ -549,8 +499,7 @@ export const WelcomeScreen: React.FC = () => {
               accessibilityRole="radiogroup"
               style={{
                 flexDirection: "row",
-                alignItems: "center",
-                gap: 24,
+                gap: 10,
               }}
             >
               {(["male", "female"] as UserGender[]).map((genderOption) => {
@@ -560,43 +509,46 @@ export const WelcomeScreen: React.FC = () => {
                   <SpringPressable
                     key={genderOption}
                     haptic="none"
-                    scaleTo={0.96}
+                    scaleTo={0.97}
                     onPress={() => handleSelectGender(genderOption)}
                     accessibilityRole="radio"
                     accessibilityState={{ selected: isSelected }}
                     accessibilityLabel={label}
-                    hitSlop={{ top: 6, bottom: 6, left: 6, right: 8 }}
                     style={{
-                      minHeight: 38,
-                      paddingVertical: 3,
-                      paddingRight: 8,
+                      flex: 1,
+                      height: isCompactHeight ? 42 : 46,
+                      borderRadius: 14,
+                      borderWidth: isSelected ? 1.5 : 1,
+                      borderColor: isSelected ? tokens.accent : borderColor,
+                      backgroundColor: surfaceBg,
                       flexDirection: "row",
                       alignItems: "center",
+                      justifyContent: "center",
                       gap: 9,
                     }}
                   >
                     <View
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 16,
-                        borderWidth: 1.5,
-                        borderColor: isSelected ? tokens.accent : borderColor,
-                        backgroundColor: isSelected ? tokens.accent : surfaceBg,
+                        width: 28,
+                        height: 28,
+                        borderRadius: 14,
+                        backgroundColor: isSelected ? tokens.accent : inputBg,
+                        borderWidth: isSelected ? 0 : 1,
+                        borderColor,
                         alignItems: "center",
                         justifyContent: "center",
                       }}
                     >
                       <GenderIcon
                         gender={genderOption}
-                        size={15}
+                        size={14}
                         color={isSelected ? tokens.onAccent : subtitleColor}
                       />
                     </View>
                     <Text
                       style={{
                         fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
-                        fontSize: 14,
+                        fontSize: 14.5,
                         lineHeight: 18,
                         includeFontPadding: false,
                         color: isSelected ? titleColor : subtitleColor,
@@ -647,7 +599,7 @@ export const WelcomeScreen: React.FC = () => {
               accessibilityLabel="Full name"
               style={{
                 width: "100%",
-                height: isCompactHeight ? 42 : 44,
+                height: isCompactHeight ? 42 : 46,
                 borderRadius: 14,
                 borderWidth: 1,
                 borderColor: isFocused ? tokens.accent : borderColor,
@@ -668,9 +620,9 @@ export const WelcomeScreen: React.FC = () => {
               borderWidth: 1,
               borderColor,
               borderRadius: 14,
-              padding: 12,
+              padding: 14,
               marginBottom: isCompactHeight ? 14 : 18,
-              gap: 10,
+              gap: 14,
             }}
           >
             <SlidingSegmentedControl
@@ -684,14 +636,15 @@ export const WelcomeScreen: React.FC = () => {
                 void updateThemeMode(mode);
               }}
               containerStyle={{
-                backgroundColor: inputBg,
+                backgroundColor: isDark ? "#1C1B1B" : "#FAF1EC",
                 borderColor,
               }}
               activeColor={tokens.accent}
               activeTextColor={tokens.onAccent}
               inactiveTextColor={subtitleColor}
-              height={36}
-              borderRadius={10}
+              height={42}
+              borderRadius={12}
+              fontSize={13}
             />
 
             <View
@@ -709,7 +662,7 @@ export const WelcomeScreen: React.FC = () => {
                   <SpringPressable
                     key={key}
                     haptic="tick"
-                    scaleTo={0.93}
+                    scaleTo={0.94}
                     onPress={() => {
                       void updateColorTheme(key);
                     }}
@@ -720,32 +673,34 @@ export const WelcomeScreen: React.FC = () => {
                       flex: 1,
                       alignItems: "center",
                       justifyContent: "center",
-                      paddingVertical: 2,
+                      paddingVertical: 6,
+                      borderRadius: 10,
+                      backgroundColor: isSelected ? elevatedBg : "transparent",
                     }}
                   >
                     <View
                       style={{
-                        width: 30,
-                        height: 30,
-                        borderRadius: 15,
+                        width: 34,
+                        height: 34,
+                        borderRadius: 17,
                         backgroundColor: themeDef.accentFill,
                         borderWidth: isSelected ? 2 : 1,
                         borderColor: isSelected ? avatarOutlineColor : borderColor,
                         alignItems: "center",
                         justifyContent: "center",
-                        marginBottom: 3,
+                        marginBottom: 4,
                       }}
                     >
                       {isSelected && (
-                        <Check size={13} color={themeDef.onAccentText} strokeWidth={2.4} />
+                        <Check size={14} color={themeDef.onAccentText} strokeWidth={2.5} />
                       )}
                     </View>
                     <Text
                       numberOfLines={1}
                       style={{
-                        fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Regular",
-                        fontSize: 10.5,
-                        lineHeight: 14,
+                        fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
+                        fontSize: 11.5,
+                        lineHeight: 15,
                         includeFontPadding: false,
                         color: isSelected ? titleColor : subtitleColor,
                       }}

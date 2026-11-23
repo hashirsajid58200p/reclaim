@@ -108,6 +108,7 @@ export interface SlidingSegmentedControlProps<T extends string | number> {
   inactiveTextColor?: string;
   height?: number;
   borderRadius?: number;
+  fontSize?: number;
 }
 
 export function SlidingSegmentedControl<T extends string | number>({
@@ -120,6 +121,7 @@ export function SlidingSegmentedControl<T extends string | number>({
   inactiveTextColor,
   height = 34,
   borderRadius = 8,
+  fontSize = 12,
 }: SlidingSegmentedControlProps<T>) {
   const { tokens, effectiveTheme } = useApp();
   const isDark = effectiveTheme === "dark";
@@ -263,8 +265,8 @@ export function SlidingSegmentedControl<T extends string | number>({
                     ? resolvedActiveTextColor
                     : resolvedInactiveTextColor,
                   fontFamily: isActive ? "Inter-SemiBold" : "Inter-Medium",
-                  fontSize: 12,
-                  lineHeight: 16,
+                  fontSize,
+                  lineHeight: Math.round(fontSize * 1.35),
                   includeFontPadding: false,
                 }}
               >

@@ -369,8 +369,9 @@ export const SettingsScreen: React.FC = () => {
               activeColor={tokens.accent}
               activeTextColor={tokens.onAccent}
               inactiveTextColor={tokens.textSecondary}
-              height={36}
-              borderRadius={10}
+              height={42}
+              borderRadius={12}
+              fontSize={13}
             />
 
             {/* Color Theme Swatches */}

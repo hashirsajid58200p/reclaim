@@ -495,6 +495,9 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(welcomeSrc).not.toContain("What would we call you?");
     expect(welcomeSrc).toContain('{"Gender "}');
     expect(welcomeSrc).toContain("<UserAvatar");
+    expect(welcomeSrc).toContain('return "male";');
+    expect(welcomeSrc).toContain("PRESET_AVATARS.filter((preset) => preset.gender === selectedGender)");
+    expect(welcomeSrc).toContain("height={42}");
     expect(welcomeSrc).toContain("backgroundColor: tokens.accent");
     expect(welcomeSrc).not.toContain("Max {maxAvatarMb} MB");
 
