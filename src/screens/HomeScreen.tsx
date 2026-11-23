@@ -50,9 +50,9 @@ interface FocusPreset {
 }
 
 const FOCUS_PRESETS: FocusPreset[] = [
-  { id: "work", label: "Work Time", durationMinutes: 120, durationLabel: "2 hr", icon: Briefcase },
-  { id: "study", label: "Deep Study", durationMinutes: 60, durationLabel: "1 hr", icon: BookOpen },
   { id: "me", label: "Me Time", durationMinutes: 30, durationLabel: "30 min", icon: Coffee },
+  { id: "study", label: "Deep Study", durationMinutes: 60, durationLabel: "1 hr", icon: BookOpen },
+  { id: "work", label: "Work Time", durationMinutes: 120, durationLabel: "2 hr", icon: Briefcase },
 ];
 
 const CAT_ASPECT_RATIOS: Record<GreetingPeriod, number> = {
@@ -767,74 +767,19 @@ export const HomeScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* 4. Bounded Daily App Limits Card (Priority sorted, capped at 3 with expand toggle) */}
+          {/* 4. Bounded Daily App Limits (Priority sorted, capped at 3 with expand toggle) */}
           <View>
-            <View
+            <Text
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
+                color: titleColor,
+                fontFamily: "Inter-SemiBold",
+                fontSize: 14.5,
+                lineHeight: 19,
                 marginBottom: 10,
               }}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                <Text
-                  style={{
-                    color: titleColor,
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 14.5,
-                    lineHeight: 19,
-                  }}
-                >
-                  Daily App Limits
-                </Text>
-                {trackedApps.length > 0 && (
-                  <Text
-                    style={{
-                      color: tertiaryColor,
-                      fontFamily: "Inter-Medium",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
-                    ({trackedApps.length})
-                  </Text>
-                )}
-              </View>
-
-              <SpringPressable
-                haptic="tick"
-                scaleTo={0.95}
-                onPress={() => setCurrentScreen("add_app")}
-                accessibilityRole="button"
-                accessibilityLabel="Add daily app limit"
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 4,
-                  paddingHorizontal: 10,
-                  paddingVertical: 5,
-                  borderRadius: 8,
-                  backgroundColor: surfaceBg,
-                  borderWidth: 1,
-                  borderColor: dividerColor,
-                }}
-              >
-                <Plus size={13} color={accentInk} strokeWidth={2.2} />
-                <Text
-                  style={{
-                    color: accentInk,
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 12,
-                    lineHeight: 16,
-                    includeFontPadding: false,
-                  }}
-                >
-                  Add
-                </Text>
-              </SpringPressable>
-            </View>
+              Daily App Limits
+            </Text>
 
             {trackedApps.length === 0 ? (
               <SpringPressable
@@ -842,12 +787,12 @@ export const HomeScreen: React.FC = () => {
                 scaleTo={0.985}
                 onPress={() => setCurrentScreen("add_app")}
                 accessibilityRole="button"
-                accessibilityLabel="No daily limits set, add an app limit"
+                accessibilityLabel="No daily limits set, tap to add an app limit"
                 style={{
                   backgroundColor: surfaceBg,
                   borderColor: dividerColor,
                   borderWidth: 1,
-                  borderRadius: 14,
+                  borderRadius: 12,
                   paddingHorizontal: 14,
                   paddingVertical: 14,
                   flexDirection: "row",
@@ -876,34 +821,8 @@ export const HomeScreen: React.FC = () => {
                       marginTop: 3,
                     }}
                   >
-                    Set a daily time cap on distracting apps.
+                    Tap + below to cap distracting apps.
                   </Text>
-                  <View
-                    style={{
-                      alignSelf: "flex-start",
-                      marginTop: 10,
-                      paddingHorizontal: 12,
-                      paddingVertical: 6,
-                      borderRadius: 8,
-                      backgroundColor: tokens.accent,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: 5,
-                    }}
-                  >
-                    <Plus size={13} color={tokens.onAccent} strokeWidth={2.4} />
-                    <Text
-                      style={{
-                        color: tokens.onAccent,
-                        fontFamily: "Inter-SemiBold",
-                        fontSize: 12,
-                        lineHeight: 16,
-                        includeFontPadding: false,
-                      }}
-                    >
-                      Set app limit
-                    </Text>
-                  </View>
                 </View>
 
                 <Image
@@ -915,40 +834,39 @@ export const HomeScreen: React.FC = () => {
                 />
               </SpringPressable>
             ) : (
-              <View
-                style={{
-                  backgroundColor: surfaceBg,
-                  borderColor: dividerColor,
-                  borderWidth: 1,
-                  borderRadius: 14,
-                  overflow: "hidden",
-                }}
-              >
-                {visibleLimits.map((app, index) => {
+              <View style={{ gap: 8 }}>
+                {visibleLimits.map((app) => {
                   const used = app.usedTodayMs || 0;
                   const limit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs) || 1;
                   const scheduleActive = isScheduleActiveToday(app.scheduleType);
                   const progressPct = Math.min(100, (used / limit) * 100);
                   const isOver = app.isLocked || (scheduleActive && used >= limit);
-                  const isLast = index === visibleLimits.length - 1 && hiddenLimitsCount === 0;
 
                   return (
-                    <View key={app.packageName}>
-                      <SpringPressable
-                        haptic="none"
-                        scaleTo={0.99}
-                        onPress={() => openEditModal(app)}
-                        accessibilityRole="button"
-                        accessibilityLabel={`${app.appName}, ${formatMs(used)} of ${formatMs(limit)}`}
+                    <SpringPressable
+                      key={app.packageName}
+                      haptic="none"
+                      scaleTo={0.988}
+                      onPress={() => openEditModal(app)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${app.appName}, ${formatMs(used)} of ${formatMs(limit)}`}
+                      style={{
+                        backgroundColor: surfaceBg,
+                        borderColor: dividerColor,
+                        borderWidth: 1,
+                        borderRadius: 12,
+                        paddingHorizontal: 14,
+                        paddingVertical: 12,
+                      }}
+                    >
+                      <View
                         style={{
-                          paddingHorizontal: 14,
-                          paddingVertical: 12,
                           flexDirection: "row",
                           alignItems: "center",
                           gap: 12,
                         }}
                       >
-                        <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} size={34} />
+                        <AppIcon iconUri={app.iconUri} iconBase64={app.iconBase64} size={36} />
 
                         <View style={{ flex: 1 }}>
                           <View
@@ -957,7 +875,7 @@ export const HomeScreen: React.FC = () => {
                               alignItems: "center",
                               justifyContent: "space-between",
                               gap: 8,
-                              marginBottom: 4,
+                              marginBottom: 3,
                             }}
                           >
                             <Text
@@ -966,7 +884,7 @@ export const HomeScreen: React.FC = () => {
                                 flex: 1,
                                 color: titleColor,
                                 fontFamily: "Inter-SemiBold",
-                                fontSize: 14,
+                                fontSize: 14.5,
                                 lineHeight: 19,
                                 includeFontPadding: false,
                               }}
@@ -1002,82 +920,64 @@ export const HomeScreen: React.FC = () => {
                                 </Text>
                               </View>
                             ) : (
-                              <View
+                              <Text
                                 style={{
-                                  paddingHorizontal: 8,
-                                  paddingVertical: 3,
-                                  borderRadius: 6,
-                                  backgroundColor: isDark ? "#1C1B1B" : tokens.accentContainer,
+                                  color: accentInk,
+                                  fontFamily: "Inter-SemiBold",
+                                  fontSize: 12,
+                                  lineHeight: 16,
+                                  fontVariant: ["tabular-nums"],
+                                  includeFontPadding: false,
                                 }}
                               >
-                                <Text
-                                  style={{
-                                    color: accentInk,
-                                    fontFamily: "Inter-SemiBold",
-                                    fontSize: 11,
-                                    lineHeight: 14,
-                                    fontVariant: ["tabular-nums"],
-                                    includeFontPadding: false,
-                                  }}
-                                >
-                                  {formatRemaining(limit, used)}
-                                </Text>
-                              </View>
+                                {formatRemaining(limit, used)}
+                              </Text>
                             )}
                           </View>
 
                           <Text
                             numberOfLines={1}
                             style={{
-                              color: tertiaryColor,
+                              color: subtitleColor,
                               fontFamily: "Inter-Regular",
-                              fontSize: 11.5,
-                              lineHeight: 15,
-                              marginBottom: 7,
+                              fontSize: 12,
+                              lineHeight: 16,
                               fontVariant: ["tabular-nums"],
                               includeFontPadding: false,
                             }}
                           >
-                            {formatMs(used)} of {formatMs(limit)} used today
+                            {formatMs(used)} / {formatMs(limit)}
                           </Text>
-
-                          <View
-                            style={{
-                              height: 6,
-                              borderRadius: 3,
-                              backgroundColor: trackBg,
-                              width: "100%",
-                              overflow: "hidden",
-                            }}
-                          >
-                            <View
-                              style={{
-                                height: "100%",
-                                borderRadius: 3,
-                                backgroundColor: isOver ? tokens.danger : tokens.accent,
-                                width: `${Math.max(progressPct > 0 ? 4 : 0, progressPct)}%`,
-                              }}
-                            />
-                          </View>
                         </View>
-                      </SpringPressable>
+                      </View>
 
-                      {!isLast && (
+                      <View
+                        style={{
+                          marginTop: 10,
+                          height: 6,
+                          borderRadius: 3,
+                          backgroundColor: trackBg,
+                          width: "100%",
+                          overflow: "hidden",
+                        }}
+                      >
                         <View
                           style={{
-                            height: 1,
-                            backgroundColor: dividerColor,
+                            height: "100%",
+                            borderRadius: 3,
+                            backgroundColor: isOver ? tokens.danger : tokens.accent,
+                            width: `${Math.max(progressPct > 0 ? 4 : 0, progressPct)}%`,
                           }}
                         />
-                      )}
-                    </View>
+                      </View>
+                    </SpringPressable>
                   );
                 })}
 
                 {hiddenLimitsCount > 0 && (
                   <SpringPressable
                     haptic="tick"
-                    scaleTo={0.985}
+                    scaleTo={0.98}
                     onPress={() => setShowAllLimits((prev) => !prev)}
                     accessibilityRole="button"
                     accessibilityLabel={
@@ -1086,7 +986,11 @@ export const HomeScreen: React.FC = () => {
                         : `Show all ${prioritizedTrackedApps.length} app limits`
                     }
                     style={{
-                      paddingVertical: 11,
+                      paddingVertical: 10,
+                      borderRadius: 10,
+                      backgroundColor: surfaceBg,
+                      borderColor: dividerColor,
+                      borderWidth: 1,
                       flexDirection: "row",
                       alignItems: "center",
                       justifyContent: "center",

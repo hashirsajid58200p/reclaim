@@ -483,30 +483,16 @@ export const AddAppScreen: React.FC = () => {
 
         {/* Section Header: Installed apps + A – Z sort toggle */}
         <View className="flex-row items-center justify-between mt-1 pt-0.5 pb-0.5">
-          <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-            <Text
-              style={{
-                color: subtitleColor,
-                fontFamily: "Inter-SemiBold",
-                fontSize: 13,
-                lineHeight: 18,
-              }}
-            >
-              Installed apps
-            </Text>
-            <Text
-              style={{
-                color: subtitleColor,
-                opacity: 0.75,
-                fontFamily: "Inter-Medium",
-                fontSize: 12,
-                lineHeight: 16,
-                fontVariant: ["tabular-nums"],
-              }}
-            >
-              ({filteredApps.length})
-            </Text>
-          </View>
+          <Text
+            style={{
+              color: subtitleColor,
+              fontFamily: "Inter-SemiBold",
+              fontSize: 13,
+              lineHeight: 18,
+            }}
+          >
+            Installed apps
+          </Text>
 
           <SpringPressable
             haptic="tick"
@@ -612,7 +598,6 @@ export const AddAppScreen: React.FC = () => {
     searchQuery,
     iconColor,
     selectedCategory,
-    filteredApps.length,
     sortMode,
     showSortDropdown,
   ]);
