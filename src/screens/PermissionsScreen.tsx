@@ -187,42 +187,42 @@ export const PermissionsScreen: React.FC = () => {
   const permissionItems: PermissionItem[] = [
     {
       id: "usageStats",
-      title: "Usage Data Access",
+      title: "App Usage",
       description: "See daily app screen time",
       isGranted: isUsageStatsGranted,
       onGrant: handleGrantUsageStats,
     },
     {
       id: "overlay",
-      title: "Display Over Other Apps",
+      title: "Display Over Apps",
       description: "Show lock screen over apps",
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
     },
     {
       id: "accessibility",
-      title: "Accessibility Blocking Service",
+      title: "App Blocker",
       description: "Block apps when limits end",
       isGranted: isAccessibilityGranted,
       onGrant: handleGrantAccessibility,
     },
     {
       id: "batteryOptimization",
-      title: "Battery Optimization Exemption",
+      title: "Background Run",
       description: "Keep limits active in background",
       isGranted: isBatteryOptimizationGranted,
       onGrant: handleGrantBatteryOptimization,
     },
     {
       id: "notifications",
-      title: "Warning Notifications",
+      title: "Limit Alerts",
       description: "Alert 5 minutes before lock",
       isGranted: isNotificationsGranted,
       onGrant: handleGrantNotifications,
     },
     {
       id: "deviceAdmin",
-      title: "Uninstall Protection",
+      title: "Uninstall Lock",
       description: "Stop uninstall while apps lock",
       isGranted: uninstallProtectionDummy,
       onGrant: () => {
@@ -345,7 +345,7 @@ export const PermissionsScreen: React.FC = () => {
               color: subtitleColor,
             }}
           >
-            100% on-device, zero data leaves your phone.
+            Completely offline. No data leaves your device.
           </Text>
 
           <View

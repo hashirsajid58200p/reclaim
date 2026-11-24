@@ -998,7 +998,6 @@ export const SettingsScreen: React.FC = () => {
                 Reclaim
               </Text>
               <Text
-                numberOfLines={1}
                 className="mt-0.5"
                 style={{
                   fontFamily: "Inter-Regular",
@@ -1007,7 +1006,7 @@ export const SettingsScreen: React.FC = () => {
                   color: surfaces.textSecondary,
                 }}
               >
-                On-device screen time & app limits
+                Completely offline. No data leaves your device.
               </Text>
             </View>
           </View>
