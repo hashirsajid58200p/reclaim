@@ -59,7 +59,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   visible,
   hasCustomAvatar,
   isDark,
-  colorTheme = "coral",
+  colorTheme = "glacier",
   tokens,
   onClose,
   onRequestReplace,

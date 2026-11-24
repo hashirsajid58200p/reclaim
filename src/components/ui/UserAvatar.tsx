@@ -27,7 +27,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
   avatarId,
   userGender,
   customAvatarUri,
-  colorTheme = "coral",
+  colorTheme = "glacier",
   isDark = false,
   tokens,
   showBorder = true,

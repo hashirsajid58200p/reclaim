@@ -291,7 +291,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     NativeBridge.syncTheme(colorTheme, settings.themeMode, effectiveTheme === "dark");
-  }, [colorTheme, settings.themeMode, effectiveTheme]);
+    if (isInitialized) {
+      NativeBridge.setAppIcon?.(`${colorTheme}_${effectiveTheme}`).catch(() => {});
+    }
+  }, [colorTheme, settings.themeMode, effectiveTheme, isInitialized]);
 
 
   // ── Real-time system theme change handling ──────────────────────────────────

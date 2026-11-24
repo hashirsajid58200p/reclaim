@@ -27,12 +27,12 @@ describe("Theme System & Tokens", () => {
     });
   });
 
-  test("resolveColorTheme safely falls back to 'coral' for undefined or invalid values", () => {
-    expect(resolveColorTheme(undefined)).toBe("coral");
-    expect(resolveColorTheme(null as any)).toBe("coral");
-    expect(resolveColorTheme("" as any)).toBe("coral");
-    expect(resolveColorTheme("invalid_theme" as any)).toBe("coral");
-    expect(resolveColorTheme("lavender" as any)).toBe("coral");
+  test("resolveColorTheme safely falls back to 'glacier' for undefined or invalid values", () => {
+    expect(resolveColorTheme(undefined)).toBe("glacier");
+    expect(resolveColorTheme(null as any)).toBe("glacier");
+    expect(resolveColorTheme("" as any)).toBe("glacier");
+    expect(resolveColorTheme("invalid_theme" as any)).toBe("glacier");
+    expect(resolveColorTheme("lavender" as any)).toBe("glacier");
 
     THEME_KEYS.forEach((theme) => {
       expect(resolveColorTheme(theme)).toBe(theme);
@@ -88,7 +88,7 @@ describe("Theme System & Tokens", () => {
     });
   });
 
-  test("legacy settings migration defaults absent colorTheme to 'coral'", async () => {
+  test("legacy settings migration defaults absent colorTheme to 'glacier'", async () => {
     const legacySettings = {
       themeMode: "dark",
       hapticFeedback: true,
@@ -98,7 +98,7 @@ describe("Theme System & Tokens", () => {
     (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify(legacySettings));
 
     const loadedSettings = await StorageService.getSettings();
-    expect(loadedSettings.colorTheme).toBe("coral");
+    expect(loadedSettings.colorTheme).toBe("glacier");
     expect(loadedSettings.themeMode).toBe("dark");
   });
 

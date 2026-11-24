@@ -418,10 +418,10 @@ export const NativeBridge = {
     };
   },
 
-  async setAppIcon(iconVersion: "light" | "dark"): Promise<boolean> {
+  async setAppIcon(iconKey: string): Promise<boolean> {
     if (Platform.OS === "android" && NativeReclaim?.setAppIcon) {
       try {
-        return await NativeReclaim.setAppIcon(iconVersion);
+        return await NativeReclaim.setAppIcon(iconKey);
       } catch (e) {
         console.warn("setAppIcon failed", e);
         return false;

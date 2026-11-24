@@ -675,30 +675,56 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     }
 
     @ReactMethod
-    fun setAppIcon(iconVersion: String, promise: Promise) {
+    fun setAppIcon(iconKey: String, promise: Promise) {
         try {
             val pm = reactApplicationContext.packageManager
             val pkgName = reactApplicationContext.packageName
-            val isDark = iconVersion.equals("dark", ignoreCase = true)
+            val normalized = iconKey.trim().lowercase()
 
-            val lightAlias = ComponentName(pkgName, "$pkgName.MainActivityLight")
-            val darkAlias = ComponentName(pkgName, "$pkgName.MainActivityDark")
-
-            val enableAlias = if (isDark) darkAlias else lightAlias
-            val disableAlias = if (isDark) lightAlias else darkAlias
-
-            pm.setComponentEnabledSetting(
-                enableAlias,
-                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                PackageManager.DONT_KILL_APP
+            val aliasMap = mapOf(
+                "light" to "$pkgName.MainActivityLight",
+                "dark" to "$pkgName.MainActivityDark",
+                "glacier_light" to "$pkgName.MainActivityLight",
+                "glacier_dark" to "$pkgName.MainActivityDark",
+                "coral_light" to "$pkgName.MainActivityCoralLight",
+                "coral_dark" to "$pkgName.MainActivityCoralDark",
+                "ocean_light" to "$pkgName.MainActivityOceanLight",
+                "ocean_dark" to "$pkgName.MainActivityOceanDark",
+                "mint_light" to "$pkgName.MainActivityMintLight",
+                "mint_dark" to "$pkgName.MainActivityMintDark",
+                "apricot_light" to "$pkgName.MainActivityApricotLight",
+                "apricot_dark" to "$pkgName.MainActivityApricotDark"
             )
-            pm.setComponentEnabledSetting(
-                disableAlias,
-                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP
-            )
+            val targetName = aliasMap[normalized] ?: "$pkgName.MainActivityLight"
+            val allAliases = aliasMap.values.distinct()
 
-            Log.d(TAG, "setAppIcon changed to: $iconVersion")
+            var changed = false
+            val targetComp = ComponentName(pkgName, targetName)
+            if (pm.getComponentEnabledSetting(targetComp) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+                pm.setComponentEnabledSetting(
+                    targetComp,
+                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                    PackageManager.DONT_KILL_APP
+                )
+                changed = true
+            }
+            for (aliasName in allAliases) {
+                if (aliasName != targetName) {
+                    val comp = ComponentName(pkgName, aliasName)
+                    if (pm.getComponentEnabledSetting(comp) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+                        pm.setComponentEnabledSetting(
+                            comp,
+                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                            PackageManager.DONT_KILL_APP
+                        )
+                        changed = true
+                    }
+                }
+            }
+
+            if (changed) {
+                Log.d(TAG, "setAppIcon changed to: $normalized ($targetName)")
+            }
             promise.resolve(true)
         } catch (e: Exception) {
             Log.e(TAG, "setAppIcon error", e)

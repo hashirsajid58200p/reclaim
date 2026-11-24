@@ -184,7 +184,7 @@ export const StorageService = {
       if (data) {
         const parsed = JSON.parse(data);
         const validThemes = ["coral", "ocean", "glacier", "mint", "apricot"];
-        const sanitizedTheme = validThemes.includes(parsed.colorTheme) ? parsed.colorTheme : "coral";
+        const sanitizedTheme = validThemes.includes(parsed.colorTheme) ? parsed.colorTheme : "glacier";
         // Night Watch migration: safely disable legacy scheduled downtime
         if (parsed.downtime?.enabled) {
           parsed.downtime = { ...parsed.downtime, enabled: false };
@@ -215,7 +215,7 @@ export const StorageService = {
     }
     return {
       themeMode: "system",
-      colorTheme: "coral",
+      colorTheme: "glacier",
       logoVersion: "light",
       hapticFeedback: true,
       statusBarNotification: true,
@@ -227,7 +227,7 @@ export const StorageService = {
 
   async saveSettings(settings: Settings): Promise<void> {
     const validThemes = ["coral", "ocean", "glacier", "mint", "apricot"];
-    const sanitizedTheme = validThemes.includes(settings.colorTheme as any) ? settings.colorTheme : "coral";
+    const sanitizedTheme = validThemes.includes(settings.colorTheme as any) ? settings.colorTheme : "glacier";
     const sanitizedSettings: Settings = {
       ...settings,
       userName: sanitizeOptionalString(settings.userName),

@@ -49,7 +49,7 @@ export interface Settings {
   avatarId?: string;
   customAvatarUri?: string;
   themeMode: AppearanceMode; // default: "system"
-  colorTheme?: ColorTheme; // default: "coral"
+  colorTheme?: ColorTheme; // default: "glacier"
   logoVersion?: "light" | "dark"; // default: "light"
   autoCleanUninstalled?: boolean; // default: true
   warningNotifications?: boolean; // default: true (5m remaining alert)

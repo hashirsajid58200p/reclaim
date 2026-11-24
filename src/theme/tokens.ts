@@ -63,7 +63,7 @@ export const THEME_SHADES_LIGHT: Record<ColorTheme, ThemeShadeRamp> = {
   apricot: ["#E09B58", "#EDB075", "#F5C799", "#FADEC0"],
 };
 
-export const getThemeShades = (colorTheme: ColorTheme = "coral", isDark: boolean = true): ThemeShadeRamp => {
+export const getThemeShades = (colorTheme: ColorTheme = "glacier", isDark: boolean = true): ThemeShadeRamp => {
   const resolved = resolveColorTheme(colorTheme);
   return isDark ? THEME_SHADES_DARK[resolved] : THEME_SHADES_LIGHT[resolved];
 };
@@ -84,7 +84,7 @@ export const THEME_DONUT_SHADES_LIGHT: Record<ColorTheme, string[]> = {
   apricot: ["#D18038", "#D98C47", "#E09756", "#E6A366", "#ECAF77", "#F0BA88", "#F4C699", "#F7D1AB", "#FADCBD", "#FCE6D0"],
 };
 
-export const getDonutSegmentColors = (colorTheme: ColorTheme = "coral", count: number = 10, isDark: boolean = true): string[] => {
+export const getDonutSegmentColors = (colorTheme: ColorTheme = "glacier", count: number = 10, isDark: boolean = true): string[] => {
   const resolved = resolveColorTheme(colorTheme);
   const ramp = isDark ? THEME_DONUT_SHADES_DARK[resolved] : THEME_DONUT_SHADES_LIGHT[resolved];
   return ramp.slice(0, count);
@@ -172,10 +172,10 @@ export const resolveColorTheme = (theme?: string | null): ColorTheme => {
   if (theme && VALID_COLOR_THEMES.includes(theme as ColorTheme)) {
     return theme as ColorTheme;
   }
-  return "coral";
+  return "glacier";
 };
 
-export const getThemeTokens = (colorTheme: ColorTheme = "coral", isDark: boolean = false): ThemeColors => {
+export const getThemeTokens = (colorTheme: ColorTheme = "glacier", isDark: boolean = false): ThemeColors => {
   const resolved = resolveColorTheme(colorTheme);
   const accentDef = COLOR_THEMES[resolved];
 
@@ -515,7 +515,7 @@ export const THEME_SURFACES_LIGHT: Record<ColorTheme, ThemeSurfaces> = {
 };
 
 export const getThemeSurfaces = (
-  colorTheme: ColorTheme = "coral",
+  colorTheme: ColorTheme = "glacier",
   isDark: boolean = false
 ): ThemeSurfaces => {
   const resolved = resolveColorTheme(colorTheme);

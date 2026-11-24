@@ -3,7 +3,7 @@
 Sync approved Reclaim branding assets from `reclaim-logo-kit/` into `assets/`,
 `android/app/src/main/res/`, and `ios/` (if present).
 
-Approved Direction: Flip Hourglass (Coral).
+Approved Direction: Storybook Ink Hourglass (Glacier default + 5 themed variants).
 Authoritative geometry source: `reclaim-logo-kit/`.
 """
 
@@ -50,10 +50,10 @@ def validate_kit():
 def sync_expo_assets():
     os.makedirs(ASSETS_DIR, exist_ok=True)
 
-    # 1. Standard App Icon (1024x1024 opaque Coral #EF5A39)
+    # 1. Standard App Icon (1024x1024 opaque Glacier Light canvas #EEF4FB)
     play_512 = Image.open(os.path.join(KIT_DIR, "png", "reclaim-google-play-512.png")).convert("RGBA")
     icon_1024 = play_512.resize((1024, 1024), Image.Resampling.LANCZOS)
-    icon_1024_opaque = Image.new("RGB", (1024, 1024), (239, 90, 57))
+    icon_1024_opaque = Image.new("RGB", (1024, 1024), (238, 244, 251))
     icon_1024_opaque.paste(icon_1024, (0, 0), mask=icon_1024)
     icon_1024_opaque.save(os.path.join(ASSETS_DIR, "icon.png"), "PNG")
 
@@ -102,16 +102,22 @@ def sync_android_resources():
     drawable_dir = os.path.join(ANDROID_RES_DIR, "drawable")
     os.makedirs(drawable_dir, exist_ok=True)
 
-    # 1. Copy XML drawables
+    # 1. Copy base + themed XML drawables
     xml_drawables = [
         "reclaim_background.xml",
         "reclaim_foreground.xml",
         "reclaim_monochrome.xml",
         "reclaim_notification.xml",
     ]
+    theme_keys = ["glacier", "coral", "ocean", "mint", "apricot"]
+    for tk in theme_keys:
+        for mode in ("light", "dark"):
+            xml_drawables.append(f"reclaim_background_{tk}_{mode}.xml")
+            xml_drawables.append(f"reclaim_foreground_{tk}_{mode}.xml")
     for x in xml_drawables:
         src = os.path.join(KIT_DIR, "android", "res", "drawable", x)
-        shutil.copy2(src, os.path.join(drawable_dir, x))
+        if os.path.isfile(src):
+            shutil.copy2(src, os.path.join(drawable_dir, x))
 
     # Remove obsolete TimeCell / Blackout drawables
     obsolete_drawables = [
@@ -181,7 +187,23 @@ def sync_android_resources():
             round_icon.paste(icon_img, (0, 0), mask=circle_mask)
             round_icon.save(os.path.join(mipmap_density_dir, "ic_reclaim_round.png"), "PNG")
             round_icon.save(os.path.join(mipmap_density_dir, "ic_launcher_round.png"), "PNG")
-            round_icon.save(os.path.join(mipmap_density_dir, "ic_launcher_round_dark.png"), "PNG")
+
+        # Sync themed legacy launcher bitmaps (including ic_launcher_dark -> glacier_dark)
+        for tk in theme_keys:
+            for mode in ("light", "dark"):
+                t_src = os.path.join(KIT_DIR, "android", "res", f"mipmap-{density}", f"ic_launcher_{tk}_{mode}.png")
+                if os.path.isfile(t_src):
+                    t_img = Image.open(t_src).convert("RGBA")
+                    t_round = Image.new("RGBA", (legacy_size, legacy_size), (0, 0, 0, 0))
+                    c_mask = Image.new("L", (legacy_size, legacy_size), 0)
+                    ImageDraw.Draw(c_mask).ellipse((0, 0, legacy_size - 1, legacy_size - 1), fill=255)
+                    t_round.paste(t_img, (0, 0), mask=c_mask)
+
+                    shutil.copy2(t_src, os.path.join(mipmap_density_dir, f"ic_launcher_{tk}_{mode}.png"))
+                    t_round.save(os.path.join(mipmap_density_dir, f"ic_launcher_round_{tk}_{mode}.png"), "PNG")
+                    if tk == "glacier" and mode == "dark":
+                        shutil.copy2(t_src, os.path.join(mipmap_density_dir, "ic_launcher_dark.png"))
+                        t_round.save(os.path.join(mipmap_density_dir, "ic_launcher_round_dark.png"), "PNG")
 
         for old_ic in ["ic_blackout.png", "ic_blackout_round.png"]:
             p = os.path.join(mipmap_density_dir, old_ic)
@@ -215,16 +237,35 @@ def sync_android_resources():
     if os.path.exists(old_v26):
         os.remove(old_v26)
 
-    v26_xml_content = (
-        '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-        '    <background android:drawable="@drawable/reclaim_background"/>\n'
-        '    <foreground android:drawable="@drawable/reclaim_foreground"/>\n'
-        '</adaptive-icon>\n'
-    )
-    for name in ["ic_launcher.xml", "ic_launcher_round.xml", "ic_launcher_dark.xml", "ic_launcher_round_dark.xml"]:
-        with open(os.path.join(v26_dir, name), "w", encoding="utf-8") as f:
-            f.write(v26_xml_content)
+    def write_adaptive_pair(api_dir: str, include_mono: bool):
+        def make_xml(bg_name: str, fg_name: str) -> str:
+            mono_line = '    <monochrome android:drawable="@drawable/reclaim_monochrome"/>\n' if include_mono else ""
+            return (
+                '<?xml version="1.0" encoding="utf-8"?>\n'
+                '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
+                f'    <background android:drawable="@drawable/{bg_name}"/>\n'
+                f'    <foreground android:drawable="@drawable/{fg_name}"/>\n'
+                f'{mono_line}'
+                '</adaptive-icon>\n'
+            )
+
+        # Default Light (MainActivityLight) -> glacier light
+        for name in ["ic_launcher.xml", "ic_launcher_round.xml"]:
+            with open(os.path.join(api_dir, name), "w", encoding="utf-8") as f:
+                f.write(make_xml("reclaim_background", "reclaim_foreground"))
+        # Default Dark (MainActivityDark) -> glacier dark
+        for name in ["ic_launcher_dark.xml", "ic_launcher_round_dark.xml"]:
+            with open(os.path.join(api_dir, name), "w", encoding="utf-8") as f:
+                f.write(make_xml("reclaim_background_glacier_dark", "reclaim_foreground_glacier_dark"))
+        # All 5 theme × light/dark descriptors
+        for tk in theme_keys:
+            for mode in ("light", "dark"):
+                xml_str = make_xml(f"reclaim_background_{tk}_{mode}", f"reclaim_foreground_{tk}_{mode}")
+                for prefix in ("ic_launcher", "ic_launcher_round"):
+                    with open(os.path.join(api_dir, f"{prefix}_{tk}_{mode}.xml"), "w", encoding="utf-8") as f:
+                        f.write(xml_str)
+
+    write_adaptive_pair(v26_dir, include_mono=False)
 
     # 4. Adaptive XML descriptors in mipmap-anydpi-v33 (with monochrome for themed icons)
     v33_dir = os.path.join(ANDROID_RES_DIR, "mipmap-anydpi-v33")
@@ -237,17 +278,7 @@ def sync_android_resources():
     if os.path.exists(old_v33):
         os.remove(old_v33)
 
-    v33_xml_content = (
-        '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'
-        '    <background android:drawable="@drawable/reclaim_background"/>\n'
-        '    <foreground android:drawable="@drawable/reclaim_foreground"/>\n'
-        '    <monochrome android:drawable="@drawable/reclaim_monochrome"/>\n'
-        '</adaptive-icon>\n'
-    )
-    for name in ["ic_launcher.xml", "ic_launcher_round.xml", "ic_launcher_dark.xml", "ic_launcher_round_dark.xml"]:
-        with open(os.path.join(v33_dir, name), "w", encoding="utf-8") as f:
-            f.write(v33_xml_content)
+    write_adaptive_pair(v33_dir, include_mono=True)
 
     print("✓ Synced Android native drawables, mipmaps (API 26+ adaptive & API 33+ themed monochrome), and notification drawables.")
 
