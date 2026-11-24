@@ -411,7 +411,6 @@ export const SettingsScreen: React.FC = () => {
                   const themeDef = COLOR_THEMES[key];
                   const isSelected = resolvedTheme === key;
                   const shades = getThemeShades(key, isDark);
-                  const cardSelectedBg = isDark ? themeDef.containerDark : themeDef.containerLight;
 
                   return (
                     <SpringPressable
@@ -429,8 +428,8 @@ export const SettingsScreen: React.FC = () => {
                         paddingVertical: 8,
                         paddingHorizontal: 4,
                         borderRadius: 12,
-                        backgroundColor: isSelected ? cardSelectedBg : surfaces.canvas,
-                        borderWidth: isSelected ? 1.5 : 1,
+                        backgroundColor: isSelected ? themeDef.accentFill : surfaces.canvas,
+                        borderWidth: 1,
                         borderColor: isSelected ? themeDef.accentFill : surfaces.border,
                         gap: 6,
                       }}
@@ -442,7 +441,7 @@ export const SettingsScreen: React.FC = () => {
                         adjustsFontSizeToFit
                         minimumFontScale={0.8}
                         style={{
-                          color: isSelected ? surfaces.textPrimary : surfaces.textSecondary,
+                          color: isSelected ? themeDef.onAccentText : surfaces.textSecondary,
                           fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
                           fontSize: 10.5,
                           lineHeight: 14,
@@ -460,6 +459,8 @@ export const SettingsScreen: React.FC = () => {
                           borderRadius: 3,
                           flexDirection: "row",
                           overflow: "hidden",
+                          borderWidth: isSelected ? 0.75 : 0,
+                          borderColor: isSelected ? `${themeDef.onAccentText}33` : "transparent",
                         }}
                       >
                         {shades.map((hex, i) => (

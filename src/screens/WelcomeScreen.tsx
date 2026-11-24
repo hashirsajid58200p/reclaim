@@ -118,7 +118,6 @@ export const WelcomeScreen: React.FC = () => {
 
   const screenBg = surfaces.canvas;
   const surfaceBg = surfaces.surface;
-  const elevatedBg = isDark ? surfaces.elevated : tokens.accentContainer;
   const borderColor = surfaces.border;
   const titleColor = surfaces.textPrimary;
   const subtitleColor = surfaces.textSecondary;
@@ -635,8 +634,8 @@ export const WelcomeScreen: React.FC = () => {
                       alignItems: "center",
                       justifyContent: "center",
                       paddingVertical: 6,
-                      borderRadius: 6,
-                      backgroundColor: isSelected ? elevatedBg : "transparent",
+                      borderRadius: 8,
+                      backgroundColor: isSelected ? themeDef.accentFill : "transparent",
                     }}
                   >
                     <View
@@ -646,7 +645,7 @@ export const WelcomeScreen: React.FC = () => {
                         borderRadius: 17,
                         backgroundColor: themeDef.accentFill,
                         borderWidth: isSelected ? 2 : 1,
-                        borderColor: isSelected ? surfaces.outline : borderColor,
+                        borderColor: isSelected ? themeDef.onAccentText : borderColor,
                         alignItems: "center",
                         justifyContent: "center",
                         marginBottom: 4,
@@ -663,7 +662,7 @@ export const WelcomeScreen: React.FC = () => {
                         fontSize: 11.5,
                         lineHeight: 15,
                         includeFontPadding: false,
-                        color: isSelected ? titleColor : subtitleColor,
+                        color: isSelected ? themeDef.onAccentText : subtitleColor,
                       }}
                     >
                       {themeDef.displayName}
