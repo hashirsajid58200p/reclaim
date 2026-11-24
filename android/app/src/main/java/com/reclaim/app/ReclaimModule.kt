@@ -6,6 +6,7 @@ import android.app.admin.DevicePolicyManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStats
 import android.app.usage.UsageStatsManager
+import android.content.ClipData
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -22,8 +23,10 @@ import android.util.Base64
 import android.util.Log
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import com.facebook.react.bridge.*
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.util.*
 
 open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
@@ -938,6 +941,62 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             ReclaimWidgetProvider.updateAllWidgets(reactApplicationContext)
         } catch (e: Exception) {
             ReclaimLogger.e(reactApplicationContext, TAG, "Failed to syncTheme", e)
+        }
+    }
+
+    @ReactMethod
+    fun shareFile(fileUri: String, mimeType: String, dialogTitle: String, promise: Promise) {
+        try {
+            val parsedPath = Uri.parse(fileUri).path
+            val targetFile = if (!parsedPath.isNullOrBlank()) File(parsedPath) else null
+            if (targetFile == null || !targetFile.exists()) {
+                promise.reject("SHARE_FILE_MISSING", "Exported file could not be found.")
+                return
+            }
+            val canonicalFile = targetFile.canonicalFile
+            val cacheRoot = reactApplicationContext.cacheDir.canonicalPath
+            val filesRoot = reactApplicationContext.filesDir.canonicalPath
+            if (!canonicalFile.path.startsWith(cacheRoot) && !canonicalFile.path.startsWith(filesRoot)) {
+                promise.reject("SHARE_FILE_FORBIDDEN", "Cannot share file outside app storage.")
+                return
+            }
+
+            val contentUri = FileProvider.getUriForFile(
+                reactApplicationContext,
+                "${reactApplicationContext.packageName}.SharingFileProvider",
+                canonicalFile
+            )
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                putExtra(Intent.EXTRA_STREAM, contentUri)
+                setTypeAndNormalize(mimeType.ifBlank { "application/pdf" })
+                clipData = ClipData.newRawUri(dialogTitle, contentUri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val chooser = Intent.createChooser(sendIntent, dialogTitle).apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            val resInfoList = reactApplicationContext.packageManager.queryIntentActivities(
+                chooser,
+                PackageManager.MATCH_DEFAULT_ONLY
+            )
+            for (resolveInfo in resInfoList) {
+                reactApplicationContext.grantUriPermission(
+                    resolveInfo.activityInfo.packageName,
+                    contentUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val activity = reactApplicationContext.currentActivity
+            if (activity != null) {
+                activity.startActivity(chooser)
+            } else {
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                reactApplicationContext.startActivity(chooser)
+            }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            Log.e(TAG, "shareFile error", e)
+            promise.reject("SHARE_FILE_ERROR", e.message ?: "Could not open share sheet.")
         }
     }
 }

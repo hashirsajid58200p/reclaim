@@ -540,4 +540,11 @@ export const NativeBridge = {
     }
     return true;
   },
+
+  async shareFile(fileUri: string, mimeType: string, dialogTitle: string): Promise<boolean> {
+    if (Platform.OS === "android" && NativeReclaim?.shareFile) {
+      return Boolean(await NativeReclaim.shareFile(fileUri, mimeType, dialogTitle));
+    }
+    return false;
+  },
 };

@@ -888,6 +888,17 @@ export const ExportService = {
     try {
       const filename = formatPdfFilename(data.fromDate, data.toDate);
       const targetUri = await this.generateRangePdf(data, accentHex);
+
+      try {
+        const { NativeBridge } = require("./nativeBridge") as typeof import("./nativeBridge");
+        const sharedNatively = await NativeBridge.shareFile(targetUri, "application/pdf", filename);
+        if (sharedNatively) {
+          return true;
+        }
+      } catch {
+        // Fall through to ExpoSharing when native module helper is unavailable
+      }
+
       const isAvailable = await Sharing.isAvailableAsync();
       if (isAvailable) {
         await Sharing.shareAsync(targetUri, {

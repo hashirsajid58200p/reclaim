@@ -143,6 +143,7 @@ export const StatsScreen: React.FC = () => {
     return d;
   });
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
+  const isGeneratingPdfRef = useRef<boolean>(false);
   const [datePickerTarget, setDatePickerTarget] = useState<"from" | "to" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -536,8 +537,9 @@ export const StatsScreen: React.FC = () => {
 
   // Execute PDF generation & share
   const handleGeneratePdf = async () => {
-    if (isGeneratingPdf) return;
+    if (isGeneratingPdfRef.current || isGeneratingPdf) return;
     if (usageError) { setExportError(usageError); return; }
+    isGeneratingPdfRef.current = true;
     setExportError(null);
     HapticsService.stamp();
     setIsGeneratingPdf(true);
@@ -626,6 +628,7 @@ export const StatsScreen: React.FC = () => {
           : "Could not export PDF report"
       );
     } finally {
+      isGeneratingPdfRef.current = false;
       setIsGeneratingPdf(false);
     }
   };
