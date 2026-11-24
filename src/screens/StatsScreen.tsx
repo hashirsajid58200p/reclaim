@@ -713,8 +713,8 @@ export const StatsScreen: React.FC = () => {
             backgroundColor: surfaces.surface,
             borderColor: surfaces.border,
           }}
-          activeColor={tokens.accentContainer}
-          activeTextColor={tokens.onAccentContainer}
+          activeColor={tokens.accent}
+          activeTextColor={tokens.onAccent}
           inactiveTextColor={surfaces.textSecondary}
           height={36}
           borderRadius={10}
@@ -1536,8 +1536,8 @@ export const StatsScreen: React.FC = () => {
               value={exportPreset as "today" | "7days" | "30days"}
               onChange={(preset) => handleSelectPreset(preset)}
               containerStyle={{ marginBottom: 12 }}
-              activeColor={exportPreset === "custom" ? "transparent" : tokens.accentContainer}
-              activeTextColor={exportPreset === "custom" ? tokens.textSecondary : tokens.onAccentContainer}
+              activeColor={exportPreset === "custom" ? "transparent" : tokens.accent}
+              activeTextColor={exportPreset === "custom" ? tokens.textSecondary : tokens.onAccent}
               inactiveTextColor={tokens.textSecondary}
               height={34}
               borderRadius={8}

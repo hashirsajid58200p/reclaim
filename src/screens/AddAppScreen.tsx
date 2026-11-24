@@ -544,8 +544,8 @@ export const AddAppScreen: React.FC = () => {
                   borderRadius: 8,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: isSelected ? tokens.accentContainer : surfaceBg,
-                  borderColor: isSelected ? `${tokens.onAccentContainer}33` : borderColor,
+                  backgroundColor: isSelected ? tokens.accent : surfaceBg,
+                  borderColor: isSelected ? tokens.accent : borderColor,
                   borderWidth: 1,
                 }}
               >
@@ -555,7 +555,7 @@ export const AddAppScreen: React.FC = () => {
                     fontSize: 12.5,
                     lineHeight: 16,
                     includeFontPadding: false,
-                    color: isSelected ? tokens.onAccentContainer : subtitleColor,
+                    color: isSelected ? tokens.onAccent : subtitleColor,
                   }}
                 >
                   {cat}

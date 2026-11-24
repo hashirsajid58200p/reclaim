@@ -385,8 +385,8 @@ export const SettingsScreen: React.FC = () => {
                 backgroundColor: surfaces.canvas,
                 borderColor: surfaces.border,
               }}
-              activeColor={tokens.accentContainer}
-              activeTextColor={tokens.onAccentContainer}
+              activeColor={tokens.accent}
+              activeTextColor={tokens.onAccent}
               inactiveTextColor={surfaces.textSecondary}
               height={40}
               borderRadius={10}
@@ -1166,8 +1166,8 @@ export const SettingsScreen: React.FC = () => {
                           borderRadius: 10,
                           alignItems: "center",
                           justifyContent: "center",
-                          backgroundColor: isSelected ? tokens.accentContainer : surfaces.surface,
-                          borderColor: isSelected ? `${tokens.onAccentContainer}33` : surfaces.border,
+                          backgroundColor: isSelected ? tokens.accent : surfaces.surface,
+                          borderColor: isSelected ? tokens.accent : surfaces.border,
                           borderWidth: 1,
                           minWidth: "22%",
                           flexGrow: 1,
@@ -1179,7 +1179,7 @@ export const SettingsScreen: React.FC = () => {
                             fontSize: 13,
                             lineHeight: 17,
                             fontVariant: ["tabular-nums"],
-                            color: isSelected ? tokens.onAccentContainer : surfaces.textSecondary,
+                            color: isSelected ? tokens.onAccent : surfaces.textSecondary,
                           }}
                         >
                           {preset.label}

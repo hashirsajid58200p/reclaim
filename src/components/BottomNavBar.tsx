@@ -25,7 +25,7 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const IconComponent = item.icon;
 
-  const color = isActive ? tokens.onAccentContainer : tokens.textTertiary;
+  const color = isActive ? tokens.onAccent : tokens.textTertiary;
 
   const handlePressIn = () => {
     if (reduceMotion) return;
@@ -160,7 +160,7 @@ export const BottomNavBar: React.FC = () => {
               left: 0,
               width: pillWidth,
               borderRadius: 12,
-              backgroundColor: tokens.accentContainer,
+              backgroundColor: tokens.accent,
               transform: [{ translateX }],
             }}
           />
