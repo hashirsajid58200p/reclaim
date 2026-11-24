@@ -3,7 +3,7 @@
 Sync approved Reclaim branding assets from `reclaim-logo-kit/` into `assets/`,
 `android/app/src/main/res/`, and `ios/` (if present).
 
-Approved Direction: Cat & Hourglass Pebble (Reclaim).
+Approved Direction: Flip Hourglass (Coral).
 Authoritative geometry source: `reclaim-logo-kit/`.
 """
 
@@ -50,10 +50,10 @@ def validate_kit():
 def sync_expo_assets():
     os.makedirs(ASSETS_DIR, exist_ok=True)
 
-    # 1. Standard App Icon (1024x1024 opaque Coral #E8A08F)
+    # 1. Standard App Icon (1024x1024 opaque Coral #EF5A39)
     play_512 = Image.open(os.path.join(KIT_DIR, "png", "reclaim-google-play-512.png")).convert("RGBA")
     icon_1024 = play_512.resize((1024, 1024), Image.Resampling.LANCZOS)
-    icon_1024_opaque = Image.new("RGB", (1024, 1024), (232, 160, 143))
+    icon_1024_opaque = Image.new("RGB", (1024, 1024), (239, 90, 57))
     icon_1024_opaque.paste(icon_1024, (0, 0), mask=icon_1024)
     icon_1024_opaque.save(os.path.join(ASSETS_DIR, "icon.png"), "PNG")
 
