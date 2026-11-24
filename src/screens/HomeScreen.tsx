@@ -223,8 +223,8 @@ export const HomeScreen: React.FC = () => {
     HapticsService.stamp();
     setDialogConfig({
       visible: true,
-      title: "Limit locked today",
-      description: "Limit reached. Editable tomorrow at 12 AM.",
+      title: "Daily limit reached",
+      description: "Editable again tomorrow at 12 AM.",
       heroImage: LIMIT_LOCKED_CAT_ASSETS[colorTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
       heroImageLabel: "Cat guarding a padlock saying no",
       variant: "info",
