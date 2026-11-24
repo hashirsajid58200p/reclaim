@@ -188,42 +188,42 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "usageStats",
       title: "Usage Data Access",
-      description: "See how much time you spend on apps",
+      description: "See daily app screen time",
       isGranted: isUsageStatsGranted,
       onGrant: handleGrantUsageStats,
     },
     {
       id: "overlay",
       title: "Display Over Other Apps",
-      description: "Show the lock screen when time runs out",
+      description: "Show lock screen over apps",
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
     },
     {
       id: "accessibility",
       title: "Accessibility Blocking Service",
-      description: "Detect and close apps that hit their limit",
+      description: "Block apps when limits end",
       isGranted: isAccessibilityGranted,
       onGrant: handleGrantAccessibility,
     },
     {
       id: "batteryOptimization",
       title: "Battery Optimization Exemption",
-      description: "Keep app limits working in the background",
+      description: "Keep limits active in background",
       isGranted: isBatteryOptimizationGranted,
       onGrant: handleGrantBatteryOptimization,
     },
     {
       id: "notifications",
       title: "Warning Notifications",
-      description: "Remind you 5 minutes before a limit ends",
+      description: "Alert 5 minutes before lock",
       isGranted: isNotificationsGranted,
       onGrant: handleGrantNotifications,
     },
     {
       id: "deviceAdmin",
       title: "Uninstall Protection",
-      description: "Stop app uninstall while any app is locked",
+      description: "Stop uninstall while apps lock",
       isGranted: uninstallProtectionDummy,
       onGrant: () => {
         HapticsService.tick();
@@ -402,11 +402,10 @@ export const PermissionsScreen: React.FC = () => {
 
                     <View style={{ flex: 1 }}>
                       <Text
-                        numberOfLines={1}
                         style={{
                           fontFamily: "Inter-SemiBold",
-                          fontSize: 13,
-                          lineHeight: 17,
+                          fontSize: 13.5,
+                          lineHeight: 18,
                           includeFontPadding: false,
                           color: titleColor,
                         }}
@@ -414,12 +413,11 @@ export const PermissionsScreen: React.FC = () => {
                         {item.title}
                       </Text>
                       <Text
-                        numberOfLines={1}
                         style={{
                           marginTop: 2,
                           fontFamily: "Inter-Regular",
-                          fontSize: 11.5,
-                          lineHeight: 15,
+                          fontSize: 12,
+                          lineHeight: 16,
                           includeFontPadding: false,
                           color: subtitleColor,
                         }}
