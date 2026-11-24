@@ -657,22 +657,14 @@ export const HomeScreen: React.FC = () => {
                       flexDirection: "row",
                       alignItems: "stretch",
                       marginTop: 10,
+                      gap: 8,
                     }}
                   >
-                    {FOCUS_PRESETS.map((preset, index) => {
+                    {FOCUS_PRESETS.map((preset) => {
                       const IconComponent = preset.icon;
                       return (
-                        <React.Fragment key={preset.id}>
-                          {index > 0 && (
-                            <View
-                              style={{
-                                width: 1,
-                                backgroundColor: dividerColor,
-                                marginVertical: 4,
-                              }}
-                            />
-                          )}
                           <SpringPressable
+                            key={preset.id}
                             haptic="stamp"
                             scaleTo={0.95}
                             onPress={() => {
@@ -737,7 +729,6 @@ export const HomeScreen: React.FC = () => {
                               {preset.durationLabel}
                             </Text>
                           </SpringPressable>
-                        </React.Fragment>
                       );
                     })}
                   </View>
