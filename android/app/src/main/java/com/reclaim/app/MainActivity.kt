@@ -1,6 +1,11 @@
 package com.reclaim.app
 import expo.modules.splashscreen.SplashScreenManager
 
+import android.app.Activity
+import android.app.ActivityManager
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.os.Bundle
 
@@ -12,15 +17,82 @@ import com.facebook.react.defaults.DefaultReactActivityDelegate
 import expo.modules.ReactActivityDelegateWrapper
 
 class MainActivity : ReactActivity() {
+  companion object {
+    private val VALID_THEMES = setOf("glacier", "coral", "ocean", "mint", "apricot")
+
+    fun resolveActiveIconPair(context: Context): Pair<String, String> {
+      val prefs = SecurityHelper.getAppPrefs(context)
+      val rawTheme = (prefs.getString("pref_color_theme", "glacier") ?: "glacier").lowercase()
+      val themeKey = if (VALID_THEMES.contains(rawTheme)) rawTheme else "glacier"
+      val appearance = prefs.getString("pref_appearance_mode", "system") ?: "system"
+      val isDark = when (appearance) {
+        "dark" -> true
+        "light" -> false
+        else -> {
+          val nightMask = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+          if (nightMask == Configuration.UI_MODE_NIGHT_UNDEFINED) {
+            prefs.getBoolean("pref_is_dark", false)
+          } else {
+            nightMask == Configuration.UI_MODE_NIGHT_YES
+          }
+        }
+      }
+      // Contrast inversion: dark theme uses light icon, light theme uses dark icon
+      val iconMode = if (isDark) "light" else "dark"
+      return Pair(themeKey, iconMode)
+    }
+
+    fun applyThemedTaskDescription(activity: Activity, themeKey: String, iconMode: String) {
+      try {
+        val safeTheme = if (VALID_THEMES.contains(themeKey)) themeKey else "glacier"
+        val safeMode = if (iconMode == "dark") "dark" else "light"
+        val resId = activity.resources.getIdentifier(
+          "ic_launcher_${safeTheme}_${safeMode}",
+          "mipmap",
+          activity.packageName
+        )
+        if (resId == 0) return
+        val label = activity.getString(R.string.app_name)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+          activity.setTaskDescription(
+            ActivityManager.TaskDescription.Builder()
+              .setLabel(label)
+              .setIcon(resId)
+              .build()
+          )
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+          @Suppress("DEPRECATION")
+          activity.setTaskDescription(ActivityManager.TaskDescription(label, resId))
+        } else {
+          val bmp = BitmapFactory.decodeResource(activity.resources, resId)
+          if (bmp != null) {
+            @Suppress("DEPRECATION")
+            activity.setTaskDescription(ActivityManager.TaskDescription(label, bmp))
+          }
+        }
+      } catch (_: Exception) {}
+    }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
-    // Set the theme to AppTheme BEFORE onCreate to support
-    // coloring the background, status bar, and navigation bar.
-    // This is required for expo-splash-screen.
-    // setTheme(R.style.AppTheme);
+    // Set themed SplashScreen BEFORE SplashScreenManager / super.onCreate so launch matches active icon
+    val (themeKey, iconMode) = resolveActiveIconPair(this)
+    val capTheme = themeKey.replaceFirstChar { it.uppercase() }
+    val capMode = iconMode.replaceFirstChar { it.uppercase() }
+    val splashThemeId = resources.getIdentifier(
+      "Theme_App_SplashScreen_${capTheme}_${capMode}",
+      "style",
+      packageName
+    )
+    if (splashThemeId != 0) {
+      setTheme(splashThemeId)
+    }
+
     // @generated begin expo-splashscreen - expo prebuild (DO NOT MODIFY) sync-f3ff59a738c56c9a6119210cb55f0b613eb8b6af
     SplashScreenManager.registerOnActivity(this)
     // @generated end expo-splashscreen
     super.onCreate(null)
+    applyThemedTaskDescription(this, themeKey, iconMode)
   }
 
   /**

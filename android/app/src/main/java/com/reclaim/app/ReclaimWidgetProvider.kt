@@ -34,7 +34,7 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
 
         fun getThemeAccentHex(context: Context): String {
             val prefs = SecurityHelper.getAppPrefs(context)
-            val theme = (prefs.getString("pref_color_theme", "coral") ?: "coral").lowercase()
+            val theme = (prefs.getString("pref_color_theme", "glacier") ?: "glacier").lowercase()
             return when (theme) {
                 "ocean" -> "#8ED3CC"
                 "glacier" -> "#9CBFF0"
@@ -46,7 +46,7 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
 
         private fun getThemeLightInkHex(context: Context): String {
             val prefs = SecurityHelper.getAppPrefs(context)
-            val theme = (prefs.getString("pref_color_theme", "coral") ?: "coral").lowercase()
+            val theme = (prefs.getString("pref_color_theme", "glacier") ?: "glacier").lowercase()
             return when (theme) {
                 "ocean" -> "#276862"
                 "glacier" -> "#315D94"

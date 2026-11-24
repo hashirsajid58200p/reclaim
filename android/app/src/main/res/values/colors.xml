@@ -3,4 +3,14 @@
   <color name="iconBackground">#EEF4FB</color>
   <color name="colorPrimary">#E8A08F</color>
   <color name="colorPrimaryDark">#000000</color>
+  <color name="splash_bg_glacier_light">#EEF4FB</color>
+  <color name="splash_bg_glacier_dark">#1F3147</color>
+  <color name="splash_bg_coral_light">#FAF0EC</color>
+  <color name="splash_bg_coral_dark">#3B231E</color>
+  <color name="splash_bg_ocean_light">#EDF7F6</color>
+  <color name="splash_bg_ocean_dark">#1A3B37</color>
+  <color name="splash_bg_mint_light">#EEF7F0</color>
+  <color name="splash_bg_mint_dark">#1F3826</color>
+  <color name="splash_bg_apricot_light">#FAF3E8</color>
+  <color name="splash_bg_apricot_dark">#402816</color>
 </resources>

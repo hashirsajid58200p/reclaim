@@ -722,8 +722,23 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                 }
             }
 
+            val resolvedPair = when (normalized) {
+                "dark" -> Pair("glacier", "dark")
+                "light" -> Pair("glacier", "light")
+                else -> {
+                    val parts = normalized.split("_")
+                    val tk = if (parts.size == 2 && parts[0] in setOf("glacier", "coral", "ocean", "mint", "apricot")) parts[0] else "glacier"
+                    val md = if (parts.size == 2 && parts[1] == "dark") "dark" else "light"
+                    Pair(tk, md)
+                }
+            }
+
             if (changed) {
                 Log.d(TAG, "setAppIcon changed to: $normalized ($targetName)")
+            }
+            val activity = reactApplicationContext.currentActivity
+            activity?.runOnUiThread {
+                MainActivity.applyThemedTaskDescription(activity, resolvedPair.first, resolvedPair.second)
             }
             promise.resolve(true)
         } catch (e: Exception) {
@@ -933,7 +948,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     fun syncTheme(colorTheme: String, appearanceMode: String, isDark: Boolean) {
         try {
             val validThemes = listOf("coral", "ocean", "glacier", "mint", "apricot")
-            val sanitized = if (validThemes.contains(colorTheme.lowercase())) colorTheme.lowercase() else "coral"
+            val sanitized = if (validThemes.contains(colorTheme.lowercase())) colorTheme.lowercase() else "glacier"
             val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
             prefs.edit()
                 .putString("pref_color_theme", sanitized)

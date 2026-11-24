@@ -88,7 +88,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
     private fun getNativeThemeKey(): String {
         val prefs = SecurityHelper.getAppPrefs(this)
-        return (prefs.getString("pref_color_theme", "coral") ?: "coral").lowercase()
+        return (prefs.getString("pref_color_theme", "glacier") ?: "glacier").lowercase()
     }
 
     private fun getNativeThemeColors(): ThemeColorSet {

@@ -13,9 +13,49 @@
     <item name="android:textColor">@android:color/black</item>
   </style>
   <style name="Theme.App.SplashScreen" parent="Theme.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splashscreen_background</item>
-    <item name="windowSplashScreenAnimatedIcon">@drawable/splashscreen_logo</item>
+    <item name="windowSplashScreenBackground">@color/splash_bg_glacier_light</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_glacier_light</item>
     <item name="postSplashScreenTheme">@style/AppTheme</item>
     <item name="android:windowSplashScreenBehavior">icon_preferred</item>
+  </style>
+  <style name="Theme.App.SplashScreen.Glacier.Light" parent="Theme.App.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/splash_bg_glacier_light</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_glacier_light</item>
+  </style>
+  <style name="Theme.App.SplashScreen.Glacier.Dark" parent="Theme.App.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/splash_bg_glacier_dark</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_glacier_dark</item>
+  </style>
+  <style name="Theme.App.SplashScreen.Coral.Light" parent="Theme.App.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/splash_bg_coral_light</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_coral_light</item>
+  </style>
+  <style name="Theme.App.SplashScreen.Coral.Dark" parent="Theme.App.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/splash_bg_coral_dark</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_coral_dark</item>
+  </style>
+  <style name="Theme.App.SplashScreen.Ocean.Light" parent="Theme.App.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/splash_bg_ocean_light</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_ocean_light</item>
+  </style>
+  <style name="Theme.App.SplashScreen.Ocean.Dark" parent="Theme.App.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/splash_bg_ocean_dark</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_ocean_dark</item>
+  </style>
+  <style name="Theme.App.SplashScreen.Mint.Light" parent="Theme.App.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/splash_bg_mint_light</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_mint_light</item>
+  </style>
+  <style name="Theme.App.SplashScreen.Mint.Dark" parent="Theme.App.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/splash_bg_mint_dark</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_mint_dark</item>
+  </style>
+  <style name="Theme.App.SplashScreen.Apricot.Light" parent="Theme.App.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/splash_bg_apricot_light</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_apricot_light</item>
+  </style>
+  <style name="Theme.App.SplashScreen.Apricot.Dark" parent="Theme.App.SplashScreen">
+    <item name="windowSplashScreenBackground">@color/splash_bg_apricot_dark</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_apricot_dark</item>
   </style>
 </resources>
