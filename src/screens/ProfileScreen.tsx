@@ -14,7 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Camera, Check, ChevronLeft, CircleAlert, X } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
-import { SpringPressable } from "../components/ui/AnimatedPrimitives";
+import { FlushSegmentedGroup, SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { AvatarUploadSheetAndCropper } from "../components/ui/AvatarUploadSheetAndCropper";
 import { GenderIcon } from "../components/ui/GenderIcon";
 import { UserAvatar } from "../components/ui/UserAvatar";
@@ -610,59 +610,32 @@ export const ProfileScreen: React.FC = () => {
               Gender
             </Text>
 
-            <View
+            <FlushSegmentedGroup
               accessibilityRole="radiogroup"
-              style={{
-                flexDirection: "row",
-                gap: 10,
-              }}
-            >
-              {(["male", "female"] as UserGender[]).map((genderOption) => {
-                const isSelected = selectedGender === genderOption;
-                const label = genderOption === "male" ? "Male" : "Female";
-                const iconAndTextColor = isSelected ? tokens.onAccent : subtitleColor;
-                return (
-                  <SpringPressable
-                    key={genderOption}
-                    haptic="none"
-                    scaleTo={0.97}
-                    onPress={() => handleSelectGender(genderOption)}
-                    accessibilityRole="radio"
-                    accessibilityState={{ selected: isSelected }}
-                    accessibilityLabel={label}
-                    style={{
-                      flex: 1,
-                      height: 46,
-                      borderRadius: 8,
-                      borderWidth: 1,
-                      borderColor: isSelected ? tokens.accent : borderColor,
-                      backgroundColor: isSelected ? tokens.accent : inputBg,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      gap: 8,
-                    }}
-                  >
-                    <GenderIcon
-                      gender={genderOption}
-                      size={16}
-                      color={iconAndTextColor}
-                    />
-                    <Text
-                      style={{
-                        fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
-                        fontSize: 14.5,
-                        lineHeight: 18,
-                        includeFontPadding: false,
-                        color: iconAndTextColor,
-                      }}
-                    >
-                      {label}
-                    </Text>
-                  </SpringPressable>
-                );
-              })}
-            </View>
+              itemAccessibilityRole="radio"
+              value={selectedGender}
+              onChange={(genderOption) => handleSelectGender(genderOption)}
+              options={(["male", "female"] as UserGender[]).map((genderOption) => ({
+                value: genderOption,
+                label: genderOption === "male" ? "Male" : "Female",
+                icon: (
+                  <GenderIcon
+                    gender={genderOption}
+                    size={16}
+                    color={selectedGender === genderOption ? tokens.onAccent : subtitleColor}
+                  />
+                ),
+              }))}
+              height={46}
+              borderRadius={8}
+              borderColor={borderColor}
+              activeBackgroundColor={tokens.accent}
+              inactiveBackgroundColor={inputBg}
+              activeTextColor={tokens.onAccent}
+              inactiveTextColor={subtitleColor}
+              fontSize={14.5}
+              gapBetweenIconAndText={8}
+            />
           </View>
 
           {saveError ? (

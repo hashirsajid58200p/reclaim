@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  AccessibilityRole,
   Animated,
   GestureResponderEvent,
   StyleProp,
+  StyleSheet,
   Text,
   TouchableOpacity,
   TouchableOpacityProps,
@@ -166,27 +168,30 @@ export function SlidingSegmentedControl<T extends string | number>({
   const resolvedActiveColor = activeColor ?? tokens.surface;
   const resolvedActiveTextColor = activeTextColor ?? tokens.textPrimary;
   const resolvedInactiveTextColor = inactiveTextColor ?? tokens.textSecondary;
-  const pillRadius = Math.max(4, borderRadius - 2);
-  const showPillBorder =
-    resolvedActiveColor !== "transparent" &&
-    (!activeColor || resolvedActiveColor === tokens.surface || resolvedActiveColor === tokens.background);
+  const flattenedContainer = StyleSheet.flatten(containerStyle) || {};
+  const resolvedBorderColor = flattenedContainer.borderColor ?? tokens.borderSubtle;
+  const innerRadius = Math.max(0, borderRadius - 1);
 
   return (
     <View
       accessibilityRole="tablist"
       style={[
+        containerStyle,
         {
           width: "100%",
           height,
           borderRadius,
-          backgroundColor: "transparent",
+          backgroundColor: flattenedContainer.backgroundColor ?? "transparent",
           borderWidth: 1,
-          borderColor: tokens.borderSubtle,
-          padding: 2,
+          borderColor: resolvedBorderColor,
+          padding: 0,
+          paddingHorizontal: 0,
+          paddingVertical: 0,
+          gap: 0,
+          overflow: "hidden",
           flexDirection: "row",
           alignItems: "center",
         },
-        containerStyle,
       ]}
     >
       <View
@@ -201,6 +206,8 @@ export function SlidingSegmentedControl<T extends string | number>({
           height: "100%",
           flexDirection: "row",
           position: "relative",
+          borderRadius: innerRadius,
+          overflow: "hidden",
         }}
       >
         {(segmentWidth > 0 || activeIndex === 0) && (
@@ -212,70 +219,220 @@ export function SlidingSegmentedControl<T extends string | number>({
               bottom: 0,
               left: 0,
               width: `${100 / segmentCount}%`,
-              borderRadius: pillRadius,
+              borderRadius: 0,
+              borderTopLeftRadius: activeIndex === 0 ? innerRadius : 0,
+              borderBottomLeftRadius: activeIndex === 0 ? innerRadius : 0,
+              borderTopRightRadius: activeIndex === segmentCount - 1 ? innerRadius : 0,
+              borderBottomRightRadius: activeIndex === segmentCount - 1 ? innerRadius : 0,
               backgroundColor: resolvedActiveColor,
-              borderWidth: showPillBorder ? 1 : 0,
-              borderColor: tokens.borderSubtle,
               zIndex: 0,
               transform: [{ translateX }],
             }}
           />
         )}
 
-        {options.map((opt) => {
+        {options.map((opt, idx) => {
           const isActive = opt.value === value;
           return (
+            <React.Fragment key={String(opt.value)}>
+              {idx > 0 && (
+                <View
+                  pointerEvents="none"
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    bottom: 0,
+                    left: `${(idx * 100) / segmentCount}%`,
+                    width: 1,
+                    backgroundColor: resolvedBorderColor,
+                    zIndex: 2,
+                  }}
+                />
+              )}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
+                accessibilityLabel={opt.label}
+                onPress={() => {
+                  if (opt.value !== value) {
+                    HapticsService.selection();
+                    onChange(opt.value);
+                  }
+                }}
+                style={{
+                  flex: 1,
+                  height: "100%",
+                  borderRadius: 0,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  paddingHorizontal: 6,
+                  gap: 4,
+                  zIndex: 1,
+                }}
+              >
+                {opt.icon ? (
+                  <View>
+                    {React.isValidElement<{ size?: number; strokeWidth?: number }>(opt.icon)
+                      ? React.cloneElement(opt.icon, {
+                          size: opt.icon.props.size ?? 13,
+                          strokeWidth: opt.icon.props.strokeWidth ?? 1.65,
+                        })
+                      : opt.icon}
+                  </View>
+                ) : null}
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: isActive
+                      ? resolvedActiveTextColor
+                      : resolvedInactiveTextColor,
+                    fontFamily: isActive ? "Inter-SemiBold" : "Inter-Medium",
+                    fontSize,
+                    lineHeight: Math.round(fontSize * 1.35),
+                    includeFontPadding: false,
+                  }}
+                >
+                  {opt.label}
+                </Text>
+              </TouchableOpacity>
+            </React.Fragment>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+export interface FlushSegmentedOption<T extends string | number> {
+  label: string;
+  value: T;
+  icon?: React.ReactNode;
+  accessibilityLabel?: string;
+}
+
+export interface FlushSegmentedGroupProps<T extends string | number> {
+  options: Array<FlushSegmentedOption<T>>;
+  value: T | null | undefined;
+  onChange: (value: T) => void;
+  accessibilityRole?: AccessibilityRole;
+  itemAccessibilityRole?: AccessibilityRole;
+  height?: number;
+  borderRadius?: number;
+  borderColor?: string;
+  activeBackgroundColor: string;
+  inactiveBackgroundColor: string;
+  activeTextColor: string;
+  inactiveTextColor: string;
+  fontSize?: number;
+  haptic?: SpringHapticType;
+  gapBetweenIconAndText?: number;
+}
+
+/**
+ * Flush segmented group with 0px inner seams, 1px vertical dividers, and nullable selection support.
+ */
+export function FlushSegmentedGroup<T extends string | number>({
+  options,
+  value,
+  onChange,
+  accessibilityRole = "tablist",
+  itemAccessibilityRole = "tab",
+  height = 38,
+  borderRadius = 8,
+  borderColor,
+  activeBackgroundColor,
+  inactiveBackgroundColor,
+  activeTextColor,
+  inactiveTextColor,
+  fontSize = 13,
+  haptic = "none",
+  gapBetweenIconAndText = 8,
+}: FlushSegmentedGroupProps<T>) {
+  const { tokens } = useApp();
+  const resolvedBorderColor = borderColor ?? tokens.borderSubtle;
+  const innerRadius = Math.max(0, borderRadius - 1);
+
+  return (
+    <View
+      accessibilityRole={accessibilityRole}
+      style={{
+        width: "100%",
+        height,
+        borderRadius,
+        borderWidth: 1,
+        borderColor: resolvedBorderColor,
+        backgroundColor: inactiveBackgroundColor,
+        overflow: "hidden",
+        flexDirection: "row",
+        alignItems: "stretch",
+        padding: 0,
+        gap: 0,
+      }}
+    >
+      {options.map((opt, idx) => {
+        const isSelected = opt.value === value;
+        const isFirst = idx === 0;
+        const isLast = idx === options.length - 1;
+
+        return (
+          <React.Fragment key={String(opt.value)}>
+            {idx > 0 && (
+              <View
+                pointerEvents="none"
+                style={{
+                  width: 1,
+                  height: "100%",
+                  backgroundColor: resolvedBorderColor,
+                }}
+              />
+            )}
             <TouchableOpacity
-              key={String(opt.value)}
-              activeOpacity={0.8}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-              accessibilityLabel={opt.label}
+              activeOpacity={0.85}
               onPress={() => {
-                if (opt.value !== value) {
-                  HapticsService.selection();
-                  onChange(opt.value);
-                }
+                if (haptic === "tick") HapticsService.tick();
+                else if (haptic === "pulse") HapticsService.pulse();
+                else if (haptic === "stamp") HapticsService.stamp();
+                onChange(opt.value);
               }}
+              accessibilityRole={itemAccessibilityRole}
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={opt.accessibilityLabel ?? opt.label}
               style={{
                 flex: 1,
                 height: "100%",
+                borderRadius: 0,
+                borderTopLeftRadius: isFirst ? innerRadius : 0,
+                borderBottomLeftRadius: isFirst ? innerRadius : 0,
+                borderTopRightRadius: isLast ? innerRadius : 0,
+                borderBottomRightRadius: isLast ? innerRadius : 0,
+                backgroundColor: isSelected ? activeBackgroundColor : inactiveBackgroundColor,
                 flexDirection: "row",
                 alignItems: "center",
                 justifyContent: "center",
-                paddingHorizontal: 6,
-                gap: 4,
-                zIndex: 1,
+                paddingHorizontal: 8,
+                gap: gapBetweenIconAndText,
               }}
             >
-              {opt.icon ? (
-                <View>
-                  {React.isValidElement<{ size?: number; strokeWidth?: number }>(opt.icon)
-                    ? React.cloneElement(opt.icon, {
-                        size: opt.icon.props.size ?? 13,
-                        strokeWidth: opt.icon.props.strokeWidth ?? 1.65,
-                      })
-                    : opt.icon}
-                </View>
-              ) : null}
+              {opt.icon ?? null}
               <Text
                 numberOfLines={1}
                 style={{
-                  color: isActive
-                    ? resolvedActiveTextColor
-                    : resolvedInactiveTextColor,
-                  fontFamily: isActive ? "Inter-SemiBold" : "Inter-Medium",
+                  fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
                   fontSize,
-                  lineHeight: Math.round(fontSize * 1.35),
+                  lineHeight: Math.round(fontSize * 1.3),
                   includeFontPadding: false,
+                  fontVariant: ["tabular-nums"],
+                  color: isSelected ? activeTextColor : inactiveTextColor,
                 }}
               >
                 {opt.label}
               </Text>
             </TouchableOpacity>
-          );
-        })}
-      </View>
+          </React.Fragment>
+        );
+      })}
     </View>
   );
 }

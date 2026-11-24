@@ -12,7 +12,7 @@ import { useApp } from "../../context/AppContext";
 import { getThemeSurfaces, resolveColorTheme } from "../../theme/tokens";
 import { useReducedMotion } from "../../utils/useReducedMotion";
 import { AppIcon } from "./AppIcon";
-import { SlidingSegmentedControl, SpringPressable } from "./AnimatedPrimitives";
+import { FlushSegmentedGroup, SlidingSegmentedControl, SpringPressable } from "./AnimatedPrimitives";
 
 export type AllowanceScheduleType = "everyday" | "weekdays" | "weekends";
 
@@ -473,49 +473,33 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
             <View style={{ height: 1, backgroundColor: surfaces.border }} />
 
             {/* Quick Duration Presets */}
-            <View style={{ flexDirection: "row", gap: 6 }}>
-              {PRESETS.map((preset) => {
-                const isCurrent = hours === preset.h && minutes === preset.m;
-                return (
-                  <SpringPressable
-                    key={preset.label}
-                    haptic="tick"
-                    scaleTo={0.94}
-                    onPress={() => {
-                      bumpAnim(hoursBumpAnim);
-                      bumpAnim(minutesBumpAnim);
-                      setHours(preset.h);
-                      setMinutes(preset.m);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Preset ${preset.label}`}
-                    accessibilityState={{ selected: isCurrent }}
-                    style={{
-                      flex: 1,
-                      height: 34,
-                      borderRadius: 10,
-                      borderWidth: 1,
-                      borderColor: isCurrent ? tokens.accent : surfaces.border,
-                      backgroundColor: isCurrent ? tokens.accent : surfaces.surface,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: isCurrent ? tokens.onAccent : surfaces.textSecondary,
-                        fontFamily: isCurrent ? "Inter-SemiBold" : "Inter-Medium",
-                        fontSize: 12.5,
-                        lineHeight: 16,
-                        includeFontPadding: false,
-                      }}
-                    >
-                      {preset.label}
-                    </Text>
-                  </SpringPressable>
-                );
-              })}
-            </View>
+            <FlushSegmentedGroup
+              options={PRESETS.map((preset) => ({
+                label: preset.label,
+                value: preset.label,
+                accessibilityLabel: `Preset ${preset.label}`,
+              }))}
+              value={PRESETS.find((p) => hours === p.h && minutes === p.m)?.label ?? null}
+              onChange={(label) => {
+                const matched = PRESETS.find((p) => p.label === label);
+                if (!matched) return;
+                bumpAnim(hoursBumpAnim);
+                bumpAnim(minutesBumpAnim);
+                setHours(matched.h);
+                setMinutes(matched.m);
+              }}
+              accessibilityRole="radiogroup"
+              itemAccessibilityRole="button"
+              height={34}
+              borderRadius={10}
+              borderColor={surfaces.border}
+              activeBackgroundColor={tokens.accent}
+              inactiveBackgroundColor={surfaces.surface}
+              activeTextColor={tokens.onAccent}
+              inactiveTextColor={surfaces.textSecondary}
+              fontSize={12.5}
+              haptic="tick"
+            />
           </View>
 
           {/* Active Days */}
