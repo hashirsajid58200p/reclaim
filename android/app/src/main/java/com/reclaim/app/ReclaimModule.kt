@@ -677,7 +677,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     @ReactMethod
     fun setAppIcon(iconKey: String, promise: Promise) {
         try {
-            val pm = reactApplicationContext.packageManager
             val pkgName = reactApplicationContext.packageName
             val normalized = iconKey.trim().lowercase()
 
@@ -696,31 +695,13 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                 "apricot_dark" to "$pkgName.MainActivityApricotDark"
             )
             val targetName = aliasMap[normalized] ?: "$pkgName.MainActivityLight"
-            val allAliases = aliasMap.values.distinct()
-
-            var changed = false
-            val targetComp = ComponentName(pkgName, targetName)
-            if (pm.getComponentEnabledSetting(targetComp) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-                pm.setComponentEnabledSetting(
-                    targetComp,
-                    PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-                    PackageManager.DONT_KILL_APP
-                )
-                changed = true
-            }
-            for (aliasName in allAliases) {
-                if (aliasName != targetName) {
-                    val comp = ComponentName(pkgName, aliasName)
-                    if (pm.getComponentEnabledSetting(comp) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
-                        pm.setComponentEnabledSetting(
-                            comp,
-                            PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                            PackageManager.DONT_KILL_APP
-                        )
-                        changed = true
-                    }
-                }
-            }
+            val activity = reactApplicationContext.currentActivity
+            val runningName = activity?.componentName?.className
+            val changed = MainActivity.updateLauncherComponents(
+                reactApplicationContext,
+                targetName,
+                runningName
+            )
 
             val resolvedPair = when (normalized) {
                 "dark" -> Pair("glacier", "dark")
@@ -736,7 +717,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             if (changed) {
                 Log.d(TAG, "setAppIcon changed to: $normalized ($targetName)")
             }
-            val activity = reactApplicationContext.currentActivity
             activity?.runOnUiThread {
                 MainActivity.applyThemedTaskDescription(activity, resolvedPair.first, resolvedPair.second)
             }

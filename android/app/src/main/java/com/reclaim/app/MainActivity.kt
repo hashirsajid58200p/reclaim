@@ -3,7 +3,9 @@ import expo.modules.splashscreen.SplashScreenManager
 
 import android.app.Activity
 import android.app.ActivityManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
 import android.os.Build
@@ -19,6 +21,59 @@ import expo.modules.ReactActivityDelegateWrapper
 open class MainActivity : ReactActivity() {
   companion object {
     private val VALID_THEMES = setOf("glacier", "coral", "ocean", "mint", "apricot")
+    private const val PREF_DESIRED_LAUNCHER = "pref_desired_launcher_component"
+    private val LAUNCHER_CLASSES = listOf(
+      "MainActivityLight",
+      "MainActivityDark",
+      "MainActivityCoralLight",
+      "MainActivityCoralDark",
+      "MainActivityOceanLight",
+      "MainActivityOceanDark",
+      "MainActivityMintLight",
+      "MainActivityMintDark",
+      "MainActivityApricotLight",
+      "MainActivityApricotDark"
+    )
+
+    fun updateLauncherComponents(
+      context: Context,
+      targetClassName: String,
+      runningClassName: String?
+    ): Boolean {
+      var changed = false
+      try {
+        val pm = context.packageManager
+        val pkgName = context.packageName
+        SecurityHelper.getAppPrefs(context).edit()
+          .putString(PREF_DESIRED_LAUNCHER, targetClassName)
+          .apply()
+
+        val targetComp = ComponentName(pkgName, targetClassName)
+        if (pm.getComponentEnabledSetting(targetComp) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
+          pm.setComponentEnabledSetting(
+            targetComp,
+            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+            PackageManager.DONT_KILL_APP
+          )
+          changed = true
+        }
+
+        for (simpleName in LAUNCHER_CLASSES) {
+          val fullName = "$pkgName.$simpleName"
+          if (fullName == targetClassName || fullName == runningClassName) continue
+          val comp = ComponentName(pkgName, fullName)
+          if (pm.getComponentEnabledSetting(comp) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
+            pm.setComponentEnabledSetting(
+              comp,
+              PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+              PackageManager.DONT_KILL_APP
+            )
+            changed = true
+          }
+        }
+      } catch (_: Exception) {}
+      return changed
+    }
 
     fun resolveActiveIconPair(context: Context): Pair<String, String> {
       val prefs = SecurityHelper.getAppPrefs(context)
@@ -92,7 +147,22 @@ open class MainActivity : ReactActivity() {
     SplashScreenManager.registerOnActivity(this)
     // @generated end expo-splashscreen
     super.onCreate(null)
+    val desired = SecurityHelper.getAppPrefs(this).getString(PREF_DESIRED_LAUNCHER, null)
+    if (!desired.isNullOrEmpty() && desired == this::class.java.name) {
+      updateLauncherComponents(this, desired, this::class.java.name)
+    }
     applyThemedTaskDescription(this, themeKey, iconMode)
+  }
+
+  override fun onStop() {
+    super.onStop()
+    if (!isChangingConfigurations) {
+      val desired = SecurityHelper.getAppPrefs(this).getString(PREF_DESIRED_LAUNCHER, null)
+      val selfName = this::class.java.name
+      if (!desired.isNullOrEmpty() && desired != selfName) {
+        updateLauncherComponents(this, desired, null)
+      }
+    }
   }
 
   /**
