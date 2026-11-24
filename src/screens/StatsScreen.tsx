@@ -963,14 +963,17 @@ export const StatsScreen: React.FC = () => {
                           >
                             <View
                               style={{
-                                width: 18,
+                                width: 20,
                                 height: barHeightPx,
                                 backgroundColor: isSelected
                                   ? tokens.accent
                                   : hasUsage
                                   ? (isDark ? surfaces.elevated : tokens.accentContainer)
                                   : surfaces.canvas,
-                                borderRadius: 999,
+                                borderTopLeftRadius: 6,
+                                borderTopRightRadius: 6,
+                                borderBottomLeftRadius: 2,
+                                borderBottomRightRadius: 2,
                                 alignItems: "center",
                                 justifyContent: "center",
                                 overflow: "hidden",

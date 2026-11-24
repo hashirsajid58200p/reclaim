@@ -776,11 +776,11 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(settingsSrc).toContain("borderTopLeftRadius: 22");
   });
 
-  test("StatsScreen features themed cat illustrations, capsule bar chart, and unified hero metrics", () => {
+  test("StatsScreen features themed cat illustrations, weekly bar chart, and unified hero metrics", () => {
     const statsSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/StatsScreen.tsx"), "utf-8");
     expect(statsSrc).toContain("STATS_HERO_ASSETS");
     expect(statsSrc).toContain("STATS_CALENDAR_ASSETS");
-    expect(statsSrc).toContain("borderRadius: 999");
+    expect(statsSrc).toContain("borderTopLeftRadius: 6");
     expect(statsSrc).toContain("Most used apps");
     expect(statsSrc).toContain("getDonutSegmentColors");
   });
