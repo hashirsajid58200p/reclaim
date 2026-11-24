@@ -3,6 +3,7 @@ import {
   View,
   Text,
   Image,
+  ImageSourcePropType,
   ScrollView,
   Platform,
   StatusBar,
@@ -35,10 +36,11 @@ import {
 } from "lucide-react-native";
 import { TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
-import { getEffectiveDailyLimitMs, isScheduleActiveToday } from "../services/storage";
+import { getEffectiveDailyLimitMs, isTrackedAppLockedToday } from "../services/storage";
 import {
   GreetingPeriod,
   HOME_CAT_ASSETS,
+  LIMIT_LOCKED_CAT_ASSETS,
   getGreetingMeta,
 } from "../constants/profileAssets";
 
@@ -85,6 +87,8 @@ interface DialogConfig {
   visible: boolean;
   title: string;
   description: string;
+  heroImage?: ImageSourcePropType;
+  heroImageLabel?: string;
   variant?: "default" | "danger" | "warning" | "info" | "success";
   calloutText?: string;
   calloutVariant?: "danger" | "warning" | "info";
@@ -215,7 +219,26 @@ export const HomeScreen: React.FC = () => {
     setDialogConfig((prev) => ({ ...prev, visible: false }));
   };
 
+  const showLimitLockedDialog = (appName: string) => {
+    HapticsService.stamp();
+    setDialogConfig({
+      visible: true,
+      title: "Limit locked today",
+      description: `${appName} reached today's limit. Daily limits can be changed tomorrow after 12:00 AM.`,
+      heroImage: LIMIT_LOCKED_CAT_ASSETS[colorTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+      heroImageLabel: "Cat guarding a padlock saying no",
+      variant: "info",
+      singleButton: true,
+      confirmLabel: "Got it",
+      onCancel: closeDialog,
+    });
+  };
+
   const openEditModal = (app: TrackedApp) => {
+    if (isTrackedAppLockedToday(app)) {
+      showLimitLockedDialog(app.appName);
+      return;
+    }
     HapticsService.tick();
     const totalMinutes = Math.round(app.dailyLimitMs / (1000 * 60));
     setEditHours(Math.floor(totalMinutes / 60));
@@ -247,16 +270,9 @@ export const HomeScreen: React.FC = () => {
 
     const res = await updateAppAllowance(editingApp.packageName, newLimitMs, scheduleType);
     if (!res.success) {
+      const appName = editingApp.appName;
       setEditingApp(null);
-      setDialogConfig({
-        visible: true,
-        title: "Limit locked today",
-        description: "Limits can't be raised until 12:00 AM",
-        variant: "info",
-        singleButton: true,
-        confirmLabel: "OK",
-        onCancel: closeDialog,
-      });
+      showLimitLockedDialog(appName);
       return;
     }
 
@@ -281,9 +297,11 @@ export const HomeScreen: React.FC = () => {
             visible: true,
             title: `${app.appName} is locked`,
             description: "Locked apps can't be removed until 12:00 AM",
+            heroImage: LIMIT_LOCKED_CAT_ASSETS[colorTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+            heroImageLabel: "Cat guarding a padlock saying no",
             variant: "info",
             singleButton: true,
-            confirmLabel: "OK",
+            confirmLabel: "Got it",
             onCancel: closeDialog,
           });
         }
@@ -324,8 +342,8 @@ export const HomeScreen: React.FC = () => {
     return sortCopy(trackedApps, (a, b) => {
       const aLimit = getEffectiveDailyLimitMs(a.dailyLimitMs, a.weekendLimitMs) || 1;
       const bLimit = getEffectiveDailyLimitMs(b.dailyLimitMs, b.weekendLimitMs) || 1;
-      const aLocked = a.isLocked || (isScheduleActiveToday(a.scheduleType) && (a.usedTodayMs || 0) >= aLimit);
-      const bLocked = b.isLocked || (isScheduleActiveToday(b.scheduleType) && (b.usedTodayMs || 0) >= bLimit);
+      const aLocked = isTrackedAppLockedToday(a);
+      const bLocked = isTrackedAppLockedToday(b);
       if (aLocked !== bLocked) return aLocked ? -1 : 1;
       const aRatio = (a.usedTodayMs || 0) / aLimit;
       const bRatio = (b.usedTodayMs || 0) / bLimit;
@@ -381,8 +399,8 @@ export const HomeScreen: React.FC = () => {
                 borderColor: `${tokens.warning}44`,
                 backgroundColor: tokens.warningContainer,
                 borderWidth: 1,
-                paddingHorizontal: 12,
-                paddingVertical: 10,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
                 marginBottom: 14,
                 borderRadius: 12,
               }}
@@ -534,7 +552,8 @@ export const HomeScreen: React.FC = () => {
                 borderColor: dividerColor,
                 borderWidth: 1,
                 borderRadius: 16,
-                padding: 12,
+                paddingHorizontal: 18,
+                paddingVertical: 16,
               }}
             >
               {focusSession?.active && focusRemainingSeconds > 0 ? (
@@ -763,8 +782,8 @@ export const HomeScreen: React.FC = () => {
                   borderColor: dividerColor,
                   borderWidth: 1,
                   borderRadius: 12,
-                  paddingHorizontal: 14,
-                  paddingVertical: 14,
+                  paddingHorizontal: 18,
+                  paddingVertical: 16,
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "space-between",
@@ -808,9 +827,8 @@ export const HomeScreen: React.FC = () => {
                 {visibleLimits.map((app) => {
                   const used = app.usedTodayMs || 0;
                   const limit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs) || 1;
-                  const scheduleActive = isScheduleActiveToday(app.scheduleType);
                   const progressPct = Math.min(100, (used / limit) * 100);
-                  const isOver = app.isLocked || (scheduleActive && used >= limit);
+                  const isOver = isTrackedAppLockedToday(app);
 
                   return (
                     <SpringPressable
@@ -825,8 +843,8 @@ export const HomeScreen: React.FC = () => {
                         borderColor: dividerColor,
                         borderWidth: 1,
                         borderRadius: 12,
-                        paddingHorizontal: 14,
-                        paddingVertical: 12,
+                        paddingHorizontal: 16,
+                        paddingVertical: 14,
                       }}
                     >
                       <View
@@ -1029,7 +1047,7 @@ export const HomeScreen: React.FC = () => {
         onSave={handleSaveAllowance}
         onClose={() => setEditingApp(null)}
         onRemove={
-          editingApp && !editingApp.isLocked
+          editingApp && !isTrackedAppLockedToday(editingApp)
             ? () => {
                 const target = editingApp;
                 setEditingApp(null);
@@ -1048,6 +1066,8 @@ export const HomeScreen: React.FC = () => {
           visible={dialogConfig.visible}
           title={dialogConfig.title}
           description={dialogConfig.description}
+          heroImage={dialogConfig.heroImage}
+          heroImageLabel={dialogConfig.heroImageLabel}
           variant={dialogConfig.variant}
           calloutText={dialogConfig.calloutText}
           calloutVariant={dialogConfig.calloutVariant}

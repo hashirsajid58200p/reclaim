@@ -152,6 +152,25 @@ export const getEffectiveDailyLimitMs = (
   return dailyLimitMs;
 };
 
+/**
+ * Returns whether a tracked app has reached or locked its daily limit for today.
+ */
+export const isTrackedAppLockedToday = (
+  app: Pick<
+    TrackedApp,
+    "isLocked" | "scheduleType" | "dailyLimitMs" | "weekendLimitMs" | "usedTodayMs"
+  >,
+  date: Date = new Date()
+): boolean => {
+  if (app.isLocked) return true;
+  const effectiveLimit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs, date);
+  return (
+    isScheduleActiveToday(app.scheduleType, date) &&
+    effectiveLimit > 0 &&
+    (app.usedTodayMs || 0) >= effectiveLimit
+  );
+};
+
 export const getTodayDateString = (): string => {
   const d = new Date();
   const year = d.getFullYear();

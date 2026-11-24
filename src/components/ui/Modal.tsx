@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, Modal as RNModal, Text, TouchableWithoutFeedback, View } from "react-native";
+import { Animated, Easing, Image, ImageSourcePropType, Modal as RNModal, Text, TouchableWithoutFeedback, View } from "react-native";
 import { Button } from "./Button";
 import { useApp } from "../../context/AppContext";
 import { useReducedMotion } from "../../utils/useReducedMotion";
@@ -12,6 +12,8 @@ export interface ModalProps {
   description: string;
   variant?: ModalVariant;
   icon?: React.ReactNode;
+  heroImage?: ImageSourcePropType;
+  heroImageLabel?: string;
   calloutText?: string;
   calloutVariant?: "danger" | "warning" | "info";
   confirmLabel?: string;
@@ -28,6 +30,8 @@ export const Modal: React.FC<ModalProps> = ({
   description,
   variant = "default",
   icon,
+  heroImage,
+  heroImageLabel,
   calloutText,
   calloutVariant = "danger",
   confirmLabel = "Confirm",
@@ -88,6 +92,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   const resolvedConfirmVariant =
     confirmVariant || (variant === "danger" ? "danger" : "primary");
+  const hasHeroImage = Boolean(heroImage);
 
   return (
     <RNModal
@@ -109,21 +114,36 @@ export const Modal: React.FC<ModalProps> = ({
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
-                borderRadius: 14,
-                padding: 16,
+                borderRadius: hasHeroImage ? 20 : 14,
+                paddingHorizontal: hasHeroImage ? 22 : 16,
+                paddingTop: hasHeroImage ? 22 : 16,
+                paddingBottom: hasHeroImage ? 20 : 16,
                 elevation: 0,
               }}
               className="w-full max-w-[340px] flex-col gap-2.5"
             >
+              {heroImage ? (
+                <View style={{ alignItems: "center", marginBottom: 4 }}>
+                  <Image
+                    source={heroImage}
+                    resizeMode="contain"
+                    accessible={Boolean(heroImageLabel)}
+                    accessibilityLabel={heroImageLabel}
+                    style={{ width: 132, height: 132 }}
+                  />
+                </View>
+              ) : null}
+
               <View className="flex-row items-center gap-2">
                 {icon ? <View className="shrink-0">{icon}</View> : null}
                 <Text
                   numberOfLines={2}
                   style={{
                     color: tokens.textPrimary,
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 16,
-                    lineHeight: 22,
+                    fontFamily: hasHeroImage ? "Inter-Bold" : "Inter-SemiBold",
+                    fontSize: hasHeroImage ? 17 : 16,
+                    lineHeight: hasHeroImage ? 23 : 22,
+                    textAlign: hasHeroImage ? "center" : "left",
                   }}
                   className="flex-1"
                 >
@@ -135,8 +155,9 @@ export const Modal: React.FC<ModalProps> = ({
                 style={{
                   color: tokens.textSecondary,
                   fontFamily: "Inter-Regular",
-                  fontSize: 13,
-                  lineHeight: 19,
+                  fontSize: hasHeroImage ? 13.5 : 13,
+                  lineHeight: hasHeroImage ? 20 : 19,
+                  textAlign: hasHeroImage ? "center" : "left",
                 }}
               >
                 {description}
@@ -154,19 +175,26 @@ export const Modal: React.FC<ModalProps> = ({
                     fontFamily: "Inter-Medium",
                     fontSize: 12,
                     lineHeight: 17,
+                    textAlign: hasHeroImage ? "center" : "left",
                   }}
                 >
                   {calloutText}
                 </Text>
               ) : null}
 
-              <View className="flex-row justify-end items-center gap-2 pt-1.5">
+              <View
+                className={
+                  hasHeroImage && singleButton
+                    ? "pt-2"
+                    : "flex-row justify-end items-center gap-2 pt-1.5"
+                }
+              >
                 {singleButton ? (
                   <Button
                     label={confirmLabel || "OK"}
                     onPress={onConfirm || onCancel}
                     variant={resolvedConfirmVariant}
-                    fullWidth={false}
+                    fullWidth={hasHeroImage}
                   />
                 ) : (
                   <>

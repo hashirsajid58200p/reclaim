@@ -3,6 +3,7 @@ import {
   View,
   Text,
   Image,
+  ImageSourcePropType,
   TextInput,
   ActivityIndicator,
   FlatList,
@@ -18,10 +19,10 @@ import { StatusPill } from "../components/ui/StatusPill";
 import { Switch } from "../components/ui/MechanicalSwitch";
 import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
-import { ADD_LIMIT_HERO_ASSETS } from "../constants/profileAssets";
+import { ADD_LIMIT_HERO_ASSETS, LIMIT_LOCKED_CAT_ASSETS } from "../constants/profileAssets";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { NativeBridge } from "../services/nativeBridge";
-import { inferAppCategory, getEffectiveDailyLimitMs } from "../services/storage";
+import { inferAppCategory, getEffectiveDailyLimitMs, isTrackedAppLockedToday } from "../services/storage";
 import { Search, X, ChevronDown, Check } from "lucide-react-native";
 import { InstalledAppInfo, TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
@@ -32,6 +33,8 @@ interface DialogConfig {
   visible: boolean;
   title: string;
   description: string;
+  heroImage?: ImageSourcePropType;
+  heroImageLabel?: string;
   variant?: "default" | "danger" | "warning" | "info" | "success";
   calloutText?: string;
   calloutVariant?: "danger" | "warning" | "info";
@@ -151,35 +154,63 @@ export const AddAppScreen: React.FC = () => {
     setShowConfigModal(true);
   }, []);
 
-  const openEditLimitModal = useCallback((app: InstalledAppInfo, tracked: TrackedApp) => {
-    HapticsService.tick();
-    setModalMode("edit");
-    setSelectedApp(app);
-    const totalMinutes = Math.round(tracked.dailyLimitMs / (1000 * 60));
-    setHours(Math.floor(totalMinutes / 60));
-    setMinutes(totalMinutes % 60);
-    setScheduleType(tracked.scheduleType || "everyday");
-    setShowConfigModal(true);
-  }, []);
+  const showLimitLockedDialog = useCallback(
+    (appName: string) => {
+      HapticsService.stamp();
+      setDialogConfig({
+        visible: true,
+        title: "Limit locked today",
+        description: `${appName} reached today's limit. Daily limits can be changed tomorrow after 12:00 AM.`,
+        heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+        heroImageLabel: "Cat guarding a padlock saying no",
+        variant: "info",
+        singleButton: true,
+        confirmLabel: "Got it",
+        onCancel: closeDialog,
+      });
+    },
+    [resolvedTheme]
+  );
+
+  const openEditLimitModal = useCallback(
+    (app: InstalledAppInfo, tracked: TrackedApp) => {
+      if (isTrackedAppLockedToday(tracked)) {
+        showLimitLockedDialog(app.appName);
+        return;
+      }
+      HapticsService.tick();
+      setModalMode("edit");
+      setSelectedApp(app);
+      const totalMinutes = Math.round(tracked.dailyLimitMs / (1000 * 60));
+      setHours(Math.floor(totalMinutes / 60));
+      setMinutes(totalMinutes % 60);
+      setScheduleType(tracked.scheduleType || "everyday");
+      setShowConfigModal(true);
+    },
+    [showLimitLockedDialog]
+  );
 
   const handleRemoveLimit = useCallback(
     async (packageName: string, appName: string) => {
       const res = await removeTrackedApp(packageName);
       if (!res.success) {
+        HapticsService.stamp();
         setDialogConfig({
           visible: true,
           title: `${appName} is locked`,
           description: "Locked apps can't be removed until 12:00 AM",
+          heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+          heroImageLabel: "Cat guarding a padlock saying no",
           variant: "info",
           singleButton: true,
-          confirmLabel: "OK",
+          confirmLabel: "Got it",
           onCancel: closeDialog,
         });
         return;
       }
       HapticsService.stamp();
     },
-    [removeTrackedApp]
+    [removeTrackedApp, resolvedTheme]
   );
 
   const handleToggleApp = useCallback(
@@ -219,15 +250,7 @@ export const AddAppScreen: React.FC = () => {
     if (modalMode === "edit") {
       const res = await updateAppAllowance(selectedApp.packageName, totalMs, savedScheduleType);
       if (!res.success) {
-        setDialogConfig({
-          visible: true,
-          title: "Limit locked today",
-          description: "Limits can't be raised until 12:00 AM",
-          variant: "info",
-          singleButton: true,
-          confirmLabel: "OK",
-          onCancel: closeDialog,
-        });
+        showLimitLockedDialog(selectedApp.appName);
         return;
       }
       HapticsService.tick();
@@ -338,8 +361,8 @@ export const AddAppScreen: React.FC = () => {
             borderColor,
             borderWidth: 1,
             borderRadius: 12,
-            paddingHorizontal: 12,
-            paddingVertical: 11,
+            paddingHorizontal: 16,
+            paddingVertical: 13,
             marginBottom: 8,
           }}
         >
@@ -422,8 +445,8 @@ export const AddAppScreen: React.FC = () => {
             borderColor,
             borderWidth: 1,
             borderRadius: 12,
-            paddingHorizontal: 14,
-            paddingVertical: 12,
+            paddingHorizontal: 18,
+            paddingVertical: 14,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
@@ -747,7 +770,10 @@ export const AddAppScreen: React.FC = () => {
         onRemove={
           modalMode === "edit" &&
           selectedApp &&
-          !trackedMap.get(selectedApp.packageName)?.isLocked
+          !(() => {
+            const tracked = trackedMap.get(selectedApp.packageName);
+            return tracked ? isTrackedAppLockedToday(tracked) : false;
+          })()
             ? () => {
                 const target = selectedApp;
                 setShowConfigModal(false);
@@ -763,6 +789,8 @@ export const AddAppScreen: React.FC = () => {
           visible={dialogConfig.visible}
           title={dialogConfig.title}
           description={dialogConfig.description}
+          heroImage={dialogConfig.heroImage}
+          heroImageLabel={dialogConfig.heroImageLabel}
           variant={dialogConfig.variant}
           calloutText={dialogConfig.calloutText}
           calloutVariant={dialogConfig.calloutVariant}
