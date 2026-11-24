@@ -10,6 +10,6 @@
     <path android:fillColor="#1C1917" android:pathData="M 67.66 165.1 C 72.5 165.1 76.43 171.26 76.43 178.86 C 76.43 186.46 72.5 192.62 67.66 192.62 C 62.82 192.62 58.89 186.46 58.89 178.86 C 58.89 171.26 62.82 165.1 67.66 165.1 Z M 106.36 165.1 C 111.2 165.1 115.13 171.26 115.13 178.86 C 115.13 186.46 111.2 192.62 106.36 192.62 C 101.52 192.62 97.59 186.46 97.59 178.86 C 97.59 171.26 101.52 165.1 106.36 165.1 Z"/>
     <path android:strokeColor="#1C1917" android:strokeWidth="3.7" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M 76.69 204.23 Q 80.39 208.96 84 203.8 Q 87.61 208.96 91.31 204.23"/>
     <path android:fillColor="#F16647" android:pathData="M 84 195.63 C 86.18 195.63 87.96 196.79 87.96 198.21 C 87.96 199.63 86.18 200.79 84 200.79 C 81.82 200.79 80.04 199.63 80.04 198.21 C 80.04 196.79 81.82 195.63 84 195.63 Z"/>
-    <path android:strokeColor="#F16647" android:strokeWidth="4.6" android:strokeLineCap="round" android:pathData="M 36.7 187.46 L 17.38 182.28 M 38.42 197.78 L 19.1 202.96 M 131.3 187.46 L 150.62 182.28 M 129.58 197.78 L 148.9 202.96"/>
+    <path android:strokeColor="#1C1917" android:strokeWidth="4.6" android:strokeLineCap="round" android:pathData="M 36.7 187.46 L 17.38 182.28 M 38.42 197.78 L 19.1 202.96 M 131.3 187.46 L 150.62 182.28 M 129.58 197.78 L 148.9 202.96"/>
   </group>
 </vector>

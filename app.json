@@ -22,7 +22,7 @@
       "targetSdkVersion": 35,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
-        "backgroundColor": "#FFF3ED",
+        "backgroundColor": "#E8A08F",
         "monochromeImage": "./assets/reclaim-monochrome.png"
       },
       "package": "com.reclaim.app",

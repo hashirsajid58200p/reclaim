@@ -50,10 +50,10 @@ def validate_kit():
 def sync_expo_assets():
     os.makedirs(ASSETS_DIR, exist_ok=True)
 
-    # 1. Standard App Icon (1024x1024 opaque Warm Cream #FFF3ED)
+    # 1. Standard App Icon (1024x1024 opaque Coral #E8A08F)
     play_512 = Image.open(os.path.join(KIT_DIR, "png", "reclaim-google-play-512.png")).convert("RGBA")
     icon_1024 = play_512.resize((1024, 1024), Image.Resampling.LANCZOS)
-    icon_1024_opaque = Image.new("RGB", (1024, 1024), (255, 243, 237))
+    icon_1024_opaque = Image.new("RGB", (1024, 1024), (232, 160, 143))
     icon_1024_opaque.paste(icon_1024, (0, 0), mask=icon_1024)
     icon_1024_opaque.save(os.path.join(ASSETS_DIR, "icon.png"), "PNG")
 
