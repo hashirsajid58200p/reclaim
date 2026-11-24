@@ -607,6 +607,8 @@ export const StatsScreen: React.FC = () => {
           toDate: exportTo,
           days: daysList,
           accentColor: tokens.accent,
+          colorTheme: resolvedTheme,
+          isDark,
         },
         tokens.accent
       );

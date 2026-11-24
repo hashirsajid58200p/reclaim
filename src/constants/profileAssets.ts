@@ -89,6 +89,14 @@ export const LIMIT_LOCKED_CAT_ASSETS: Record<ColorTheme, ImageSourcePropType> = 
   apricot: require("../../assets/redesign/limit-locked-cat-apricot.png"),
 };
 
+export const PDF_REPORT_CAT_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
+  coral: require("../../assets/redesign/pdf-report-cat-coral.png"),
+  ocean: require("../../assets/redesign/pdf-report-cat-ocean.png"),
+  glacier: require("../../assets/redesign/pdf-report-cat-glacier.png"),
+  mint: require("../../assets/redesign/pdf-report-cat-mint.png"),
+  apricot: require("../../assets/redesign/pdf-report-cat-apricot.png"),
+};
+
 export const PRESET_AVATARS: PresetAvatarOption[] = [
   {
     id: "male_1",

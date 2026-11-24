@@ -65,6 +65,7 @@ for (const theme of THEME_NAMES) {
   jest.doMock(`../../assets/redesign/stats-hero-${theme}.png`, () => `stats-hero-${theme}.png`);
   jest.doMock(`../../assets/redesign/stats-calendar-${theme}.png`, () => `stats-calendar-${theme}.png`);
   jest.doMock(`../../assets/redesign/limit-locked-cat-${theme}.png`, () => `limit-locked-cat-${theme}.png`);
+  jest.doMock(`../../assets/redesign/pdf-report-cat-${theme}.png`, () => `pdf-report-cat-${theme}.png`);
 }
 
 for (const id of AVATAR_IDS) {
@@ -78,6 +79,7 @@ const {
   HOME_CAT_ASSETS,
   ADD_LIMIT_HERO_ASSETS,
   LIMIT_LOCKED_CAT_ASSETS,
+  PDF_REPORT_CAT_ASSETS,
   PRESET_AVATARS,
   getGreetingMeta,
   getDefaultAvatarId,
@@ -353,6 +355,12 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       expect(fs.statSync(lockedCatPath).size).toBeGreaterThan(0);
       expect(fs.readFileSync(lockedCatPath).subarray(0, 4).equals(PNG_MAGIC)).toBe(true);
       expect(LIMIT_LOCKED_CAT_ASSETS[theme]).toBe(`limit-locked-cat-${theme}.png`);
+
+      const pdfCatPath = path.join(ROOT_DIR, `assets/redesign/pdf-report-cat-${theme}.png`);
+      expect(fs.existsSync(pdfCatPath)).toBe(true);
+      expect(fs.statSync(pdfCatPath).size).toBeGreaterThan(0);
+      expect(fs.readFileSync(pdfCatPath).subarray(0, 4).equals(PNG_MAGIC)).toBe(true);
+      expect(PDF_REPORT_CAT_ASSETS[theme]).toBe(`pdf-report-cat-${theme}.png`);
     }
 
     for (const id of AVATAR_IDS) {

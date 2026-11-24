@@ -213,4 +213,54 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).toContain("No app usage recorded in this range.");
     expect(html).toContain("No usage recorded");
   });
+
+  it("syncs PDF surface palette to active dark/light mode and colorTheme, and embeds safe cat data URIs", () => {
+    const day = new Date(2026, 9, 7);
+    const baseData: RangeExportData = {
+      fromDate: day,
+      toDate: day,
+      days: [
+        {
+          date: day,
+          dateStr: "Wed, 7 Oct 2026",
+          shortDateStr: "7 Oct",
+          dayName: "Wed",
+          totalUsageMs: 45 * 60 * 1000,
+          apps: [{ packageName: "com.example", appName: "Example", usedMs: 45 * 60 * 1000 }],
+        },
+      ],
+    };
+
+    const darkGlacierHtml = generateRangePdfHtml(
+      {
+        ...baseData,
+        colorTheme: "glacier",
+        isDark: true,
+        catImageDataUri: "data:image/png;base64,iVBORw0KGgo=",
+      },
+      "#9CBFF0"
+    );
+
+    expect(darkGlacierHtml).toContain('<meta name="color-scheme" content="dark" />');
+    expect(darkGlacierHtml).toContain("--bg-page: #161A22;");
+    expect(darkGlacierHtml).toContain("--bg-canvas: #1F242F;");
+    expect(darkGlacierHtml).toContain("--accent: #9CBFF0;");
+    expect(darkGlacierHtml).toContain('<img class="masthead-cat" src="data:image/png;base64,iVBORw0KGgo="');
+
+    const lightCoralHtml = generateRangePdfHtml(
+      {
+        ...baseData,
+        colorTheme: "coral",
+        isDark: false,
+        catImageDataUri: "javascript:alert(1)",
+      },
+      "#E8A08F"
+    );
+
+    expect(lightCoralHtml).toContain('<meta name="color-scheme" content="light" />');
+    expect(lightCoralHtml).toContain("--bg-page: #FFFDFC;");
+    expect(lightCoralHtml).toContain("--bg-canvas: #FAF0EC;");
+    expect(lightCoralHtml).not.toContain("javascript:alert(1)");
+    expect(lightCoralHtml).not.toContain('class="masthead-cat"');
+  });
 });

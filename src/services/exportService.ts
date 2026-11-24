@@ -1,6 +1,13 @@
 import { Share } from "react-native";
-import { TrackedApp, WeeklyStats } from "../types";
+import { ColorTheme, TrackedApp, WeeklyStats } from "../types";
 import { getEffectiveDailyLimitMs } from "./storage";
+import {
+  COLOR_THEMES,
+  getThemeSurfaces,
+  getThemeTokens,
+  resolveColorTheme,
+  VALID_COLOR_THEMES,
+} from "../theme/tokens";
 import { sortCopy } from "../utils/sort";
 import * as Clipboard from "expo-clipboard";
 import * as Print from "expo-print";
@@ -34,7 +41,96 @@ export interface RangeExportData {
   toDate: Date;
   days: RangeDayRecord[];
   accentColor?: string;
+  colorTheme?: ColorTheme;
+  isDark?: boolean;
+  catImageDataUri?: string;
 }
+
+interface PdfThemePalette {
+  colorScheme: "light" | "dark";
+  bgPage: string;
+  bgCanvas: string;
+  bgTableHeader: string;
+  textPrimary: string;
+  textSecondary: string;
+  textTertiary: string;
+  borderSubtle: string;
+  accent: string;
+  resolvedTheme: ColorTheme;
+}
+
+const inferThemeFromAccent = (accentHex?: string): ColorTheme => {
+  if (!accentHex) return "coral";
+  const normalized = accentHex.trim().toUpperCase();
+  const matched = VALID_COLOR_THEMES.find(
+    (themeKey) => COLOR_THEMES[themeKey].accentFill.toUpperCase() === normalized
+  );
+  return matched ?? "coral";
+};
+
+const resolvePdfThemePalette = (
+  data: RangeExportData,
+  safeAccentHex: string
+): PdfThemePalette => {
+  const hasExplicitTheme = data.colorTheme !== undefined || data.isDark !== undefined;
+  const resolvedTheme = data.colorTheme
+    ? resolveColorTheme(data.colorTheme)
+    : inferThemeFromAccent(data.accentColor ?? safeAccentHex);
+
+  if (!hasExplicitTheme) {
+    return {
+      colorScheme: "light",
+      bgPage: "#FFFFFF",
+      bgCanvas: "#FAF9F5",
+      bgTableHeader: "#FAF9F5",
+      textPrimary: "#181715",
+      textSecondary: "#5F5D57",
+      textTertiary: "#838079",
+      borderSubtle: "#E6E3DA",
+      accent: safeAccentHex,
+      resolvedTheme,
+    };
+  }
+
+  const isDark = Boolean(data.isDark);
+  const surfaces = getThemeSurfaces(resolvedTheme, isDark);
+  const tokens = getThemeTokens(resolvedTheme, isDark);
+  const accent =
+    data.colorTheme && safeAccentHex === DEFAULT_ACCENT_HEX
+      ? tokens.accent
+      : safeAccentHex || tokens.accent;
+
+  return {
+    colorScheme: isDark ? "dark" : "light",
+    bgPage: isDark ? surfaces.canvas : surfaces.surface,
+    bgCanvas: isDark ? surfaces.surface : surfaces.canvas,
+    bgTableHeader: isDark ? surfaces.elevated : surfaces.canvas,
+    textPrimary: surfaces.textPrimary,
+    textSecondary: surfaces.textSecondary,
+    textTertiary: surfaces.textTertiary,
+    borderSubtle: surfaces.border,
+    accent,
+    resolvedTheme,
+  };
+};
+
+const loadPdfCatDataUri = async (colorTheme: ColorTheme): Promise<string | undefined> => {
+  try {
+    const { Asset } = require("expo-asset") as typeof import("expo-asset");
+    const { PDF_REPORT_CAT_ASSETS } = require("../constants/profileAssets") as typeof import("../constants/profileAssets");
+    const assetModule = PDF_REPORT_CAT_ASSETS[colorTheme] || PDF_REPORT_CAT_ASSETS.coral;
+    const asset = Asset.fromModule(assetModule as number | string);
+    await asset.downloadAsync();
+    const assetUri = asset.localUri ?? asset.uri;
+    if (!assetUri) return undefined;
+    const base64 = await FileSystem.readAsStringAsync(assetUri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+    return base64 ? `data:image/png;base64,${base64}` : undefined;
+  } catch {
+    return undefined;
+  }
+};
 
 const MONTH_NAMES_SHORT = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
@@ -154,6 +250,11 @@ export const generateRangePdfHtml = (
   accentHex: string = DEFAULT_ACCENT_HEX
 ): string => {
   const safeAccentHex = /^#[0-9a-fA-F]{6}$/.test(accentHex) ? accentHex : DEFAULT_ACCENT_HEX;
+  const palette = resolvePdfThemePalette(data, safeAccentHex);
+  const safeCatSrc =
+    data.catImageDataUri && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data.catImageDataUri)
+      ? data.catImageDataUri
+      : undefined;
   const now = new Date();
   const generatedDateStr = formatGeneratedTimestamp(now);
   const generatedIsoStr = formatLocalDateTime(now).replace(" ", "T");
@@ -202,14 +303,15 @@ export const generateRangePdfHtml = (
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="color-scheme" content="light" />
+  <meta name="color-scheme" content="${palette.colorScheme}" />
   <title>Reclaim Screen Time Report</title>
   <style>
     @layer reset, tokens, layout, components;
 
     @page {
       size: A4 portrait;
-      margin: 16mm 16mm;
+      margin: 0;
+      background-color: ${palette.bgPage};
     }
 
     @layer reset {
@@ -224,25 +326,32 @@ export const generateRangePdfHtml = (
 
     @layer tokens {
       :root {
-        color-scheme: light;
-        --bg-page: #FFFFFF;
-        --bg-canvas: #FAF9F5;
-        --text-primary: #181715;
-        --text-secondary: #5F5D57;
-        --text-tertiary: #838079;
-        --border-subtle: #E6E3DA;
-        --accent: ${safeAccentHex};
+        color-scheme: ${palette.colorScheme};
+        --bg-page: ${palette.bgPage};
+        --bg-canvas: ${palette.bgCanvas};
+        --bg-table-header: ${palette.bgTableHeader};
+        --text-primary: ${palette.textPrimary};
+        --text-secondary: ${palette.textSecondary};
+        --text-tertiary: ${palette.textTertiary};
+        --border-subtle: ${palette.borderSubtle};
+        --accent: ${palette.accent};
         --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       }
     }
 
     @layer layout {
+      html {
+        background-color: var(--bg-page);
+        min-height: 100%;
+      }
       body {
         background-color: var(--bg-page);
         color: var(--text-primary);
         font-family: var(--font-sans);
         line-height: 1.45;
         font-size: 10px;
+        min-height: 100vh;
+        padding: 15mm 16mm;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
@@ -273,15 +382,30 @@ export const generateRangePdfHtml = (
       .masthead {
         background-color: var(--bg-canvas);
         border: 1px solid var(--border-subtle);
-        border-radius: 8px;
+        border-radius: 12px;
         padding-block: 14px 12px;
-        padding-inline: 16px;
+        padding-inline: 18px;
         margin-block-end: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+      }
+      .masthead-main {
+        flex: 1;
+        min-width: 0;
+      }
+      .masthead-cat {
+        width: 78px;
+        height: 78px;
+        object-fit: contain;
+        flex-shrink: 0;
       }
       .brand-row {
         display: flex;
         justify-content: space-between;
         align-items: baseline;
+        gap: 8px;
       }
       .brand-left {
         display: flex;
@@ -563,18 +687,21 @@ export const generateRangePdfHtml = (
 <body>
   <div class="container">
     <header class="masthead">
-      <div class="brand-row">
-        <div class="brand-left">
-          <svg width="18" height="18" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-            <path fill-rule="evenodd" d="M 44 44 C 52 44 65 56 76 70 H 136 C 147 56 160 44 168 44 C 174 44 176 56 176 74 V 88 A 42 42 0 0 1 176 172 A 48 48 0 0 1 128 208 H 84 A 48 48 0 0 1 36 160 V 74 C 36 56 38 44 44 44 Z M 176 108 A 22 22 0 0 1 176 152 Z M 80 112 A 8 12 0 1 0 80 136 A 8 12 0 1 0 80 112 Z M 132 112 A 8 12 0 1 0 132 136 A 8 12 0 1 0 132 112 Z M 106 140 C 113 140 116 142.5 116 146 C 116 149 113 151 109.5 151.5 V 155 C 109.5 159 117 160 120 155 A 4.5 4.5 0 0 1 128 159 C 123 167 111 169 106 162 C 101 169 89 167 84 159 A 4.5 4.5 0 0 1 92 155 C 95 160 102.5 159 102.5 155 V 151.5 C 99 151 96 149 96 146 C 96 142.5 99 140 106 140 Z" fill="${safeAccentHex}" />
-          </svg>
-          <h1 class="brand-name">Reclaim</h1>
+      <div class="masthead-main">
+        <div class="brand-row">
+          <div class="brand-left">
+            <svg width="18" height="18" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+              <path fill-rule="evenodd" d="M 44 44 C 52 44 65 56 76 70 H 136 C 147 56 160 44 168 44 C 174 44 176 56 176 74 V 88 A 42 42 0 0 1 176 172 A 48 48 0 0 1 128 208 H 84 A 48 48 0 0 1 36 160 V 74 C 36 56 38 44 44 44 Z M 176 108 A 22 22 0 0 1 176 152 Z M 80 112 A 8 12 0 1 0 80 136 A 8 12 0 1 0 80 112 Z M 132 112 A 8 12 0 1 0 132 136 A 8 12 0 1 0 132 112 Z M 106 140 C 113 140 116 142.5 116 146 C 116 149 113 151 109.5 151.5 V 155 C 109.5 159 117 160 120 155 A 4.5 4.5 0 0 1 128 159 C 123 167 111 169 106 162 C 101 169 89 167 84 159 A 4.5 4.5 0 0 1 92 155 C 95 160 102.5 159 102.5 155 V 151.5 C 99 151 96 149 96 146 C 96 142.5 99 140 106 140 Z" fill="${palette.accent}" />
+            </svg>
+            <h1 class="brand-name">Reclaim</h1>
+          </div>
+          <span class="report-subtitle">Screen time report</span>
         </div>
-        <span class="report-subtitle">Screen time report</span>
+        <div class="meta-row">
+          <time datetime="${escapeHtml(rangeStartIso)}">${escapeHtml(rangeStartStr)}</time> – <time datetime="${escapeHtml(rangeEndIso)}">${escapeHtml(rangeEndStr)}</time>
+        </div>
       </div>
-      <div class="meta-row">
-        <time datetime="${escapeHtml(rangeStartIso)}">${escapeHtml(rangeStartStr)}</time> – <time datetime="${escapeHtml(rangeEndIso)}">${escapeHtml(rangeEndStr)}</time>
-      </div>
+      ${safeCatSrc ? `<img class="masthead-cat" src="${safeCatSrc}" alt="Reclaim screen time report cat illustration" />` : ""}
     </header>
 
     <main>
@@ -733,7 +860,11 @@ export const ExportService = {
    */
   async generateRangePdf(data: RangeExportData, accentHex: string = DEFAULT_ACCENT_HEX): Promise<string> {
     const filename = formatPdfFilename(data.fromDate, data.toDate);
-    const html = generateRangePdfHtml(data, accentHex);
+    const resolvedTheme = data.colorTheme
+      ? resolveColorTheme(data.colorTheme)
+      : inferThemeFromAccent(data.accentColor ?? accentHex);
+    const catImageDataUri = data.catImageDataUri ?? (await loadPdfCatDataUri(resolvedTheme));
+    const html = generateRangePdfHtml({ ...data, catImageDataUri }, accentHex);
     const { uri } = await Print.printToFileAsync({ html });
 
     // Ensure target has exact filename required by spec: Screen Time (DATE_FROM-DATE_TO).pdf
