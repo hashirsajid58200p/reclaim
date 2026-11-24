@@ -104,6 +104,18 @@ export interface AccentDefinition {
 }
 
 export const COLOR_THEMES: Record<ColorTheme, AccentDefinition> = {
+  glacier: {
+    id: "glacier",
+    displayName: "Glacier",
+    accentFill: "#9CBFF0",
+    lightModeAccentInk: "#315D94",
+    onAccentText: "#142438",
+    darkModeAccentInk: "#9CBFF0",
+    containerLight: "#E8F0FA",
+    containerDark: "#1F3147",
+    onContainerLight: "#315D94",
+    onContainerDark: "#C7DCF8",
+  },
   coral: {
     id: "coral",
     displayName: "Coral",
@@ -127,18 +139,6 @@ export const COLOR_THEMES: Record<ColorTheme, AccentDefinition> = {
     containerDark: "#1A3B37",
     onContainerLight: "#276862",
     onContainerDark: "#BBE8E3",
-  },
-  glacier: {
-    id: "glacier",
-    displayName: "Glacier",
-    accentFill: "#9CBFF0",
-    lightModeAccentInk: "#315D94",
-    onAccentText: "#142438",
-    darkModeAccentInk: "#9CBFF0",
-    containerLight: "#E8F0FA",
-    containerDark: "#1F3147",
-    onContainerLight: "#315D94",
-    onContainerDark: "#C7DCF8",
   },
   mint: {
     id: "mint",
@@ -166,7 +166,7 @@ export const COLOR_THEMES: Record<ColorTheme, AccentDefinition> = {
   },
 };
 
-export const VALID_COLOR_THEMES: ColorTheme[] = ["coral", "ocean", "glacier", "mint", "apricot"];
+export const VALID_COLOR_THEMES: ColorTheme[] = ["glacier", "coral", "ocean", "mint", "apricot"];
 
 export const resolveColorTheme = (theme?: string | null): ColorTheme => {
   if (theme && VALID_COLOR_THEMES.includes(theme as ColorTheme)) {

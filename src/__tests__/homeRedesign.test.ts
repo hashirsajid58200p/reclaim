@@ -767,10 +767,10 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     });
   });
 
-  test("SettingsScreen includes Profile card, themed icon badges, and modern 22px bottom sheets", () => {
+  test("SettingsScreen features ReclaimLogo, theme shade previews, themed icon badges, and 22px bottom sheets", () => {
     const settingsSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/SettingsScreen.tsx"), "utf-8");
-    expect(settingsSrc).toContain("<UserAvatar");
-    expect(settingsSrc).toContain('setCurrentScreen("profile")');
+    expect(settingsSrc).toContain("<ReclaimLogo");
+    expect(settingsSrc).toContain("getThemeShades");
     expect(settingsSrc).toContain("renderIconBadge");
     expect(settingsSrc).toContain("borderRadius: 16");
     expect(settingsSrc).toContain("borderTopLeftRadius: 22");

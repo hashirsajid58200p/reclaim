@@ -9,6 +9,8 @@ export interface ReclaimLogoProps {
   size?: number;
   /** Optional accent override for the Tilted Flip Hourglass sand & caps. */
   color?: string;
+  /** Preview a specific color theme rather than reading the global active theme. */
+  colorTheme?: ColorTheme;
   /** Render inside the app's rounded squircle icon frame matching the launcher icon. */
   framed?: boolean;
   variant?: "symbol" | "horizontal";
@@ -98,6 +100,7 @@ const SPARKS_PATH =
 export const ReclaimLogo: React.FC<ReclaimLogoProps> = ({
   size = 28,
   color,
+  colorTheme: colorThemeOverride,
   framed = false,
   accessibilityLabel = "Reclaim",
   accessible = true,
@@ -105,7 +108,7 @@ export const ReclaimLogo: React.FC<ReclaimLogoProps> = ({
 }) => {
   const { tokens, effectiveTheme, colorTheme } = useApp();
   const isDark = effectiveTheme === "dark";
-  const resolved = resolveColorTheme(colorTheme);
+  const resolved = resolveColorTheme(colorThemeOverride ?? colorTheme);
   const palette = HOURGLASS_PALETTES[resolved];
 
   // Contrast inversion mirrors launcher icon: dark app UI pairs with light icon card; light app UI pairs with dark icon card.
