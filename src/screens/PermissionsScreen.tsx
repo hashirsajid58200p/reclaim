@@ -224,8 +224,12 @@ export const PermissionsScreen: React.FC = () => {
       : insets.top) + (isCompactHeight ? 12 : 18);
   const bottomPadding = Math.max(insets.bottom, 18) + (isCompactHeight ? 10 : 16);
 
+  const hasBottomFooter = showOnboardingDots || showPrimaryAction;
   const maxContentWidth = Math.min(width, 480);
-  const heroWidth = Math.min(maxContentWidth - 136, isCompactHeight ? 172 : 204);
+  const heroWidth = Math.min(
+    maxContentWidth - (hasBottomFooter ? 136 : 112),
+    hasBottomFooter ? (isCompactHeight ? 172 : 204) : (isCompactHeight ? 188 : 220)
+  );
   const heroHeight = Math.round(heroWidth * (715 / 960));
 
   return (
@@ -240,11 +244,18 @@ export const PermissionsScreen: React.FC = () => {
           paddingBottom: bottomPadding,
           paddingHorizontal: 18,
           alignItems: "center",
-          justifyContent: "space-between",
+          justifyContent: hasBottomFooter ? "space-between" : "flex-start",
         }}
       >
-        <View style={{ width: "100%", maxWidth: maxContentWidth, alignItems: "center" }}>
-          {canGoBack && (
+        {canGoBack && (
+          <View
+            style={{
+              width: "100%",
+              maxWidth: maxContentWidth,
+              alignItems: "flex-start",
+              marginBottom: hasBottomFooter ? 4 : 8,
+            }}
+          >
             <SpringPressable
               haptic="tick"
               scaleTo={0.92}
@@ -253,24 +264,28 @@ export const PermissionsScreen: React.FC = () => {
               accessibilityLabel="Go back"
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
               style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                zIndex: 10,
-                width: 34,
-                height: 34,
-                borderRadius: 10,
-                backgroundColor: cardBg,
-                borderWidth: 1,
-                borderColor: cardBorder,
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                backgroundColor: tokens.accent,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <ChevronLeft size={18} color={titleColor} strokeWidth={1.85} />
+              <ChevronLeft size={19} color={tokens.onAccent} strokeWidth={2.2} />
             </SpringPressable>
-          )}
+          </View>
+        )}
 
+        <View
+          style={{
+            width: "100%",
+            maxWidth: maxContentWidth,
+            alignItems: "center",
+            flex: hasBottomFooter ? undefined : 1,
+            justifyContent: hasBottomFooter ? "flex-start" : "center",
+          }}
+        >
           <Image
             source={PERMISSIONS_HERO_ASSETS[colorTheme] || PERMISSIONS_HERO_ASSETS.coral}
             resizeMode="contain"
@@ -279,7 +294,6 @@ export const PermissionsScreen: React.FC = () => {
             style={{
               width: heroWidth,
               height: heroHeight,
-              marginTop: canGoBack ? 8 : 0,
               marginBottom: isCompactHeight ? 12 : 16,
             }}
           />
@@ -309,7 +323,7 @@ export const PermissionsScreen: React.FC = () => {
               textAlign: "center",
               maxWidth: 300,
               marginTop: 6,
-              marginBottom: isCompactHeight ? 14 : 20,
+              marginBottom: isCompactHeight ? 16 : 22,
               fontFamily: "Inter-Regular",
               fontSize: 12.5,
               lineHeight: 18,
@@ -320,7 +334,7 @@ export const PermissionsScreen: React.FC = () => {
             100% on-device, zero data leaves your phone.
           </Text>
 
-          <View style={{ width: "100%", gap: isCompactHeight ? 9 : 11 }}>
+          <View style={{ width: "100%", gap: hasBottomFooter ? (isCompactHeight ? 9 : 11) : 12 }}>
             {permissionItems.map((item) => (
               <SpringPressable
                 key={item.id}
@@ -336,7 +350,7 @@ export const PermissionsScreen: React.FC = () => {
                   borderColor: cardBorder,
                   borderRadius: 15,
                   paddingHorizontal: 12,
-                  paddingVertical: isCompactHeight ? 11 : 13,
+                  paddingVertical: hasBottomFooter ? (isCompactHeight ? 11 : 13) : 14,
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "space-between",
