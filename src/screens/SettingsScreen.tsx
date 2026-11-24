@@ -395,28 +395,16 @@ export const SettingsScreen: React.FC = () => {
 
             {/* Color Theme Picker (Icon + Shades Preview, Glacier first) */}
             <View className="flex-col gap-2">
-              <View className="flex-row items-center justify-between">
-                <Text
-                  style={{
-                    fontFamily: "Inter-Medium",
-                    fontSize: 12,
-                    lineHeight: 16,
-                    color: surfaces.textSecondary,
-                  }}
-                >
-                  Color theme & app icon
-                </Text>
-                <Text
-                  style={{
-                    fontFamily: "Inter-Regular",
-                    fontSize: 11.5,
-                    lineHeight: 16,
-                    color: surfaces.textTertiary,
-                  }}
-                >
-                  Updates UI & icon
-                </Text>
-              </View>
+              <Text
+                style={{
+                  fontFamily: "Inter-Medium",
+                  fontSize: 12,
+                  lineHeight: 16,
+                  color: surfaces.textSecondary,
+                }}
+              >
+                Color theme & app icon
+              </Text>
 
               <View className="flex-row items-stretch justify-between" style={{ gap: 6 }}>
                 {(Object.keys(COLOR_THEMES) as ColorTheme[]).map((key) => {

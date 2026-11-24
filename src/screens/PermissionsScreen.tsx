@@ -188,42 +188,42 @@ export const PermissionsScreen: React.FC = () => {
     {
       id: "usageStats",
       title: "Usage Data Access",
-      description: "Track app usage & screen time",
+      description: "See how much time you spend on apps",
       isGranted: isUsageStatsGranted,
       onGrant: handleGrantUsageStats,
     },
     {
       id: "overlay",
       title: "Display Over Other Apps",
-      description: "Show focus lock & blocking screen",
+      description: "Show the lock screen when time runs out",
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
     },
     {
       id: "accessibility",
       title: "Accessibility Blocking Service",
-      description: "Enforce app limits & deep focus",
+      description: "Detect and close apps that hit their limit",
       isGranted: isAccessibilityGranted,
       onGrant: handleGrantAccessibility,
     },
     {
       id: "batteryOptimization",
       title: "Battery Optimization Exemption",
-      description: "Keep limits and blocking active",
+      description: "Keep app limits working in the background",
       isGranted: isBatteryOptimizationGranted,
       onGrant: handleGrantBatteryOptimization,
     },
     {
       id: "notifications",
       title: "Warning Notifications",
-      description: "Get alerts when you're near your limit",
+      description: "Remind you 5 minutes before a limit ends",
       isGranted: isNotificationsGranted,
       onGrant: handleGrantNotifications,
     },
     {
       id: "deviceAdmin",
       title: "Uninstall Protection",
-      description: "Prevent app uninstall while an app is locked",
+      description: "Stop app uninstall while any app is locked",
       isGranted: uninstallProtectionDummy,
       onGrant: () => {
         HapticsService.tick();
