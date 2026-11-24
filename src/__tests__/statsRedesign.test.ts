@@ -117,10 +117,29 @@ describe("Stats Screen Redesign - Specifications & Logic", () => {
       expect(html).toContain("Mob Control");
       expect(html).toContain("Quick Note");
       expect(html).toContain("42s"); // sub-minute app included with seconds!
-      expect(html).toContain("Daily trend");
+      expect(html).not.toContain("Daily trend");
       expect(html).toContain("Top apps");
-      expect(html).toContain("Daily log");
+      expect(html).not.toContain("Daily breakdown");
       expect(html).toContain("Generated on-device");
+
+      const multiDayHtml = generateRangePdfHtml({
+        fromDate: from,
+        toDate: new Date(2026, 9, 8),
+        days: [
+          ...days,
+          {
+            date: new Date(2026, 9, 8),
+            dateStr: "Thu, 8 Oct 2026",
+            shortDateStr: "8 Oct",
+            dayName: "Thu",
+            totalUsageMs: 2 * 3600 * 1000,
+            apps: [],
+          },
+        ],
+        accentColor: "#EDB075",
+      });
+      expect(multiDayHtml).toContain("Daily trend");
+      expect(multiDayHtml).toContain("Daily breakdown");
       expect(html).not.toContain("report-badge");
       expect(html).not.toContain("text-transform: uppercase");
       expect(html).not.toContain("app-pill");

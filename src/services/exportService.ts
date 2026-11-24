@@ -116,6 +116,16 @@ const resolvePdfThemePalette = (
 
 const loadPdfCatDataUri = async (colorTheme: ColorTheme): Promise<string | undefined> => {
   try {
+    const { NativeBridge } = require("./nativeBridge") as typeof import("./nativeBridge");
+    const rawBase64 = await NativeBridge.readRawResourceBase64(`pdf_report_cat_${colorTheme}`);
+    if (rawBase64) {
+      return `data:image/png;base64,${rawBase64}`;
+    }
+  } catch {
+    // Fall back to Expo Asset loader
+  }
+
+  try {
     const { Asset } = require("expo-asset") as typeof import("expo-asset");
     const { PDF_REPORT_CAT_ASSETS } = require("../constants/profileAssets") as typeof import("../constants/profileAssets");
     const assetModule = PDF_REPORT_CAT_ASSETS[colorTheme] || PDF_REPORT_CAT_ASSETS.coral;
@@ -296,6 +306,7 @@ export const generateRangePdfHtml = (
 
   const sortedAggregatedApps = sortCopy(Array.from(appMap.values()), (a, b) => b.usedMs - a.usedMs);
   const maxDayMs = Math.max(1, ...data.days.map((d) => d.totalUsageMs));
+  const isSingleDay = data.days.length <= 1;
 
   return `
 <!DOCTYPE html>
@@ -349,9 +360,9 @@ export const generateRangePdfHtml = (
         color: var(--text-primary);
         font-family: var(--font-sans);
         line-height: 1.45;
-        font-size: 10px;
+        font-size: 12px;
         min-height: 100vh;
-        padding: 15mm 16mm;
+        padding: 14mm 15mm;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
@@ -382,94 +393,96 @@ export const generateRangePdfHtml = (
       .masthead {
         background-color: var(--bg-canvas);
         border: 1px solid var(--border-subtle);
-        border-radius: 12px;
-        padding-block: 14px 12px;
-        padding-inline: 18px;
+        border-radius: 14px;
+        padding-block: 16px;
+        padding-inline: 20px;
         margin-block-end: 16px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 14px;
+        gap: 16px;
       }
       .masthead-main {
         flex: 1;
         min-width: 0;
       }
       .masthead-cat {
-        width: 78px;
-        height: 78px;
+        width: 88px;
+        height: 88px;
         object-fit: contain;
         flex-shrink: 0;
-      }
-      .brand-row {
-        display: flex;
-        justify-content: space-between;
-        align-items: baseline;
-        gap: 8px;
       }
       .brand-left {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 10px;
       }
       .brand-name {
-        font-size: 17px;
-        font-weight: 600;
+        font-size: 20px;
+        font-weight: 700;
         letter-spacing: -0.025em;
         color: var(--text-primary);
       }
       .report-subtitle {
-        font-size: 10px;
+        font-size: 12.5px;
         font-weight: 500;
         color: var(--text-secondary);
+        margin-block-start: 4px;
       }
       .meta-row {
-        margin-block-start: 5px;
-        font-size: 10px;
+        margin-block-start: 6px;
+        font-size: 11.5px;
         color: var(--text-tertiary);
       }
       .metrics-strip {
         display: flex;
         background-color: var(--bg-canvas);
         border: 1px solid var(--border-subtle);
-        border-radius: 8px;
+        border-radius: 14px;
         overflow: hidden;
         margin-block-end: 18px;
       }
       .metric-cell {
         flex: 1;
-        padding-block: 10px;
-        padding-inline: 12px;
+        padding-block: 13px;
+        padding-inline: 16px;
         text-align: start;
       }
       .metric-cell:not(:first-child) {
         border-inline-start: 1px solid var(--border-subtle);
       }
       .metric-label {
-        font-size: 9px;
+        font-size: 10.5px;
         font-weight: 500;
         color: var(--text-secondary);
-        margin-block-end: 3px;
+        margin-block-end: 4px;
       }
       .metric-value {
-        font-size: 14px;
-        font-weight: 600;
+        font-size: 18px;
+        font-weight: 700;
         letter-spacing: -0.02em;
         color: var(--text-primary);
       }
       .metric-sub {
-        font-size: 9px;
+        font-size: 10.5px;
         color: var(--text-tertiary);
-        margin-block-start: 2px;
+        margin-block-start: 3px;
+      }
+      .card-section {
+        background-color: var(--bg-canvas);
+        border: 1px solid var(--border-subtle);
+        border-radius: 14px;
+        padding-block: 14px;
+        padding-inline: 18px;
+        margin-block-end: 16px;
       }
       .section-header {
-        font-size: 11px;
+        font-size: 13px;
         font-weight: 600;
         letter-spacing: -0.01em;
         color: var(--text-primary);
-        padding-block-end: 5px;
-        margin-block-start: 16px;
-        margin-block-end: 8px;
+        padding-block-end: 8px;
+        margin-block-end: 10px;
         border-block-end: 1px solid var(--border-subtle);
         display: flex;
         align-items: baseline;
@@ -481,22 +494,16 @@ export const generateRangePdfHtml = (
         color: inherit;
       }
       .section-note {
-        font-size: 9px;
-        font-weight: 400;
+        font-size: 11px;
+        font-weight: 500;
         color: var(--text-tertiary);
-      }
-      .chart-area {
-        padding-block: 6px 4px;
-        padding-inline: 2px;
-        margin-block-end: 16px;
-        border-block-end: 1px solid var(--border-subtle);
       }
       .chart-bars {
         display: flex;
         align-items: flex-end;
-        block-size: 64px;
-        gap: 4px;
-        padding-block-start: 6px;
+        block-size: 76px;
+        gap: 6px;
+        padding-block-start: 8px;
       }
       .chart-bar-col {
         flex: 1;
@@ -508,65 +515,40 @@ export const generateRangePdfHtml = (
       }
       .chart-bar-fill {
         inline-size: 100%;
-        max-inline-size: 18px;
+        max-inline-size: 22px;
         background-color: var(--accent);
-        border-radius: 2px 2px 0 0;
-        min-block-size: 2px;
+        border-radius: 5px 5px 2px 2px;
+        min-block-size: 3px;
       }
       .chart-bar-fill.is-unavailable {
-        background-color: var(--bg-canvas);
+        background-color: var(--bg-page);
         border: 1px solid var(--border-subtle);
       }
       .chart-bar-label {
-        font-size: 8px;
+        font-size: 9.5px;
         color: var(--text-tertiary);
-        margin-block-start: 4px;
-        margin-block-end: 3px;
+        margin-block-start: 6px;
         white-space: nowrap;
-      }
-      .table-wrapper {
-        overflow-x: auto;
-        max-inline-size: 100%;
-        container-type: inline-size;
-        margin-block-end: 16px;
       }
       .table {
         inline-size: 100%;
-        border-collapse: separate;
-        border-spacing: 0;
-        font-size: 10px;
-      }
-      .top-apps-table {
-        --label-1: "#";
-        --label-2: "App";
-        --label-3: "Total time";
-        --label-4: "Share";
-      }
-      .daily-log-table {
-        --label-1: "Date";
-        --label-2: "Total";
-        --label-3: "Top apps";
-      }
-      .table thead {
-        position: sticky;
-        inset-block-start: 0;
-        z-index: 1;
-        background-color: var(--bg-page);
+        border-collapse: collapse;
+        font-size: 12px;
       }
       .table th[scope="col"] {
         text-align: start;
-        font-size: 9px;
-        font-weight: 500;
+        font-size: 10.5px;
+        font-weight: 600;
         color: var(--text-tertiary);
-        padding-block: 6px;
-        padding-inline: 8px;
+        padding-block: 6px 8px;
+        padding-inline: 6px;
         border-block-end: 1px solid var(--border-subtle);
       }
       .table tbody th[scope="row"],
       .table td {
-        font-size: 10px;
-        padding-block: 6px;
-        padding-inline: 8px;
+        font-size: 12px;
+        padding-block: 9px;
+        padding-inline: 6px;
         vertical-align: middle;
         color: var(--text-primary);
         text-align: start;
@@ -575,8 +557,7 @@ export const generateRangePdfHtml = (
         border-block-end: 1px solid var(--border-subtle);
       }
       .table tbody th[scope="row"] {
-        font-weight: 500;
-        background-color: var(--bg-page);
+        font-weight: 600;
       }
       .muted-cell {
         color: var(--text-tertiary);
@@ -590,91 +571,42 @@ export const generateRangePdfHtml = (
       .empty-cell {
         text-align: center;
         color: var(--text-tertiary);
-        padding-block: 14px;
+        padding-block: 16px;
+      }
+      .usage-cell {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
       }
       .bar-track {
-        inline-size: 80px;
-        block-size: 4px;
-        background-color: var(--bg-canvas);
-        border: 1px solid var(--border-subtle);
-        border-radius: 2px;
-        display: inline-block;
-        vertical-align: middle;
-        margin-inline-end: 6px;
+        inline-size: 72px;
+        block-size: 5px;
+        background-color: var(--bg-page);
+        border-radius: 3px;
         overflow: hidden;
+        flex-shrink: 0;
       }
       .bar-inner {
         block-size: 100%;
         background-color: var(--accent);
-        border-radius: 1px;
+        border-radius: 3px;
       }
       .footer {
         border-block-start: 1px solid var(--border-subtle);
-        padding-block-start: 8px;
+        padding-block-start: 10px;
         display: flex;
         justify-content: space-between;
-        font-size: 9px;
+        font-size: 10.5px;
         color: var(--text-tertiary);
-        margin-block-start: 16px;
-      }
-
-      @container (width < 600px) {
-        .table, .table thead, .table tbody, .table tr, .table th, .table td {
-          display: block;
-        }
-        .table thead {
-          display: none;
-        }
-        .table tbody tr {
-          margin-block-end: 10px;
-          border: 1px solid var(--border-subtle);
-          border-radius: 8px;
-          background-color: var(--bg-page);
-          overflow: hidden;
-        }
-        .table tbody tr:not(:last-child) :is(th, td) {
-          border-block-end: none;
-        }
-        .table tbody th[scope="row"] {
-          position: sticky;
-          inset-block-start: 0;
-          z-index: 2;
-          background-color: var(--bg-canvas);
-          border-block-end: 1px solid var(--border-subtle);
-        }
-        .table tbody td:not(:last-child) {
-          border-block-end: 1px solid var(--border-subtle);
-        }
-        .table td:not(.empty-cell):nth-child(1)::before {
-          content: var(--label-1) ": ";
-          color: var(--text-secondary);
-          font-weight: 500;
-        }
-        .table td:not(.empty-cell):nth-child(2)::before {
-          content: var(--label-2) ": ";
-          color: var(--text-secondary);
-          font-weight: 500;
-        }
-        .table td:not(.empty-cell):nth-child(3)::before {
-          content: var(--label-3) ": ";
-          color: var(--text-secondary);
-          font-weight: 500;
-        }
-        .table td:not(.empty-cell):nth-child(4)::before {
-          content: var(--label-4) ": ";
-          color: var(--text-secondary);
-          font-weight: 500;
-        }
+        margin-block-start: 12px;
       }
 
       @media print {
-        .table-wrapper {
-          overflow: visible;
-        }
         thead {
           display: table-header-group;
         }
-        tr, .masthead, .metrics-strip, .chart-area {
+        tr, .masthead, .metrics-strip, .card-section {
           break-inside: avoid;
         }
         .section-header {
@@ -688,17 +620,21 @@ export const generateRangePdfHtml = (
   <div class="container">
     <header class="masthead">
       <div class="masthead-main">
-        <div class="brand-row">
-          <div class="brand-left">
-            <svg width="18" height="18" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-              <path fill-rule="evenodd" d="M 44 44 C 52 44 65 56 76 70 H 136 C 147 56 160 44 168 44 C 174 44 176 56 176 74 V 88 A 42 42 0 0 1 176 172 A 48 48 0 0 1 128 208 H 84 A 48 48 0 0 1 36 160 V 74 C 36 56 38 44 44 44 Z M 176 108 A 22 22 0 0 1 176 152 Z M 80 112 A 8 12 0 1 0 80 136 A 8 12 0 1 0 80 112 Z M 132 112 A 8 12 0 1 0 132 136 A 8 12 0 1 0 132 112 Z M 106 140 C 113 140 116 142.5 116 146 C 116 149 113 151 109.5 151.5 V 155 C 109.5 159 117 160 120 155 A 4.5 4.5 0 0 1 128 159 C 123 167 111 169 106 162 C 101 169 89 167 84 159 A 4.5 4.5 0 0 1 92 155 C 95 160 102.5 159 102.5 155 V 151.5 C 99 151 96 149 96 146 C 96 142.5 99 140 106 140 Z" fill="${palette.accent}" />
-            </svg>
-            <h1 class="brand-name">Reclaim</h1>
-          </div>
-          <span class="report-subtitle">Screen time report</span>
+        <div class="brand-left">
+          <svg width="24" height="24" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <path d="M 74.39 86.55 L 156.86 69.02 C 164.6 105.4 134.35 118.17 135.88 134.32 C 141.05 149.71 173.88 149.07 181.61 185.45 L 99.14 202.98 C 91.4 166.6 121.65 153.83 120.12 137.68 C 114.95 122.29 82.12 122.93 74.39 86.55 Z" fill="var(--bg-page)" stroke="var(--text-primary)" stroke-width="10" stroke-linejoin="round" />
+            <path d="M 86.67 96.61 C 104.68 97.86 133.79 91.67 149.74 83.21 C 152.47 107.98 133.4 119.64 126.45 128.72 C 116.42 123.25 94.25 120.36 86.67 96.61 Z M 112.4 193.83 L 165.77 182.48 C 155.14 168.26 141.72 164.78 134.45 166.32 C 127.17 167.87 116.33 176.51 112.4 193.83 Z" fill="${palette.accent}" />
+            <path d="M 65.58 71.94 L 158.97 52.09 C 168.07 50.15 168.07 50.15 170 59.25 C 171.93 68.35 171.93 68.35 162.84 70.28 L 69.44 90.13 C 60.35 92.07 60.35 92.07 58.41 82.97 C 56.48 73.87 56.48 73.87 65.58 71.94 Z M 93.16 201.72 L 186.56 181.87 C 195.65 179.93 195.65 179.93 197.59 189.03 C 199.52 198.13 199.52 198.13 190.42 200.06 L 97.03 219.91 C 87.93 221.85 87.93 221.85 86 212.75 C 84.07 203.65 84.07 203.65 93.16 201.72 Z" fill="${palette.accent}" stroke="var(--text-primary)" stroke-width="10" stroke-linejoin="round" />
+          </svg>
+          <h1 class="brand-name">Reclaim</h1>
         </div>
+        <p class="report-subtitle">Screen time report</p>
         <div class="meta-row">
-          <time datetime="${escapeHtml(rangeStartIso)}">${escapeHtml(rangeStartStr)}</time> – <time datetime="${escapeHtml(rangeEndIso)}">${escapeHtml(rangeEndStr)}</time>
+          ${
+            isSingleDay
+              ? `<time datetime="${escapeHtml(rangeStartIso)}">${escapeHtml(rangeStartStr)}</time>`
+              : `<time datetime="${escapeHtml(rangeStartIso)}">${escapeHtml(rangeStartStr)}</time> – <time datetime="${escapeHtml(rangeEndIso)}">${escapeHtml(rangeEndStr)}</time>`
+          }
         </div>
       </div>
       ${safeCatSrc ? `<img class="masthead-cat" src="${safeCatSrc}" alt="Reclaim screen time report cat illustration" />` : ""}
@@ -723,111 +659,118 @@ export const generateRangePdfHtml = (
         </div>
       </section>
 
-      <section aria-labelledby="daily-trend-heading">
+      ${
+        !isSingleDay
+          ? `
+      <section aria-labelledby="daily-trend-heading" class="card-section">
         <div class="section-header">
           <h2 id="daily-trend-heading" class="section-heading">Daily trend</h2>
-          <span class="section-note">Max ${formatDuration(maxDayMs)}</span>
+          <span class="section-note">Peak ${formatDuration(maxDayMs)}</span>
         </div>
-        <div class="chart-area" role="img" aria-label="Daily screen time trend chart">
-          <div class="chart-bars">
-            ${data.days
-              .map((d) => {
-                const heightPct = maxDayMs > 0 ? Math.min(100, Math.max(3, Math.round((d.totalUsageMs / maxDayMs) * 100))) : 3;
-                return `
-              <div class="chart-bar-col">
-                <div class="chart-bar-fill${d.isUnavailable ? " is-unavailable" : ""}" style="height: ${heightPct}%;"></div>
-                <span class="chart-bar-label">${escapeHtml(d.shortDateStr)}</span>
-              </div>
-            `;
-              })
-              .join("")}
-          </div>
+        <div class="chart-bars" role="img" aria-label="Daily screen time trend chart">
+          ${data.days
+            .map((d) => {
+              const heightPct = maxDayMs > 0 ? Math.min(100, Math.max(4, Math.round((d.totalUsageMs / maxDayMs) * 100))) : 4;
+              return `
+            <div class="chart-bar-col">
+              <div class="chart-bar-fill${d.isUnavailable ? " is-unavailable" : ""}" style="height: ${heightPct}%;"></div>
+              <span class="chart-bar-label">${escapeHtml(d.shortDateStr)}</span>
+            </div>
+          `;
+            })
+            .join("")}
         </div>
       </section>
+          `
+          : ""
+      }
 
-      <section aria-labelledby="top-apps-heading">
+      <section aria-labelledby="top-apps-heading" class="card-section">
         <div class="section-header">
           <h2 id="top-apps-heading" class="section-heading">Top apps</h2>
           <span class="section-note">${sortedAggregatedApps.length} ${sortedAggregatedApps.length === 1 ? "app" : "apps"}</span>
         </div>
-        <div tabindex="0" role="region" aria-labelledby="top-apps-caption" class="table-wrapper">
-          <table class="table top-apps-table">
-            <caption id="top-apps-caption" class="sr-only">Top apps screen time breakdown</caption>
-            <thead>
-              <tr>
-                <th scope="col" style="inline-size: 7%;">#</th>
-                <th scope="col" style="inline-size: 43%;">App</th>
-                <th scope="col" style="inline-size: 22%;">Total time</th>
-                <th scope="col" style="inline-size: 28%;">Share</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${
-                sortedAggregatedApps.length === 0
-                  ? `<tr><td colspan="4" class="empty-cell">No app usage recorded in this range.</td></tr>`
-                  : sortedAggregatedApps
-                      .map((app, idx) => {
-                        const sharePct = totalRecordedMs > 0 ? ((app.usedMs / totalRecordedMs) * 100).toFixed(1) : "0.0";
-                        return `
-                  <tr>
-                    <td class="num-cell muted-cell">${idx + 1}</td>
-                    <th scope="row">${escapeHtml(app.appName)}</th>
-                    <td class="num-cell strong-cell">${formatDuration(app.usedMs)}</td>
-                    <td class="num-cell secondary-cell">
-                      <div class="bar-track" aria-hidden="true">
-                        <div class="bar-inner" style="width: ${Math.min(100, parseFloat(sharePct))}%;"></div>
-                      </div>
-                      <span>${sharePct}%</span>
-                    </td>
-                  </tr>
-                `;
-                      })
-                      .join("")
-              }
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <section aria-labelledby="daily-log-heading">
-        <div class="section-header">
-          <h2 id="daily-log-heading" class="section-heading">Daily log</h2>
-          <span class="section-note">${data.days.length} ${data.days.length === 1 ? "day" : "days"}</span>
-        </div>
-        <div tabindex="0" role="region" aria-labelledby="daily-log-caption" class="table-wrapper">
-          <table class="table daily-log-table">
-            <caption id="daily-log-caption" class="sr-only">Daily screen time log</caption>
-            <thead>
-              <tr>
-                <th scope="col" style="inline-size: 26%;">Date</th>
-                <th scope="col" style="inline-size: 18%;">Total</th>
-                <th scope="col">Top apps</th>
-              </tr>
-            </thead>
-            <tbody>
-              ${data.days
-                .map((d) => {
-                  const topAppsStr = d.apps.length > 0
-                    ? d.apps
-                        .slice(0, 3)
-                        .map((a) => `${escapeHtml(a.appName)} (${formatDuration(a.usedMs)})`)
-                        .join(", ")
-                    : d.isUnavailable
-                    ? "History unavailable"
-                    : "No usage recorded";
-                  return `
+        <table class="table">
+          <caption class="sr-only">Top apps screen time breakdown</caption>
+          <thead>
+            <tr>
+              <th scope="col" style="inline-size: 8%;">#</th>
+              <th scope="col" style="inline-size: 50%;">App</th>
+              <th scope="col" style="inline-size: 42%; text-align: end;">Time</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${
+              sortedAggregatedApps.length === 0
+                ? `<tr><td colspan="3" class="empty-cell">No app usage recorded in this range.</td></tr>`
+                : sortedAggregatedApps
+                    .map((app, idx) => {
+                      const shareNum = totalRecordedMs > 0 ? Math.round((app.usedMs / totalRecordedMs) * 100) : 0;
+                      return `
                 <tr>
-                  <th scope="row">${escapeHtml(d.dateStr)}</th>
-                  <td class="num-cell strong-cell">${d.isUnavailable ? "—" : formatDuration(d.totalUsageMs)}</td>
-                  <td class="secondary-cell">${topAppsStr}</td>
+                  <td class="num-cell muted-cell">${idx + 1}</td>
+                  <th scope="row">${escapeHtml(app.appName)}</th>
+                  <td class="num-cell" style="text-align: end;">
+                    <div class="usage-cell">
+                      <div class="bar-track" aria-hidden="true">
+                        <div class="bar-inner" style="width: ${Math.min(100, shareNum)}%;"></div>
+                      </div>
+                      <span class="strong-cell">${formatDuration(app.usedMs)}</span>
+                      <span class="secondary-cell" style="min-inline-size: 32px; text-align: end;">${shareNum}%</span>
+                    </div>
+                  </td>
                 </tr>
               `;
-                })
-                .join("")}
-            </tbody>
-          </table>
-        </div>
+                    })
+                    .join("")
+            }
+          </tbody>
+        </table>
       </section>
+
+      ${
+        !isSingleDay
+          ? `
+      <section aria-labelledby="daily-log-heading" class="card-section">
+        <div class="section-header">
+          <h2 id="daily-log-heading" class="section-heading">Daily breakdown</h2>
+          <span class="section-note">${data.days.length} days</span>
+        </div>
+        <table class="table">
+          <caption class="sr-only">Daily screen time breakdown</caption>
+          <thead>
+            <tr>
+              <th scope="col" style="inline-size: 28%;">Date</th>
+              <th scope="col" style="inline-size: 16%;">Total</th>
+              <th scope="col">Most used</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${data.days
+              .map((d) => {
+                const topAppsStr = d.apps.length > 0
+                  ? d.apps
+                      .slice(0, 3)
+                      .map((a) => `${escapeHtml(a.appName)} (${formatDuration(a.usedMs)})`)
+                      .join(", ")
+                  : d.isUnavailable
+                  ? "History unavailable"
+                  : "No usage recorded";
+                return `
+              <tr>
+                <th scope="row">${escapeHtml(d.dateStr)}</th>
+                <td class="num-cell strong-cell">${d.isUnavailable ? "—" : formatDuration(d.totalUsageMs)}</td>
+                <td class="secondary-cell">${topAppsStr}</td>
+              </tr>
+            `;
+              })
+              .join("")}
+          </tbody>
+        </table>
+      </section>
+          `
+          : ""
+      }
     </main>
 
     <footer class="footer">

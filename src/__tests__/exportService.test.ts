@@ -124,9 +124,7 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).not.toContain("<h3");
     expect(html).not.toContain("<h4");
 
-    // Responsive accessible tables
-    expect(html).toContain('<div tabindex="0" role="region" aria-labelledby="top-apps-caption" class="table-wrapper">');
-    expect(html).toContain('<div tabindex="0" role="region" aria-labelledby="daily-log-caption" class="table-wrapper">');
+    // Clean accessible tables without stacked mobile-card breakage
     expect(html).toContain("<table");
     expect(html).toContain("<caption ");
     expect(html).toContain("<thead>");
@@ -134,15 +132,14 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).toContain('<th scope="col"');
     expect(html).toContain('<th scope="row">');
 
-    // Modern CSS tokens, container queries, logical properties & print rules
+    // Modern CSS tokens, logical properties & print rules (without collapsing A4 tables)
     expect(html).toContain(":root {");
     expect(html).toContain("--bg-page: #FFFFFF;");
     expect(html).toContain("--bg-canvas: #FAF9F5;");
     expect(html).toContain("--text-primary: #181715;");
     expect(html).toContain("--border-subtle: #E6E3DA;");
     expect(html).toContain("--accent: #E8A08F;");
-    expect(html).toContain("@container (width < 600px)");
-    expect(html).toContain("container-type: inline-size;");
+    expect(html).not.toContain("@container (width < 600px)");
     expect(html).toContain("margin-block-end:");
     expect(html).toContain("padding-inline:");
     expect(html).toContain("border-block-end:");
@@ -211,7 +208,8 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     });
 
     expect(html).toContain("No app usage recorded in this range.");
-    expect(html).toContain("No usage recorded");
+    expect(html).not.toContain('id="daily-trend-heading"');
+    expect(html).not.toContain('id="daily-log-heading"');
   });
 
   it("syncs PDF surface palette to active dark/light mode and colorTheme, and embeds safe cat data URIs", () => {

@@ -999,4 +999,24 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             promise.reject("SHARE_FILE_ERROR", e.message ?: "Could not open share sheet.")
         }
     }
+
+    @ReactMethod
+    fun readRawResourceBase64(resourceName: String, promise: Promise) {
+        try {
+            val resId = reactApplicationContext.resources.getIdentifier(
+                resourceName,
+                "raw",
+                reactApplicationContext.packageName
+            )
+            if (resId == 0) {
+                promise.resolve(null)
+                return
+            }
+            val bytes = reactApplicationContext.resources.openRawResource(resId).use { it.readBytes() }
+            promise.resolve(Base64.encodeToString(bytes, Base64.NO_WRAP))
+        } catch (e: Exception) {
+            Log.e(TAG, "readRawResourceBase64 error", e)
+            promise.resolve(null)
+        }
+    }
 }

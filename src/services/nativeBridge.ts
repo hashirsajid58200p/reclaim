@@ -547,4 +547,15 @@ export const NativeBridge = {
     }
     return false;
   },
+
+  async readRawResourceBase64(resourceName: string): Promise<string | null> {
+    if (Platform.OS === "android" && NativeReclaim?.readRawResourceBase64) {
+      try {
+        return await NativeReclaim.readRawResourceBase64(resourceName);
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  },
 };
