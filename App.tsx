@@ -11,6 +11,7 @@ import { useFonts } from "expo-font";
 import * as SystemUI from "expo-system-ui";
 import { AppProvider, useApp } from "./src/context/AppContext";
 import { getThemeSurfaces } from "./src/theme/tokens";
+import { NativeBridge } from "./src/services/nativeBridge";
 import { HapticsService } from "./src/services/haptics";
 import { WelcomeScreen } from "./src/screens/WelcomeScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
@@ -60,12 +61,14 @@ const MainContent: React.FC = () => {
     if (isInitialized) {
       // Dismiss splash immediately once state, theme, and initial screen are hydrated
       SplashScreen.hideAsync().catch(() => {});
+      NativeBridge.hideBrandedSplash();
       return;
     }
 
     // Fallback safety timeout to guarantee splash dismissal
     const timer = setTimeout(() => {
       SplashScreen.hideAsync().catch(() => {});
+      NativeBridge.hideBrandedSplash();
     }, 2500);
     return () => clearTimeout(timer);
   }, [isInitialized]);

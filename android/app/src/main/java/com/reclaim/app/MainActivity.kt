@@ -6,8 +6,18 @@ import android.app.ActivityManager
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
+import android.widget.ImageView
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -15,10 +25,12 @@ import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnable
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 
 import expo.modules.ReactActivityDelegateWrapper
+import java.lang.ref.WeakReference
 
 class MainActivity : ReactActivity() {
   companion object {
     private val VALID_THEMES = setOf("glacier", "coral", "ocean", "mint", "apricot")
+    private var splashOverlayRef: WeakReference<View>? = null
 
     fun resolveActiveIconPair(context: Context): Pair<String, String> {
       val prefs = SecurityHelper.getAppPrefs(context)
@@ -40,6 +52,96 @@ class MainActivity : ReactActivity() {
       // Contrast inversion: dark theme uses light icon, light theme uses dark icon
       val iconMode = if (isDark) "light" else "dark"
       return Pair(themeKey, iconMode)
+    }
+
+    private fun resolveSplashBgColor(themeKey: String, isDark: Boolean): Int {
+      val hex = if (isDark) {
+        when (themeKey) {
+          "coral" -> "#1D1817"
+          "ocean" -> "#151D1C"
+          "mint" -> "#161D18"
+          "apricot" -> "#1E1A15"
+          else -> "#161A22"
+        }
+      } else {
+        when (themeKey) {
+          "coral" -> "#FAF0EC"
+          "ocean" -> "#EDF7F6"
+          "mint" -> "#EEF7F0"
+          "apricot" -> "#FAF3E8"
+          else -> "#EEF4FB"
+        }
+      }
+      return Color.parseColor(hex)
+    }
+
+    private fun attachBrandedSplash(activity: Activity, themeKey: String, iconMode: String) {
+      try {
+        val isDark = iconMode == "light"
+        val bgColor = resolveSplashBgColor(themeKey, isDark)
+        activity.window?.setBackgroundDrawable(ColorDrawable(bgColor))
+
+        val decor = activity.window?.decorView as? ViewGroup ?: return
+        splashOverlayRef?.get()?.let { stale ->
+          (stale.parent as? ViewGroup)?.removeView(stale)
+        }
+
+        val density = activity.resources.displayMetrics.density
+        val overlay = FrameLayout(activity).apply {
+          setBackgroundColor(bgColor)
+          isClickable = true
+          isFocusable = true
+        }
+
+        val resId = activity.resources.getIdentifier(
+          "ic_launcher_${themeKey}_${iconMode}",
+          "mipmap",
+          activity.packageName
+        )
+        if (resId != 0) {
+          val iconSizePx = (108 * density).toInt()
+          val cornerRadiusPx = 26f * density
+          val iconView = ImageView(activity).apply {
+            setImageResource(resId)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            background = GradientDrawable().apply {
+              cornerRadius = cornerRadiusPx
+              setColor(bgColor)
+            }
+            clipToOutline = true
+          }
+          val lp = FrameLayout.LayoutParams(iconSizePx, iconSizePx, Gravity.CENTER)
+          overlay.addView(iconView, lp)
+        }
+
+        decor.addView(
+          overlay,
+          ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+          )
+        )
+        splashOverlayRef = WeakReference(overlay)
+
+        // Failsafe dismissal if JS initialization takes longer than expected
+        Handler(Looper.getMainLooper()).postDelayed({
+          hideBrandedSplash()
+        }, 1800L)
+      } catch (_: Exception) {}
+    }
+
+    fun hideBrandedSplash() {
+      Handler(Looper.getMainLooper()).post {
+        val overlay = splashOverlayRef?.get() ?: return@post
+        splashOverlayRef = null
+        overlay.animate()
+          .alpha(0f)
+          .setDuration(180L)
+          .withEndAction {
+            (overlay.parent as? ViewGroup)?.removeView(overlay)
+          }
+          .start()
+      }
     }
 
     fun applyThemedTaskDescription(activity: Activity, themeKey: String, iconMode: String) {
@@ -92,6 +194,8 @@ class MainActivity : ReactActivity() {
     SplashScreenManager.registerOnActivity(this)
     // @generated end expo-splashscreen
     super.onCreate(null)
+    attachBrandedSplash(this, themeKey, iconMode)
+    SplashScreenManager.hide()
     applyThemedTaskDescription(this, themeKey, iconMode)
   }
 

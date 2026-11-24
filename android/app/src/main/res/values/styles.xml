@@ -13,49 +13,51 @@
     <item name="android:textColor">@android:color/black</item>
   </style>
   <style name="Theme.App.SplashScreen" parent="Theme.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_glacier_light</item>
-    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_glacier_light</item>
+    <item name="windowSplashScreenBackground">#F6F6F3</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_splash_neutral_dark</item>
     <item name="postSplashScreenTheme">@style/AppTheme</item>
     <item name="android:windowSplashScreenBehavior">icon_preferred</item>
   </style>
+  <!-- Note: .Light alias is used when APP IS DARK -> dark background + light icon -->
   <style name="Theme.App.SplashScreen.Glacier.Light" parent="Theme.App.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_glacier_light</item>
+    <item name="windowSplashScreenBackground">#161A22</item>
     <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_glacier_light</item>
   </style>
+  <!-- Note: .Dark alias is used when APP IS LIGHT -> light background + dark icon -->
   <style name="Theme.App.SplashScreen.Glacier.Dark" parent="Theme.App.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_glacier_dark</item>
+    <item name="windowSplashScreenBackground">#EEF4FB</item>
     <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_glacier_dark</item>
   </style>
   <style name="Theme.App.SplashScreen.Coral.Light" parent="Theme.App.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_coral_light</item>
+    <item name="windowSplashScreenBackground">#1D1817</item>
     <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_coral_light</item>
   </style>
   <style name="Theme.App.SplashScreen.Coral.Dark" parent="Theme.App.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_coral_dark</item>
+    <item name="windowSplashScreenBackground">#FAF0EC</item>
     <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_coral_dark</item>
   </style>
   <style name="Theme.App.SplashScreen.Ocean.Light" parent="Theme.App.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_ocean_light</item>
+    <item name="windowSplashScreenBackground">#151D1C</item>
     <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_ocean_light</item>
   </style>
   <style name="Theme.App.SplashScreen.Ocean.Dark" parent="Theme.App.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_ocean_dark</item>
+    <item name="windowSplashScreenBackground">#EDF7F6</item>
     <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_ocean_dark</item>
   </style>
   <style name="Theme.App.SplashScreen.Mint.Light" parent="Theme.App.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_mint_light</item>
+    <item name="windowSplashScreenBackground">#161D18</item>
     <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_mint_light</item>
   </style>
   <style name="Theme.App.SplashScreen.Mint.Dark" parent="Theme.App.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_mint_dark</item>
+    <item name="windowSplashScreenBackground">#EEF7F0</item>
     <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_mint_dark</item>
   </style>
   <style name="Theme.App.SplashScreen.Apricot.Light" parent="Theme.App.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_apricot_light</item>
+    <item name="windowSplashScreenBackground">#1E1A15</item>
     <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_apricot_light</item>
   </style>
   <style name="Theme.App.SplashScreen.Apricot.Dark" parent="Theme.App.SplashScreen">
-    <item name="windowSplashScreenBackground">@color/splash_bg_apricot_dark</item>
+    <item name="windowSplashScreenBackground">#FAF3E8</item>
     <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_apricot_dark</item>
   </style>
 </resources>
