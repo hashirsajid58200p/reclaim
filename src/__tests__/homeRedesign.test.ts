@@ -798,7 +798,8 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(serviceSrc).toContain("countdown_cat_coral");
     expect(serviceSrc).toContain("countdown_cat_mint");
     expect(serviceSrc).toContain("blockOverlayCatImage");
-    expect(serviceSrc).toContain("blockOverlayBadge");
+    expect(serviceSrc).toContain("blockOverlayCloseBtn");
+    expect(serviceSrc).not.toContain("blockOverlayBadge");
   });
 
   test("AddAppScreen uses per-row Switch toggles and redesigned AllowanceEditorModal removes slop chrome", () => {

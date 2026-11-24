@@ -162,7 +162,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
     // Foreground-bound TYPE_ACCESSIBILITY_OVERLAY Block Screen State
     private var blockOverlayView: FrameLayout? = null
     private var blockOverlayAttached = false
-    private var blockOverlayBadge: TextView? = null
     private var blockOverlayCatImage: ImageView? = null
     private var blockOverlayHeadline: TextView? = null
     private var blockOverlayMeta: TextView? = null
@@ -659,25 +658,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
             setPadding(padH, padV, padH, padV)
         }
 
-        val badgeTv = TextView(this).apply {
-            typeface = nativeFont("Medium")
-            includeFontPadding = false
-            letterSpacing = 0.02f
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
-            gravity = Gravity.CENTER
-            val hPad = (12 * density).toInt()
-            val vPad = (5 * density).toInt()
-            setPadding(hPad, vPad, hPad, vPad)
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = (20 * density).toInt()
-            }
-        }
-        blockOverlayBadge = badgeTv
-        centerContainer.addView(badgeTv)
-
         val catImg = ImageView(this).apply {
             setImageResource(getNativeOverlayCatDrawable())
             scaleType = ImageView.ScaleType.FIT_CENTER
@@ -764,29 +744,13 @@ class ReclaimAccessibilityService : AccessibilityService() {
         return root
     }
 
-    private fun applyBlockOverlayTheme(mode: BlockMode) {
+    private fun applyBlockOverlayTheme() {
         val density = resources.displayMetrics.density
         val dark = isNativeDark()
         val surfaces = getNativeSurfaces(dark)
         val themeColors = getNativeThemeColors()
-        val badgeText = when (mode) {
-            BlockMode.FOCUS_SESSION -> "Focus mode"
-            BlockMode.DOWNTIME -> "Downtime"
-            BlockMode.CATEGORY_LIMIT -> "Category limit"
-            BlockMode.DAILY_LIMIT -> "Daily limit"
-        }
 
         blockOverlayView?.setBackgroundColor(surfaces.canvas)
-        blockOverlayBadge?.apply {
-            text = badgeText
-            setTextColor(surfaces.secondary)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 8f * density
-                setColor(surfaces.surface)
-                setStroke(Math.max(1, Math.round(1f * density)), surfaces.border)
-            }
-        }
         blockOverlayCatImage?.setImageResource(getNativeOverlayCatDrawable())
         blockOverlayHeadline?.setTextColor(surfaces.primary)
         blockOverlayMeta?.setTextColor(surfaces.secondary)
@@ -816,7 +780,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 }
 
                 val view = ensureBlockOverlayView()
-                applyBlockOverlayTheme(mode)
+                applyBlockOverlayTheme()
                 blockOverlayHeadline?.text = headline
                 blockOverlayMeta?.text = meta
 

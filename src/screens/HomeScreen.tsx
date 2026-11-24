@@ -879,16 +879,14 @@ export const HomeScreen: React.FC = () => {
                                   gap: 4,
                                   paddingHorizontal: 8,
                                   paddingVertical: 3,
-                                  borderRadius: 6,
-                                  backgroundColor: tokens.dangerContainer,
-                                  borderWidth: 1,
-                                  borderColor: `${tokens.danger}44`,
+                                  borderRadius: 7,
+                                  backgroundColor: tokens.accent,
                                 }}
                               >
-                                <Lock size={10} color={tokens.danger} strokeWidth={2.2} />
+                                <Lock size={10} color={tokens.onAccent} strokeWidth={2.2} />
                                 <Text
                                   style={{
-                                    color: tokens.danger,
+                                    color: tokens.onAccent,
                                     fontFamily: "Inter-SemiBold",
                                     fontSize: 11,
                                     lineHeight: 14,
@@ -944,7 +942,7 @@ export const HomeScreen: React.FC = () => {
                           style={{
                             height: "100%",
                             borderRadius: 3,
-                            backgroundColor: isOver ? tokens.danger : tokens.accent,
+                            backgroundColor: isOver ? tokens.chartLocked : tokens.accent,
                             width: `${Math.max(progressPct > 0 ? 4 : 0, progressPct)}%`,
                           }}
                         />

@@ -26,9 +26,9 @@ export const StatusPill: React.FC<StatusPillProps> = ({
 
   switch (resolvedStatus) {
     case "locked":
-      backgroundColor = tokens.accentContainer;
-      borderColor = `${tokens.accent}55`;
-      textColor = tokens.accentInk;
+      backgroundColor = tokens.accent;
+      borderColor = tokens.accent;
+      textColor = tokens.onAccent;
       break;
 
     case "active":
