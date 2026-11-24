@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Image, StyleProp, View, ViewStyle } from "react-native";
 import { getAvatarImageSource } from "../../constants/profileAssets";
-import { getThemeSurfaces, getThemeTokens, resolveColorTheme, ThemeColors } from "../../theme/tokens";
+import { getAvatarOutlineColor, getThemeTokens, resolveColorTheme, ThemeColors } from "../../theme/tokens";
 import { ColorTheme, UserGender } from "../../types";
 
 export interface UserAvatarProps {
@@ -42,12 +42,11 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
 
   const resolvedTheme = resolveColorTheme(colorTheme);
   const resolvedTokens = tokens ?? getThemeTokens(resolvedTheme, isDark);
-  const surfaces = getThemeSurfaces(resolvedTheme, isDark);
   const borderRadius = size / 2;
   const borderWidth = showBorder ? (size >= 72 ? 2 : 1.5) : 0;
   const innerRadius = Math.max(0, size / 2 - borderWidth);
   const frameBg = resolvedTokens.accent;
-  const outlineColor = surfaces.outline;
+  const outlineColor = getAvatarOutlineColor(resolvedTheme, isDark);
 
   const trimmedCustomUri = typeof customAvatarUri === "string" ? customAvatarUri.trim() : "";
   const useCustomPhoto = Boolean(trimmedCustomUri) && !customLoadFailed;

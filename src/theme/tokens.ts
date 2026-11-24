@@ -521,3 +521,11 @@ export const getThemeSurfaces = (
   const resolved = resolveColorTheme(colorTheme);
   return isDark ? THEME_SURFACES_DARK[resolved] : THEME_SURFACES_LIGHT[resolved];
 };
+
+export const getAvatarOutlineColor = (
+  colorTheme: ColorTheme = "glacier",
+  isDark: boolean = false
+): string => {
+  const resolved = resolveColorTheme(colorTheme);
+  return isDark ? THEME_SHADES_DARK[resolved][2] : COLOR_THEMES[resolved].containerDark;
+};

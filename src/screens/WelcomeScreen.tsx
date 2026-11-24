@@ -25,7 +25,7 @@ import {
   PRESET_AVATARS,
 } from "../constants/profileAssets";
 import { deleteCustomAvatarFile } from "../services/profileAvatar";
-import { COLOR_THEMES, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
+import { COLOR_THEMES, getAvatarOutlineColor, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
 const APPEARANCE_OPTIONS = [
@@ -125,7 +125,7 @@ export const WelcomeScreen: React.FC = () => {
   const inactiveDotColor = surfaces.inactiveDot;
   const inputBg = isDark ? surfaces.elevated : surfaces.surface;
   const placeholderColor = surfaces.placeholder;
-  const avatarOutlineColor = surfaces.outline;
+  const avatarOutlineColor = getAvatarOutlineColor(resolvedTheme, isDark);
 
   const displayedPresets = useMemo(
     () => PRESET_AVATARS.filter((preset) => preset.gender === selectedGender),
@@ -646,7 +646,7 @@ export const WelcomeScreen: React.FC = () => {
                         borderRadius: 17,
                         backgroundColor: themeDef.accentFill,
                         borderWidth: isSelected ? 2 : 1,
-                        borderColor: isSelected ? avatarOutlineColor : borderColor,
+                        borderColor: isSelected ? surfaces.outline : borderColor,
                         alignItems: "center",
                         justifyContent: "center",
                         marginBottom: 4,

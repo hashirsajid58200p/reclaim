@@ -761,7 +761,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       "screens/ProfileScreen.tsx",
     ].forEach((relPath) => {
       const src = fs.readFileSync(path.join(SRC_ROOT, relPath), "utf-8");
-      expect(src).toContain("getThemeSurfaces");
+      expect(src).toMatch(/getThemeSurfaces|getAvatarOutlineColor/);
       expect(src).not.toContain('"#1C1B1B"');
       expect(src).not.toContain('"#FAF1EC"');
     });

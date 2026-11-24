@@ -63,7 +63,7 @@ const CAT_ASPECT_RATIOS: Record<GreetingPeriod, number> = {
   night: 765 / 960,
 };
 
-const MAX_COLLAPSED_LIMITS = 3;
+const MAX_COLLAPSED_LIMITS = 5;
 
 const formatMs = (ms: number): string => {
   if (ms <= 0) return "0m";
@@ -950,8 +950,8 @@ export const HomeScreen: React.FC = () => {
                     accessibilityRole="button"
                     accessibilityLabel={
                       showAllLimits
-                        ? "Show fewer app limits"
-                        : `Show all ${prioritizedTrackedApps.length} app limits`
+                        ? "Show fewer"
+                        : "Show more"
                     }
                     style={{
                       paddingVertical: 10,
@@ -974,8 +974,8 @@ export const HomeScreen: React.FC = () => {
                       }}
                     >
                       {showAllLimits
-                        ? "Show fewer limits"
-                        : `Show all ${prioritizedTrackedApps.length} limits`}
+                        ? "Show fewer"
+                        : "Show more"}
                     </Text>
                     {showAllLimits ? (
                       <ChevronUp size={14} color={accentInk} strokeWidth={2} />

@@ -25,7 +25,7 @@ import {
   PRESET_AVATARS,
 } from "../constants/profileAssets";
 import { deleteCustomAvatarFile } from "../services/profileAvatar";
-import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
+import { getAvatarOutlineColor, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
 const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender => {
@@ -122,7 +122,7 @@ export const ProfileScreen: React.FC = () => {
   );
 
   const activePresetId = resolvePresetForGender(selectedAvatarId, selectedGender);
-  const avatarOutlineColor = surfaces.outline;
+  const avatarOutlineColor = getAvatarOutlineColor(resolvedTheme, isDark);
   const previewDisplayName = nameInput.trim() || "Friend";
 
   const handleBack = () => {
