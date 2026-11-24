@@ -90,7 +90,7 @@ export const PermissionsScreen: React.FC = () => {
   const screenBg = surfaces.canvas;
   const titleColor = surfaces.textPrimary;
   const subtitleColor = surfaces.textSecondary;
-  const cardBg = isDark ? surfaces.elevated : tokens.accentContainer;
+  const cardBg = surfaces.surface;
   const cardBorder = surfaces.border;
   const inactiveDotColor = surfaces.inactiveDot;
 
@@ -235,14 +235,14 @@ export const PermissionsScreen: React.FC = () => {
   const topPadding =
     (Platform.OS === "android"
       ? Math.max(insets.top, StatusBar.currentHeight || 0)
-      : insets.top) + (isCompactHeight ? 12 : 18);
-  const bottomPadding = Math.max(insets.bottom, 18) + (isCompactHeight ? 10 : 16);
+      : insets.top) + (isCompactHeight ? 8 : 12);
+  const bottomPadding = Math.max(insets.bottom, 14) + (isCompactHeight ? 8 : 12);
 
   const hasBottomFooter = showOnboardingDots || showPrimaryAction;
   const maxContentWidth = Math.min(width, 480);
   const heroWidth = Math.min(
-    maxContentWidth - (hasBottomFooter ? 156 : 140),
-    hasBottomFooter ? (isCompactHeight ? 148 : 170) : (isCompactHeight ? 156 : 180)
+    maxContentWidth - 170,
+    hasBottomFooter ? (isCompactHeight ? 132 : 152) : (isCompactHeight ? 140 : 162)
   );
   const heroHeight = Math.round(heroWidth * (715 / 960));
 
@@ -267,7 +267,7 @@ export const PermissionsScreen: React.FC = () => {
               width: "100%",
               maxWidth: maxContentWidth,
               alignItems: "flex-start",
-              marginBottom: hasBottomFooter ? 4 : 8,
+              marginBottom: 4,
             }}
           >
             <SpringPressable
@@ -308,7 +308,7 @@ export const PermissionsScreen: React.FC = () => {
             style={{
               width: heroWidth,
               height: heroHeight,
-              marginBottom: isCompactHeight ? 12 : 16,
+              marginBottom: isCompactHeight ? 8 : 10,
             }}
           />
 
@@ -321,8 +321,8 @@ export const PermissionsScreen: React.FC = () => {
               width: "100%",
               textAlign: "center",
               fontFamily: "Inter-Bold",
-              fontSize: isCompactHeight ? 21 : 23,
-              lineHeight: isCompactHeight ? 27 : 29,
+              fontSize: isCompactHeight ? 20 : 22,
+              lineHeight: isCompactHeight ? 25 : 27,
               letterSpacing: -0.45,
               includeFontPadding: false,
               color: titleColor,
@@ -336,11 +336,11 @@ export const PermissionsScreen: React.FC = () => {
             style={{
               textAlign: "center",
               maxWidth: 300,
-              marginTop: 6,
-              marginBottom: isCompactHeight ? 16 : 22,
+              marginTop: 4,
+              marginBottom: isCompactHeight ? 12 : 16,
               fontFamily: "Inter-Regular",
-              fontSize: 12.5,
-              lineHeight: 18,
+              fontSize: 12,
+              lineHeight: 17,
               includeFontPadding: false,
               color: subtitleColor,
             }}
@@ -348,51 +348,61 @@ export const PermissionsScreen: React.FC = () => {
             100% on-device, zero data leaves your phone.
           </Text>
 
-          <View style={{ width: "100%", gap: hasBottomFooter ? (isCompactHeight ? 9 : 11) : 12 }}>
-            {permissionItems.map((item) => (
-              <SpringPressable
-                key={item.id}
-                haptic="none"
-                scaleTo={0.985}
-                onPress={item.onGrant}
-                accessibilityRole="button"
-                accessibilityLabel={`${item.title}, ${item.isGranted ? "Enabled" : "Disabled"}`}
-                style={{
-                  width: "100%",
-                  backgroundColor: cardBg,
-                  borderWidth: 1,
-                  borderColor: cardBorder,
-                  borderRadius: 15,
-                  paddingHorizontal: 12,
-                  paddingVertical: hasBottomFooter ? (isCompactHeight ? 11 : 13) : 14,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: 10,
-                }}
-              >
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 11, flex: 1 }}>
-                  <View
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 10,
-                      backgroundColor: tokens.accent,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <Svg width={20} height={20} viewBox="0 0 24 24">
-                      <Path
-                        d={PERMISSION_ICON_PATHS[item.id]}
-                        fill={tokens.onAccent}
-                        fillRule="evenodd"
-                      />
-                    </Svg>
-                  </View>
+          <View
+            style={{
+              width: "100%",
+              backgroundColor: cardBg,
+              borderWidth: 1,
+              borderColor: cardBorder,
+              borderRadius: 16,
+              overflow: "hidden",
+            }}
+          >
+            {permissionItems.map((item, idx) => {
+              const isLast = idx === permissionItems.length - 1;
+              return (
+                <SpringPressable
+                  key={item.id}
+                  haptic="none"
+                  scaleTo={0.985}
+                  onPress={item.onGrant}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${item.title}, ${item.isGranted ? "Enabled" : "Disabled"}`}
+                  style={{
+                    width: "100%",
+                    paddingHorizontal: 13,
+                    paddingVertical: isCompactHeight ? 9 : 10.5,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: 10,
+                    borderBottomWidth: isLast ? 0 : 1,
+                    borderBottomColor: cardBorder,
+                  }}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 11, flex: 1 }}>
+                    <View
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: 10,
+                        backgroundColor: tokens.accent,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Svg width={18} height={18} viewBox="0 0 24 24">
+                        <Path
+                          d={PERMISSION_ICON_PATHS[item.id]}
+                          fill={tokens.onAccent}
+                          fillRule="evenodd"
+                        />
+                      </Svg>
+                    </View>
 
                     <View style={{ flex: 1 }}>
                       <Text
+                        numberOfLines={1}
                         style={{
                           fontFamily: "Inter-SemiBold",
                           fontSize: 13,
@@ -404,6 +414,7 @@ export const PermissionsScreen: React.FC = () => {
                         {item.title}
                       </Text>
                       <Text
+                        numberOfLines={1}
                         style={{
                           marginTop: 2,
                           fontFamily: "Inter-Regular",
@@ -424,7 +435,8 @@ export const PermissionsScreen: React.FC = () => {
                     accessibilityLabel={`Toggle ${item.title}`}
                   />
                 </SpringPressable>
-            ))}
+              );
+            })}
           </View>
         </View>
 
