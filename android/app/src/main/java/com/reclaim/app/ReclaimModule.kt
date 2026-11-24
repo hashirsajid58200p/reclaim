@@ -748,11 +748,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     }
 
     @ReactMethod
-    fun hideBrandedSplash() {
-        MainActivity.hideBrandedSplash()
-    }
-
-    @ReactMethod
     fun syncCategoryLimits(categoryLimitsJson: String) {
         try {
             SecurityHelper.saveCategoryLimits(reactApplicationContext, categoryLimitsJson)

@@ -13,8 +13,8 @@
     <item name="android:textColor">@android:color/black</item>
   </style>
   <style name="Theme.App.SplashScreen" parent="Theme.SplashScreen">
-    <item name="windowSplashScreenBackground">#F6F6F3</item>
-    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_splash_neutral_dark</item>
+    <item name="windowSplashScreenBackground">#EEF4FB</item>
+    <item name="windowSplashScreenAnimatedIcon">@drawable/reclaim_foreground_glacier_dark</item>
     <item name="postSplashScreenTheme">@style/AppTheme</item>
     <item name="android:windowSplashScreenBehavior">icon_preferred</item>
   </style>

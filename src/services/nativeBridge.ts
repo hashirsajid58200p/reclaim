@@ -440,16 +440,6 @@ export const NativeBridge = {
     }
   },
 
-  hideBrandedSplash(): void {
-    if (Platform.OS === "android" && NativeReclaim?.hideBrandedSplash) {
-      try {
-        NativeReclaim.hideBrandedSplash();
-      } catch (e) {
-        console.warn("Failed hideBrandedSplash", e);
-      }
-    }
-  },
-
   syncCategoryLimits(categoryLimits: Record<string, number>): void {
     if (Platform.OS === "android" && NativeReclaim?.syncCategoryLimits) {
       try {
