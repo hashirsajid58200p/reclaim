@@ -154,28 +154,25 @@ export const AddAppScreen: React.FC = () => {
     setShowConfigModal(true);
   }, []);
 
-  const showLimitLockedDialog = useCallback(
-    (appName: string) => {
-      HapticsService.stamp();
-      setDialogConfig({
-        visible: true,
-        title: "Limit locked today",
-        description: `${appName} reached today's limit. Daily limits can be changed tomorrow after 12:00 AM.`,
-        heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
-        heroImageLabel: "Cat guarding a padlock saying no",
-        variant: "info",
-        singleButton: true,
-        confirmLabel: "Got it",
-        onCancel: closeDialog,
-      });
-    },
-    [resolvedTheme]
-  );
+  const showLimitLockedDialog = useCallback(() => {
+    HapticsService.stamp();
+    setDialogConfig({
+      visible: true,
+      title: "Limit locked today",
+      description: "Limit reached. Editable tomorrow at 12 AM.",
+      heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+      heroImageLabel: "Cat guarding a padlock saying no",
+      variant: "info",
+      singleButton: true,
+      confirmLabel: "Got it",
+      onCancel: closeDialog,
+    });
+  }, [resolvedTheme]);
 
   const openEditLimitModal = useCallback(
     (app: InstalledAppInfo, tracked: TrackedApp) => {
       if (isTrackedAppLockedToday(tracked)) {
-        showLimitLockedDialog(app.appName);
+        showLimitLockedDialog();
         return;
       }
       HapticsService.tick();
@@ -250,7 +247,7 @@ export const AddAppScreen: React.FC = () => {
     if (modalMode === "edit") {
       const res = await updateAppAllowance(selectedApp.packageName, totalMs, savedScheduleType);
       if (!res.success) {
-        showLimitLockedDialog(selectedApp.appName);
+        showLimitLockedDialog();
         return;
       }
       HapticsService.tick();

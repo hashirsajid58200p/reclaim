@@ -219,12 +219,12 @@ export const HomeScreen: React.FC = () => {
     setDialogConfig((prev) => ({ ...prev, visible: false }));
   };
 
-  const showLimitLockedDialog = (appName: string) => {
+  const showLimitLockedDialog = () => {
     HapticsService.stamp();
     setDialogConfig({
       visible: true,
       title: "Limit locked today",
-      description: `${appName} reached today's limit. Daily limits can be changed tomorrow after 12:00 AM.`,
+      description: "Limit reached. Editable tomorrow at 12 AM.",
       heroImage: LIMIT_LOCKED_CAT_ASSETS[colorTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
       heroImageLabel: "Cat guarding a padlock saying no",
       variant: "info",
@@ -236,7 +236,7 @@ export const HomeScreen: React.FC = () => {
 
   const openEditModal = (app: TrackedApp) => {
     if (isTrackedAppLockedToday(app)) {
-      showLimitLockedDialog(app.appName);
+      showLimitLockedDialog();
       return;
     }
     HapticsService.tick();
@@ -270,9 +270,8 @@ export const HomeScreen: React.FC = () => {
 
     const res = await updateAppAllowance(editingApp.packageName, newLimitMs, scheduleType);
     if (!res.success) {
-      const appName = editingApp.appName;
       setEditingApp(null);
-      showLimitLockedDialog(appName);
+      showLimitLockedDialog();
       return;
     }
 
