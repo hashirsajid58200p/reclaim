@@ -292,7 +292,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   useEffect(() => {
     NativeBridge.syncTheme(colorTheme, settings.themeMode, effectiveTheme === "dark");
     if (isInitialized) {
-      NativeBridge.setAppIcon?.(`${colorTheme}_${effectiveTheme}`).catch(() => {});
+      // Contrast inversion: dark theme shows light icon, light theme shows dark icon
+      const iconMode = effectiveTheme === "dark" ? "light" : "dark";
+      NativeBridge.setAppIcon?.(`${colorTheme}_${iconMode}`).catch(() => {});
     }
   }, [colorTheme, settings.themeMode, effectiveTheme, isInitialized]);
 
