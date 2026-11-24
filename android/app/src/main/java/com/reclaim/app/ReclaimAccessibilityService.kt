@@ -660,12 +660,13 @@ class ReclaimAccessibilityService : AccessibilityService() {
         }
 
         val badgeTv = TextView(this).apply {
-            typeface = nativeFont("SemiBold")
+            typeface = nativeFont("Medium")
             includeFontPadding = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            letterSpacing = 0.02f
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f)
             gravity = Gravity.CENTER
-            val hPad = (14 * density).toInt()
-            val vPad = (6 * density).toInt()
+            val hPad = (12 * density).toInt()
+            val vPad = (5 * density).toInt()
             setPadding(hPad, vPad, hPad, vPad)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -727,7 +728,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
         val btnHPad = (32 * density).toInt()
         val btnMinW = (200 * density).toInt()
         val btn = Button(this).apply {
-            text = "Close App"
+            text = "Close"
             isAllCaps = false
             stateListAnimator = null
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
@@ -778,10 +779,10 @@ class ReclaimAccessibilityService : AccessibilityService() {
         blockOverlayView?.setBackgroundColor(surfaces.canvas)
         blockOverlayBadge?.apply {
             text = badgeText
-            setTextColor(Color.parseColor(if (dark) themeColors.fill else themeColors.borderDark))
+            setTextColor(surfaces.secondary)
             background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
-                cornerRadius = 999f * density
+                cornerRadius = 8f * density
                 setColor(surfaces.surface)
                 setStroke(Math.max(1, Math.round(1f * density)), surfaces.border)
             }
@@ -910,7 +911,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
         triggerOverlayHaptic("stamp")
 
         val targetAppName = resolveAppName(packageName)
-        val (headline, meta) = buildBlockCopy(packageName, targetAppName, mode, extraInfo)
+        val (headline, meta) = buildBlockCopy(targetAppName, mode, extraInfo)
         if (mode == BlockMode.DAILY_LIMIT) {
             ReclaimNotificationManager.sendLockoutNotification(this, packageName, targetAppName)
         } else if (mode == BlockMode.CATEGORY_LIMIT && extraInfo.isNotEmpty()) {
@@ -933,7 +934,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
     }
 
     private fun buildBlockCopy(
-        packageName: String,
         targetAppName: String,
         mode: BlockMode,
         extraInfo: String
@@ -942,32 +942,11 @@ class ReclaimAccessibilityService : AccessibilityService() {
             BlockMode.FOCUS_SESSION -> "Focus session active" to "$targetAppName is paused until focus ends"
             BlockMode.CATEGORY_LIMIT -> {
                 val catLabel = extraInfo.trim().lowercase().replaceFirstChar { it.uppercase() }.ifEmpty { "Category" }
-                "$targetAppName is locked" to "$catLabel limit reached · Unlocks at 12:00 AM"
+                "$targetAppName is locked" to "$catLabel limit reached. Unlocks tomorrow."
             }
             BlockMode.DOWNTIME -> "$targetAppName is locked" to "Unlocks when quiet hours end"
             BlockMode.DAILY_LIMIT -> {
-                var dailyMetaLine = "Daily limit reached · Unlocks at 12:00 AM"
-                try {
-                    val prefs = SecurityHelper.getAppPrefs(this)
-                    val jsonString = prefs.getString("locked_apps_json", null)
-                    if (jsonString != null) {
-                        val jsonArray = JSONArray(jsonString)
-                        for (i in 0 until jsonArray.length()) {
-                            val item = jsonArray.optJSONObject(i) ?: continue
-                            if (item.optString("packageName") == packageName) {
-                                val dailyLimitMs = item.optDouble("dailyLimitMs", 0.0)
-                                val weekendLimitMs = item.optDouble("weekendLimitMs", 0.0)
-                                val effectiveLimitMs = SecurityHelper.getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
-                                if (effectiveLimitMs > 0.0) {
-                                    val used = Math.max(item.optDouble("usedTodayMs", 0.0), effectiveLimitMs)
-                                    dailyMetaLine = "${formatDurationCompact(used)} of ${formatDurationCompact(effectiveLimitMs)} · Unlocks at 12:00 AM"
-                                }
-                                break
-                            }
-                        }
-                    }
-                } catch (_: Exception) {}
-                "$targetAppName is locked" to dailyMetaLine
+                "$targetAppName is locked" to "Daily limit reached. Unlocks tomorrow."
             }
         }
     }
@@ -1113,17 +1092,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
             Log.e(TAG, "Error checking isAppBlocked", e)
         }
         return false
-    }
-
-    private fun formatDurationCompact(ms: Double): String {
-        val minutes = Math.floor(ms / 60000.0).toInt()
-        return if (minutes >= 60) {
-            val h = minutes / 60
-            val m = minutes % 60
-            if (m == 0) "${h}h" else "${h}h ${m}m"
-        } else {
-            "${minutes}m"
-        }
     }
 
     private fun checkCountdownIfAboutToBlock(packageName: String) {

@@ -14,6 +14,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "../components/ui/AppIcon";
 import { UserAvatar } from "../components/ui/UserAvatar";
+import { ReclaimLogo } from "../components/ui/ReclaimLogo";
 import { useApp } from "../context/AppContext";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { Switch } from "../components/ui/MechanicalSwitch";
@@ -140,21 +141,19 @@ export const SettingsScreen: React.FC = () => {
   const resolvedTheme = resolveColorTheme(colorTheme);
   const surfaces = getThemeSurfaces(resolvedTheme, isDark);
   const accentInk = isDark ? tokens.accent : tokens.accentInk;
-  const iconBadgeBg = isDark ? surfaces.elevated : tokens.accentContainer;
-  const iconBadgeColor = accentInk;
 
   const renderIconBadge = (IconComp: LucideIcon) => (
     <View
       style={{
-        width: 34,
-        height: 34,
-        borderRadius: 10,
-        backgroundColor: iconBadgeBg,
+        width: 36,
+        height: 36,
+        borderRadius: 11,
+        backgroundColor: tokens.accent,
         alignItems: "center",
         justifyContent: "center",
       }}
     >
-      <IconComp size={16} color={iconBadgeColor} strokeWidth={1.8} />
+      <IconComp size={17} color={tokens.onAccent} strokeWidth={2} />
     </View>
   );
 
@@ -404,7 +403,7 @@ export const SettingsScreen: React.FC = () => {
                   color: surfaces.textSecondary,
                 }}
               >
-                Name, avatar & quick preferences
+                Edit profile
               </Text>
             </View>
           </View>
@@ -525,29 +524,17 @@ export const SettingsScreen: React.FC = () => {
 
         {/* ── 2. Category Limits ───────────────────────────────────────────────── */}
         <View className="flex-col gap-2 mb-5">
-          <View className="flex-col px-0.5">
-            <Text
-              style={{
-                fontFamily: "Inter-SemiBold",
-                fontSize: 13.5,
-                lineHeight: 18,
-                color: surfaces.textSecondary,
-              }}
-            >
-              Category limits
-            </Text>
-            <Text
-              className="mt-0.5"
-              style={{
-                fontFamily: "Inter-Regular",
-                fontSize: 12,
-                lineHeight: 16,
-                color: surfaces.textTertiary,
-              }}
-            >
-              One daily limit for each app category
-            </Text>
-          </View>
+          <Text
+            className="px-0.5"
+            style={{
+              fontFamily: "Inter-SemiBold",
+              fontSize: 13.5,
+              lineHeight: 18,
+              color: surfaces.textSecondary,
+            }}
+          >
+            Category limits
+          </Text>
 
           <View
             style={{
@@ -667,29 +654,16 @@ export const SettingsScreen: React.FC = () => {
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
                 {renderIconBadge(Bell)}
-                <View className="flex-1">
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Medium",
-                      fontSize: 14,
-                      lineHeight: 19,
-                      color: surfaces.textPrimary,
-                    }}
-                  >
-                    5-minute warning
-                  </Text>
-                  <Text
-                    className="mt-0.5"
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      color: surfaces.textSecondary,
-                    }}
-                  >
-                    Before your daily limit ends
-                  </Text>
-                </View>
+                <Text
+                  style={{
+                    fontFamily: "Inter-Medium",
+                    fontSize: 14,
+                    lineHeight: 19,
+                    color: surfaces.textPrimary,
+                  }}
+                >
+                  5-minute warning
+                </Text>
               </View>
 
               <Switch
@@ -709,29 +683,16 @@ export const SettingsScreen: React.FC = () => {
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
                 {renderIconBadge(VolumeX)}
-                <View className="flex-1">
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Medium",
-                      fontSize: 14,
-                      lineHeight: 19,
-                      color: surfaces.textPrimary,
-                    }}
-                  >
-                    App blocked alert
-                  </Text>
-                  <Text
-                    className="mt-0.5"
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      color: surfaces.textSecondary,
-                    }}
-                  >
-                    When an app reaches its limit
-                  </Text>
-                </View>
+                <Text
+                  style={{
+                    fontFamily: "Inter-Medium",
+                    fontSize: 14,
+                    lineHeight: 19,
+                    color: surfaces.textPrimary,
+                  }}
+                >
+                  App blocked alert
+                </Text>
               </View>
 
               <Switch
@@ -751,29 +712,16 @@ export const SettingsScreen: React.FC = () => {
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
                 {renderIconBadge(Calendar)}
-                <View className="flex-1">
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Medium",
-                      fontSize: 14,
-                      lineHeight: 19,
-                      color: surfaces.textPrimary,
-                    }}
-                  >
-                    Daily reset notice
-                  </Text>
-                  <Text
-                    className="mt-0.5"
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      color: surfaces.textSecondary,
-                    }}
-                  >
-                    When daily allowances reset
-                  </Text>
-                </View>
+                <Text
+                  style={{
+                    fontFamily: "Inter-Medium",
+                    fontSize: 14,
+                    lineHeight: 19,
+                    color: surfaces.textPrimary,
+                  }}
+                >
+                  Daily reset notice
+                </Text>
               </View>
 
               <Switch
@@ -787,29 +735,16 @@ export const SettingsScreen: React.FC = () => {
             <View className="flex-row items-center justify-between py-3 px-3.5 gap-3">
               <View className="flex-row items-center gap-3 flex-1 pr-1">
                 {renderIconBadge(BarChart2)}
-                <View className="flex-1">
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Medium",
-                      fontSize: 14,
-                      lineHeight: 19,
-                      color: surfaces.textPrimary,
-                    }}
-                  >
-                    Protection status
-                  </Text>
-                  <Text
-                    className="mt-0.5"
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      color: surfaces.textSecondary,
-                    }}
-                  >
-                    Ongoing status in notification shade
-                  </Text>
-                </View>
+                <Text
+                  style={{
+                    fontFamily: "Inter-Medium",
+                    fontSize: 14,
+                    lineHeight: 19,
+                    color: surfaces.textPrimary,
+                  }}
+                >
+                  Protection status
+                </Text>
               </View>
 
               <Switch
@@ -855,29 +790,16 @@ export const SettingsScreen: React.FC = () => {
             <View className="flex-row items-center justify-between gap-3">
               <View className="flex-row items-center gap-3 flex-1 pr-1">
                 {renderIconBadge(Smartphone)}
-                <View className="flex-1">
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Medium",
-                      fontSize: 14,
-                      lineHeight: 19,
-                      color: surfaces.textPrimary,
-                    }}
-                  >
-                    Vibration feedback
-                  </Text>
-                  <Text
-                    className="mt-0.5"
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      color: surfaces.textSecondary,
-                    }}
-                  >
-                    For focus and limit actions
-                  </Text>
-                </View>
+                <Text
+                  style={{
+                    fontFamily: "Inter-Medium",
+                    fontSize: 14,
+                    lineHeight: 19,
+                    color: surfaces.textPrimary,
+                  }}
+                >
+                  Vibration feedback
+                </Text>
               </View>
 
               <Switch
@@ -1021,60 +943,68 @@ export const SettingsScreen: React.FC = () => {
         {/* ── 6. About ─────────────────────────────────────────────────────────── */}
         <View
           style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
             backgroundColor: surfaces.surface,
             borderColor: surfaces.border,
             borderWidth: 1,
             borderRadius: 16,
             padding: 14,
             marginBottom: 24,
-            gap: 4,
+            gap: 12,
           }}
         >
-          <View className="flex-row items-center justify-between">
-            <Text
-              style={{
-                fontFamily: "Inter-SemiBold",
-                fontSize: 14.5,
-                lineHeight: 19,
-                color: surfaces.textPrimary,
-              }}
-            >
-              Reclaim
-            </Text>
-            <View
-              style={{
-                paddingHorizontal: 8,
-                paddingVertical: 2,
-                borderRadius: 999,
-                backgroundColor: surfaces.canvas,
-                borderWidth: 1,
-                borderColor: surfaces.border,
-              }}
-            >
+          <View className="flex-row items-center gap-3 flex-1 pr-2">
+            <ReclaimLogo size={40} framed />
+            <View className="flex-1">
               <Text
                 style={{
-                  fontFamily: "Inter-Medium",
-                  fontSize: 11.5,
-                  lineHeight: 15,
-                  fontVariant: ["tabular-nums"],
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 14.5,
+                  lineHeight: 19,
+                  color: surfaces.textPrimary,
+                }}
+              >
+                Reclaim
+              </Text>
+              <Text
+                numberOfLines={1}
+                className="mt-0.5"
+                style={{
+                  fontFamily: "Inter-Regular",
+                  fontSize: 12,
+                  lineHeight: 16,
                   color: surfaces.textSecondary,
                 }}
               >
-                v{appVersion}
+                On-device screen time & app limits
               </Text>
             </View>
           </View>
 
-          <Text
+          <View
             style={{
-              fontFamily: "Inter-Regular",
-              fontSize: 12,
-              lineHeight: 16,
-              color: surfaces.textSecondary,
+              paddingHorizontal: 8,
+              paddingVertical: 3,
+              borderRadius: 8,
+              backgroundColor: surfaces.canvas,
+              borderWidth: 1,
+              borderColor: surfaces.border,
             }}
           >
-            100% on-device screen-time tracking and daily app limits
-          </Text>
+            <Text
+              style={{
+                fontFamily: "Inter-Medium",
+                fontSize: 11.5,
+                lineHeight: 15,
+                fontVariant: ["tabular-nums"],
+                color: surfaces.textSecondary,
+              }}
+            >
+              v{appVersion}
+            </Text>
+          </View>
         </View>
       </ScrollView>
 
