@@ -42,6 +42,7 @@ export interface DeviceAppUsage {
 
 interface AppContextType {
   currentScreen: ScreenType;
+  previousScreen: ScreenType | null;
   setCurrentScreen: (screen: ScreenType) => void;
   trackedApps: TrackedApp[];
   settings: Settings;
@@ -149,7 +150,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
   const sysSchemeRef = useRef(sysScheme);
   sysSchemeRef.current = sysScheme;
-  const [currentScreen, setCurrentScreen] = useState<ScreenType>("home");
+  const [currentScreen, setCurrentScreenState] = useState<ScreenType>("home");
+  const [previousScreen, setPreviousScreen] = useState<ScreenType | null>(null);
+  const currentScreenRef = useRef<ScreenType>("home");
+  const setCurrentScreen = useCallback((nextScreen: ScreenType) => {
+    const prev = currentScreenRef.current;
+    if (prev !== nextScreen) {
+      setPreviousScreen(prev);
+      currentScreenRef.current = nextScreen;
+    }
+    setCurrentScreenState(nextScreen);
+    if (nextScreen === "home") {
+      StorageService.setSetupCompleted(true).catch(() => {});
+    }
+  }, []);
   const [trackedApps, setTrackedApps] = useState<TrackedApp[]>([]);
   const [settings, setSettings] = useState<Settings>({ themeMode: "system", logoVersion: "light", autoCleanUninstalled: true, hapticFeedback: true });
   const [permissions, setPermissions] = useState<NativePermissionsStatus>({
@@ -558,6 +572,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } else if (!allPerms) {
           setCurrentScreen("permissions");
         } else {
+          StorageService.setSetupCompleted(true).catch(() => {});
           setCurrentScreen("home");
         }
 
@@ -866,6 +881,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     <AppContext.Provider
       value={{
         currentScreen,
+        previousScreen,
         setCurrentScreen,
         trackedApps,
         settings,

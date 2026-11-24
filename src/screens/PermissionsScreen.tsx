@@ -68,13 +68,16 @@ export const PermissionsScreen: React.FC = () => {
     permissions,
     refreshPermissions,
     setCurrentScreen,
+    previousScreen,
     effectiveTheme,
     colorTheme,
     tokens,
   } = useApp();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
-  const [canGoBack, setCanGoBack] = useState(false);
+  const openedFromApp = previousScreen === "settings" || previousScreen === "home";
+  const [setupCompleted, setSetupCompleted] = useState<boolean | null>(openedFromApp ? true : null);
+  const [canGoBack, setCanGoBack] = useState(openedFromApp);
 
   const isDark = effectiveTheme === "dark";
   const isCompactHeight = height < 740;
@@ -89,17 +92,24 @@ export const PermissionsScreen: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    StorageService.isOnboardingCompleted()
-      .then((completed) => {
-        if (active) setCanGoBack(completed);
+    Promise.all([
+      StorageService.isOnboardingCompleted(),
+      StorageService.hasSetupCompleted(),
+    ])
+      .then(([onboardingDone, setupDone]) => {
+        if (!active) return;
+        setCanGoBack(openedFromApp || onboardingDone);
+        setSetupCompleted(openedFromApp || setupDone);
       })
       .catch(() => {
-        if (active) setCanGoBack(false);
+        if (!active) return;
+        setCanGoBack(openedFromApp);
+        setSetupCompleted(openedFromApp);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [openedFromApp]);
 
   useEffect(() => {
     refreshPermissions();
@@ -146,9 +156,16 @@ export const PermissionsScreen: React.FC = () => {
     NativeBridge.requestIgnoreBatteryOptimization();
   };
 
+  const showOnboardingDots = setupCompleted === false;
+  const needsMissingCorePermission =
+    !isUsageStatsGranted || !isOverlayGranted || !isAccessibilityGranted;
+  const showFinishSetupButton = setupCompleted === false && !needsMissingCorePermission;
+  const showPrimaryAction = needsMissingCorePermission || showFinishSetupButton;
+
   let buttonLabel = "Finish Setup";
   let buttonAction = () => {
     HapticsService.tick();
+    StorageService.setSetupCompleted(true).catch(() => {});
     setCurrentScreen("home");
   };
 
@@ -231,7 +248,7 @@ export const PermissionsScreen: React.FC = () => {
             <SpringPressable
               haptic="tick"
               scaleTo={0.92}
-              onPress={() => setCurrentScreen("settings")}
+              onPress={() => setCurrentScreen(previousScreen === "home" ? "home" : "settings")}
               accessibilityRole="button"
               accessibilityLabel="Go back"
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
@@ -383,67 +400,73 @@ export const PermissionsScreen: React.FC = () => {
           </View>
         </View>
 
-        <View
-          style={{
-            width: "100%",
-            maxWidth: 360,
-            alignItems: "center",
-            paddingTop: 18,
-          }}
-        >
+        {(showOnboardingDots || showPrimaryAction) && (
           <View
-            accessible
-            accessibilityLabel="Permissions setup, step 4 of 4"
             style={{
-              flexDirection: "row",
+              width: "100%",
+              maxWidth: 360,
               alignItems: "center",
-              justifyContent: "center",
-              gap: 8,
-              marginBottom: isCompactHeight ? 12 : 16,
+              paddingTop: 18,
             }}
           >
-            {[0, 1, 2, 3].map((dotIndex) => (
+            {showOnboardingDots && (
               <View
-                key={dotIndex}
+                accessible
+                accessibilityLabel="Permissions setup, step 4 of 4"
                 style={{
-                  width: 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor: dotIndex === 3 ? tokens.accent : inactiveDotColor,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  gap: 8,
+                  marginBottom: isCompactHeight ? 12 : 16,
                 }}
-              />
-            ))}
-          </View>
+              >
+                {[0, 1, 2, 3].map((dotIndex) => (
+                  <View
+                    key={dotIndex}
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      backgroundColor: dotIndex === 3 ? tokens.accent : inactiveDotColor,
+                    }}
+                  />
+                ))}
+              </View>
+            )}
 
-          <SpringPressable
-            haptic="tick"
-            scaleTo={0.97}
-            onPress={buttonAction}
-            accessibilityRole="button"
-            accessibilityLabel={buttonLabel}
-            style={{
-              height: 50,
-              borderRadius: 14,
-              alignSelf: "center",
-              paddingHorizontal: 40,
-              backgroundColor: tokens.accent,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <Text
-              style={{
-                fontFamily: "Inter-SemiBold",
-                fontSize: 15.5,
-                lineHeight: 20,
-                includeFontPadding: false,
-                color: tokens.onAccent,
-              }}
-            >
-              {buttonLabel}
-            </Text>
-          </SpringPressable>
-        </View>
+            {showPrimaryAction && (
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.97}
+                onPress={buttonAction}
+                accessibilityRole="button"
+                accessibilityLabel={buttonLabel}
+                style={{
+                  height: 50,
+                  borderRadius: 14,
+                  alignSelf: "center",
+                  paddingHorizontal: 40,
+                  backgroundColor: tokens.accent,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <Text
+                  style={{
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 15.5,
+                    lineHeight: 20,
+                    includeFontPadding: false,
+                    color: tokens.onAccent,
+                  }}
+                >
+                  {buttonLabel}
+                </Text>
+              </SpringPressable>
+            )}
+          </View>
+        )}
       </ScrollView>
     </View>
   );

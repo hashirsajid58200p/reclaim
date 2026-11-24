@@ -906,11 +906,11 @@ class ReclaimAccessibilityService : AccessibilityService() {
             BlockMode.FOCUS_SESSION -> "Focus session active" to "$targetAppName is paused until focus ends"
             BlockMode.CATEGORY_LIMIT -> {
                 val catLabel = extraInfo.trim().lowercase().replaceFirstChar { it.uppercase() }.ifEmpty { "Category" }
-                "$targetAppName is locked" to "$catLabel limit reached. Unlocks tomorrow."
+                "$targetAppName is locked" to "$catLabel limit reached. Unlocks tomorrow 12AM."
             }
             BlockMode.DOWNTIME -> "$targetAppName is locked" to "Unlocks when quiet hours end"
             BlockMode.DAILY_LIMIT -> {
-                "$targetAppName is locked" to "Daily limit reached. Unlocks tomorrow."
+                "$targetAppName is locked" to "Daily limit reached. Unlocks tomorrow 12AM."
             }
         }
     }

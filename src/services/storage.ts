@@ -5,6 +5,7 @@ import { NativeBridge } from "./nativeBridge";
 const TRACKED_APPS_KEY = "tracked_apps";
 const SETTINGS_KEY = "settings";
 const ONBOARDING_COMPLETED_KEY = "onboarding_completed";
+const SETUP_COMPLETED_KEY = "setup_completed";
 const FOCUS_STREAK_KEY = "focus_streak_record";
 
 export interface FocusStreakRecord {
@@ -715,6 +716,23 @@ export const StorageService = {
     } catch (e) {
       console.error("Error saving onboarding state", e);
       throw e;
+    }
+  },
+
+  async hasSetupCompleted(): Promise<boolean> {
+    try {
+      const val = await AsyncStorage.getItem(SETUP_COMPLETED_KEY);
+      return val === "true";
+    } catch {
+      return false;
+    }
+  },
+
+  async setSetupCompleted(completed: boolean): Promise<void> {
+    try {
+      await AsyncStorage.setItem(SETUP_COMPLETED_KEY, completed ? "true" : "false");
+    } catch (e) {
+      console.error("Error saving setup state", e);
     }
   },
 };
