@@ -35,7 +35,8 @@ type PermissionGlyphName =
   | "overlay"
   | "accessibility"
   | "batteryOptimization"
-  | "notifications";
+  | "notifications"
+  | "deviceAdmin";
 
 // Standard Android Material Symbols icon paths for system permission rows.
 const PERMISSION_ICON_PATHS: Record<PermissionGlyphName, string> = {
@@ -49,6 +50,8 @@ const PERMISSION_ICON_PATHS: Record<PermissionGlyphName, string> = {
     "M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM11 20v-5.5H9L13 7v5.5h2L11 20z",
   notifications:
     "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
+  deviceAdmin:
+    "M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z",
 };
 
 interface PermissionItem {
@@ -78,6 +81,7 @@ export const PermissionsScreen: React.FC = () => {
   const openedFromApp = previousScreen === "settings" || previousScreen === "home";
   const [setupCompleted, setSetupCompleted] = useState<boolean | null>(openedFromApp ? true : null);
   const [canGoBack, setCanGoBack] = useState(openedFromApp);
+  const [uninstallProtectionDummy, setUninstallProtectionDummy] = useState(false);
 
   const isDark = effectiveTheme === "dark";
   const isCompactHeight = height < 740;
@@ -216,6 +220,16 @@ export const PermissionsScreen: React.FC = () => {
       isGranted: isNotificationsGranted,
       onGrant: handleGrantNotifications,
     },
+    {
+      id: "deviceAdmin",
+      title: "Uninstall Protection",
+      description: "Prevent app uninstall while an app is locked",
+      isGranted: uninstallProtectionDummy,
+      onGrant: () => {
+        HapticsService.tick();
+        setUninstallProtectionDummy((prev) => !prev);
+      },
+    },
   ];
 
   const topPadding =
@@ -227,8 +241,8 @@ export const PermissionsScreen: React.FC = () => {
   const hasBottomFooter = showOnboardingDots || showPrimaryAction;
   const maxContentWidth = Math.min(width, 480);
   const heroWidth = Math.min(
-    maxContentWidth - (hasBottomFooter ? 136 : 112),
-    hasBottomFooter ? (isCompactHeight ? 172 : 204) : (isCompactHeight ? 188 : 220)
+    maxContentWidth - (hasBottomFooter ? 156 : 140),
+    hasBottomFooter ? (isCompactHeight ? 148 : 170) : (isCompactHeight ? 156 : 180)
   );
   const heroHeight = Math.round(heroWidth * (715 / 960));
 
