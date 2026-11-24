@@ -13,6 +13,8 @@ export interface ReclaimLogoProps {
   colorTheme?: ColorTheme;
   /** Render inside the app's rounded squircle icon frame matching the launcher icon. */
   framed?: boolean;
+  /** Whether to draw the frame border stroke around the squircle when framed is true. */
+  framedBorder?: boolean;
   variant?: "symbol" | "horizontal";
   accessibilityLabel?: string;
   accessible?: boolean;
@@ -102,6 +104,7 @@ export const ReclaimLogo: React.FC<ReclaimLogoProps> = ({
   color,
   colorTheme: colorThemeOverride,
   framed = false,
+  framedBorder = true,
   accessibilityLabel = "Reclaim",
   accessible = true,
   style,
@@ -136,8 +139,8 @@ export const ReclaimLogo: React.FC<ReclaimLogoProps> = ({
             height={248}
             rx={cornerRadius}
             fill={cardBg}
-            stroke={tokens.borderSubtle}
-            strokeWidth={6}
+            stroke={framedBorder ? tokens.borderSubtle : "none"}
+            strokeWidth={framedBorder ? 6 : 0}
           />
         )}
         <G transform={framed ? "translate(23 23) scale(0.82)" : undefined}>

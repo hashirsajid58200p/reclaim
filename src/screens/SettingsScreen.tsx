@@ -429,12 +429,18 @@ export const SettingsScreen: React.FC = () => {
                         paddingHorizontal: 4,
                         borderRadius: 12,
                         backgroundColor: isSelected ? themeDef.accentFill : surfaces.canvas,
-                        borderWidth: 1,
-                        borderColor: isSelected ? themeDef.accentFill : surfaces.border,
+                        borderWidth: isSelected ? 0 : 1,
+                        borderColor: isSelected ? "transparent" : surfaces.border,
                         gap: 6,
                       }}
                     >
-                      <ReclaimLogo size={30} colorTheme={key} framed accessible={false} />
+                      <ReclaimLogo
+                        size={30}
+                        colorTheme={key}
+                        framed
+                        framedBorder={!isSelected}
+                        accessible={false}
+                      />
 
                       <Text
                         numberOfLines={1}
@@ -459,8 +465,6 @@ export const SettingsScreen: React.FC = () => {
                           borderRadius: 3,
                           flexDirection: "row",
                           overflow: "hidden",
-                          borderWidth: isSelected ? 0.75 : 0,
-                          borderColor: isSelected ? `${themeDef.onAccentText}33` : "transparent",
                         }}
                       >
                         {shades.map((hex, i) => (
