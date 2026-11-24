@@ -622,16 +622,16 @@ export const ProfileScreen: React.FC = () => {
                   <GenderIcon
                     gender={genderOption}
                     size={16}
-                    color={selectedGender === genderOption ? tokens.onAccent : subtitleColor}
+                    color={selectedGender === genderOption ? tokens.onAccentContainer : subtitleColor}
                   />
                 ),
               }))}
               height={46}
               borderRadius={8}
               borderColor={borderColor}
-              activeBackgroundColor={tokens.accent}
+              activeBackgroundColor={tokens.accentContainer}
               inactiveBackgroundColor={inputBg}
-              activeTextColor={tokens.onAccent}
+              activeTextColor={tokens.onAccentContainer}
               inactiveTextColor={subtitleColor}
               fontSize={14.5}
               gapBetweenIconAndText={8}

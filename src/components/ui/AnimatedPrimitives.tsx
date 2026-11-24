@@ -165,8 +165,8 @@ export function SlidingSegmentedControl<T extends string | number>({
     return () => anim.stop();
   }, [activeIndex, segmentWidth, reduceMotion, translateX]);
 
-  const resolvedActiveColor = activeColor ?? tokens.surface;
-  const resolvedActiveTextColor = activeTextColor ?? tokens.textPrimary;
+  const resolvedActiveColor = activeColor ?? tokens.accentContainer;
+  const resolvedActiveTextColor = activeTextColor ?? tokens.onAccentContainer;
   const resolvedInactiveTextColor = inactiveTextColor ?? tokens.textSecondary;
   const flattenedContainer = StyleSheet.flatten(containerStyle) || {};
   const resolvedBorderColor = flattenedContainer.borderColor ?? tokens.borderSubtle;

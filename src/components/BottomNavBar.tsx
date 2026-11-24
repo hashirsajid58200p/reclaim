@@ -25,7 +25,7 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const IconComponent = item.icon;
 
-  const color = isActive ? tokens.accentInk : tokens.textTertiary;
+  const color = isActive ? tokens.onAccentContainer : tokens.textTertiary;
 
   const handlePressIn = () => {
     if (reduceMotion) return;
@@ -58,7 +58,8 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
       accessibilityRole="tab"
       accessibilityState={{ selected: isActive }}
       accessibilityLabel={item.label}
-      className="flex-1 items-center justify-center min-h-[40px]"
+      className="flex-1 items-center justify-center min-h-[46px]"
+      style={{ paddingVertical: 6 }}
     >
       <Animated.View
         style={{
@@ -67,9 +68,7 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
           transform: [{ scale: scaleAnim }],
         }}
       >
-        <View className="px-3 py-1 rounded-[8px] items-center justify-center">
-          <IconComponent size={16} color={color} strokeWidth={1.65} />
-        </View>
+        <IconComponent size={16} color={color} strokeWidth={1.7} />
         <Text
           numberOfLines={1}
           style={{
@@ -77,7 +76,7 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
             fontFamily: isActive ? "Inter-SemiBold" : "Inter-Medium",
             fontSize: 10.5,
             lineHeight: 14,
-            marginTop: 2,
+            marginTop: 3,
             includeFontPadding: false,
           }}
         >
@@ -112,7 +111,7 @@ export const BottomNavBar: React.FC = () => {
     NAV_ITEMS.findIndex((item) => item.id === currentScreen)
   );
   const tabWidth = barWidth > 0 ? barWidth / NAV_ITEMS.length : 0;
-  const pillWidth = tabWidth > 0 ? Math.min(48, Math.max(40, tabWidth - 36)) : 0;
+  const pillWidth = tabWidth > 0 ? Math.min(92, Math.max(68, tabWidth - 20)) : 0;
 
   useEffect(() => {
     if (tabWidth <= 0) return;
@@ -157,10 +156,10 @@ export const BottomNavBar: React.FC = () => {
             style={{
               position: "absolute",
               top: 0,
+              bottom: 0,
               left: 0,
               width: pillWidth,
-              height: 25,
-              borderRadius: 10,
+              borderRadius: 12,
               backgroundColor: tokens.accentContainer,
               transform: [{ translateX }],
             }}

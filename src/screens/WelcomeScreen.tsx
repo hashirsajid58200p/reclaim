@@ -507,16 +507,16 @@ export const WelcomeScreen: React.FC = () => {
                   <GenderIcon
                     gender={genderOption}
                     size={16}
-                    color={selectedGender === genderOption ? tokens.onAccent : subtitleColor}
+                    color={selectedGender === genderOption ? tokens.onAccentContainer : subtitleColor}
                   />
                 ),
               }))}
               height={isCompactHeight ? 42 : 46}
               borderRadius={8}
               borderColor={borderColor}
-              activeBackgroundColor={tokens.accent}
+              activeBackgroundColor={tokens.accentContainer}
               inactiveBackgroundColor={surfaceBg}
-              activeTextColor={tokens.onAccent}
+              activeTextColor={tokens.onAccentContainer}
               inactiveTextColor={subtitleColor}
               fontSize={14.5}
               gapBetweenIconAndText={8}
@@ -600,8 +600,8 @@ export const WelcomeScreen: React.FC = () => {
                 backgroundColor: screenBg,
                 borderColor,
               }}
-              activeColor={tokens.accent}
-              activeTextColor={tokens.onAccent}
+              activeColor={tokens.accentContainer}
+              activeTextColor={tokens.onAccentContainer}
               inactiveTextColor={subtitleColor}
               height={42}
               borderRadius={8}

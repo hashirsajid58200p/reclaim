@@ -493,9 +493,9 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               height={34}
               borderRadius={10}
               borderColor={surfaces.border}
-              activeBackgroundColor={tokens.accent}
+              activeBackgroundColor={tokens.accentContainer}
               inactiveBackgroundColor={surfaces.surface}
-              activeTextColor={tokens.onAccent}
+              activeTextColor={tokens.onAccentContainer}
               inactiveTextColor={surfaces.textSecondary}
               fontSize={12.5}
               haptic="tick"
@@ -511,8 +511,8 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               backgroundColor: surfaces.canvas,
               borderColor: surfaces.border,
             }}
-            activeColor={tokens.accent}
-            activeTextColor={tokens.onAccent}
+            activeColor={tokens.accentContainer}
+            activeTextColor={tokens.onAccentContainer}
             inactiveTextColor={surfaces.textSecondary}
             height={38}
             borderRadius={10}

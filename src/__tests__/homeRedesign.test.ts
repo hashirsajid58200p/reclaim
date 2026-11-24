@@ -825,7 +825,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(modalSrc).toContain("getThemeSurfaces");
     expect(modalSrc).toContain("<Minus");
     expect(modalSrc).toContain("<Plus");
-    expect(modalSrc).not.toContain("tokens.accentContainer");
+    expect(modalSrc).not.toContain("activeColor={tokens.accent}");
     expect(modalSrc).not.toContain('accessibilityLabel="Cancel"');
   });
 });
