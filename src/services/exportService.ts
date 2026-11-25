@@ -25,6 +25,9 @@ export interface RangeDayApp {
   appName: string;
   usedMs: number;
   openCount?: number;
+  iconUri?: string;
+  iconBase64?: string;
+  iconDataUri?: string;
 }
 
 export interface RangeDayRecord {
@@ -141,6 +144,77 @@ const loadPdfCatDataUri = async (colorTheme: ColorTheme): Promise<string | undef
   } catch {
     return undefined;
   }
+};
+
+const DATA_IMAGE_URI_REGEX = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+const RAW_BASE64_REGEX = /^[A-Za-z0-9+/=]+$/;
+
+const normalizeAppIconDataUri = (iconDataUri?: string, iconBase64?: string): string | undefined => {
+  if (iconDataUri && DATA_IMAGE_URI_REGEX.test(iconDataUri)) {
+    return iconDataUri;
+  }
+  if (iconBase64) {
+    if (DATA_IMAGE_URI_REGEX.test(iconBase64)) {
+      return iconBase64;
+    }
+    if (RAW_BASE64_REGEX.test(iconBase64)) {
+      return `data:image/png;base64,${iconBase64}`;
+    }
+  }
+  return undefined;
+};
+
+const resolveAppIconsForPdf = async (data: RangeExportData): Promise<RangeExportData> => {
+  const iconByPackage = new Map<string, string>();
+  const pendingByPackage = new Map<string, string>();
+
+  data.days.forEach((day) => {
+    day.apps.forEach((app) => {
+      const wasOpened = app.openCount === undefined || app.openCount > 0;
+      if (!wasOpened || app.usedMs <= 0) return;
+
+      if (iconByPackage.has(app.packageName)) return;
+
+      const direct = normalizeAppIconDataUri(app.iconDataUri, app.iconBase64);
+      if (direct) {
+        iconByPackage.set(app.packageName, direct);
+        pendingByPackage.delete(app.packageName);
+      } else if (app.iconUri && !pendingByPackage.has(app.packageName)) {
+        pendingByPackage.set(app.packageName, app.iconUri);
+      }
+    });
+  });
+
+  if (pendingByPackage.size > 0) {
+    await Promise.all(
+      Array.from(pendingByPackage.entries()).map(async ([packageName, iconUri]) => {
+        try {
+          const base64 = await FileSystem.readAsStringAsync(iconUri, {
+            encoding: FileSystem.EncodingType.Base64,
+          });
+          const normalized = normalizeAppIconDataUri(undefined, base64);
+          if (normalized) {
+            iconByPackage.set(packageName, normalized);
+          }
+        } catch {
+          // Fallback to initial badge if cached icon file cannot be read
+        }
+      })
+    );
+  }
+
+  if (iconByPackage.size === 0) return data;
+
+  return {
+    ...data,
+    days: data.days.map((day) => ({
+      ...day,
+      apps: day.apps.map((app) => {
+        const resolvedUri = iconByPackage.get(app.packageName);
+        return resolvedUri ? { ...app, iconDataUri: resolvedUri } : app;
+      }),
+    })),
+  };
 };
 
 const MONTH_NAMES_SHORT = [
@@ -288,18 +362,23 @@ export const generateRangePdfHtml = (
   });
 
   // Aggregate only apps that were actually opened and have recorded usage
-  const appMap = new Map<string, { appName: string; usedMs: number }>();
+  const appMap = new Map<string, { appName: string; usedMs: number; iconDataUri?: string }>();
   data.days.forEach((day) => {
     day.apps.forEach((app) => {
       const wasOpened = app.openCount === undefined || app.openCount > 0;
       if (wasOpened && app.usedMs > 0) {
+        const iconDataUri = normalizeAppIconDataUri(app.iconDataUri, app.iconBase64);
         const existing = appMap.get(app.packageName);
         if (existing) {
           existing.usedMs += app.usedMs;
+          if (!existing.iconDataUri && iconDataUri) {
+            existing.iconDataUri = iconDataUri;
+          }
         } else {
           appMap.set(app.packageName, {
             appName: app.appName || app.packageName,
             usedMs: app.usedMs,
+            iconDataUri,
           });
         }
       }
@@ -522,35 +601,74 @@ export const generateRangePdfHtml = (
         margin-block-start: 6px;
         white-space: nowrap;
       }
-      .apps-list {
-        display: block;
+      .apps-section {
+        margin-block-end: 16px;
       }
-      .app-row {
-        padding-block: 12px;
-      }
-      .app-row:not(:last-child) {
+      .apps-section-header {
         border-block-end: 1px solid var(--border-subtle);
+        padding-block-end: 8px;
+        margin-block-end: 12px;
       }
-      .app-row-top {
+      .apps-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+      }
+      .app-card {
+        background-color: var(--bg-canvas);
+        border: 1px solid var(--border-subtle);
+        border-radius: 14px;
+        padding: 14px 16px;
+        min-width: 0;
+      }
+      .app-card-top {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        min-width: 0;
+      }
+      .app-icon {
+        inline-size: 36px;
+        block-size: 36px;
+        border-radius: 9px;
+        object-fit: cover;
+        flex-shrink: 0;
+        background-color: var(--bg-page);
+      }
+      .app-icon-fallback {
+        inline-size: 36px;
+        block-size: 36px;
+        border-radius: 9px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--bg-page);
+        border: 1px solid var(--border-subtle);
+        color: var(--accent);
+        font-size: 16px;
+        font-weight: 700;
+      }
+      .app-name {
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--text-primary);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        min-width: 0;
+      }
+      .app-card .bar-track {
+        margin-block: 10px 8px;
+      }
+      .app-card-meta {
         display: flex;
         align-items: baseline;
         justify-content: space-between;
-        gap: 12px;
-        margin-block-end: 8px;
-      }
-      .app-name {
-        font-size: 15.5px;
-        font-weight: 600;
-        color: var(--text-primary);
-      }
-      .app-stats {
-        display: flex;
-        align-items: baseline;
         gap: 8px;
-        flex-shrink: 0;
       }
       .app-time {
-        font-size: 15.5px;
+        font-size: 15px;
         font-weight: 700;
         color: var(--text-primary);
       }
@@ -579,7 +697,7 @@ export const generateRangePdfHtml = (
       }
 
       @media print {
-        .app-row, .masthead, .metrics-strip, .chart-bars {
+        .app-card, .masthead, .metrics-strip, .chart-bars {
           break-inside: avoid;
           page-break-inside: avoid;
         }
@@ -668,36 +786,41 @@ export const generateRangePdfHtml = (
           : ""
       }
 
-      <section aria-labelledby="top-apps-heading" class="card-section">
-        <div class="section-header">
+      <section aria-labelledby="top-apps-heading" class="apps-section">
+        <div class="section-header apps-section-header">
           <h2 id="top-apps-heading" class="section-heading">App usage</h2>
           <span class="section-note">${sortedAggregatedApps.length} opened</span>
         </div>
-        <div class="apps-list">
-          ${
-            sortedAggregatedApps.length === 0
-              ? `<div class="empty-state">No opened apps recorded.</div>`
-              : sortedAggregatedApps
-                  .map((app) => {
-                    const shareNum = Math.min(100, Math.max(0, Math.round((app.usedMs / shareDenominatorMs) * 100)));
-                    return `
-              <div class="app-row">
-                <div class="app-row-top">
+        ${
+          sortedAggregatedApps.length === 0
+            ? `<div class="card-section"><div class="empty-state">No opened apps recorded.</div></div>`
+            : `<div class="apps-grid">
+          ${sortedAggregatedApps
+            .map((app) => {
+              const shareNum = Math.min(100, Math.max(0, Math.round((app.usedMs / shareDenominatorMs) * 100)));
+              const initial = escapeHtml((app.appName || "?").trim().charAt(0).toUpperCase() || "?");
+              const iconMarkup = app.iconDataUri
+                ? `<img class="app-icon" src="${app.iconDataUri}" alt="" />`
+                : `<div class="app-icon-fallback" aria-hidden="true">${initial}</div>`;
+              return `
+              <div class="app-card">
+                <div class="app-card-top">
+                  ${iconMarkup}
                   <span class="app-name">${escapeHtml(app.appName)}</span>
-                  <div class="app-stats">
-                    <span class="app-time">${formatDuration(app.usedMs)}</span>
-                    <span class="app-pct">${shareNum}%</span>
-                  </div>
                 </div>
                 <div class="bar-track" aria-hidden="true">
                   <div class="bar-inner" style="width: ${shareNum > 0 ? Math.max(2, shareNum) : 0}%;"></div>
                 </div>
+                <div class="app-card-meta">
+                  <span class="app-time">${formatDuration(app.usedMs)}</span>
+                  <span class="app-pct">${shareNum}%</span>
+                </div>
               </div>
             `;
-                  })
-                  .join("")
-          }
-        </div>
+            })
+            .join("")}
+        </div>`
+        }
       </section>
     </main>
   </div>
@@ -730,7 +853,8 @@ export const ExportService = {
       ? resolveColorTheme(data.colorTheme)
       : inferThemeFromAccent(data.accentColor ?? accentHex);
     const catImageDataUri = data.catImageDataUri ?? (await loadPdfCatDataUri(resolvedTheme));
-    const html = generateRangePdfHtml({ ...data, catImageDataUri }, accentHex);
+    const dataWithIcons = await resolveAppIconsForPdf(data);
+    const html = generateRangePdfHtml({ ...dataWithIcons, catImageDataUri }, accentHex);
     const { uri } = await Print.printToFileAsync({ html });
 
     // Ensure target has exact filename required by spec: Screen Time (DATE_FROM-DATE_TO).pdf

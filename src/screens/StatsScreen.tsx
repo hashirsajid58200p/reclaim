@@ -584,6 +584,8 @@ export const StatsScreen: React.FC = () => {
               appName: a.appName,
               usedMs: a.usedMs,
               openCount: a.openCount,
+              iconUri: a.iconUri,
+              iconBase64: a.iconBase64,
             })),
           });
         } else if (offset < 0) {
@@ -601,6 +603,8 @@ export const StatsScreen: React.FC = () => {
                 appName: a.appName,
                 usedMs: a.usedMs,
                 openCount: a.openCount,
+                iconUri: a.iconUri,
+                iconBase64: a.iconBase64,
               })),
             });
           } catch {

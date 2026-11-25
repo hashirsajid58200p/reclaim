@@ -92,7 +92,12 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
           dayName: "Wed",
           totalUsageMs: 90 * 60 * 1000,
           apps: [
-            { packageName: "com.instagram.android", appName: "Instagram", usedMs: 60 * 60 * 1000 },
+            {
+              packageName: "com.instagram.android",
+              appName: "Instagram",
+              usedMs: 60 * 60 * 1000,
+              iconBase64: "iVBORw0KGgo=",
+            },
             { packageName: "com.twitter.android", appName: "X", usedMs: 30 * 60 * 1000 },
           ],
         },
@@ -124,9 +129,12 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).not.toContain("<h3");
     expect(html).not.toContain("<h4");
 
-    // Clean visual app usage progress bars without dense table headers
-    expect(html).toContain('class="apps-list"');
-    expect(html).toContain('class="app-row"');
+    // 2-column app usage grid cards with real icons/fallback, progress bars, and timing metadata
+    expect(html).toContain('class="apps-grid"');
+    expect(html).toContain('class="app-card"');
+    expect(html).toContain('<img class="app-icon" src="data:image/png;base64,iVBORw0KGgo="');
+    expect(html).toContain('<div class="app-icon-fallback" aria-hidden="true">X</div>');
+    expect(html).toContain('class="app-card-meta"');
     expect(html).toContain('class="bar-track"');
     expect(html).toContain('class="bar-inner"');
     expect(html).not.toContain("<table");
