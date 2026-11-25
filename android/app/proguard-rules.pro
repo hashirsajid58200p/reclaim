@@ -11,4 +11,19 @@
 -keep class com.swmansion.reanimated.** { *; }
 -keep class com.facebook.react.turbomodule.** { *; }
 
-# Add any project specific keep options here:
+# Reclaim Native Modules, Services, Receivers, Workers & Widgets
+-keep class com.reclaim.app.ReclaimModule { *; }
+-keep class com.reclaim.app.ReclaimPackage { *; }
+-keep class com.reclaim.app.ReclaimAccessibilityService { *; }
+-keep class com.reclaim.app.AppMonitorService { *; }
+-keep class com.reclaim.app.AccessibilityWatchdogWorker { *; }
+-keep class com.reclaim.app.MidnightResetReceiver { *; }
+-keep class com.reclaim.app.WeeklySummaryReceiver { *; }
+-keep class com.reclaim.app.ReclaimDeviceAdminReceiver { *; }
+-keep class com.reclaim.app.ReclaimWidgetProvider { *; }
+-keep class com.reclaim.app.ReclaimTileService { *; }
+-keep class com.reclaim.app.MainActivity* { *; }
+-keep class com.reclaim.app.MainApplication { *; }
+-keepclassmembers class * {
+    @com.facebook.react.bridge.ReactMethod <methods>;
+}

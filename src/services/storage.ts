@@ -199,61 +199,115 @@ export const StorageService = {
   getNextMidnightTimestamp,
 
   async getSettings(): Promise<Settings> {
-    try {
-      const data = await AsyncStorage.getItem(SETTINGS_KEY);
-      if (data) {
-        const parsed = JSON.parse(data);
-        const validThemes = ["coral", "ocean", "glacier", "mint", "apricot"];
-        const sanitizedTheme = validThemes.includes(parsed.colorTheme) ? parsed.colorTheme : "glacier";
-        // Night Watch migration: safely disable legacy scheduled downtime
-        if (parsed.downtime?.enabled) {
-          parsed.downtime = { ...parsed.downtime, enabled: false };
-          NativeBridge.syncDowntimeSettings?.({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
-          try {
-            await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...parsed, downtime: { ...parsed.downtime, enabled: false } }));
-          } catch {}
-        }
-
-        return {
-          themeMode: "system",
-          logoVersion: "light",
-          hapticFeedback: true,
-          statusBarNotification: true,
-          bankingExclusions: [],
-          ...parsed,
-          userName: sanitizeOptionalString(parsed.userName),
-          userGender: sanitizeUserGender(parsed.userGender),
-          avatarId: sanitizeOptionalString(parsed.avatarId),
-          customAvatarUri: sanitizeOptionalString(parsed.customAvatarUri),
-          enforcementPaused: false,
-          downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
-          colorTheme: sanitizedTheme,
-        };
-      }
-    } catch (e) {
-      console.error("Error reading settings", e);
-    }
-    return {
+    const baseDefaults: Settings = {
       themeMode: "system",
       colorTheme: "glacier",
       logoVersion: "light",
+      dynamicIconEnabled: false,
+      enforcementMode: "banking_safe",
       hapticFeedback: true,
       statusBarNotification: true,
       bankingExclusions: [],
       enforcementPaused: false,
       downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
     };
+
+    try {
+      const data = await AsyncStorage.getItem(SETTINGS_KEY);
+      if (data) {
+        const parsed = JSON.parse(data);
+        const validThemes = ["coral", "ocean", "glacier", "mint", "apricot"];
+        const sanitizedTheme = validThemes.includes(parsed.colorTheme) ? parsed.colorTheme : "glacier";
+        const sanitizedMode = parsed.enforcementMode === "instant_accessibility" ? "instant_accessibility" : "banking_safe";
+        let resolvedExclusions: string[] = Array.isArray(parsed.bankingExclusions)
+          ? parsed.bankingExclusions.filter((p: unknown): p is string => typeof p === "string" && p.length > 0)
+          : [];
+        let isSeeded = Boolean(parsed.bankingExclusionsSeeded) || resolvedExclusions.length > 0;
+        let shouldPersist = false;
+
+        // Night Watch migration: safely disable legacy scheduled downtime
+        if (parsed.downtime?.enabled) {
+          parsed.downtime = { ...parsed.downtime, enabled: false };
+          NativeBridge.syncDowntimeSettings?.({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
+          shouldPersist = true;
+        }
+
+        // First-init auto-seeding of detected banking/wallet/2FA packages if never user-configured
+        if (!isSeeded) {
+          try {
+            const detected = await NativeBridge.getDetectedBankingPackages?.();
+            if (Array.isArray(detected) && detected.length > 0) {
+              resolvedExclusions = Array.from(new Set(detected));
+              isSeeded = true;
+              shouldPersist = true;
+              NativeBridge.syncBankingExclusions?.(resolvedExclusions);
+            }
+          } catch {}
+        }
+
+        const result: Settings = {
+          ...baseDefaults,
+          ...parsed,
+          userName: sanitizeOptionalString(parsed.userName),
+          userGender: sanitizeUserGender(parsed.userGender),
+          avatarId: sanitizeOptionalString(parsed.avatarId),
+          customAvatarUri: sanitizeOptionalString(parsed.customAvatarUri),
+          enforcementMode: sanitizedMode,
+          dynamicIconEnabled: Boolean(parsed.dynamicIconEnabled),
+          bankingExclusions: resolvedExclusions,
+          bankingExclusionsSeeded: isSeeded,
+          enforcementPaused: false,
+          downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
+          colorTheme: sanitizedTheme,
+        };
+
+        if (shouldPersist) {
+          try {
+            await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(result));
+          } catch {}
+        }
+
+        return result;
+      }
+    } catch (e) {
+      console.error("Error reading settings", e);
+    }
+
+    try {
+      const detected = await NativeBridge.getDetectedBankingPackages?.();
+      if (Array.isArray(detected) && detected.length > 0) {
+        const seededExclusions = Array.from(new Set(detected));
+        const seededDefaults: Settings = {
+          ...baseDefaults,
+          bankingExclusions: seededExclusions,
+          bankingExclusionsSeeded: true,
+        };
+        try {
+          await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(seededDefaults));
+        } catch {}
+        NativeBridge.syncBankingExclusions?.(seededExclusions);
+        return seededDefaults;
+      }
+    } catch {}
+
+    return baseDefaults;
   },
 
   async saveSettings(settings: Settings): Promise<void> {
     const validThemes = ["coral", "ocean", "glacier", "mint", "apricot"];
     const sanitizedTheme = validThemes.includes(settings.colorTheme as any) ? settings.colorTheme : "glacier";
+    const sanitizedMode = settings.enforcementMode === "instant_accessibility" ? "instant_accessibility" : "banking_safe";
     const sanitizedSettings: Settings = {
       ...settings,
       userName: sanitizeOptionalString(settings.userName),
       userGender: sanitizeUserGender(settings.userGender),
       avatarId: sanitizeOptionalString(settings.avatarId),
       customAvatarUri: sanitizeOptionalString(settings.customAvatarUri),
+      enforcementMode: sanitizedMode,
+      dynamicIconEnabled: Boolean(settings.dynamicIconEnabled),
+      bankingExclusionsSeeded:
+        settings.bankingExclusionsSeeded ??
+        Boolean(settings.bankingExclusions && settings.bankingExclusions.length > 0),
       enforcementPaused: false,
       downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
       colorTheme: sanitizedTheme,

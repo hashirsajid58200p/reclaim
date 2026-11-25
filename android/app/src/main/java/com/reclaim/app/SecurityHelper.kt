@@ -27,7 +27,17 @@ object SecurityHelper {
     private const val KEY_PENDING_MIDNIGHT_RESET_DATE = "pending_midnight_reset_date"
     private const val KEY_PENDING_MIDNIGHT_RESET_COUNT = "pending_midnight_reset_count"
     const val ACTION_FOCUS_END = "com.reclaim.app.ACTION_FOCUS_END"
+    const val ACTION_MIDNIGHT_RESET = "com.reclaim.app.ACTION_MIDNIGHT_RESET"
+    const val PREF_ENFORCEMENT_MODE = "pref_enforcement_mode"
+    const val MODE_BANKING_SAFE = "banking_safe"
+    const val MODE_INSTANT_ACCESSIBILITY = "instant_accessibility"
+    const val PREF_DYNAMIC_ICON_ENABLED = "pref_dynamic_icon_enabled"
+    private const val PACKAGE_CACHE_TTL_MS = 5 * 60 * 1000L
     @Volatile private var cachedSecurePrefs: SharedPreferences? = null
+    @Volatile private var cachedHomePackages: Set<String>? = null
+    @Volatile private var cachedHomePackagesAt: Long = 0L
+    @Volatile private var cachedImePackages: Set<String>? = null
+    @Volatile private var cachedImePackagesAt: Long = 0L
 
     fun getTodayDateString(): String {
         return java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
@@ -145,7 +155,19 @@ object SecurityHelper {
         "bitpit.launcher"
     )
 
+    fun invalidatePackageCaches() {
+        cachedHomePackages = null
+        cachedHomePackagesAt = 0L
+        cachedImePackages = null
+        cachedImePackagesAt = 0L
+    }
+
     fun getHomePackages(context: Context): Set<String> {
+        val now = System.currentTimeMillis()
+        val cached = cachedHomePackages
+        if (cached != null && now >= cachedHomePackagesAt && (now - cachedHomePackagesAt) < PACKAGE_CACHE_TTL_MS) {
+            return cached
+        }
         val result = KNOWN_LAUNCHER_PACKAGES.toMutableSet()
         try {
             val pm = context.packageManager
@@ -162,16 +184,27 @@ object SecurityHelper {
             }
         } catch (_: Exception) {}
         result.remove("com.android.settings")
-        return result
+        val immutable = result.toSet()
+        cachedHomePackages = immutable
+        cachedHomePackagesAt = now
+        return immutable
     }
 
     fun getImePackages(context: Context): Set<String> {
-        return try {
+        val now = System.currentTimeMillis()
+        val cached = cachedImePackages
+        if (cached != null && now >= cachedImePackagesAt && (now - cachedImePackagesAt) < PACKAGE_CACHE_TTL_MS) {
+            return cached
+        }
+        val resolved = try {
             val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? android.view.inputmethod.InputMethodManager
             imm?.inputMethodList?.mapNotNull { it.packageName }?.toSet() ?: emptySet()
         } catch (_: Exception) {
             emptySet()
         }
+        cachedImePackages = resolved
+        cachedImePackagesAt = now
+        return resolved
     }
 
     fun isIgnoredSystemPackage(pkg: String, imePackages: Set<String> = emptySet()): Boolean {
@@ -542,10 +575,13 @@ object SecurityHelper {
                 .putBoolean(KEY_HAS_ACTIVE_LOCKS, hasLocks)
                 .apply()
 
-            val blackoutPrefs = getAppPrefs(context)
-            blackoutPrefs.edit().putString("locked_apps_json", canonicalJson).apply()
+            val reclaimPrefs = getAppPrefs(context)
+            reclaimPrefs.edit().putString("locked_apps_json", canonicalJson).apply()
 
-            ReclaimAccessibilityService.lockedPackages = blockedSet
+            ReclaimAccessibilityService.lockedPackages.apply {
+                clear()
+                addAll(blockedSet)
+            }
             scheduleMidnightReset(context)
             Log.d(TAG, "Saved locked apps. Has active locks: $hasLocks, next midnight: $nextMidnight, packages: $blockedSet")
         } catch (e: Exception) {
@@ -609,7 +645,9 @@ object SecurityHelper {
     fun scheduleMidnightReset(context: Context) {
         try {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val intent = Intent(context, MidnightResetReceiver::class.java)
+            val intent = Intent(context, MidnightResetReceiver::class.java).apply {
+                action = ACTION_MIDNIGHT_RESET
+            }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
             val pendingIntent = PendingIntent.getBroadcast(context, 1001, intent, flags)
 
@@ -639,7 +677,9 @@ object SecurityHelper {
             Log.e(TAG, "Failed to schedule exact midnight reset alarm, attempting fallback", e)
             try {
                 val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-                val intent = Intent(context, MidnightResetReceiver::class.java)
+                val intent = Intent(context, MidnightResetReceiver::class.java).apply {
+                    action = ACTION_MIDNIGHT_RESET
+                }
                 val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
                 val pendingIntent = PendingIntent.getBroadcast(context, 1001, intent, flags)
                 val calendar = Calendar.getInstance(TimeZone.getDefault()).apply {
@@ -1146,38 +1186,68 @@ object SecurityHelper {
         return usageMap[packageName] ?: 0L
     }
 
-    internal fun resolveActiveForegroundPackage(
-        events: Iterable<UsageEventRecord>,
-        homePackages: Set<String>,
-        imePackages: Set<String>,
-        isInteractive: Boolean,
-        isKeyguardLocked: Boolean,
-        useInstanceId: Boolean = true
-    ): String? {
-        if (!isInteractive || isKeyguardLocked) return null
-
+    internal class ForegroundCursorState {
         val activeInstances = mutableMapOf<String, MutableSet<String>>()
         val legacyActiveCounts = mutableMapOf<String, MutableMap<String, Int>>()
         val activeOrder = linkedMapOf<String, Long>()
+        var lastEventTimestamp: Long = 0L
+        var lastSeenAtTimestamp = mutableSetOf<UsageEventRecord>()
 
-        fun hasActive(pkg: String): Boolean {
+        fun reset() {
+            activeInstances.clear()
+            legacyActiveCounts.clear()
+            activeOrder.clear()
+            lastEventTimestamp = 0L
+            lastSeenAtTimestamp.clear()
+        }
+
+        fun hasActive(pkg: String, useInstanceId: Boolean): Boolean {
             return if (useInstanceId) {
                 activeInstances[pkg]?.isNotEmpty() == true
             } else {
                 legacyActiveCounts[pkg]?.isNotEmpty() == true
             }
         }
+    }
 
+    private val foregroundLock = Any()
+    private val sharedForegroundCursor = ForegroundCursorState()
+
+    fun resetForegroundCursor() {
+        synchronized(foregroundLock) {
+            sharedForegroundCursor.reset()
+        }
+    }
+
+    internal fun applyForegroundEvents(
+        state: ForegroundCursorState,
+        events: Iterable<UsageEventRecord>,
+        imePackages: Set<String>,
+        useInstanceId: Boolean = true
+    ): String? {
         for (ev in events) {
+            if (ev.timeStamp < state.lastEventTimestamp) {
+                continue
+            }
+            if (ev.timeStamp == state.lastEventTimestamp && state.lastEventTimestamp > 0L) {
+                if (!state.lastSeenAtTimestamp.add(ev)) {
+                    continue
+                }
+            } else if (ev.timeStamp > state.lastEventTimestamp) {
+                state.lastEventTimestamp = ev.timeStamp
+                state.lastSeenAtTimestamp.clear()
+                state.lastSeenAtTimestamp.add(ev)
+            }
+
             val type = ev.eventType
             val pkg = ev.packageName
             val cls = ev.className ?: ""
 
             when (type) {
                 EVENT_DEVICE_SHUTDOWN -> {
-                    activeInstances.clear()
-                    legacyActiveCounts.clear()
-                    activeOrder.clear()
+                    state.activeInstances.clear()
+                    state.legacyActiveCounts.clear()
+                    state.activeOrder.clear()
                 }
 
                 EVENT_ACTIVITY_PAUSED,
@@ -1185,7 +1255,7 @@ object SecurityHelper {
                 EVENT_ACTIVITY_DESTROYED -> {
                     if (pkg.isNullOrEmpty()) continue
                     if (useInstanceId) {
-                        val set = activeInstances[pkg] ?: continue
+                        val set = state.activeInstances[pkg] ?: continue
                         val key = "$cls#${ev.instanceId}"
                         if (cls.isNotEmpty() || ev.instanceId != 0) {
                             val removed = set.remove(key)
@@ -1196,11 +1266,11 @@ object SecurityHelper {
                             set.clear()
                         }
                         if (set.isEmpty()) {
-                            activeInstances.remove(pkg)
+                            state.activeInstances.remove(pkg)
                         }
                     } else {
                         if (type != EVENT_ACTIVITY_PAUSED) continue
-                        val counts = legacyActiveCounts[pkg] ?: continue
+                        val counts = state.legacyActiveCounts[pkg] ?: continue
                         if (cls.isNotEmpty()) {
                             val next = (counts[cls] ?: 0) - 1
                             if (next <= 0) counts.remove(cls) else counts[cls] = next
@@ -1208,11 +1278,11 @@ object SecurityHelper {
                             counts.clear()
                         }
                         if (counts.isEmpty()) {
-                            legacyActiveCounts.remove(pkg)
+                            state.legacyActiveCounts.remove(pkg)
                         }
                     }
-                    if (!hasActive(pkg)) {
-                        activeOrder.remove(pkg)
+                    if (!state.hasActive(pkg, useInstanceId)) {
+                        state.activeOrder.remove(pkg)
                     }
                 }
 
@@ -1224,19 +1294,102 @@ object SecurityHelper {
                         continue
                     }
                     if (useInstanceId) {
-                        activeInstances.getOrPut(pkg) { mutableSetOf() }.add("$cls#${ev.instanceId}")
+                        state.activeInstances.getOrPut(pkg) { mutableSetOf() }.add("$cls#${ev.instanceId}")
                     } else {
-                        val counts = legacyActiveCounts.getOrPut(pkg) { mutableMapOf() }
+                        val counts = state.legacyActiveCounts.getOrPut(pkg) { mutableMapOf() }
                         counts[cls] = (counts[cls] ?: 0) + 1
                     }
-                    activeOrder.remove(pkg)
-                    activeOrder[pkg] = ev.timeStamp
+                    state.activeOrder.remove(pkg)
+                    state.activeOrder[pkg] = ev.timeStamp
                 }
             }
         }
+        return state.activeOrder.keys.lastOrNull()
+    }
 
-        // Most recently resumed package whose activity instance is still active
-        return activeOrder.keys.lastOrNull()
+    internal fun resolveActiveForegroundPackage(
+        events: Iterable<UsageEventRecord>,
+        homePackages: Set<String>,
+        imePackages: Set<String>,
+        isInteractive: Boolean,
+        isKeyguardLocked: Boolean,
+        useInstanceId: Boolean = true
+    ): String? {
+        if (!isInteractive || isKeyguardLocked) return null
+        val state = ForegroundCursorState()
+        return applyForegroundEvents(state, events, imePackages, useInstanceId)
+    }
+
+    private fun buildUsageEventIterable(
+        events: UsageEvents,
+        instanceMethod: java.lang.reflect.Method?
+    ): Iterable<UsageEventRecord> {
+        val event = UsageEvents.Event()
+        return Iterable {
+            object : Iterator<UsageEventRecord> {
+                override fun hasNext(): Boolean = events.hasNextEvent()
+                override fun next(): UsageEventRecord {
+                    events.getNextEvent(event)
+                    val instanceId = if (instanceMethod != null) {
+                        try {
+                            (instanceMethod.invoke(event) as? Int) ?: 0
+                        } catch (_: Throwable) {
+                            0
+                        }
+                    } else {
+                        0
+                    }
+                    return UsageEventRecord(
+                        eventType = event.eventType,
+                        timeStamp = event.timeStamp,
+                        packageName = event.packageName,
+                        className = event.className,
+                        instanceId = instanceId
+                    )
+                }
+            }
+        }
+    }
+
+    fun getLatestActiveForegroundPackageIncremental(
+        context: Context,
+        seedLookbackMs: Long = 4 * 3600_000L
+    ): String? {
+        return try {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+            val isInteractive = pm?.isInteractive ?: true
+            val isKeyguardLocked = km?.isKeyguardLocked ?: false
+            if (!isInteractive || isKeyguardLocked) return null
+
+            val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                ?: return null
+            val now = System.currentTimeMillis()
+            val instanceMethod = getInstanceIdMethod
+            val useInstanceId = instanceMethod != null
+            val imePackages = getImePackages(context)
+
+            synchronized(foregroundLock) {
+                val queryStart = if (sharedForegroundCursor.lastEventTimestamp > 0L) {
+                    Math.max(0L, sharedForegroundCursor.lastEventTimestamp - 1000L)
+                } else {
+                    Math.max(0L, now - seedLookbackMs)
+                }
+                if (queryStart >= now) {
+                    return sharedForegroundCursor.activeOrder.keys.lastOrNull()
+                }
+                val events = usageStatsManager.queryEvents(queryStart, now)
+                    ?: return sharedForegroundCursor.activeOrder.keys.lastOrNull()
+                val iterable = buildUsageEventIterable(events, instanceMethod)
+                val resolved = applyForegroundEvents(sharedForegroundCursor, iterable, imePackages, useInstanceId)
+                if (sharedForegroundCursor.lastEventTimestamp == 0L) {
+                    sharedForegroundCursor.lastEventTimestamp = Math.max(0L, now - 1000L)
+                }
+                resolved
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     fun getLatestActiveForegroundPackage(
@@ -1261,33 +1414,8 @@ object SecurityHelper {
             val useInstanceId = instanceMethod != null
             val homePackages = getHomePackages(context)
             val imePackages = getImePackages(context)
-            val event = UsageEvents.Event()
-            val eventIterable = Iterable {
-                object : Iterator<UsageEventRecord> {
-                    override fun hasNext(): Boolean = events.hasNextEvent()
-                    override fun next(): UsageEventRecord {
-                        events.getNextEvent(event)
-                        val instanceId = if (instanceMethod != null) {
-                            try {
-                                (instanceMethod.invoke(event) as? Int) ?: 0
-                            } catch (_: Throwable) {
-                                0
-                            }
-                        } else {
-                            0
-                        }
-                        return UsageEventRecord(
-                            eventType = event.eventType,
-                            timeStamp = event.timeStamp,
-                            packageName = event.packageName,
-                            className = event.className,
-                            instanceId = instanceId
-                        )
-                    }
-                }
-            }
             resolveActiveForegroundPackage(
-                events = eventIterable,
+                events = buildUsageEventIterable(events, instanceMethod),
                 homePackages = homePackages,
                 imePackages = imePackages,
                 isInteractive = isInteractive,
@@ -1337,6 +1465,7 @@ object SecurityHelper {
     /**
      * Locks a package immediately by updating SharedPreferences and in-memory set.
      */
+    @Synchronized
     fun lockPackage(context: Context, packageName: String) {
         try {
             ensureDailyResetIfNeeded(context)
@@ -1395,6 +1524,7 @@ object SecurityHelper {
     /**
      * Unlocks a package ONLY if its lock period has completed (now >= expiration).
      */
+    @Synchronized
     fun unlockPackage(context: Context, packageName: String): Boolean {
         try {
             val prefs = getPreferences(context)
@@ -1653,11 +1783,8 @@ object SecurityHelper {
             .putInt(KEY_FOCUS_SESSION_DURATION, durationMinutes)
             .apply()
         scheduleFocusSessionExpirationRefresh(context, until)
-        ReclaimAccessibilityService.instance?.refreshNotificationPreferences()
-        val statusEnabled = prefs.getBoolean("notif_status_enabled", true)
-        if (statusEnabled) {
-            ReclaimNotificationManager.updateStatusBarNotification(context, true)
-        }
+        AppMonitorService.ensureRunningIfNeeded(context)
+        ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
         ReclaimLogger.i(context, TAG, "Started Focus Session: $durationMinutes min, until $until")
         return until
     }
@@ -1682,11 +1809,8 @@ object SecurityHelper {
             Log.w(TAG, "Failed cancelling focus expiration alarm", e)
         }
         ReclaimAccessibilityService.instance?.handleFocusSessionEnded()
-        ReclaimAccessibilityService.instance?.refreshNotificationPreferences()
-        val statusEnabled = prefs.getBoolean("notif_status_enabled", true)
-        if (statusEnabled) {
-            ReclaimNotificationManager.updateStatusBarNotification(context, true)
-        }
+        ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
+        AppMonitorService.ensureRunningIfNeeded(context)
         ReclaimLogger.i(context, TAG, "Stopped Focus Session manually")
         return true
     }
@@ -1803,6 +1927,258 @@ object SecurityHelper {
         }
     }
 
+    fun getEnforcementMode(context: Context): String {
+        val raw = getAppPrefs(context).getString(PREF_ENFORCEMENT_MODE, MODE_BANKING_SAFE)
+        return if (raw == MODE_INSTANT_ACCESSIBILITY) MODE_INSTANT_ACCESSIBILITY else MODE_BANKING_SAFE
+    }
+
+    fun setEnforcementMode(context: Context, mode: String): String {
+        val sanitized = if (mode == MODE_INSTANT_ACCESSIBILITY) MODE_INSTANT_ACCESSIBILITY else MODE_BANKING_SAFE
+        getAppPrefs(context).edit().putString(PREF_ENFORCEMENT_MODE, sanitized).apply()
+        return sanitized
+    }
+
+    fun isDynamicIconEnabled(context: Context): Boolean {
+        return getAppPrefs(context).getBoolean(PREF_DYNAMIC_ICON_ENABLED, false)
+    }
+
+    fun setDynamicIconEnabled(context: Context, enabled: Boolean): Boolean {
+        getAppPrefs(context).edit().putBoolean(PREF_DYNAMIC_ICON_ENABLED, enabled).apply()
+        return enabled
+    }
+
+    fun hasAnyActiveEnforcement(context: Context): Boolean {
+        return try {
+            if (isFocusSessionActive(context)) return true
+            if (getCategoryLimits(context).values.any { it > 0L }) return true
+            val jsonStr = getAppPrefs(context).getString(KEY_LOCKED_APPS_JSON, null) ?: return false
+            val arr = JSONArray(jsonStr)
+            for (i in 0 until arr.length()) {
+                val item = arr.optJSONObject(i) ?: continue
+                if (item.optBoolean("isLocked", false)) return true
+                if (item.optDouble("dailyLimitMs", 0.0) > 0.0 || item.optDouble("weekendLimitMs", 0.0) > 0.0) {
+                    return true
+                }
+            }
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    data class AccessibilityStatus(
+        val state: String,
+        val enabledInSettings: Boolean,
+        val boundInAm: Boolean,
+        val instanceAlive: Boolean,
+        val restrictedSettingsLikely: Boolean
+    )
+
+    data class OtherAccessibilityServiceInfo(
+        val id: String,
+        val packageName: String,
+        val label: String,
+        val capabilities: Int
+    )
+
+    fun getAccessibilityServiceStatus(context: Context): AccessibilityStatus {
+        val expectedComponent = android.content.ComponentName(context, ReclaimAccessibilityService::class.java)
+        val expectedFlattened = expectedComponent.flattenToString()
+        val expectedShort = expectedComponent.flattenToShortString()
+
+        val enabledInSettings = try {
+            val raw = android.provider.Settings.Secure.getString(
+                context.contentResolver,
+                android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+            ) ?: ""
+            raw.split(':')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .any { token ->
+                    token.equals(expectedFlattened, ignoreCase = true) ||
+                        token.equals(expectedShort, ignoreCase = true) ||
+                        android.content.ComponentName.unflattenFromString(token) == expectedComponent
+                }
+        } catch (_: Exception) {
+            false
+        }
+
+        val boundInAm = try {
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+            val enabledServices = am?.getEnabledAccessibilityServiceList(
+                android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK
+            )
+            enabledServices?.any { info ->
+                val svc = info.resolveInfo?.serviceInfo
+                svc != null &&
+                    svc.packageName == context.packageName &&
+                    (svc.name == ReclaimAccessibilityService::class.java.name ||
+                        svc.name == ".ReclaimAccessibilityService")
+            } == true
+        } catch (_: Exception) {
+            false
+        }
+
+        val instanceAlive = ReclaimAccessibilityService.instance != null
+        val state = when {
+            instanceAlive -> "ACTIVE"
+            enabledInSettings || boundInAm -> "NEEDS_REBIND"
+            else -> "DISABLED"
+        }
+        val restrictedSettingsLikely = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !enabledInSettings
+        return AccessibilityStatus(
+            state = state,
+            enabledInSettings = enabledInSettings,
+            boundInAm = boundInAm,
+            instanceAlive = instanceAlive,
+            restrictedSettingsLikely = restrictedSettingsLikely
+        )
+    }
+
+    fun getOtherEnabledAccessibilityServices(context: Context): List<OtherAccessibilityServiceInfo> {
+        return try {
+            val pm = context.packageManager
+            val am = context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+                ?: return emptyList()
+            val list = am.getEnabledAccessibilityServiceList(
+                android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK
+            ) ?: return emptyList()
+
+            val seen = mutableSetOf<String>()
+            val result = mutableListOf<OtherAccessibilityServiceInfo>()
+            for (info in list) {
+                val svc = info.resolveInfo?.serviceInfo ?: continue
+                val pkg = svc.packageName ?: continue
+                if (pkg == context.packageName || pkg.startsWith("com.reclaim")) continue
+                val appFlags = svc.applicationInfo?.flags ?: 0
+                val isSystemApp = (appFlags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0 &&
+                    (appFlags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0
+                if (isSystemApp) continue
+                val id = info.id ?: android.content.ComponentName(pkg, svc.name).flattenToString()
+                if (!seen.add(id)) continue
+                val label = try {
+                    info.resolveInfo.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() }
+                        ?: pm.getApplicationLabel(svc.applicationInfo).toString()
+                } catch (_: Exception) {
+                    pkg
+                }
+                result.add(
+                    OtherAccessibilityServiceInfo(
+                        id = id,
+                        packageName = pkg,
+                        label = label,
+                        capabilities = info.capabilities
+                    )
+                )
+            }
+            result
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private val KNOWN_BANKING_PREFIXES = listOf(
+        // Pakistani Banks, Fintech & Wallets
+        "invo8.meezan",
+        "com.scb.",
+        "com.raqamidigital",
+        "com.techlogix.mobilinkcustomer",
+        "pk.com.telenor.phoenix",
+        "com.ubl",
+        "com.hbl.",
+        "com.mcb.",
+        "com.alfalah.",
+        "com.faysalbank",
+        "com.nayapay",
+        "com.sadapay",
+        "com.zindigi",
+        "com.finleap.daira",
+        "com.fauricash.",
+        "com.personale.credit.",
+        "com.dhan.quick.",
+        // Global Banks, Wallets, Crypto, 2FA & Password Managers
+        "com.payoneer",
+        "com.kastfinance",
+        "com.binance",
+        "com.google.android.apps.wallet",
+        "com.paypal",
+        "com.transferwise",
+        "com.wise.",
+        "com.revolut",
+        "com.x8bit.bitwarden",
+        "com.google.android.apps.authenticator2",
+        "com.authy.authy",
+        "com.okta.android.auth",
+        "com.azure.authenticator",
+        "com.coinbase.",
+        "com.chase.",
+        "com.bankofamerica.",
+        "com.wf.wellsfargomobile",
+        "com.citi.",
+        "uk.co.hsbc.",
+        "com.monzo.",
+        "com.starlingbank.",
+        "com.nu.production"
+    )
+
+    private val BANKING_KEYWORD_REGEX = Regex(
+        "(^|[._\\s-])(bank|banking|wallet|paisa|payoneer|paypal|nayapay|sadapay|easypaisa|jazzcash|authenticator|bitwarden|fintech|remit)([._\\s-]|$)"
+    )
+
+    internal fun isKnownBankingPackage(packageName: String, appLabel: String = ""): Boolean {
+        val lowerPkg = packageName.lowercase(java.util.Locale.US)
+        if (lowerPkg.isEmpty() || lowerPkg.startsWith("com.reclaim")) return false
+        if (KNOWN_BANKING_PREFIXES.any { lowerPkg.startsWith(it) }) {
+            return true
+        }
+        if (BANKING_KEYWORD_REGEX.containsMatchIn(lowerPkg)) {
+            return true
+        }
+        val lowerLabel = appLabel.lowercase(java.util.Locale.US)
+        if (lowerLabel.isNotEmpty() && BANKING_KEYWORD_REGEX.containsMatchIn(lowerLabel)) {
+            return true
+        }
+        return false
+    }
+
+    fun getDetectedBankingPackages(context: Context): List<String> {
+        return try {
+            val pm = context.packageManager
+            val intent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val resolveInfos = pm.queryIntentActivities(intent, 0)
+            val detected = linkedSetOf<String>()
+            for (ri in resolveInfos) {
+                val pkg = ri.activityInfo?.packageName ?: continue
+                if (pkg == context.packageName || pkg.startsWith("com.reclaim")) continue
+                val label = try { ri.loadLabel(pm)?.toString() ?: "" } catch (_: Exception) { "" }
+                if (isKnownBankingPackage(pkg, label)) {
+                    detected.add(pkg)
+                }
+            }
+            detected.toList()
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    fun getBankingExclusionsSet(context: Context): Set<String> {
+        return try {
+            val prefs = getAppPrefs(context)
+            val jsonString = prefs.getString("excluded_banking_packages", null) ?: return emptySet()
+            val array = JSONArray(jsonString)
+            val set = mutableSetOf<String>()
+            for (i in 0 until array.length()) {
+                val pkg = array.optString(i)
+                if (pkg.isNotEmpty()) set.add(pkg)
+            }
+            set
+        } catch (_: Exception) {
+            emptySet()
+        }
+    }
+
     /**
      * Checks if a package is explicitly excluded from blocking enforcement (e.g., sensitive banking apps).
      */
@@ -1816,12 +2192,8 @@ object SecurityHelper {
                 val item = apps.optJSONObject(i) ?: continue
                 if (item.optString("packageName") == packageName && isCategoryLimitExceeded(context, item.optString("category"))) return false
             }
-            val jsonString = prefs.getString("excluded_banking_packages", null) ?: return false
-            val array = JSONArray(jsonString)
-            for (i in 0 until array.length()) {
-                if (array.optString(i) == packageName) {
-                    return true
-                }
+            if (getBankingExclusionsSet(context).contains(packageName)) {
+                return true
             }
             false
         } catch (e: Exception) {

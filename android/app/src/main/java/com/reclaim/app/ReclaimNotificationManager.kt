@@ -13,11 +13,12 @@ import java.util.Date
 import java.util.Locale
 
 object ReclaimNotificationManager {
-    private const val TAG = "BlackoutNotification"
+    private const val TAG = "ReclaimNotification"
 
     const val CHANNEL_ALERTS = "reclaim_alerts_v2"
     const val CHANNEL_DAILY = "reclaim_daily_v2"
-    const val CHANNEL_STATUS = "reclaim_status_v2"
+    const val CHANNEL_STATUS = "reclaim_status_v3"
+    private const val LEGACY_CHANNEL_STATUS_V2 = "reclaim_status_v2"
 
     private const val PREFS_NAME = "ReclaimPrefs"
     private const val LEGACY_PREFS_NAME = "TimeCellPrefs"
@@ -36,8 +37,16 @@ object ReclaimNotificationManager {
     private val lockedPackagesToday = mutableSetOf<String>()
     private var lastDeliveryDate: String = ""
 
+    private val dateFormatter: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+        SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    }
+
+    private fun formatTodayDate(): String {
+        return (dateFormatter.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)).format(Date())
+    }
+
     private fun ensureDeliveryDate() {
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val today = formatTodayDate()
         if (today != lastDeliveryDate) {
             warnedPackagesToday.clear()
             lockedPackagesToday.clear()
@@ -48,7 +57,7 @@ object ReclaimNotificationManager {
     fun resetDailyWarnings() {
         warnedPackagesToday.clear()
         lockedPackagesToday.clear()
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val today = formatTodayDate()
         lastDeliveryDate = today
         Log.d(TAG, "Cleared daily notification deduplication sets for new day ($today)")
     }
@@ -57,8 +66,9 @@ object ReclaimNotificationManager {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
 
-            // Remove deprecated duplicate legacy channel if present
+            // Remove deprecated duplicate legacy channels if present
             manager.deleteNotificationChannel("reclaim_channel")
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_STATUS_V2)
 
             // Channel 1: High Priority Heads-up Alerts (5m warnings & lockout events)
             val alertsChannel = NotificationChannel(
@@ -85,13 +95,13 @@ object ReclaimNotificationManager {
             }
             manager.createNotificationChannel(dailyChannel)
 
-            // Channel 3: Ongoing Status Bar Indicator (Low Importance)
+            // Channel 3: Foreground Shield Status (Min Importance = zero status-bar icon clutter)
             val statusChannel = NotificationChannel(
                 CHANNEL_STATUS,
-                "Protection status",
-                NotificationManager.IMPORTANCE_LOW
+                "Foreground shield",
+                NotificationManager.IMPORTANCE_MIN
             ).apply {
-                description = "Ongoing status indicator for active limits"
+                description = "Keeps app limit protection alive in background"
                 enableVibration(false)
                 setSound(null, null)
                 setShowBadge(false)
@@ -121,12 +131,12 @@ object ReclaimNotificationManager {
     private fun deliveryKey(kind: String, packageName: String) = "notification_${kind}_$packageName"
 
     private fun deliveredToday(context: Context, kind: String, packageName: String): Boolean {
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val today = formatTodayDate()
         return SecurityHelper.getAppPrefs(context).getString(deliveryKey(kind, packageName), null) == today
     }
 
     private fun recordDelivery(context: Context, kind: String, packageName: String) {
-        val today = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+        val today = formatTodayDate()
         SecurityHelper.getAppPrefs(context).edit().putString(deliveryKey(kind, packageName), today).apply()
     }
 
@@ -332,10 +342,6 @@ object ReclaimNotificationManager {
 
     fun buildStatusBarNotification(context: Context, summaryText: String? = null): android.app.Notification? {
         return try {
-            if (!getPrefBoolean(context, KEY_NOTIF_STATUS, true)) {
-                return null
-            }
-
             initChannels(context)
             val pendingIntent = getLaunchPendingIntent(context)
             val contentText = summaryText?.takeIf { it.isNotBlank() } ?: buildActiveSummary(context)
@@ -343,9 +349,9 @@ object ReclaimNotificationManager {
             NotificationCompat.Builder(context, CHANNEL_STATUS)
                 .setSmallIcon(R.drawable.reclaim_notification)
                 .setColor(android.graphics.Color.parseColor(ReclaimWidgetProvider.getThemeAccentHex(context)))
-                .setContentTitle("Reclaim active")
+                .setContentTitle("Reclaim shield active")
                 .setContentText(contentText)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setPriority(NotificationCompat.PRIORITY_MIN)
                 .setOngoing(true)
                 .setSilent(true)
                 .setOnlyAlertOnce(true)
@@ -372,7 +378,7 @@ object ReclaimNotificationManager {
     fun updateStatusBarNotification(context: Context, isEnabled: Boolean, summaryText: String? = null) {
         try {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            if (!isEnabled || !getPrefBoolean(context, KEY_NOTIF_STATUS, true)) {
+            if (!isEnabled) {
                 manager.cancel(STATUS_BAR_NOTIFICATION_ID)
                 return
             }
@@ -395,15 +401,19 @@ object ReclaimNotificationManager {
         } catch (_: Exception) {}
     }
 
-    fun sendWatchdogAlert(context: Context) {
+    fun sendWatchdogAlert(
+        context: Context,
+        title: String = "App blocking paused",
+        text: String = "Tap to re-enable Accessibility"
+    ) {
         try {
             initChannels(context)
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)
                 .setSmallIcon(R.drawable.reclaim_notification)
                 .setColor(android.graphics.Color.parseColor(ReclaimWidgetProvider.getThemeAccentHex(context)))
-                .setContentTitle("App blocking paused")
-                .setContentText("Tap to re-enable Accessibility")
+                .setContentTitle(title)
+                .setContentText(text)
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(true)

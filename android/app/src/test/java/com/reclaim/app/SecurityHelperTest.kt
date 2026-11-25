@@ -1,5 +1,6 @@
 package com.reclaim.app
 
+import android.content.pm.PackageManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -550,5 +551,122 @@ class SecurityHelperTest {
                 useInstanceId = true
             )
         )
+    }
+
+    @Test
+    fun testIsAliasStateEffectivelyEnabled_handlesManifestDefaultsAndOverrides() {
+        assertTrue(
+            MainActivity.isAliasStateEffectivelyEnabled(
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                "MainActivityLight"
+            )
+        )
+        assertFalse(
+            MainActivity.isAliasStateEffectivelyEnabled(
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                "MainActivityDark"
+            )
+        )
+        assertFalse(
+            MainActivity.isAliasStateEffectivelyEnabled(
+                PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
+                "MainActivityCoralLight"
+            )
+        )
+        assertTrue(
+            MainActivity.isAliasStateEffectivelyEnabled(
+                PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
+                "MainActivityDark"
+            )
+        )
+        assertFalse(
+            MainActivity.isAliasStateEffectivelyEnabled(
+                PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                "MainActivityLight"
+            )
+        )
+    }
+
+    @Test
+    fun testIncrementalForegroundCursor_matchesFullReplayAcrossOverlappingWindows() {
+        val base = 2_000_000_000L
+        val ig = "com.instagram.android"
+        val yt = "com.google.android.youtube"
+        val launcher = "com.transsion.XOSLauncher"
+
+        val allEvents = listOf(
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 1_000L, ig, "MainActivity", 1),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, base + 5_000L, ig, "MainActivity", 1),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 5_100L, yt, "WatchActivity", 2),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 8_000L, launcher, "RecentsActivity", 3),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, base + 8_500L, launcher, "RecentsActivity", 3),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, base + 12_000L, yt, "WatchActivity", 2),
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, base + 12_500L, ig, "MainActivity", 4)
+        )
+
+        val cursor = SecurityHelper.ForegroundCursorState()
+        // Batch 1: first 3 events
+        val firstRes = SecurityHelper.applyForegroundEvents(cursor, allEvents.subList(0, 3), emptySet(), useInstanceId = true)
+        assertEquals(yt, firstRes)
+
+        // Batch 2: overlapping window [lastEventTimestamp - 1000ms, ...] including duplicate boundary event
+        val overlapRes = SecurityHelper.applyForegroundEvents(cursor, allEvents.subList(2, 5), emptySet(), useInstanceId = true)
+        assertEquals(yt, overlapRes)
+
+        // Batch 3: remaining events
+        val finalRes = SecurityHelper.applyForegroundEvents(cursor, allEvents.subList(4, 7), emptySet(), useInstanceId = true)
+        val fullRes = SecurityHelper.resolveActiveForegroundPackage(
+            events = allEvents,
+            homePackages = setOf(launcher),
+            imePackages = emptySet(),
+            isInteractive = true,
+            isKeyguardLocked = false,
+            useInstanceId = true
+        )
+        assertEquals(fullRes, finalRes)
+        assertEquals(ig, finalRes)
+    }
+
+    @Test
+    fun testIsKnownBankingPackage_matchesPakistaniAndGlobalFinancialAppsOnly() {
+        val expectedBanking = listOf(
+            "invo8.meezan.mb",
+            "com.scb.pk.bmw",
+            "com.raqamidigital.cbt",
+            "com.techlogix.mobilinkcustomer",
+            "pk.com.telenor.phoenix",
+            "com.ublfm.smartsavings",
+            "com.nayapay.app",
+            "com.sadapay.app",
+            "com.payoneer.android",
+            "com.kastfinance.app",
+            "com.binance.dev",
+            "com.google.android.apps.walletnfcrel",
+            "com.x8bit.bitwarden",
+            "com.google.android.apps.authenticator2"
+        )
+        for (pkg in expectedBanking) {
+            assertTrue("Expected banking match for $pkg", SecurityHelper.isKnownBankingPackage(pkg))
+        }
+
+        val nonBanking = listOf(
+            "com.instagram.android",
+            "com.google.android.youtube",
+            "com.android.chrome",
+            "com.spotify.music",
+            "com.whatsapp",
+            "com.google.android.play.games",
+            "com.reclaim.app"
+        )
+        for (pkg in nonBanking) {
+            assertFalse("Unexpected banking match for $pkg", SecurityHelper.isKnownBankingPackage(pkg))
+        }
+    }
+
+    @Test
+    fun testPhase1Constants_matchContract() {
+        assertEquals("com.reclaim.app.ACTION_MIDNIGHT_RESET", SecurityHelper.ACTION_MIDNIGHT_RESET)
+        assertEquals("banking_safe", SecurityHelper.MODE_BANKING_SAFE)
+        assertEquals("instant_accessibility", SecurityHelper.MODE_INSTANT_ACCESSIBILITY)
     }
 }

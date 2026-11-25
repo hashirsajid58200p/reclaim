@@ -1,6 +1,7 @@
 package com.reclaim.app
 
 import android.Manifest
+import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.admin.DevicePolicyManager
 import android.app.usage.UsageEvents
@@ -83,6 +84,25 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     }
 
     @ReactMethod
+    fun removeDeviceAdmin(promise: Promise) {
+        try {
+            if (SecurityHelper.hasActiveLocks(reactApplicationContext)) {
+                promise.reject("ACTIVE_LOCKS_ERROR", "Active app limits are currently enforced today.")
+                return
+            }
+            val dpm = reactApplicationContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
+            val adminComponent = ComponentName(reactApplicationContext, ReclaimDeviceAdminReceiver::class.java)
+            if (dpm.isAdminActive(adminComponent)) {
+                dpm.removeActiveAdmin(adminComponent)
+            }
+            promise.resolve(true)
+        } catch (e: Exception) {
+            Log.e(TAG, "removeDeviceAdmin error", e)
+            promise.reject("DEVICE_ADMIN_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
     fun hasUsageStatsPermission(promise: Promise) {
         try {
             val appOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
@@ -140,40 +160,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     @ReactMethod
     fun hasAccessibilityPermission(promise: Promise) {
         try {
-            if (ReclaimAccessibilityService.instance != null) {
-                promise.resolve(true)
-                return
-            }
-
-            val am = reactApplicationContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
-            val enabledServices = am?.getEnabledAccessibilityServiceList(android.accessibilityservice.AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            val isEnabledInAm = enabledServices?.any {
-                it.resolveInfo?.serviceInfo?.packageName == reactApplicationContext.packageName
-            } == true
-
-            val contentResolver = reactApplicationContext.contentResolver
-            val enabledSetting = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES)
-            val isEnabledInSettings = enabledSetting != null && (
-                enabledSetting.contains("ReclaimAccessibilityService") ||
-                enabledSetting.contains(reactApplicationContext.packageName)
-            )
-
-            if (!isEnabledInAm && !isEnabledInSettings) {
-                promise.resolve(false)
-                return
-            }
-
-            // Service is enabled in Settings; wait up to 1500ms for onServiceConnected while rebinding.
-            Thread {
-                var attempts = 0
-                while (attempts < 15 && ReclaimAccessibilityService.instance == null) {
-                    try { Thread.sleep(100) } catch (_: InterruptedException) { break }
-                    attempts++
-                }
-                val isBound = ReclaimAccessibilityService.instance != null
-                Log.d(TAG, "hasAccessibilityPermission: settingEnabled=true, isBound=$isBound")
-                promise.resolve(isBound)
-            }.start()
+            promise.resolve(ReclaimAccessibilityService.instance != null)
         } catch (e: Exception) {
             Log.e(TAG, "hasAccessibilityPermission error", e)
             promise.resolve(false)
@@ -181,14 +168,242 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     }
 
     @ReactMethod
+    fun getAccessibilityServiceStatus(promise: Promise) {
+        try {
+            val status = SecurityHelper.getAccessibilityServiceStatus(reactApplicationContext)
+            val map = Arguments.createMap().apply {
+                putString("state", status.state)
+                putBoolean("enabledInSettings", status.enabledInSettings)
+                putBoolean("boundInAm", status.boundInAm)
+                putBoolean("instanceAlive", status.instanceAlive)
+                putBoolean("restrictedSettingsLikely", status.restrictedSettingsLikely)
+            }
+            promise.resolve(map)
+        } catch (e: Exception) {
+            Log.e(TAG, "getAccessibilityServiceStatus error", e)
+            promise.reject("ACCESSIBILITY_STATUS_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
     fun openAccessibilitySettings() {
         try {
+            val componentName = ComponentName(
+                reactApplicationContext,
+                ReclaimAccessibilityService::class.java
+            ).flattenToString()
+            val bundle = android.os.Bundle().apply {
+                putString(":settings:fragment_args_key", componentName)
+            }
             val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                putExtra(":settings:fragment_args_key", componentName)
+                putExtra(":settings:show_fragment_args", bundle)
             }
             reactApplicationContext.startActivity(intent)
         } catch (e: Exception) {
-            Log.e(TAG, "openAccessibilitySettings error", e)
+            Log.w(TAG, "Deep-linked openAccessibilitySettings failed, falling back", e)
+            try {
+                val fallback = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                reactApplicationContext.startActivity(fallback)
+            } catch (e2: Exception) {
+                Log.e(TAG, "openAccessibilitySettings fallback error", e2)
+            }
+        }
+    }
+
+    @ReactMethod
+    fun getEnforcementMode(promise: Promise) {
+        try {
+            promise.resolve(SecurityHelper.getEnforcementMode(reactApplicationContext))
+        } catch (e: Exception) {
+            promise.resolve(SecurityHelper.MODE_BANKING_SAFE)
+        }
+    }
+
+    @ReactMethod
+    fun setEnforcementMode(mode: String, promise: Promise) {
+        try {
+            val saved = SecurityHelper.setEnforcementMode(reactApplicationContext, mode)
+            AppMonitorService.ensureRunningIfNeeded(reactApplicationContext)
+            ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
+            promise.resolve(saved)
+        } catch (e: Exception) {
+            Log.e(TAG, "setEnforcementMode error", e)
+            promise.reject("ENFORCEMENT_MODE_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun canScheduleExactAlarms(promise: Promise) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val am = reactApplicationContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+                promise.resolve(am?.canScheduleExactAlarms() ?: false)
+            } else {
+                promise.resolve(true)
+            }
+        } catch (e: Exception) {
+            promise.resolve(false)
+        }
+    }
+
+    @ReactMethod
+    fun openExactAlarmSettings() {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val intent = Intent(
+                    Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
+                    Uri.parse("package:${reactApplicationContext.packageName}")
+                ).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                reactApplicationContext.startActivity(intent)
+                return
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "openExactAlarmSettings failed, falling back to app details", e)
+        }
+        try {
+            val fallback = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${reactApplicationContext.packageName}")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            reactApplicationContext.startActivity(fallback)
+        } catch (e: Exception) {
+            Log.e(TAG, "openExactAlarmSettings fallback error", e)
+        }
+    }
+
+    @ReactMethod
+    fun openOemBackgroundSettings() {
+        val pm = reactApplicationContext.packageManager
+        val candidates = listOf(
+            // Transsion XOS / HiOS (Infinix / Tecno / Itel)
+            Intent().setComponent(ComponentName("com.transsion.phonemaster", "com.transsion.phonemaster.module.autostart.AutoStartActivity")),
+            Intent().setComponent(ComponentName("com.transsion.phonemaster", "com.transsion.phonemaster.MainActivity")),
+            Intent().setComponent(ComponentName("com.transsion.batterylab", "com.transsion.batterylab.BatteryLabActivity")),
+            pm.getLaunchIntentForPackage("com.transsion.phonemaster"),
+            pm.getLaunchIntentForPackage("com.transsion.batterylab"),
+            pm.getLaunchIntentForPackage("com.transsion.phonemanager"),
+            // Xiaomi / Redmi / POCO
+            Intent().setComponent(ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity")),
+            Intent().setComponent(ComponentName("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity")),
+            // Oppo / Realme / OnePlus
+            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.oplus.safecenter", "com.oplus.safecenter.startupapp.StartupAppListActivity")),
+            Intent().setComponent(ComponentName("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity")),
+            // Vivo / iQOO
+            Intent().setComponent(ComponentName("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity")),
+            Intent().setComponent(ComponentName("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity")),
+            // Huawei / Honor
+            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity")),
+            Intent().setComponent(ComponentName("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity")),
+            // Samsung
+            Intent().setComponent(ComponentName("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity")),
+            Intent().setComponent(ComponentName("com.samsung.android.sm", "com.samsung.android.sm.ui.battery.BatteryActivity"))
+        )
+
+        for (candidate in candidates) {
+            if (candidate == null) continue
+            try {
+                candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (pm.resolveActivity(candidate, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                    reactApplicationContext.startActivity(candidate)
+                    return
+                }
+            } catch (_: Exception) {}
+        }
+
+        try {
+            val fallback = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:${reactApplicationContext.packageName}")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            reactApplicationContext.startActivity(fallback)
+        } catch (e: Exception) {
+            Log.e(TAG, "openOemBackgroundSettings fallback error", e)
+        }
+    }
+
+    @ReactMethod
+    fun getDetectedBankingPackages(promise: Promise) {
+        try {
+            val detected = SecurityHelper.getDetectedBankingPackages(reactApplicationContext)
+            val array = Arguments.createArray()
+            for (pkg in detected) {
+                array.pushString(pkg)
+            }
+            promise.resolve(array)
+        } catch (e: Exception) {
+            Log.e(TAG, "getDetectedBankingPackages error", e)
+            promise.reject("BANKING_DETECT_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun getOtherEnabledAccessibilityServices(promise: Promise) {
+        try {
+            val services = SecurityHelper.getOtherEnabledAccessibilityServices(reactApplicationContext)
+            val array = Arguments.createArray()
+            for (svc in services) {
+                val map = Arguments.createMap().apply {
+                    putString("id", svc.id)
+                    putString("packageName", svc.packageName)
+                    putString("label", svc.label)
+                    putInt("capabilities", svc.capabilities)
+                }
+                array.pushMap(map)
+            }
+            promise.resolve(array)
+        } catch (e: Exception) {
+            Log.e(TAG, "getOtherEnabledAccessibilityServices error", e)
+            promise.reject("OTHER_A11Y_ERROR", e.message)
+        }
+    }
+
+    @ReactMethod
+    fun openChannelNotificationSettings(channelId: String) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val targetChannel = channelId.ifBlank { ReclaimNotificationManager.CHANNEL_STATUS }
+                val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, reactApplicationContext.packageName)
+                    putExtra(Settings.EXTRA_CHANNEL_ID, targetChannel)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                reactApplicationContext.startActivity(intent)
+                return
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "openChannelNotificationSettings failed, falling back", e)
+        }
+        openNotificationSettings()
+    }
+
+    @ReactMethod
+    fun isDynamicIconEnabled(promise: Promise) {
+        try {
+            promise.resolve(SecurityHelper.isDynamicIconEnabled(reactApplicationContext))
+        } catch (e: Exception) {
+            promise.resolve(false)
+        }
+    }
+
+    @ReactMethod
+    fun setDynamicIconEnabled(enabled: Boolean, promise: Promise) {
+        try {
+            val saved = SecurityHelper.setDynamicIconEnabled(reactApplicationContext, enabled)
+            promise.resolve(saved)
+        } catch (e: Exception) {
+            Log.e(TAG, "setDynamicIconEnabled error", e)
+            promise.reject("DYNAMIC_ICON_ERROR", e.message)
         }
     }
 
@@ -196,11 +411,14 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     fun setLockedPackages(packagesList: ReadableArray) {
         // Reconcile against persisted native locks; a stale JS list cannot clear them.
         SecurityHelper.restoreLockedApps(reactApplicationContext)
+        AppMonitorService.ensureRunningIfNeeded(reactApplicationContext)
     }
 
     @ReactMethod
     fun syncLockedAppsToNative(lockedAppsJson: String) {
         SecurityHelper.saveLockedApps(reactApplicationContext, lockedAppsJson)
+        AppMonitorService.ensureRunningIfNeeded(reactApplicationContext)
+        ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
     }
 
     @ReactMethod
@@ -492,6 +710,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             prefs.edit().putString("excluded_banking_packages", packagesJson).apply()
             Log.d(TAG, "Synced banking exclusions: $packagesJson")
             ReclaimAccessibilityService.instance?.handleBankingExclusionsUpdated()
+            AppMonitorService.handleBankingExclusionsUpdated()
         } catch (e: Exception) {
             Log.e(TAG, "Error saving banking exclusions", e)
         }
@@ -584,8 +803,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                 .putBoolean("notif_reset_enabled", resetEnabled)
                 .putBoolean("notif_status_enabled", statusEnabled)
                 .apply()
-            ReclaimAccessibilityService.instance?.refreshNotificationPreferences()
-            ReclaimNotificationManager.updateStatusBarNotification(reactApplicationContext, statusEnabled)
+            AppMonitorService.ensureRunningIfNeeded(reactApplicationContext)
             Log.d(TAG, "Synced notification settings: warnings=$warningsEnabled, locks=$locksEnabled, reset=$resetEnabled, status=$statusEnabled")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to sync notification settings", e)
@@ -595,7 +813,8 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     @ReactMethod
     fun getDiagnostics(promise: Promise) {
         try {
-            val isAccessibilityActive = ReclaimAccessibilityService.instance != null
+            val a11yStatus = SecurityHelper.getAccessibilityServiceStatus(reactApplicationContext)
+            val isAccessibilityActive = a11yStatus.instanceAlive
             val pm = reactApplicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
             val isBatteryIgnored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                 pm?.isIgnoringBatteryOptimizations(reactApplicationContext.packageName) ?: false
@@ -605,7 +824,8 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                 ContextCompat.checkSelfPermission(
                     reactApplicationContext,
                     Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED
+                ) == PackageManager.PERMISSION_GRANTED &&
+                    NotificationManagerCompat.from(reactApplicationContext).areNotificationsEnabled()
             } else {
                 NotificationManagerCompat.from(reactApplicationContext).areNotificationsEnabled()
             }
@@ -614,12 +834,34 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             val adminComponent = ComponentName(reactApplicationContext, ReclaimDeviceAdminReceiver::class.java)
             val isAdminActive = dpm.isAdminActive(adminComponent)
 
+            val canExactAlarms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val am = reactApplicationContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
+                am?.canScheduleExactAlarms() ?: false
+            } else true
+
+            val otherA11y = Arguments.createArray()
+            for (svc in SecurityHelper.getOtherEnabledAccessibilityServices(reactApplicationContext)) {
+                otherA11y.pushMap(
+                    Arguments.createMap().apply {
+                        putString("id", svc.id)
+                        putString("packageName", svc.packageName)
+                        putString("label", svc.label)
+                        putInt("capabilities", svc.capabilities)
+                    }
+                )
+            }
+
             val map = Arguments.createMap().apply {
                 putBoolean("isAccessibilityActive", isAccessibilityActive)
+                putString("accessibilityState", a11yStatus.state)
+                putBoolean("isMonitorServiceRunning", AppMonitorService.isRunning)
+                putString("enforcementMode", SecurityHelper.getEnforcementMode(reactApplicationContext))
+                putBoolean("canScheduleExactAlarms", canExactAlarms)
                 putBoolean("isBatteryIgnored", isBatteryIgnored)
                 putBoolean("isNotificationGranted", isNotifGranted)
                 putBoolean("isDeviceAdminActive", isAdminActive)
                 putDouble("nextMidnightTimestamp", SecurityHelper.getNextMidnightTimestamp().toDouble())
+                putArray("otherEnabledAccessibilityServices", otherA11y)
             }
             promise.resolve(map)
         } catch (e: Exception) {
@@ -704,11 +946,16 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             val targetName = aliasMap[normalized] ?: "$pkgName.MainActivityLight"
             val activity = reactApplicationContext.currentActivity
             val runningName = activity?.componentName?.className
-            val changed = MainActivity.updateLauncherComponents(
-                reactApplicationContext,
-                targetName,
-                runningName
-            )
+            val dynamicEnabled = SecurityHelper.isDynamicIconEnabled(reactApplicationContext)
+            val changed = if (dynamicEnabled) {
+                MainActivity.updateLauncherComponents(
+                    reactApplicationContext,
+                    targetName,
+                    runningName
+                )
+            } else {
+                false
+            }
 
             val resolvedPair = when (normalized) {
                 "dark" -> Pair("glacier", "dark")
@@ -738,6 +985,8 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     fun syncCategoryLimits(categoryLimitsJson: String) {
         try {
             SecurityHelper.saveCategoryLimits(reactApplicationContext, categoryLimitsJson)
+            AppMonitorService.ensureRunningIfNeeded(reactApplicationContext)
+            ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
         } catch (e: Exception) {
             ReclaimLogger.e(reactApplicationContext, TAG, "Failed to syncCategoryLimits", e)
         }

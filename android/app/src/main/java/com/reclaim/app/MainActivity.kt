@@ -22,6 +22,7 @@ open class MainActivity : ReactActivity() {
   companion object {
     private val VALID_THEMES = setOf("glacier", "coral", "ocean", "mint", "apricot")
     private const val PREF_DESIRED_LAUNCHER = "pref_desired_launcher_component"
+    private const val DEFAULT_LAUNCHER = "MainActivityLight"
     private val LAUNCHER_CLASSES = listOf(
       "MainActivityLight",
       "MainActivityDark",
@@ -35,6 +36,19 @@ open class MainActivity : ReactActivity() {
       "MainActivityApricotDark"
     )
 
+    internal fun isAliasStateEffectivelyEnabled(state: Int, simpleName: String): Boolean {
+      return when (state) {
+        PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
+        PackageManager.COMPONENT_ENABLED_STATE_DISABLED -> false
+        else -> simpleName == DEFAULT_LAUNCHER
+      }
+    }
+
+    fun isAliasEffectivelyEnabled(pm: PackageManager, pkgName: String, simpleName: String): Boolean {
+      val state = pm.getComponentEnabledSetting(ComponentName(pkgName, "$pkgName.$simpleName"))
+      return isAliasStateEffectivelyEnabled(state, simpleName)
+    }
+
     fun updateLauncherComponents(
       context: Context,
       targetClassName: String,
@@ -44,34 +58,48 @@ open class MainActivity : ReactActivity() {
       try {
         val pm = context.packageManager
         val pkgName = context.packageName
+        val targetSimple = targetClassName.substringAfterLast(".")
+        if (targetSimple !in LAUNCHER_CLASSES) return false
+
         SecurityHelper.getAppPrefs(context).edit()
           .putString(PREF_DESIRED_LAUNCHER, targetClassName)
           .apply()
 
+        // Short-circuit if target is already the ONLY enabled launcher alias (0 IPCs).
+        val alreadyExact = LAUNCHER_CLASSES.all { simple ->
+          val shouldEnable = (simple == targetSimple)
+          isAliasEffectivelyEnabled(pm, pkgName, simple) == shouldEnable
+        }
+        if (alreadyExact) return false
+
         val targetComp = ComponentName(pkgName, targetClassName)
-        if (pm.getComponentEnabledSetting(targetComp) != PackageManager.COMPONENT_ENABLED_STATE_ENABLED) {
-          pm.setComponentEnabledSetting(
-            targetComp,
-            PackageManager.COMPONENT_ENABLED_STATE_ENABLED,
-            PackageManager.DONT_KILL_APP
-          )
+        val desiredTargetState = if (targetSimple == DEFAULT_LAUNCHER) {
+          PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+        } else {
+          PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+        }
+        if (!isAliasEffectivelyEnabled(pm, pkgName, targetSimple)) {
+          pm.setComponentEnabledSetting(targetComp, desiredTargetState, PackageManager.DONT_KILL_APP)
           changed = true
         }
 
         for (simpleName in LAUNCHER_CLASSES) {
+          if (simpleName == targetSimple) continue
           val fullName = "$pkgName.$simpleName"
-          if (fullName == targetClassName || fullName == runningClassName) continue
+          if (fullName == runningClassName) continue
+          if (!isAliasEffectivelyEnabled(pm, pkgName, simpleName)) continue
           val comp = ComponentName(pkgName, fullName)
-          if (pm.getComponentEnabledSetting(comp) != PackageManager.COMPONENT_ENABLED_STATE_DISABLED) {
-            pm.setComponentEnabledSetting(
-              comp,
-              PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-              PackageManager.DONT_KILL_APP
-            )
-            changed = true
+          val disableState = if (simpleName == DEFAULT_LAUNCHER) {
+            PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+          } else {
+            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
           }
+          pm.setComponentEnabledSetting(comp, disableState, PackageManager.DONT_KILL_APP)
+          changed = true
         }
-      } catch (_: Exception) {}
+      } catch (e: Exception) {
+        ReclaimLogger.w(context, "MainActivity", "updateLauncherComponents failed", e)
+      }
       return changed
     }
 
@@ -147,22 +175,14 @@ open class MainActivity : ReactActivity() {
     SplashScreenManager.registerOnActivity(this)
     // @generated end expo-splashscreen
     super.onCreate(null)
-    val desired = SecurityHelper.getAppPrefs(this).getString(PREF_DESIRED_LAUNCHER, null)
-    if (!desired.isNullOrEmpty() && desired == this::class.java.name) {
-      updateLauncherComponents(this, desired, this::class.java.name)
-    }
     applyThemedTaskDescription(this, themeKey, iconMode)
   }
 
-  override fun onStop() {
-    super.onStop()
-    if (!isChangingConfigurations) {
-      val desired = SecurityHelper.getAppPrefs(this).getString(PREF_DESIRED_LAUNCHER, null)
-      val selfName = this::class.java.name
-      if (!desired.isNullOrEmpty() && desired != selfName) {
-        updateLauncherComponents(this, desired, null)
-      }
-    }
+  override fun onResume() {
+    super.onResume()
+    try {
+      AppMonitorService.ensureRunningIfNeeded(this)
+    } catch (_: Exception) {}
   }
 
   /**
@@ -216,14 +236,3 @@ open class MainActivity : ReactActivity() {
           ?.emit("onSystemThemeChanged", params)
   }
 }
-
-class MainActivityLight : MainActivity()
-class MainActivityDark : MainActivity()
-class MainActivityCoralLight : MainActivity()
-class MainActivityCoralDark : MainActivity()
-class MainActivityOceanLight : MainActivity()
-class MainActivityOceanDark : MainActivity()
-class MainActivityMintLight : MainActivity()
-class MainActivityMintDark : MainActivity()
-class MainActivityApricotLight : MainActivity()
-class MainActivityApricotDark : MainActivity()

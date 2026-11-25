@@ -5,10 +5,10 @@
   <uses-permission android:name="android.permission.INTERNET"/>
   <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
   <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
-  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
   <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
   <uses-permission android:name="android.permission.VIBRATE"/>
-  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"/>
+  <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>
   <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
   <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
   <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
@@ -30,15 +30,20 @@
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_CHECK_ON_LAUNCH" android:value="ALWAYS"/>
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS" android:value="0"/>
     <service
+        android:name=".AppMonitorService"
+        android:exported="false"
+        android:stopWithTask="false"
+        android:foregroundServiceType="specialUse">
+      <property
+          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+          android:value="app_limit_and_focus_enforcement"/>
+    </service>
+    <service
         android:name=".ReclaimAccessibilityService"
         android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
         android:exported="true"
         android:stopWithTask="false"
-        android:foregroundServiceType="specialUse"
         android:label="Reclaim Accessibility Service">
-      <property
-          android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-          android:value="accessibility_app_limit_enforcement"/>
       <intent-filter>
         <action android:name="android.accessibilityservice.AccessibilityService"/>
       </intent-filter>
@@ -60,6 +65,8 @@
         <action android:name="android.intent.action.TIMEZONE_CHANGED"/>
         <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED"/>
         <action android:name="com.reclaim.app.ACTION_FOCUS_END"/>
+        <action android:name="com.reclaim.app.ACTION_MIDNIGHT_RESET"/>
+        <action android:name="com.reclaim.app.ACTION_ENSURE_MONITOR"/>
       </intent-filter>
     </receiver>
     <receiver android:name=".WeeklySummaryReceiver" android:exported="false">
@@ -84,7 +91,7 @@
         <action android:name="android.service.quicksettings.action.QS_TILE"/>
       </intent-filter>
     </service>
-    <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true" android:screenOrientation="portrait">
+    <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true" android:enabled="true" android:screenOrientation="portrait">
       <intent-filter>
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
@@ -92,169 +99,127 @@
         <data android:scheme="reclaim"/>
         <data android:scheme="exp+reclaim"/>
         <data android:scheme="com.reclaim.app"/>
-        <data android:scheme="timecell"/>
-        <data android:scheme="com.timecell.app"/>
       </intent-filter>
     </activity>
-    <activity
+    <activity-alias
         android:name=".MainActivityLight"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.App.SplashScreen.Glacier.Light"
+        android:targetActivity=".MainActivity"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:exported="true"
-        android:screenOrientation="portrait"
         android:enabled="true">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
-    <activity
+    </activity-alias>
+    <activity-alias
         android:name=".MainActivityDark"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.App.SplashScreen.Glacier.Dark"
+        android:targetActivity=".MainActivity"
         android:icon="@mipmap/ic_launcher_dark"
         android:roundIcon="@mipmap/ic_launcher_round_dark"
         android:exported="true"
-        android:screenOrientation="portrait"
         android:enabled="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
-    <activity
+    </activity-alias>
+    <activity-alias
         android:name=".MainActivityCoralLight"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.App.SplashScreen.Coral.Light"
+        android:targetActivity=".MainActivity"
         android:icon="@mipmap/ic_launcher_coral_light"
         android:roundIcon="@mipmap/ic_launcher_round_coral_light"
         android:exported="true"
-        android:screenOrientation="portrait"
         android:enabled="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
-    <activity
+    </activity-alias>
+    <activity-alias
         android:name=".MainActivityCoralDark"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.App.SplashScreen.Coral.Dark"
+        android:targetActivity=".MainActivity"
         android:icon="@mipmap/ic_launcher_coral_dark"
         android:roundIcon="@mipmap/ic_launcher_round_coral_dark"
         android:exported="true"
-        android:screenOrientation="portrait"
         android:enabled="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
-    <activity
+    </activity-alias>
+    <activity-alias
         android:name=".MainActivityOceanLight"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.App.SplashScreen.Ocean.Light"
+        android:targetActivity=".MainActivity"
         android:icon="@mipmap/ic_launcher_ocean_light"
         android:roundIcon="@mipmap/ic_launcher_round_ocean_light"
         android:exported="true"
-        android:screenOrientation="portrait"
         android:enabled="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
-    <activity
+    </activity-alias>
+    <activity-alias
         android:name=".MainActivityOceanDark"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.App.SplashScreen.Ocean.Dark"
+        android:targetActivity=".MainActivity"
         android:icon="@mipmap/ic_launcher_ocean_dark"
         android:roundIcon="@mipmap/ic_launcher_round_ocean_dark"
         android:exported="true"
-        android:screenOrientation="portrait"
         android:enabled="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
-    <activity
+    </activity-alias>
+    <activity-alias
         android:name=".MainActivityMintLight"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.App.SplashScreen.Mint.Light"
+        android:targetActivity=".MainActivity"
         android:icon="@mipmap/ic_launcher_mint_light"
         android:roundIcon="@mipmap/ic_launcher_round_mint_light"
         android:exported="true"
-        android:screenOrientation="portrait"
         android:enabled="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
-    <activity
+    </activity-alias>
+    <activity-alias
         android:name=".MainActivityMintDark"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.App.SplashScreen.Mint.Dark"
+        android:targetActivity=".MainActivity"
         android:icon="@mipmap/ic_launcher_mint_dark"
         android:roundIcon="@mipmap/ic_launcher_round_mint_dark"
         android:exported="true"
-        android:screenOrientation="portrait"
         android:enabled="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
-    <activity
+    </activity-alias>
+    <activity-alias
         android:name=".MainActivityApricotLight"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.App.SplashScreen.Apricot.Light"
+        android:targetActivity=".MainActivity"
         android:icon="@mipmap/ic_launcher_apricot_light"
         android:roundIcon="@mipmap/ic_launcher_round_apricot_light"
         android:exported="true"
-        android:screenOrientation="portrait"
         android:enabled="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
-    <activity
+    </activity-alias>
+    <activity-alias
         android:name=".MainActivityApricotDark"
-        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
-        android:launchMode="singleTask"
-        android:windowSoftInputMode="adjustResize"
-        android:theme="@style/Theme.App.SplashScreen.Apricot.Dark"
+        android:targetActivity=".MainActivity"
         android:icon="@mipmap/ic_launcher_apricot_dark"
         android:roundIcon="@mipmap/ic_launcher_round_apricot_dark"
         android:exported="true"
-        android:screenOrientation="portrait"
         android:enabled="false">
       <intent-filter>
         <action android:name="android.intent.action.MAIN"/>
         <category android:name="android.intent.category.LAUNCHER"/>
       </intent-filter>
-    </activity>
+    </activity-alias>
   </application>
 </manifest>

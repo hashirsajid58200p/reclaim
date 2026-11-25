@@ -10,6 +10,7 @@ import {
   Platform,
   StatusBar,
   ActivityIndicator,
+  AppState,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "../components/ui/AppIcon";
@@ -20,7 +21,7 @@ import { Switch } from "../components/ui/MechanicalSwitch";
 import { StatusPill } from "../components/ui/StatusPill";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
-import { NativeBridge } from "../services/nativeBridge";
+import { NativeBridge, RECLAIM_STATUS_CHANNEL_ID } from "../services/nativeBridge";
 import { inferAppCategory } from "../services/storage";
 import { sortCopy } from "../utils/sort";
 import {
@@ -38,9 +39,18 @@ import {
   KeyRound,
   Landmark,
   Search,
+  ShieldCheck,
+  BatteryCharging,
+  AlarmClock,
+  Sparkles,
   LucideIcon,
 } from "lucide-react-native";
-import { ColorTheme, InstalledAppInfo } from "../types";
+import {
+  AccessibilityServiceStatus,
+  ColorTheme,
+  ExternalAccessibilityServiceInfo,
+  InstalledAppInfo,
+} from "../types";
 import { COLOR_THEMES, getThemeShades, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
 
@@ -132,6 +142,10 @@ export const SettingsScreen: React.FC = () => {
     toggleBankingExclusion,
     todayDeviceUsage,
     trackedApps,
+    enforcementMode,
+    updateEnforcementMode,
+    dynamicIconEnabled,
+    updateDynamicIconEnabled,
   } = useApp();
 
   const insets = useSafeAreaInsets();
@@ -158,7 +172,6 @@ export const SettingsScreen: React.FC = () => {
   const isWarningNotifEnabled = settings.warningNotifications !== false;
   const isLockoutNotifEnabled = settings.lockoutNotifications !== false;
   const isMidnightNotifEnabled = settings.midnightResetNotifications !== false;
-  const isStatusBarNotifEnabled = settings.statusBarNotification !== false;
   const isHapticEnabled = settings.hapticFeedback !== false;
 
   // Category Limit Bottom Sheet Editor State
@@ -174,6 +187,8 @@ export const SettingsScreen: React.FC = () => {
   const [bankingLoading, setBankingLoading] = useState<boolean>(false);
   const [bankingError, setBankingError] = useState<string | null>(null);
   const [bankingSearch, setBankingSearch] = useState<string>("");
+  const [otherAccessibilityServices, setOtherAccessibilityServices] = useState<ExternalAccessibilityServiceInfo[]>([]);
+  const [accessibilityStatus, setAccessibilityStatus] = useState<AccessibilityServiceStatus | null>(null);
   const isMountedRef = useRef(true);
   const bankingReqIdRef = useRef(0);
 
@@ -216,6 +231,11 @@ export const SettingsScreen: React.FC = () => {
     setShowBankingModal(true);
     setBankingLoading(true);
     setBankingError(null);
+    NativeBridge.getOtherEnabledAccessibilityServices()
+      .then((services) => {
+        if (isMountedRef.current) setOtherAccessibilityServices(services);
+      })
+      .catch(() => {});
     NativeBridge.getInstalledAppsResult()
       .then((res) => {
         if (!isMountedRef.current || reqId !== bankingReqIdRef.current) return;
@@ -253,7 +273,7 @@ export const SettingsScreen: React.FC = () => {
   }, [installedApps, bankingExclusions, bankingSearch]);
 
   const handleToggleNotification = async (
-    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
+    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications",
     enabled: boolean
   ) => {
     if (enabled) {
@@ -285,9 +305,29 @@ export const SettingsScreen: React.FC = () => {
     }
   }, [settings.downtime]);
 
-  // Refresh permissions when returning from settings
+  // Refresh permissions & protection diagnostics when returning from settings
   useEffect(() => {
-    refreshPermissions();
+    const syncDiagnostics = () => {
+      refreshPermissions();
+      NativeBridge.getOtherEnabledAccessibilityServices()
+        .then((services) => {
+          if (isMountedRef.current) setOtherAccessibilityServices(services);
+        })
+        .catch(() => {});
+      NativeBridge.getAccessibilityServiceStatus()
+        .then((status) => {
+          if (isMountedRef.current) setAccessibilityStatus(status);
+        })
+        .catch(() => {});
+    };
+
+    syncDiagnostics();
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        syncDiagnostics();
+      }
+    });
+    return () => sub.remove();
   }, [refreshPermissions]);
 
   const handleOpenCategoryEditor = (cat: CategoryDef) => {
@@ -310,12 +350,14 @@ export const SettingsScreen: React.FC = () => {
     { mode: "dark", label: "Dark" },
   ];
 
-  const requiredGrantedCount = [
-    permissions.usageStats,
-    permissions.overlay,
-    permissions.accessibility,
-  ].filter(Boolean).length;
-  const allRequiredGranted = requiredGrantedCount === 3;
+  const isInstantMode = enforcementMode === "instant_accessibility";
+  const requiredPermsList = isInstantMode
+    ? [permissions.usageStats, permissions.overlay, permissions.accessibility]
+    : [permissions.usageStats, permissions.overlay];
+  const requiredTotalCount = requiredPermsList.length;
+  const requiredGrantedCount = requiredPermsList.filter(Boolean).length;
+  const allRequiredGranted = requiredGrantedCount === requiredTotalCount;
+  const externalA11yNames = otherAccessibilityServices.map((s) => s.label || s.packageName).join(", ");
 
   return (
     <View className="flex-1" style={{ backgroundColor: surfaces.canvas }}>
@@ -475,6 +517,48 @@ export const SettingsScreen: React.FC = () => {
                   );
                 })}
               </View>
+            </View>
+
+            {/* Opt-in Dynamic App Icon */}
+            <View
+              className="flex-row items-center justify-between pt-3 gap-3"
+              style={{
+                borderTopWidth: 1,
+                borderTopColor: surfaces.border,
+              }}
+            >
+              <View className="flex-row items-center gap-3 flex-1 pr-1">
+                {renderIconBadge(Sparkles)}
+                <View className="flex-1">
+                  <Text
+                    style={{
+                      fontFamily: "Inter-Medium",
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
+                    }}
+                  >
+                    Dynamic app icon
+                  </Text>
+                  <Text
+                    className="mt-0.5"
+                    style={{
+                      fontFamily: "Inter-Regular",
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: surfaces.textSecondary,
+                    }}
+                  >
+                    Match launcher icon to theme (may restart launcher on some phones)
+                  </Text>
+                </View>
+              </View>
+
+              <Switch
+                value={dynamicIconEnabled}
+                onValueChange={updateDynamicIconEnabled}
+                accessibilityLabel="Toggle dynamic app icon"
+              />
             </View>
           </View>
         </View>
@@ -739,8 +823,15 @@ export const SettingsScreen: React.FC = () => {
               />
             </View>
 
-            {/* Protection status */}
-            <View className="flex-row items-center justify-between py-3 px-3.5 gap-3">
+            {/* Foreground Shield notification */}
+            <SpringPressable
+              haptic={isHapticEnabled ? "tick" : "none"}
+              scaleTo={0.985}
+              onPress={() => NativeBridge.openChannelNotificationSettings(RECLAIM_STATUS_CHANNEL_ID)}
+              accessibilityRole="button"
+              accessibilityLabel="Configure Foreground Shield notification channel"
+              className="flex-row items-center justify-between py-3 px-3.5 gap-3"
+            >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
                 {renderIconBadge(Activity)}
                 <View className="flex-1">
@@ -752,7 +843,7 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textPrimary,
                     }}
                   >
-                    Protection status
+                    Foreground Shield notification
                   </Text>
                   <Text
                     className="mt-0.5"
@@ -763,23 +854,39 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textSecondary,
                     }}
                   >
-                    Show ongoing limiter status in notification shade
+                    Keeps protection alive against OEM battery killers. Tap to adjust channel visibility.
                   </Text>
                 </View>
               </View>
 
-              <Switch
-                value={permissions.notifications && isStatusBarNotifEnabled}
-                onValueChange={(val) => handleToggleNotification("statusBarNotification", val)}
-                accessibilityLabel="Toggle protection status notification"
-              />
-            </View>
+              <View className="flex-row items-center gap-1.5">
+                <Text
+                  style={{
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 12.5,
+                    lineHeight: 16,
+                    color: accentInk,
+                  }}
+                >
+                  Channel
+                </Text>
+                <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
+              </View>
+            </SpringPressable>
           </View>
 
           {notificationNotice && (
             <InlineNotice
               message={notificationNotice}
-              onRetry={() => NativeBridge.requestNotificationPermission().then(() => refreshPermissions())}
+              onRetry={() =>
+                NativeBridge.requestNotificationPermission().then((granted) =>
+                  refreshPermissions().then(() => {
+                    if (!granted) {
+                      NativeBridge.openNotificationSettings();
+                    }
+                  })
+                )
+              }
             />
           )}
         </View>
@@ -868,6 +975,64 @@ export const SettingsScreen: React.FC = () => {
               overflow: "hidden",
             }}
           >
+            {/* Protection Mode (Dual-Engine) */}
+            <View
+              className="py-3 px-3.5"
+              style={{
+                borderBottomWidth: 1,
+                borderBottomColor: surfaces.border,
+                gap: 10,
+              }}
+            >
+              <View className="flex-row items-center gap-3">
+                {renderIconBadge(ShieldCheck)}
+                <View className="flex-1">
+                  <Text
+                    style={{
+                      fontFamily: "Inter-Medium",
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
+                    }}
+                  >
+                    Protection mode
+                  </Text>
+                  <Text
+                    className="mt-0.5"
+                    style={{
+                      fontFamily: "Inter-Regular",
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: surfaces.textSecondary,
+                    }}
+                  >
+                    {isInstantMode
+                      ? "Instant Accessibility — sub-100ms blocking (some banking apps may flag Accessibility)"
+                      : "Banking Safe — blocks apps via Usage Access without enabling Accessibility"}
+                  </Text>
+                </View>
+              </View>
+
+              <SlidingSegmentedControl
+                options={[
+                  { label: "Banking Safe", value: "banking_safe" as const },
+                  { label: "Instant Shield", value: "instant_accessibility" as const },
+                ]}
+                value={enforcementMode}
+                onChange={(mode) => updateEnforcementMode(mode)}
+                containerStyle={{
+                  backgroundColor: surfaces.canvas,
+                  borderColor: surfaces.border,
+                }}
+                activeColor={tokens.accent}
+                activeTextColor={tokens.onAccent}
+                inactiveTextColor={surfaces.textSecondary}
+                height={38}
+                borderRadius={10}
+                fontSize={12.5}
+              />
+            </View>
+
             {/* App Permissions */}
             <SpringPressable
               haptic={isHapticEnabled ? "tick" : "none"}
@@ -901,7 +1066,9 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textSecondary,
                     }}
                   >
-                    Usage access, overlay, accessibility & battery
+                    {isInstantMode
+                      ? "Usage access, overlay, accessibility & uninstall protection"
+                      : "Usage access, overlay, optional shield & uninstall protection"}
                   </Text>
                 </View>
               </View>
@@ -916,7 +1083,117 @@ export const SettingsScreen: React.FC = () => {
                     color: allRequiredGranted ? accentInk : tokens.warning,
                   }}
                 >
-                  {requiredGrantedCount} of 3 active
+                  {requiredGrantedCount} of {requiredTotalCount} active
+                </Text>
+                <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
+              </View>
+            </SpringPressable>
+
+            {/* Battery & OEM Background Access */}
+            <SpringPressable
+              haptic={isHapticEnabled ? "tick" : "none"}
+              scaleTo={0.985}
+              onPress={() => NativeBridge.openOemBackgroundSettings()}
+              className="flex-row items-center justify-between py-3 px-3.5"
+              style={{
+                borderBottomWidth: 1,
+                borderBottomColor: surfaces.border,
+              }}
+            >
+              <View className="flex-row items-center gap-3 flex-1 pr-2">
+                {renderIconBadge(BatteryCharging)}
+                <View className="flex-1">
+                  <Text
+                    style={{
+                      fontFamily: "Inter-Medium",
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
+                    }}
+                  >
+                    Battery & OEM background access
+                  </Text>
+                  <Text
+                    className="mt-0.5"
+                    style={{
+                      fontFamily: "Inter-Regular",
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: surfaces.textSecondary,
+                    }}
+                  >
+                    {permissions.batteryOptimization
+                      ? "Battery unrestricted — tap for OEM auto-start & background settings"
+                      : "Allow unrestricted background access so OEM killers don't stop Reclaim"}
+                  </Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-center gap-1.5">
+                <Text
+                  style={{
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 12.5,
+                    lineHeight: 16,
+                    color: permissions.batteryOptimization ? accentInk : tokens.warning,
+                  }}
+                >
+                  {permissions.batteryOptimization ? "Unrestricted" : "Action needed"}
+                </Text>
+                <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
+              </View>
+            </SpringPressable>
+
+            {/* Exact Midnight Alarms */}
+            <SpringPressable
+              haptic={isHapticEnabled ? "tick" : "none"}
+              scaleTo={0.985}
+              onPress={() => NativeBridge.openExactAlarmSettings()}
+              className="flex-row items-center justify-between py-3 px-3.5"
+              style={{
+                borderBottomWidth: 1,
+                borderBottomColor: surfaces.border,
+              }}
+            >
+              <View className="flex-row items-center gap-3 flex-1 pr-2">
+                {renderIconBadge(AlarmClock)}
+                <View className="flex-1">
+                  <Text
+                    style={{
+                      fontFamily: "Inter-Medium",
+                      fontSize: 14,
+                      lineHeight: 19,
+                      color: surfaces.textPrimary,
+                    }}
+                  >
+                    Exact midnight alarms
+                  </Text>
+                  <Text
+                    className="mt-0.5"
+                    style={{
+                      fontFamily: "Inter-Regular",
+                      fontSize: 12,
+                      lineHeight: 16,
+                      color: surfaces.textSecondary,
+                    }}
+                  >
+                    {permissions.exactAlarms
+                      ? "Daily limits reset at 12:00 AM sharp"
+                      : "Grant exact alarms so daily limits reset at 12:00 AM sharp"}
+                  </Text>
+                </View>
+              </View>
+
+              <View className="flex-row items-center gap-1.5">
+                <Text
+                  style={{
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 12.5,
+                    lineHeight: 16,
+                    color: permissions.exactAlarms ? accentInk : tokens.warning,
+                  }}
+                >
+                  {permissions.exactAlarms ? "Active" : "Enable"}
                 </Text>
                 <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
               </View>
@@ -951,7 +1228,9 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textSecondary,
                     }}
                   >
-                    Keep selected apps open during Focus sessions
+                    {bankingExclusions.length > 0
+                      ? "Auto-excluded banking, wallet & 2FA apps stay open"
+                      : "Keep selected apps open during Focus sessions"}
                   </Text>
                 </View>
               </View>
@@ -972,6 +1251,19 @@ export const SettingsScreen: React.FC = () => {
               </View>
             </SpringPressable>
           </View>
+
+          {isInstantMode && accessibilityStatus?.state === "NEEDS_REBIND" && (
+            <InlineNotice
+              message="Accessibility service needs a refresh — toggle Reclaim off and back on in Android settings."
+              onRetry={() => NativeBridge.openAccessibilitySettings()}
+            />
+          )}
+
+          {otherAccessibilityServices.length > 0 && (
+            <InlineNotice
+              message={`Other enabled Accessibility service detected (${externalA11yNames}). Strict banking apps may still flag Accessibility even when Reclaim is in Banking Safe mode.`}
+            />
+          )}
         </View>
 
         {/* ── 6. About ─────────────────────────────────────────────────────────── */}
@@ -1284,8 +1576,23 @@ export const SettingsScreen: React.FC = () => {
                     marginTop: 4,
                   }}
                 >
-                  Excludes apps from Focus sessions; daily limits still apply. Note: banking apps with OS-level accessibility checks may require temporarily pausing Accessibility in Android settings.
+                  {isInstantMode
+                    ? "Auto-excluded banking, wallet, and 2FA apps stay open during Focus sessions and are skipped by Reclaim's Accessibility listener. Switch to Banking Safe mode if a bank restricts Accessibility."
+                    : "Auto-excluded banking, wallet, and 2FA apps stay open during Focus sessions. Banking Safe mode keeps Reclaim's Accessibility service off."}
                 </Text>
+                {otherAccessibilityServices.length > 0 && (
+                  <Text
+                    style={{
+                      color: tokens.warning,
+                      fontFamily: "Inter-Medium",
+                      fontSize: 11.5,
+                      lineHeight: 16,
+                      marginTop: 6,
+                    }}
+                  >
+                    Warning: External Accessibility service enabled ({externalA11yNames}). Banking apps may still flag Accessibility until it is turned off in Android settings.
+                  </Text>
+                )}
               </View>
 
               <SpringPressable

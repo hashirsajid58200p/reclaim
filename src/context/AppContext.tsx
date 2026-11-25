@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useColorScheme as useRNColorScheme, Appearance, AppState, DeviceEventEmitter, Platform } from "react-native";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
-import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState, ColorTheme, UserGender } from "../types";
+import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState, ColorTheme, UserGender, EnforcementMode } from "../types";
 import { ThemeColors, getThemeSurfaces, getThemeTokens, resolveColorTheme } from "../theme/tokens";
 import {
   StorageService,
@@ -107,6 +107,10 @@ interface AppContextType {
   isEnforcementPaused: boolean;
   pauseEnforcement: () => Promise<void>;
   resumeEnforcement: () => Promise<void>;
+  enforcementMode: EnforcementMode;
+  updateEnforcementMode: (mode: EnforcementMode) => Promise<EnforcementMode>;
+  dynamicIconEnabled: boolean;
+  updateDynamicIconEnabled: (enabled: boolean) => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -173,7 +177,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     deviceAdmin: false,
     notifications: false,
     batteryOptimization: false,
+    exactAlarms: false,
   });
+  const [enforcementMode, setEnforcementModeState] = useState<EnforcementMode>("banking_safe");
+  const [dynamicIconEnabled, setDynamicIconEnabledState] = useState<boolean>(false);
+  const dynamicIconEnabledRef = useRef(dynamicIconEnabled);
+  dynamicIconEnabledRef.current = dynamicIconEnabled;
+  const lastSyncedIconKeyRef = useRef<string | null>(null);
+  const iconSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isInitialized, setIsInitialized] = useState<boolean>(false);
 
   // Synchronized real device screen time state (consumed by HomeScreen & StatsScreen)
@@ -239,9 +250,41 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return next;
   }), [withMutationLock]);
 
+  const scheduleAppIconSync = useCallback(
+    (nextColorTheme: ColorTheme, nextEffectiveTheme: "light" | "dark", forceEnabled?: boolean) => {
+      if (!(forceEnabled ?? dynamicIconEnabledRef.current)) return;
+      const iconMode = nextEffectiveTheme === "dark" ? "light" : "dark";
+      const iconKey = `${nextColorTheme}_${iconMode}`;
+      if (lastSyncedIconKeyRef.current === iconKey) return;
+
+      if (iconSyncTimeoutRef.current) {
+        clearTimeout(iconSyncTimeoutRef.current);
+      }
+      iconSyncTimeoutRef.current = setTimeout(() => {
+        iconSyncTimeoutRef.current = null;
+        if (!dynamicIconEnabledRef.current) return;
+        if (lastSyncedIconKeyRef.current === iconKey) return;
+        lastSyncedIconKeyRef.current = iconKey;
+        NativeBridge.setAppIcon?.(iconKey).catch(() => {});
+      }, 300);
+    },
+    []
+  );
+
+  useEffect(() => {
+    return () => {
+      if (iconSyncTimeoutRef.current) {
+        clearTimeout(iconSyncTimeoutRef.current);
+        iconSyncTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
   const updateColorTheme = useCallback(async (theme: ColorTheme) => {
-    await mutateSettings({ colorTheme: resolveColorTheme(theme) });
-  }, [mutateSettings]);
+    const resolved = resolveColorTheme(theme);
+    await mutateSettings({ colorTheme: resolved });
+    scheduleAppIconSync(resolved, effectiveTheme);
+  }, [effectiveTheme, mutateSettings, scheduleAppIconSync]);
 
   const updateUserName = useCallback(async (name: string) => {
     const trimmed = name.trim();
@@ -305,12 +348,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   useEffect(() => {
     NativeBridge.syncTheme(colorTheme, settings.themeMode, effectiveTheme === "dark");
-    if (isInitialized) {
-      // Contrast inversion: dark theme shows light icon, light theme shows dark icon
-      const iconMode = effectiveTheme === "dark" ? "light" : "dark";
-      NativeBridge.setAppIcon?.(`${colorTheme}_${iconMode}`).catch(() => {});
-    }
-  }, [colorTheme, settings.themeMode, effectiveTheme, isInitialized]);
+  }, [colorTheme, settings.themeMode, effectiveTheme]);
 
 
   // ── Real-time system theme change handling ──────────────────────────────────
@@ -340,21 +378,42 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // ── Synchronized permissions check ──────────────────────────────────────────
   const refreshPermissions = useCallback(async (): Promise<boolean> => {
-    const [usageStats, overlay, accessibility, deviceAdmin, notifications, batteryOptimization] = await Promise.all([
+    const [
+      usageStats,
+      overlay,
+      accessibility,
+      deviceAdmin,
+      notifications,
+      batteryOptimization,
+      exactAlarms,
+      mode,
+    ] = await Promise.all([
       NativeBridge.checkUsageStatsPermission(),
       NativeBridge.checkOverlayPermission(),
       NativeBridge.checkAccessibilityPermission(),
       NativeBridge.isDeviceAdminActive(),
       NativeBridge.hasNotificationPermission(),
       NativeBridge.isBatteryOptimizationIgnored(),
+      NativeBridge.canScheduleExactAlarms(),
+      NativeBridge.getEnforcementMode(),
     ]);
 
-    const newPerms = { usageStats, overlay, accessibility, deviceAdmin, notifications, batteryOptimization };
+    const newPerms: NativePermissionsStatus = {
+      usageStats,
+      overlay,
+      accessibility,
+      deviceAdmin,
+      notifications,
+      batteryOptimization,
+      exactAlarms,
+    };
     setPermissions(newPerms);
+    setEnforcementModeState(mode);
 
-    // Usage access, overlays and accessibility are the same three requirements on every screen.
-    // Notifications, battery exemptions and legacy device admin are not blocking requirements.
-    return usageStats && overlay && accessibility;
+    // Banking-safe mode requires Usage Access + Appear on Top; Instant Accessibility also requires Accessibility.
+    return mode === "instant_accessibility"
+      ? usageStats && overlay && accessibility
+      : usageStats && overlay;
   }, []);
 
   // ── Native System & Accessibility Event Listeners (Android) ─────────────────
@@ -427,10 +486,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // ── Refresh all application data ─────────────────────────────────────────────
   const refreshDataUnlocked = useCallback(async () => {
-    const loadedSettings = await StorageService.getSettings();
+    const [loadedSettings, nativeDynIcon] = await Promise.all([
+      StorageService.getSettings(),
+      NativeBridge.isDynamicIconEnabled(),
+    ]);
     await NativeBridge.resumeEnforcement();
     setSettings(loadedSettings);
     setBankingExclusionsState(loadedSettings.bankingExclusions || []);
+    setDynamicIconEnabledState(nativeDynIcon);
+    dynamicIconEnabledRef.current = nativeDynIcon;
     setIsEnforcementPaused(false);
 
     if (loadedSettings.categoryLimits) {
@@ -553,9 +617,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const init = async () => {
       try {
         // 1. Immediately hydrate persisted settings to lock in themeMode before rendering
-        const loadedSettings = await StorageService.getSettings();
+        const [loadedSettings, nativeDynIcon] = await Promise.all([
+          StorageService.getSettings(),
+          NativeBridge.isDynamicIconEnabled(),
+        ]);
         if (!isMounted) return;
         setSettings(loadedSettings);
+        setDynamicIconEnabledState(nativeDynIcon);
+        dynamicIconEnabledRef.current = nativeDynIcon;
+        setBankingExclusionsState(loadedSettings.bankingExclusions || []);
         const initialScheme =
           loadedSettings.themeMode === "system" ? sysSchemeRef.current : loadedSettings.themeMode;
         setColorSchemeRef.current(loadedSettings.themeMode);
@@ -664,7 +734,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const updateThemeMode = async (mode: "system" | "light" | "dark") => {
     await mutateSettings({ themeMode: mode });
     setColorSchemeRef.current(mode);
+    const nextEffective: "light" | "dark" = mode === "system" ? sysSchemeRef.current : mode;
+    scheduleAppIconSync(colorTheme, nextEffective);
   };
+
+  const updateEnforcementMode = useCallback(async (mode: EnforcementMode): Promise<EnforcementMode> => {
+    const applied = await NativeBridge.setEnforcementMode(mode);
+    setEnforcementModeState(applied);
+    await mutateSettings({ enforcementMode: applied });
+    await refreshPermissions();
+    return applied;
+  }, [mutateSettings, refreshPermissions]);
+
+  const updateDynamicIconEnabled = useCallback(async (enabled: boolean) => {
+    const applied = await NativeBridge.setDynamicIconEnabled(enabled);
+    const nextEnabled = enabled ? applied : false;
+    setDynamicIconEnabledState(nextEnabled);
+    dynamicIconEnabledRef.current = nextEnabled;
+    await mutateSettings({ dynamicIconEnabled: nextEnabled });
+    if (nextEnabled) {
+      scheduleAppIconSync(colorTheme, effectiveTheme, true);
+    } else {
+      if (iconSyncTimeoutRef.current) {
+        clearTimeout(iconSyncTimeoutRef.current);
+        iconSyncTimeoutRef.current = null;
+      }
+      lastSyncedIconKeyRef.current = null;
+    }
+  }, [colorTheme, effectiveTheme, mutateSettings, scheduleAppIconSync]);
 
   const updateAutoCleanSetting = async (enabled: boolean) => {
     await mutateSettings({ autoCleanUninstalled: enabled });
@@ -776,7 +873,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setBankingExclusions = async (exclusions: string[]) => {
     return withMutationLock(async () => {
       const persisted = await StorageService.getSettings();
-      const newSettings = { ...persisted, bankingExclusions: exclusions, enforcementPaused: false };
+      const newSettings = {
+        ...persisted,
+        bankingExclusions: exclusions,
+        bankingExclusionsSeeded: true,
+        enforcementPaused: false,
+      };
       await StorageService.saveSettings(newSettings);
       setBankingExclusionsState(exclusions);
       setSettings(newSettings);
@@ -790,7 +892,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const updated = current.includes(packageName)
         ? current.filter((p) => p !== packageName)
         : [...current, packageName];
-      const newSettings = { ...persisted, bankingExclusions: updated, enforcementPaused: false };
+      const newSettings = {
+        ...persisted,
+        bankingExclusions: updated,
+        bankingExclusionsSeeded: true,
+        enforcementPaused: false,
+      };
       await StorageService.saveSettings(newSettings);
       setBankingExclusionsState(updated);
       setSettings(newSettings);
@@ -923,6 +1030,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isEnforcementPaused,
         pauseEnforcement,
         resumeEnforcement,
+        enforcementMode,
+        updateEnforcementMode,
+        dynamicIconEnabled,
+        updateDynamicIconEnabled,
       }}
     >
       {children}

@@ -11,7 +11,9 @@ import java.util.Locale
 object ReclaimLogger {
     private const val LOG_FILE_NAME = "reclaim_diagnostics.log"
     private const val MAX_FILE_SIZE = 256 * 1024L // 256 KB
-    private val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+    private val dateFormat: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+    }
 
     @Synchronized
     fun appendLog(context: Context?, level: String, tag: String, message: String, throwable: Throwable? = null) {
@@ -29,7 +31,8 @@ object ReclaimLogger {
                 }
             }
 
-            val timestamp = dateFormat.format(Date())
+            val formatter = dateFormat.get() ?: SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+            val timestamp = formatter.format(Date())
             val sb = StringBuilder()
             sb.append(timestamp).append(" [").append(level).append("] ").append(tag).append(": ").append(message).append("\n")
             if (throwable != null) {

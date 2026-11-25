@@ -116,14 +116,15 @@ describe("Settings Redesign Verification", () => {
       expect(NativeBridge.triggerHaptic).toHaveBeenCalledWith("selection");
     });
 
-    it("removes 'Test vibration' from SettingsScreen while keeping 'Protection status' toggle", () => {
+    it("removes 'Test vibration' from SettingsScreen and replaces FGS-stripping status toggle with Foreground Shield channel action", () => {
       const settingsPath = path.resolve(__dirname, "../screens/SettingsScreen.tsx");
       const settingsSrc = fs.readFileSync(settingsPath, "utf-8");
 
       expect(settingsSrc).not.toContain("Test vibration");
       expect(settingsSrc).not.toContain("handleTestVibration");
-      expect(settingsSrc).toContain("Protection status");
-      expect(settingsSrc).toContain("Toggle protection status notification");
+      expect(settingsSrc).toContain("Foreground Shield notification");
+      expect(settingsSrc).toContain("openChannelNotificationSettings(RECLAIM_STATUS_CHANNEL_ID)");
+      expect(settingsSrc).not.toContain('handleToggleNotification("statusBarNotification"');
     });
   });
 

@@ -1,9 +1,14 @@
 package com.reclaim.app
 
-import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Context
-import android.view.accessibility.AccessibilityManager
-import androidx.work.*
+import androidx.work.Constraints
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.Worker
+import androidx.work.WorkerParameters
 import java.util.concurrent.TimeUnit
 
 class AccessibilityWatchdogWorker(
@@ -18,45 +23,62 @@ class AccessibilityWatchdogWorker(
             val focusActive = SecurityHelper.isFocusSessionActive(applicationContext)
             if (!focusActive) {
                 ReclaimAccessibilityService.instance?.handleFocusSessionEnded()
+                AppMonitorService.handleFocusSessionEnded()
             }
 
-            // Check if user has tracked apps, category limits, or focus configured
-            val prefs = SecurityHelper.getAppPrefs(applicationContext)
-            val jsonString = prefs.getString("locked_apps_json", null)
-            val hasTrackedApps = jsonString != null && jsonString.trim() != "[]" && jsonString.length > 5
-            val hasCategoryLimits = SecurityHelper.getCategoryLimits(applicationContext).values.any { it > 0L }
-
-            if (!hasTrackedApps && !hasCategoryLimits && !focusActive) {
+            if (!SecurityHelper.hasAnyActiveEnforcement(applicationContext)) {
                 ReclaimWidgetProvider.updateAllWidgets(applicationContext)
                 return Result.success()
             }
 
-            // Check if accessibility service is running
-            val am = applicationContext.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
-            val enabledServices = am?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            val isEnabled = enabledServices?.any {
-                it.resolveInfo?.serviceInfo?.packageName == applicationContext.packageName &&
-                    it.resolveInfo?.serviceInfo?.name?.contains("ReclaimAccessibilityService") == true
-            } ?: false
-            val isBound = ReclaimAccessibilityService.instance != null
+            // Always anchor foreground monitoring via AppMonitorService when enforcement is active
+            AppMonitorService.ensureRunningIfNeeded(applicationContext)
+            SecurityHelper.scheduleMidnightReset(applicationContext)
+            SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(applicationContext)
 
-            if (!isEnabled || !isBound) {
-                ReclaimLogger.w(applicationContext, "Watchdog", "Accessibility service inactive (isEnabled=$isEnabled, isBound=$isBound) with active enforcement. Sending alert.")
-                ReclaimNotificationManager.sendWatchdogAlert(applicationContext)
-            } else {
-                ReclaimLogger.d(applicationContext, "Watchdog", "Accessibility service verified active.")
-                val statusEnabled = prefs.getBoolean("notif_status_enabled", true)
-                ReclaimAccessibilityService.instance?.refreshNotificationPreferences()
-                if (statusEnabled && !ReclaimNotificationManager.isStatusBarNotificationActive(applicationContext)) {
-                    ReclaimNotificationManager.updateStatusBarNotification(applicationContext, true)
+            val mode = SecurityHelper.getEnforcementMode(applicationContext)
+            if (mode == SecurityHelper.MODE_BANKING_SAFE) {
+                ReclaimNotificationManager.clearWatchdogDelivery(applicationContext)
+                if (AppMonitorService.isRunning) {
+                    ReclaimLogger.d(applicationContext, "Watchdog", "Banking-Safe Monitor verified active.")
+                } else {
+                    ReclaimLogger.w(applicationContext, "Watchdog", "Banking-Safe Monitor not running; attempted restart.")
                 }
-                SecurityHelper.scheduleMidnightReset(applicationContext)
-                SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(applicationContext)
+            } else {
+                val status = SecurityHelper.getAccessibilityServiceStatus(applicationContext)
+                when (status.state) {
+                    "ACTIVE" -> {
+                        ReclaimLogger.d(applicationContext, "Watchdog", "Instant Shield accessibility service verified active.")
+                        ReclaimNotificationManager.clearWatchdogDelivery(applicationContext)
+                    }
+                    "NEEDS_REBIND" -> {
+                        ReclaimLogger.w(
+                            applicationContext,
+                            "Watchdog",
+                            "Accessibility service needs rebind (enabledInSettings=${status.enabledInSettings}, boundInAm=${status.boundInAm}, instanceAlive=${status.instanceAlive}). Fallback AppMonitorService active."
+                        )
+                        ReclaimNotificationManager.sendWatchdogAlert(
+                            applicationContext,
+                            "Reclaim needs a quick refresh",
+                            "Toggle Accessibility off and back on (fallback protection is active)"
+                        )
+                    }
+                    else -> {
+                        ReclaimLogger.w(
+                            applicationContext,
+                            "Watchdog",
+                            "Accessibility service disabled in Settings while in Instant Shield mode. Fallback AppMonitorService active."
+                        )
+                        ReclaimNotificationManager.sendWatchdogAlert(
+                            applicationContext,
+                            "Instant Shield paused",
+                            "Tap to re-enable Accessibility (Banking-Safe fallback active)"
+                        )
+                    }
+                }
             }
 
-            // Refresh widgets as part of periodic work
             ReclaimWidgetProvider.updateAllWidgets(applicationContext)
-
         } catch (e: Exception) {
             ReclaimLogger.e(applicationContext, "Watchdog", "Watchdog execution error", e)
         }
@@ -82,7 +104,7 @@ class AccessibilityWatchdogWorker(
                     ExistingPeriodicWorkPolicy.KEEP,
                     workRequest
                 )
-                ReclaimLogger.i(context, "Watchdog", "Enqueued 15m periodic accessibility watchdog.")
+                ReclaimLogger.i(context, "Watchdog", "Enqueued 15m periodic protection watchdog.")
             } catch (e: Exception) {
                 ReclaimLogger.e(context, "Watchdog", "Failed to schedule periodic watchdog", e)
             }
@@ -98,7 +120,7 @@ class AccessibilityWatchdogWorker(
                     ExistingWorkPolicy.REPLACE,
                     oneShot
                 )
-                ReclaimLogger.i(context, "Watchdog", "Scheduled 20s post-boot accessibility watchdog check.")
+                ReclaimLogger.i(context, "Watchdog", "Scheduled 20s post-boot protection watchdog check.")
             } catch (e: Exception) {
                 ReclaimLogger.e(context, "Watchdog", "Failed to schedule post-boot watchdog check", e)
             }

@@ -54,6 +54,16 @@ class MainApplication : Application(), ReactApplication {
     AccessibilityWatchdogWorker.schedule(this)
     WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(this)
     ReclaimWidgetProvider.updateAllWidgets(this)
+    AppMonitorService.ensureRunningIfNeeded(this)
+  }
+
+  override fun onTrimMemory(level: Int) {
+    super.onTrimMemory(level)
+    if (level >= TRIM_MEMORY_UI_HIDDEN) {
+      try {
+        com.facebook.drawee.backends.pipeline.Fresco.getImagePipeline().clearMemoryCaches()
+      } catch (_: Exception) {}
+    }
   }
 
   override fun onConfigurationChanged(newConfig: Configuration) {

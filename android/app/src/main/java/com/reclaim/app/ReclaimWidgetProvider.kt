@@ -70,8 +70,9 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
         fun updateAppWidget(context: Context, appWidgetManager: AppWidgetManager, appWidgetId: Int) {
             val views = RemoteViews(context.packageName, R.layout.reclaim_widget)
 
-            // Setup click PendingIntent to launch app
-            val launchIntent = Intent(context, MainActivity::class.java).apply {
+            // Setup click PendingIntent to launch app via active launcher alias
+            val launchIntent = (context.packageManager.getLaunchIntentForPackage(context.packageName)
+                ?: Intent(context, MainActivity::class.java)).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
@@ -185,7 +186,7 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
                     setWidgetProgress(views, dark, accentColor, 0)
                 }
             } catch (e: Exception) {
-                ReclaimLogger.e(context, "BlackoutWidget", "Error updating widget view", e)
+                ReclaimLogger.e(context, "ReclaimWidget", "Error updating widget view", e)
                 setWidgetProgress(views, dark, accentColor, 0)
             }
 

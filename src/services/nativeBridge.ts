@@ -1,10 +1,38 @@
 import { NativeModules, Platform } from "react-native";
-import { TrackedApp } from "../types";
+import {
+  AccessibilityServiceState,
+  AccessibilityServiceStatus,
+  EnforcementMode,
+  ExternalAccessibilityServiceInfo,
+  SystemDiagnostics,
+  TrackedApp,
+} from "../types";
 import { sortCopy } from "../utils/sort";
 import * as IntentLauncher from "expo-intent-launcher";
 
 const { ReclaimModule, BlackoutModule, TimeCellModule } = NativeModules || {};
 const NativeReclaim = ReclaimModule || BlackoutModule || TimeCellModule;
+
+export const RECLAIM_STATUS_CHANNEL_ID = "reclaim_status_v3";
+
+const normalizeEnforcementMode = (mode: unknown): EnforcementMode =>
+  mode === "instant_accessibility" ? "instant_accessibility" : "banking_safe";
+
+const normalizeAccessibilityState = (state: unknown): AccessibilityServiceState =>
+  state === "ACTIVE" || state === "NEEDS_REBIND" ? state : "DISABLED";
+
+const normalizeExternalServices = (raw: unknown): ExternalAccessibilityServiceInfo[] => {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item && typeof item === "object"))
+    .map((item) => ({
+      id: typeof item.id === "string" ? item.id : "",
+      packageName: typeof item.packageName === "string" ? item.packageName : "",
+      label: typeof item.label === "string" ? item.label : typeof item.packageName === "string" ? item.packageName : "Unknown service",
+      capabilities: typeof item.capabilities === "number" ? item.capabilities : 0,
+    }))
+    .filter((item) => item.packageName.length > 0 || item.id.length > 0);
+};
 
 export interface NativePermissionsStatus {
   usageStats: boolean;
@@ -13,6 +41,7 @@ export interface NativePermissionsStatus {
   deviceAdmin: boolean;
   notifications: boolean;
   batteryOptimization: boolean;
+  exactAlarms: boolean;
 }
 
 export interface InstalledAppsResult {
@@ -34,9 +63,10 @@ export const NativeBridge = {
   },
 
   async requestDeviceAdmin(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.requestDeviceAdmin) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.requestDeviceAdmin) return false;
       try {
-        return await NativeReclaim.requestDeviceAdmin();
+        return Boolean(await NativeReclaim.requestDeviceAdmin());
       } catch {
         return false;
       }
@@ -97,14 +127,153 @@ export const NativeBridge = {
     return Platform.OS !== "android";
   },
 
+  async getAccessibilityServiceStatus(): Promise<AccessibilityServiceStatus> {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.getAccessibilityServiceStatus) {
+        return {
+          state: "DISABLED",
+          enabledInSettings: false,
+          boundInAm: false,
+          instanceAlive: false,
+          restrictedSettingsLikely: false,
+        };
+      }
+      try {
+        const res = await NativeReclaim.getAccessibilityServiceStatus();
+        return {
+          state: normalizeAccessibilityState(res?.state),
+          enabledInSettings: Boolean(res?.enabledInSettings),
+          boundInAm: Boolean(res?.boundInAm),
+          instanceAlive: Boolean(res?.instanceAlive),
+          restrictedSettingsLikely: Boolean(res?.restrictedSettingsLikely),
+        };
+      } catch (e) {
+        console.warn("NativeBridge.getAccessibilityServiceStatus error:", e);
+        return {
+          state: "DISABLED",
+          enabledInSettings: false,
+          boundInAm: false,
+          instanceAlive: false,
+          restrictedSettingsLikely: false,
+        };
+      }
+    }
+    return {
+      state: "ACTIVE",
+      enabledInSettings: true,
+      boundInAm: true,
+      instanceAlive: true,
+      restrictedSettingsLikely: false,
+    };
+  },
+
   openAccessibilitySettings(): void {
     if (Platform.OS === "android") {
       if (NativeReclaim?.openAccessibilitySettings) {
-        NativeReclaim.openAccessibilitySettings();
+        try {
+          NativeReclaim.openAccessibilitySettings();
+        } catch (e) {
+          console.warn("NativeBridge.openAccessibilitySettings error:", e);
+        }
       } else {
         IntentLauncher.startActivityAsync("android.settings.ACCESSIBILITY_SETTINGS").catch(() => {});
       }
     }
+  },
+
+  async getEnforcementMode(): Promise<EnforcementMode> {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.getEnforcementMode) return "banking_safe";
+      try {
+        return normalizeEnforcementMode(await NativeReclaim.getEnforcementMode());
+      } catch (e) {
+        console.warn("NativeBridge.getEnforcementMode error:", e);
+        return "banking_safe";
+      }
+    }
+    return "banking_safe";
+  },
+
+  async setEnforcementMode(mode: EnforcementMode): Promise<EnforcementMode> {
+    const safeMode = normalizeEnforcementMode(mode);
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.setEnforcementMode) return "banking_safe";
+      try {
+        return normalizeEnforcementMode(await NativeReclaim.setEnforcementMode(safeMode));
+      } catch (e) {
+        console.warn("NativeBridge.setEnforcementMode error:", e);
+        return await this.getEnforcementMode();
+      }
+    }
+    return safeMode;
+  },
+
+  async canScheduleExactAlarms(): Promise<boolean> {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.canScheduleExactAlarms) return false;
+      try {
+        return Boolean(await NativeReclaim.canScheduleExactAlarms());
+      } catch (e) {
+        console.warn("NativeBridge.canScheduleExactAlarms error:", e);
+        return false;
+      }
+    }
+    return true;
+  },
+
+  openExactAlarmSettings(): void {
+    if (Platform.OS === "android") {
+      if (NativeReclaim?.openExactAlarmSettings) {
+        try {
+          NativeReclaim.openExactAlarmSettings();
+        } catch (e) {
+          console.warn("NativeBridge.openExactAlarmSettings error:", e);
+        }
+      } else {
+        IntentLauncher.startActivityAsync("android.settings.REQUEST_SCHEDULE_EXACT_ALARM").catch(() => {});
+      }
+    }
+  },
+
+  openOemBackgroundSettings(): void {
+    if (Platform.OS === "android") {
+      if (NativeReclaim?.openOemBackgroundSettings) {
+        try {
+          NativeReclaim.openOemBackgroundSettings();
+        } catch (e) {
+          console.warn("NativeBridge.openOemBackgroundSettings error:", e);
+        }
+      } else {
+        this.requestIgnoreBatteryOptimization().catch(() => {});
+      }
+    }
+  },
+
+  async getDetectedBankingPackages(): Promise<string[]> {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.getDetectedBankingPackages) return [];
+      try {
+        const res = await NativeReclaim.getDetectedBankingPackages();
+        return Array.isArray(res) ? res.filter((pkg): pkg is string => typeof pkg === "string" && pkg.length > 0) : [];
+      } catch (e) {
+        console.warn("NativeBridge.getDetectedBankingPackages error:", e);
+        return [];
+      }
+    }
+    return [];
+  },
+
+  async getOtherEnabledAccessibilityServices(): Promise<ExternalAccessibilityServiceInfo[]> {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.getOtherEnabledAccessibilityServices) return [];
+      try {
+        return normalizeExternalServices(await NativeReclaim.getOtherEnabledAccessibilityServices());
+      } catch (e) {
+        console.warn("NativeBridge.getOtherEnabledAccessibilityServices error:", e);
+        return [];
+      }
+    }
+    return [];
   },
 
   syncLockedPackages(packageNames: string[]): void {
@@ -167,9 +336,10 @@ export const NativeBridge = {
   },
 
   async unlockPackage(packageName: string): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.unlockPackage) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.unlockPackage) return false;
       try {
-        return await NativeReclaim.unlockPackage(packageName);
+        return Boolean(await NativeReclaim.unlockPackage(packageName));
       } catch (error) {
         console.error("NativeBridge.unlockPackage error:", error);
         return false;
@@ -215,7 +385,8 @@ export const NativeBridge = {
   },
 
   async syncBankingExclusions(packageNames: string[]): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.syncBankingExclusions) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.syncBankingExclusions) return false;
       try {
         NativeReclaim.syncBankingExclusions(JSON.stringify(packageNames));
         return true;
@@ -228,9 +399,10 @@ export const NativeBridge = {
   },
 
   async pauseEnforcement(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.pauseEnforcement) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.pauseEnforcement) return false;
       try {
-        return await NativeReclaim.pauseEnforcement();
+        return Boolean(await NativeReclaim.pauseEnforcement());
       } catch (e) {
         console.error("NativeBridge.pauseEnforcement error:", e);
         return false;
@@ -240,11 +412,12 @@ export const NativeBridge = {
   },
 
   async resumeEnforcement(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.resumeEnforcement) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.resumeEnforcement) return false;
       try {
         // Startup, settings saves and foreground refreshes call this method.
         // Permission settings must only open following an explicit user action.
-        return await NativeReclaim.resumeEnforcement();
+        return Boolean(await NativeReclaim.resumeEnforcement());
       } catch (e) {
         console.error("NativeBridge.resumeEnforcement error:", e);
         return false;
@@ -256,7 +429,7 @@ export const NativeBridge = {
   async isEnforcementPaused(): Promise<boolean> {
     if (Platform.OS === "android" && NativeReclaim?.isEnforcementPaused) {
       try {
-        return await NativeReclaim.isEnforcementPaused();
+        return Boolean(await NativeReclaim.isEnforcementPaused());
       } catch {
         return false;
       }
@@ -265,11 +438,12 @@ export const NativeBridge = {
   },
 
   async removeDeviceAdmin(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.removeDeviceAdmin) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.removeDeviceAdmin) return false;
       try {
-        return await NativeReclaim.removeDeviceAdmin();
+        return Boolean(await NativeReclaim.removeDeviceAdmin());
       } catch (e) {
-        console.error("NativeBridge.removeDeviceAdmin error:", e);
+        console.warn("NativeBridge.removeDeviceAdmin error:", e);
         return false;
       }
     }
@@ -277,9 +451,10 @@ export const NativeBridge = {
   },
 
   async hasNotificationPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.hasNotificationPermission) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.hasNotificationPermission) return false;
       try {
-        return await NativeReclaim.hasNotificationPermission();
+        return Boolean(await NativeReclaim.hasNotificationPermission());
       } catch {
         return false;
       }
@@ -288,9 +463,10 @@ export const NativeBridge = {
   },
 
   async requestNotificationPermission(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.requestNotificationPermission) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.requestNotificationPermission) return false;
       try {
-        return await NativeReclaim.requestNotificationPermission();
+        return Boolean(await NativeReclaim.requestNotificationPermission());
       } catch {
         return false;
       }
@@ -298,10 +474,39 @@ export const NativeBridge = {
     return true;
   },
 
+  openNotificationSettings(): void {
+    if (Platform.OS === "android") {
+      if (NativeReclaim?.openNotificationSettings) {
+        try {
+          NativeReclaim.openNotificationSettings();
+        } catch (e) {
+          console.warn("NativeBridge.openNotificationSettings error:", e);
+        }
+      } else {
+        IntentLauncher.startActivityAsync("android.settings.APP_NOTIFICATION_SETTINGS").catch(() => {});
+      }
+    }
+  },
+
+  openChannelNotificationSettings(channelId: string = RECLAIM_STATUS_CHANNEL_ID): void {
+    if (Platform.OS === "android") {
+      if (NativeReclaim?.openChannelNotificationSettings) {
+        try {
+          NativeReclaim.openChannelNotificationSettings(channelId);
+          return;
+        } catch (e) {
+          console.warn("NativeBridge.openChannelNotificationSettings error:", e);
+        }
+      }
+      this.openNotificationSettings();
+    }
+  },
+
   async isBatteryOptimizationIgnored(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.isBatteryOptimizationIgnored) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.isBatteryOptimizationIgnored) return false;
       try {
-        return await NativeReclaim.isBatteryOptimizationIgnored();
+        return Boolean(await NativeReclaim.isBatteryOptimizationIgnored());
       } catch {
         return false;
       }
@@ -310,9 +515,10 @@ export const NativeBridge = {
   },
 
   async requestIgnoreBatteryOptimization(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.requestIgnoreBatteryOptimization) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.requestIgnoreBatteryOptimization) return false;
       try {
-        return await NativeReclaim.requestIgnoreBatteryOptimization();
+        return Boolean(await NativeReclaim.requestIgnoreBatteryOptimization());
       } catch {
         return false;
       }
@@ -378,16 +584,25 @@ export const NativeBridge = {
     }
   },
 
-  async rearmDiagnostics(): Promise<{
-    isAccessibilityActive: boolean;
-    isBatteryIgnored: boolean;
-    isNotificationGranted: boolean;
-    isDeviceAdminActive: boolean;
-    nextMidnightTimestamp: number;
-  }> {
+  async rearmDiagnostics(): Promise<SystemDiagnostics> {
     if (Platform.OS === "android" && NativeReclaim?.rearmDiagnostics) {
       try {
-        return await NativeReclaim.rearmDiagnostics();
+        const res = await NativeReclaim.rearmDiagnostics();
+        if (res && typeof res === "object") {
+          return {
+            isAccessibilityActive: Boolean(res.isAccessibilityActive),
+            accessibilityState: normalizeAccessibilityState(res.accessibilityState),
+            isMonitorServiceRunning: Boolean(res.isMonitorServiceRunning),
+            enforcementMode: normalizeEnforcementMode(res.enforcementMode),
+            canScheduleExactAlarms: Boolean(res.canScheduleExactAlarms),
+            isBatteryIgnored: Boolean(res.isBatteryIgnored),
+            isNotificationGranted: Boolean(res.isNotificationGranted),
+            isDeviceAdminActive: Boolean(res.isDeviceAdminActive),
+            nextMidnightTimestamp:
+              typeof res.nextMidnightTimestamp === "number" ? res.nextMidnightTimestamp : Date.now() + 3600000,
+            otherEnabledAccessibilityServices: normalizeExternalServices(res.otherEnabledAccessibilityServices),
+          };
+        }
       } catch (e) {
         console.warn("rearmDiagnostics failed", e);
       }
@@ -395,33 +610,88 @@ export const NativeBridge = {
     return this.getDiagnostics();
   },
 
-  async getDiagnostics(): Promise<{
-    isAccessibilityActive: boolean;
-    isBatteryIgnored: boolean;
-    isNotificationGranted: boolean;
-    isDeviceAdminActive: boolean;
-    nextMidnightTimestamp: number;
-  }> {
-    if (Platform.OS === "android" && NativeReclaim?.getDiagnostics) {
-      try {
-        return await NativeReclaim.getDiagnostics();
-      } catch (e) {
-        console.warn("getDiagnostics failed", e);
+  async getDiagnostics(): Promise<SystemDiagnostics> {
+    if (Platform.OS === "android") {
+      if (NativeReclaim?.getDiagnostics) {
+        try {
+          const res = await NativeReclaim.getDiagnostics();
+          if (res && typeof res === "object") {
+            return {
+              isAccessibilityActive: Boolean(res.isAccessibilityActive),
+              accessibilityState: normalizeAccessibilityState(res.accessibilityState),
+              isMonitorServiceRunning: Boolean(res.isMonitorServiceRunning),
+              enforcementMode: normalizeEnforcementMode(res.enforcementMode),
+              canScheduleExactAlarms: Boolean(res.canScheduleExactAlarms),
+              isBatteryIgnored: Boolean(res.isBatteryIgnored),
+              isNotificationGranted: Boolean(res.isNotificationGranted),
+              isDeviceAdminActive: Boolean(res.isDeviceAdminActive),
+              nextMidnightTimestamp:
+                typeof res.nextMidnightTimestamp === "number" ? res.nextMidnightTimestamp : Date.now() + 3600000,
+              otherEnabledAccessibilityServices: normalizeExternalServices(res.otherEnabledAccessibilityServices),
+            };
+          }
+        } catch (e) {
+          console.warn("getDiagnostics failed", e);
+        }
       }
+      return {
+        isAccessibilityActive: false,
+        accessibilityState: "DISABLED",
+        isMonitorServiceRunning: false,
+        enforcementMode: "banking_safe",
+        canScheduleExactAlarms: false,
+        isBatteryIgnored: false,
+        isNotificationGranted: false,
+        isDeviceAdminActive: false,
+        nextMidnightTimestamp: Date.now() + 3600000,
+        otherEnabledAccessibilityServices: [],
+      };
     }
     return {
       isAccessibilityActive: true,
+      accessibilityState: "ACTIVE",
+      isMonitorServiceRunning: true,
+      enforcementMode: "banking_safe",
+      canScheduleExactAlarms: true,
       isBatteryIgnored: true,
       isNotificationGranted: true,
       isDeviceAdminActive: true,
       nextMidnightTimestamp: Date.now() + 3600000,
+      otherEnabledAccessibilityServices: [],
     };
   },
 
-  async setAppIcon(iconKey: string): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.setAppIcon) {
+  async isDynamicIconEnabled(): Promise<boolean> {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.isDynamicIconEnabled) return false;
       try {
-        return await NativeReclaim.setAppIcon(iconKey);
+        return Boolean(await NativeReclaim.isDynamicIconEnabled());
+      } catch (e) {
+        console.warn("isDynamicIconEnabled failed", e);
+        return false;
+      }
+    }
+    return false;
+  },
+
+  async setDynamicIconEnabled(enabled: boolean): Promise<boolean> {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.setDynamicIconEnabled) return false;
+      try {
+        return Boolean(await NativeReclaim.setDynamicIconEnabled(enabled));
+      } catch (e) {
+        console.warn("setDynamicIconEnabled failed", e);
+        return false;
+      }
+    }
+    return enabled;
+  },
+
+  async setAppIcon(iconKey: string): Promise<boolean> {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.setAppIcon) return false;
+      try {
+        return Boolean(await NativeReclaim.setAppIcon(iconKey));
       } catch (e) {
         console.warn("setAppIcon failed", e);
         return false;
@@ -458,9 +728,10 @@ export const NativeBridge = {
   },
 
   async stopFocusSession(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.stopFocusSession) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.stopFocusSession) return false;
       try {
-        return await NativeReclaim.stopFocusSession();
+        return Boolean(await NativeReclaim.stopFocusSession());
       } catch (e) {
         console.warn("Failed stopFocusSession", e);
         return false;

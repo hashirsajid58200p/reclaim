@@ -17,13 +17,12 @@ class MidnightResetReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
-        val action = intent?.action
+        val action = intent?.action ?: return
         Log.d(TAG, "MidnightResetReceiver triggered. Action: $action")
 
         val todayStr = SecurityHelper.getTodayDateString()
         val prefs = SecurityHelper.getAppPrefs(context)
         val lastResetDate = prefs.getString(KEY_LAST_RESET_DATE, null)
-        val statusEnabled = prefs.getBoolean("notif_status_enabled", true)
 
         val isBootOrUnlock = action == Intent.ACTION_BOOT_COMPLETED ||
             action == "android.intent.action.QUICKBOOT_POWERON" ||
@@ -36,7 +35,7 @@ class MidnightResetReceiver : BroadcastReceiver() {
 
         when {
             isBootOrUnlock -> {
-                Log.d(TAG, "Device booted, unlocked, or package replaced ($action). Restoring locks and scheduling alarms.")
+                ReclaimLogger.i(context, TAG, "Boot/unlock/package-replaced ($action). Restoring locks & ensuring monitor service.")
                 ReclaimNotificationManager.clearWatchdogDelivery(context)
                 SecurityHelper.ensureDailyResetIfNeeded(context)
                 SecurityHelper.restoreLockedApps(context)
@@ -45,8 +44,8 @@ class MidnightResetReceiver : BroadcastReceiver() {
                 AccessibilityWatchdogWorker.schedule(context)
                 AccessibilityWatchdogWorker.schedulePostBootCheck(context)
                 WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(context)
-                ReclaimAccessibilityService.instance?.refreshNotificationPreferences()
-                ReclaimNotificationManager.updateStatusBarNotification(context, statusEnabled)
+                AppMonitorService.ensureRunningIfNeeded(context)
+                ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
                 ReclaimWidgetProvider.updateAllWidgets(context)
                 val unlockedCount = SecurityHelper.consumePendingMidnightResetCount(context)
                 if (unlockedCount > 0) {
@@ -54,15 +53,15 @@ class MidnightResetReceiver : BroadcastReceiver() {
                 }
             }
             isClockOrAlarmChange -> {
-                Log.d(TAG, "System time/timezone or alarm permission changed ($action). Rescheduling alarms and syncing widgets.")
+                ReclaimLogger.i(context, TAG, "Clock/alarm change ($action). Rescheduling alarms & syncing monitor.")
                 SecurityHelper.ensureDailyResetIfNeeded(context)
                 SecurityHelper.restoreLockedApps(context)
                 SecurityHelper.scheduleMidnightReset(context)
                 SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(context)
                 WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(context)
                 AccessibilityWatchdogWorker.schedule(context)
-                ReclaimAccessibilityService.instance?.refreshNotificationPreferences()
-                ReclaimNotificationManager.updateStatusBarNotification(context, statusEnabled)
+                AppMonitorService.ensureRunningIfNeeded(context)
+                ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
                 ReclaimWidgetProvider.updateAllWidgets(context)
                 val unlockedCount = SecurityHelper.consumePendingMidnightResetCount(context)
                 if (unlockedCount > 0) {
@@ -73,8 +72,8 @@ class MidnightResetReceiver : BroadcastReceiver() {
                 Log.d(TAG, "Focus session expiration alarm triggered.")
                 SecurityHelper.isFocusSessionActive(context)
                 ReclaimAccessibilityService.instance?.handleFocusSessionEnded()
-                ReclaimAccessibilityService.instance?.refreshNotificationPreferences()
-                ReclaimNotificationManager.updateStatusBarNotification(context, statusEnabled)
+                ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
+                AppMonitorService.ensureRunningIfNeeded(context)
                 ReclaimWidgetProvider.updateAllWidgets(context)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                     try {
@@ -85,10 +84,9 @@ class MidnightResetReceiver : BroadcastReceiver() {
                     } catch (_: Exception) {}
                 }
             }
-            else -> {
-                // Standard midnight reset alarm
+            action == SecurityHelper.ACTION_MIDNIGHT_RESET -> {
                 if (lastResetDate != todayStr) {
-                    Log.d(TAG, "Midnight reached for date: $todayStr. Performing daily reset.")
+                    ReclaimLogger.i(context, TAG, "Midnight reached for date: $todayStr. Performing daily reset.")
                     val resetCount = SecurityHelper.resetMidnightLocks(context)
                     SecurityHelper.consumePendingMidnightResetCount(context)
                     prefs.edit().putString(KEY_LAST_RESET_DATE, todayStr).apply()
@@ -97,8 +95,15 @@ class MidnightResetReceiver : BroadcastReceiver() {
                     Log.d(TAG, "Midnight reset already executed for date $todayStr. Skipping duplicate reset.")
                 }
                 SecurityHelper.scheduleMidnightReset(context)
-                ReclaimAccessibilityService.instance?.refreshNotificationPreferences()
+                AppMonitorService.ensureRunningIfNeeded(context)
+                ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
                 ReclaimWidgetProvider.updateAllWidgets(context)
+            }
+            action == AppMonitorService.ACTION_ENSURE_MONITOR -> {
+                AppMonitorService.ensureRunningIfNeeded(context)
+            }
+            else -> {
+                Log.d(TAG, "Ignoring unexpected broadcast action: $action")
             }
         }
     }

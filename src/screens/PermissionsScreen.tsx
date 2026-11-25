@@ -17,9 +17,10 @@ import { useApp } from "../context/AppContext";
 import { NativeBridge } from "../services/nativeBridge";
 import { StorageService } from "../services/storage";
 import { Switch } from "../components/ui/MechanicalSwitch";
-import { SpringPressable } from "../components/ui/AnimatedPrimitives";
+import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
+import { InlineNotice } from "../components/ui/InlineNotice";
 import { HapticsService } from "../services/haptics";
-import { ColorTheme } from "../types";
+import { AccessibilityServiceStatus, ColorTheme } from "../types";
 import { getThemeSurfaces } from "../theme/tokens";
 
 const PERMISSIONS_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
@@ -35,6 +36,7 @@ type PermissionGlyphName =
   | "overlay"
   | "accessibility"
   | "batteryOptimization"
+  | "exactAlarms"
   | "notifications"
   | "deviceAdmin";
 
@@ -48,6 +50,8 @@ const PERMISSION_ICON_PATHS: Record<PermissionGlyphName, string> = {
     "M12 2c1.1 0 2 .9 2 2s-.9 2-2 2-2-.9-2-2 .9-2 2-2zm9 7h-6v13h-2v-6h-2v6H9V9H3V7h18v2z",
   batteryOptimization:
     "M15.67 4H14V2h-4v2H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.33 22h7.33c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zM11 20v-5.5H9L13 7v5.5h2L11 20z",
+  exactAlarms:
+    "M12 22c4.97 0 9-4.03 9-9s-4.03-9-9-9-9 4.03-9 9 4.03 9 9 9zm0-16c3.86 0 7 3.14 7 7s-3.14 7-7 7-7-3.14-7-7 3.14-7 7-7zm.5 3H11v5l4.25 2.52.75-1.23-3.5-2.07V9zM7.88 3.39L6.6 1.86 2 5.71l1.29 1.53 4.59-3.85zm14.12 2.32l-4.6-3.86-1.29 1.53 4.6 3.86L22 5.71z",
   notifications:
     "M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
   deviceAdmin:
@@ -70,6 +74,8 @@ export const PermissionsScreen: React.FC = () => {
   const {
     permissions,
     refreshPermissions,
+    enforcementMode,
+    updateEnforcementMode,
     setCurrentScreen,
     previousScreen,
     effectiveTheme,
@@ -81,7 +87,8 @@ export const PermissionsScreen: React.FC = () => {
   const openedFromApp = previousScreen === "settings" || previousScreen === "home";
   const [setupCompleted, setSetupCompleted] = useState<boolean | null>(openedFromApp ? true : null);
   const [canGoBack, setCanGoBack] = useState(openedFromApp);
-  const [uninstallProtectionDummy, setUninstallProtectionDummy] = useState(false);
+  const [accessibilityStatus, setAccessibilityStatus] = useState<AccessibilityServiceStatus | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
   const isDark = effectiveTheme === "dark";
   const isCompactHeight = height < 740;
@@ -116,15 +123,26 @@ export const PermissionsScreen: React.FC = () => {
   }, [openedFromApp]);
 
   useEffect(() => {
-    refreshPermissions();
+    let active = true;
+    const syncState = () => {
+      refreshPermissions();
+      NativeBridge.getAccessibilityServiceStatus()
+        .then((status) => {
+          if (active) setAccessibilityStatus(status);
+        })
+        .catch(() => {});
+    };
+
+    syncState();
 
     const subscription = AppState.addEventListener("change", (nextAppState) => {
       if (nextAppState === "active") {
-        refreshPermissions();
+        syncState();
       }
     });
 
     return () => {
+      active = false;
       subscription.remove();
     };
   }, [refreshPermissions]);
@@ -134,35 +152,77 @@ export const PermissionsScreen: React.FC = () => {
   const isAccessibilityGranted = permissions.accessibility;
   const isNotificationsGranted = permissions.notifications;
   const isBatteryOptimizationGranted = permissions.batteryOptimization;
+  const isExactAlarmsGranted = permissions.exactAlarms;
+  const isDeviceAdminGranted = permissions.deviceAdmin;
+  const isInstantMode = enforcementMode === "instant_accessibility";
 
   const handleGrantUsageStats = () => {
     HapticsService.tick();
+    setStatusNotice(null);
     NativeBridge.openUsageStatsSettings();
   };
 
   const handleGrantOverlay = () => {
     HapticsService.tick();
+    setStatusNotice(null);
     NativeBridge.openOverlaySettings();
   };
 
   const handleGrantAccessibility = () => {
     HapticsService.tick();
+    setStatusNotice(null);
     NativeBridge.openAccessibilitySettings();
   };
 
-  const handleGrantNotifications = () => {
+  const handleGrantNotifications = async () => {
     HapticsService.tick();
-    NativeBridge.requestNotificationPermission();
+    setStatusNotice(null);
+    const granted = await NativeBridge.requestNotificationPermission();
+    await refreshPermissions();
+    if (!granted) {
+      NativeBridge.openNotificationSettings();
+    }
   };
 
-  const handleGrantBatteryOptimization = () => {
+  const handleGrantBatteryOptimization = async () => {
     HapticsService.tick();
-    NativeBridge.requestIgnoreBatteryOptimization();
+    setStatusNotice(null);
+    if (!isBatteryOptimizationGranted) {
+      await NativeBridge.requestIgnoreBatteryOptimization();
+      await refreshPermissions();
+    } else {
+      NativeBridge.openOemBackgroundSettings();
+    }
+  };
+
+  const handleGrantExactAlarms = () => {
+    HapticsService.tick();
+    setStatusNotice(null);
+    NativeBridge.openExactAlarmSettings();
+  };
+
+  const handleToggleDeviceAdmin = async () => {
+    HapticsService.tick();
+    setStatusNotice(null);
+    if (!isDeviceAdminGranted) {
+      await NativeBridge.requestDeviceAdmin();
+      await refreshPermissions();
+      return;
+    }
+    const removed = await NativeBridge.removeDeviceAdmin();
+    await refreshPermissions();
+    if (!removed) {
+      setStatusNotice(
+        "Active app limits are currently enforced. Uninstall protection cannot be disabled until 12:00 AM."
+      );
+    }
   };
 
   const showOnboardingDots = setupCompleted === false;
   const needsMissingCorePermission =
-    !isUsageStatsGranted || !isOverlayGranted || !isAccessibilityGranted;
+    !isUsageStatsGranted ||
+    !isOverlayGranted ||
+    (isInstantMode && !isAccessibilityGranted);
   const showFinishSetupButton = setupCompleted === false && !needsMissingCorePermission;
   const showPrimaryAction = needsMissingCorePermission || showFinishSetupButton;
 
@@ -179,10 +239,26 @@ export const PermissionsScreen: React.FC = () => {
   } else if (!isOverlayGranted) {
     buttonLabel = "Enable Overlay Access";
     buttonAction = handleGrantOverlay;
-  } else if (!isAccessibilityGranted) {
-    buttonLabel = "Enable Accessibility";
+  } else if (isInstantMode && !isAccessibilityGranted) {
+    buttonLabel =
+      accessibilityStatus?.state === "NEEDS_REBIND"
+        ? "Refresh Accessibility"
+        : "Enable Accessibility";
     buttonAction = handleGrantAccessibility;
   }
+
+  const accessibilityDescription = (() => {
+    if (accessibilityStatus?.state === "NEEDS_REBIND") {
+      return "Needs refresh — toggle Accessibility off and back on";
+    }
+    if (!isAccessibilityGranted && accessibilityStatus?.restrictedSettingsLikely) {
+      return "If toggle is greyed out, allow Restricted Settings in App Info";
+    }
+    if (isInstantMode) {
+      return "Detect and block limited apps instantly";
+    }
+    return "Optional sub-100ms blocking; keep off for strict banking apps";
+  })();
 
   const permissionItems: PermissionItem[] = [
     {
@@ -201,17 +277,26 @@ export const PermissionsScreen: React.FC = () => {
     },
     {
       id: "accessibility",
-      title: "Accessibility Service",
-      description: "Detect and block limited apps instantly",
+      title: isInstantMode ? "Accessibility Service" : "Instant Shield (Optional)",
+      description: accessibilityDescription,
       isGranted: isAccessibilityGranted,
       onGrant: handleGrantAccessibility,
     },
     {
       id: "batteryOptimization",
-      title: "Background Access",
-      description: "Keep limits active without system stops",
+      title: "Background & OEM Access",
+      description: isBatteryOptimizationGranted
+        ? "Battery unrestricted — tap for OEM auto-start settings"
+        : "Keep limits active without system stops",
       isGranted: isBatteryOptimizationGranted,
       onGrant: handleGrantBatteryOptimization,
+    },
+    {
+      id: "exactAlarms",
+      title: "Exact Midnight Alarms",
+      description: "Reset daily limits at 12:00 AM sharp",
+      isGranted: isExactAlarmsGranted,
+      onGrant: handleGrantExactAlarms,
     },
     {
       id: "notifications",
@@ -224,11 +309,8 @@ export const PermissionsScreen: React.FC = () => {
       id: "deviceAdmin",
       title: "Uninstall Protection",
       description: "Stop uninstall while any app is locked",
-      isGranted: uninstallProtectionDummy,
-      onGrant: () => {
-        HapticsService.tick();
-        setUninstallProtectionDummy((prev) => !prev);
-      },
+      isGranted: isDeviceAdminGranted,
+      onGrant: handleToggleDeviceAdmin,
     },
   ];
 
@@ -337,7 +419,7 @@ export const PermissionsScreen: React.FC = () => {
               textAlign: "center",
               maxWidth: 300,
               marginTop: 4,
-              marginBottom: isCompactHeight ? 12 : 16,
+              marginBottom: isCompactHeight ? 10 : 12,
               fontFamily: "Inter-Regular",
               fontSize: 12,
               lineHeight: 17,
@@ -347,6 +429,45 @@ export const PermissionsScreen: React.FC = () => {
           >
             Completely offline. No data leaves your device.
           </Text>
+
+          <View style={{ width: "100%", marginBottom: isCompactHeight ? 10 : 12 }}>
+            <SlidingSegmentedControl
+              options={[
+                { label: "Banking Safe", value: "banking_safe" as const },
+                { label: "Instant Shield", value: "instant_accessibility" as const },
+              ]}
+              value={enforcementMode}
+              onChange={(mode) => {
+                setStatusNotice(null);
+                updateEnforcementMode(mode);
+              }}
+              containerStyle={{
+                backgroundColor: cardBg,
+                borderColor: cardBorder,
+              }}
+              activeColor={tokens.accent}
+              activeTextColor={tokens.onAccent}
+              inactiveTextColor={subtitleColor}
+              height={36}
+              borderRadius={10}
+              fontSize={12.5}
+            />
+            <Text
+              style={{
+                textAlign: "center",
+                marginTop: 5,
+                fontFamily: "Inter-Regular",
+                fontSize: 11.5,
+                lineHeight: 15,
+                includeFontPadding: false,
+                color: subtitleColor,
+              }}
+            >
+              {isInstantMode
+                ? "Instant Accessibility blocks apps immediately (some banking apps may flag Accessibility)."
+                : "Banking Safe works without Accessibility enabled so banking apps run undisturbed."}
+            </Text>
+          </View>
 
           <View
             style={{
@@ -436,6 +557,12 @@ export const PermissionsScreen: React.FC = () => {
               );
             })}
           </View>
+
+          {statusNotice && (
+            <View style={{ width: "100%", marginTop: 10 }}>
+              <InlineNotice message={statusNotice} />
+            </View>
+          )}
         </View>
 
         {(showOnboardingDots || showPrimaryAction) && (

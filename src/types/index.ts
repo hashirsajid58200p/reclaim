@@ -42,6 +42,23 @@ export interface DailyMotivationState {
 export type ColorTheme = "coral" | "ocean" | "glacier" | "mint" | "apricot";
 export type AppearanceMode = "system" | "light" | "dark";
 export type UserGender = "male" | "female";
+export type EnforcementMode = "banking_safe" | "instant_accessibility";
+export type AccessibilityServiceState = "ACTIVE" | "NEEDS_REBIND" | "DISABLED";
+
+export interface AccessibilityServiceStatus {
+  state: AccessibilityServiceState;
+  enabledInSettings: boolean;
+  boundInAm: boolean;
+  instanceAlive: boolean;
+  restrictedSettingsLikely: boolean;
+}
+
+export interface ExternalAccessibilityServiceInfo {
+  id: string;
+  packageName: string;
+  label: string;
+  capabilities: number;
+}
 
 export interface Settings {
   userName?: string;
@@ -51,6 +68,8 @@ export interface Settings {
   themeMode: AppearanceMode; // default: "system"
   colorTheme?: ColorTheme; // default: "glacier"
   logoVersion?: "light" | "dark"; // default: "light"
+  dynamicIconEnabled?: boolean; // default: false (opt-in to avoid launcher-switch kills)
+  enforcementMode?: EnforcementMode; // default: "banking_safe"
   autoCleanUninstalled?: boolean; // default: true
   warningNotifications?: boolean; // default: true (5m remaining alert)
   lockoutNotifications?: boolean; // default: true (when app locks)
@@ -60,6 +79,7 @@ export interface Settings {
   downtime?: DowntimeConfig; // Scheduled Downtime ("Night Watch")
   categoryLimits?: Record<string, number>; // e.g. { SOCIAL: 7200000, GAMES: 3600000 }
   bankingExclusions?: string[]; // Package names excluded from blocking enforcement
+  bankingExclusionsSeeded?: boolean; // True once initial auto-seed or explicit user edit completes
   enforcementPaused?: boolean; // Whether user intentionally paused accessibility enforcement for banking
   lastCelebratedMilestone?: number; // 7, 30, 100
   focusSession?: FocusSessionState;
@@ -68,10 +88,15 @@ export interface Settings {
 
 export interface SystemDiagnostics {
   isAccessibilityActive: boolean;
+  accessibilityState: AccessibilityServiceState;
+  isMonitorServiceRunning: boolean;
+  enforcementMode: EnforcementMode;
+  canScheduleExactAlarms: boolean;
   isBatteryIgnored: boolean;
   isNotificationGranted: boolean;
   isDeviceAdminActive: boolean;
   nextMidnightTimestamp: number;
+  otherEnabledAccessibilityServices: ExternalAccessibilityServiceInfo[];
   downtimeActive?: boolean;
   downtimeWindow?: string;
 }
