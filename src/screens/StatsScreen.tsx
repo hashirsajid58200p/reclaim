@@ -30,6 +30,7 @@ import {
   Calendar as CalendarIcon,
   Download,
   Share2,
+  Check,
 } from "lucide-react-native";
 import {
   ExportService,
@@ -523,23 +524,6 @@ export const StatsScreen: React.FC = () => {
     setShowExportSheet(true);
   };
 
-  const exportDaysCount = useMemo(() => {
-    const d1 = new Date(exportFrom.getFullYear(), exportFrom.getMonth(), exportFrom.getDate());
-    const d2 = new Date(exportTo.getFullYear(), exportTo.getMonth(), exportTo.getDate());
-    const diffDays = Math.round(Math.abs(d2.getTime() - d1.getTime()) / (1000 * 60 * 60 * 24));
-    return diffDays + 1;
-  }, [exportFrom, exportTo]);
-
-  const exportSummaryLabel = useMemo(() => {
-    const formatDatePart = (d: Date, includeYear: boolean) =>
-      `${d.getDate()} ${MONTH_NAMES_SHORT[d.getMonth()]}${includeYear ? ` ${d.getFullYear()}` : ""}`;
-    if (exportDaysCount === 1) {
-      return `${formatDatePart(exportFrom, true)} · 1 day`;
-    }
-    const sameYear = exportFrom.getFullYear() === exportTo.getFullYear();
-    return `${formatDatePart(exportFrom, !sameYear)} – ${formatDatePart(exportTo, true)} · ${exportDaysCount} days`;
-  }, [exportFrom, exportTo, exportDaysCount]);
-
   // Execute PDF generation & Download/Share action
   const handleExportPdf = async (action: "download" | "share") => {
     if (isGeneratingPdfRef.current || isGeneratingPdf) return;
@@ -627,7 +611,7 @@ export const StatsScreen: React.FC = () => {
       if (action === "download") {
         const savedPath = await ExportService.downloadRangePdf(payload, tokens.accent);
         if (savedPath) {
-          setExportNotice(`Saved to ${savedPath}`);
+          setExportNotice(savedPath.replace(/^Downloads\//, ""));
         } else {
           setExportError("Could not save PDF to Downloads");
         }
@@ -695,21 +679,19 @@ export const StatsScreen: React.FC = () => {
               flexDirection: "row",
               alignItems: "center",
               height: 34,
-              paddingHorizontal: 12,
-              borderRadius: 10,
-              backgroundColor: surfaces.surface,
-              borderWidth: 1,
-              borderColor: surfaces.border,
+              paddingHorizontal: 13,
+              borderRadius: 11,
+              backgroundColor: tokens.accent,
               gap: 6,
             }}
           >
-            <Download size={14} color={tokens.accentInk} strokeWidth={1.9} />
+            <Download size={14} color={tokens.onAccent} strokeWidth={2.1} />
             <Text
               style={{
                 fontFamily: "Inter-SemiBold",
                 fontSize: 12.5,
                 lineHeight: 16,
-                color: surfaces.textPrimary,
+                color: tokens.onAccent,
               }}
             >
               Export
@@ -1620,42 +1602,58 @@ export const StatsScreen: React.FC = () => {
               </SpringPressable>
             </View>
 
-            {/* Single Muted Summary Line */}
-            <Text
-              style={{
-                fontFamily: "Inter-Regular",
-                fontSize: 11.5,
-                lineHeight: 16,
-                fontVariant: ["tabular-nums"],
-                color: tokens.textSecondary,
-                textAlign: "center",
-                marginBottom: 12,
-              }}
-            >
-              {exportSummaryLabel}
-            </Text>
-
             {exportNotice && (
               <View
                 style={{
-                  backgroundColor: tokens.successContainer,
-                  paddingHorizontal: 10,
-                  paddingVertical: 8,
-                  borderRadius: 8,
-                  marginBottom: 10,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  backgroundColor: surfaces.canvas,
+                  borderWidth: 1,
+                  borderColor: surfaces.border,
+                  paddingHorizontal: 12,
+                  paddingVertical: 10,
+                  borderRadius: 10,
+                  marginBottom: 12,
+                  gap: 10,
                 }}
               >
-                <Text
+                <View
                   style={{
-                    color: tokens.success,
-                    fontFamily: "Inter-Medium",
-                    fontSize: 12,
-                    lineHeight: 16,
-                    textAlign: "center",
+                    width: 24,
+                    height: 24,
+                    borderRadius: 12,
+                    backgroundColor: tokens.accentContainer,
+                    alignItems: "center",
+                    justifyContent: "center",
                   }}
                 >
-                  {exportNotice}
-                </Text>
+                  <Check size={13} color={tokens.onAccentContainer} strokeWidth={2.3} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text
+                    style={{
+                      color: surfaces.textPrimary,
+                      fontFamily: "Inter-SemiBold",
+                      fontSize: 12.5,
+                      lineHeight: 17,
+                    }}
+                  >
+                    Saved to Downloads
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    ellipsizeMode="middle"
+                    style={{
+                      color: surfaces.textSecondary,
+                      fontFamily: "Inter-Regular",
+                      fontSize: 11.5,
+                      lineHeight: 16,
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {exportNotice}
+                  </Text>
+                </View>
               </View>
             )}
 
