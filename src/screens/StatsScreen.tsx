@@ -29,6 +29,7 @@ import {
   X,
   Calendar as CalendarIcon,
   Download,
+  Share2,
 } from "lucide-react-native";
 import {
   ExportService,
@@ -142,10 +143,12 @@ export const StatsScreen: React.FC = () => {
     d.setHours(23, 59, 59, 999);
     return d;
   });
-  const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
+  const [pdfAction, setPdfAction] = useState<"download" | "share" | null>(null);
+  const isGeneratingPdf = pdfAction !== null;
   const isGeneratingPdfRef = useRef<boolean>(false);
   const [datePickerTarget, setDatePickerTarget] = useState<"from" | "to" | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [exportNotice, setExportNotice] = useState<string | null>(null);
 
   // Day boundaries and explicit retries refresh history; live today is synchronized separately.
   useEffect(() => {
@@ -478,6 +481,7 @@ export const StatsScreen: React.FC = () => {
   // Export Presets Handlers
   const handleSelectPreset = (preset: "today" | "7days" | "30days") => {
     HapticsService.tick();
+    setExportNotice(null);
     setExportPreset(preset);
     const to = new Date();
     to.setHours(23, 59, 59, 999);
@@ -515,6 +519,7 @@ export const StatsScreen: React.FC = () => {
       handleSelectPreset("today");
     }
     setExportError(null);
+    setExportNotice(null);
     setShowExportSheet(true);
   };
 
@@ -535,14 +540,15 @@ export const StatsScreen: React.FC = () => {
     return `${formatDatePart(exportFrom, !sameYear)} – ${formatDatePart(exportTo, true)} · ${exportDaysCount} days`;
   }, [exportFrom, exportTo, exportDaysCount]);
 
-  // Execute PDF generation & share
-  const handleGeneratePdf = async () => {
+  // Execute PDF generation & Download/Share action
+  const handleExportPdf = async (action: "download" | "share") => {
     if (isGeneratingPdfRef.current || isGeneratingPdf) return;
     if (usageError) { setExportError(usageError); return; }
     isGeneratingPdfRef.current = true;
     setExportError(null);
+    setExportNotice(null);
     HapticsService.stamp();
-    setIsGeneratingPdf(true);
+    setPdfAction(action);
 
     try {
       const daysList: RangeDayRecord[] = [];
@@ -577,6 +583,7 @@ export const StatsScreen: React.FC = () => {
               packageName: a.packageName,
               appName: a.appName,
               usedMs: a.usedMs,
+              openCount: a.openCount,
             })),
           });
         } else if (offset < 0) {
@@ -593,6 +600,7 @@ export const StatsScreen: React.FC = () => {
                 packageName: a.packageName,
                 appName: a.appName,
                 usedMs: a.usedMs,
+                openCount: a.openCount,
               })),
             });
           } catch {
@@ -603,22 +611,29 @@ export const StatsScreen: React.FC = () => {
         currentDate.setDate(currentDate.getDate() + 1);
       }
 
-      const success = await ExportService.shareRangePdf(
-        {
-          fromDate: exportFrom,
-          toDate: exportTo,
-          days: daysList,
-          accentColor: tokens.accent,
-          colorTheme: resolvedTheme,
-          isDark,
-        },
-        tokens.accent
-      );
+      const payload = {
+        fromDate: exportFrom,
+        toDate: exportTo,
+        days: daysList,
+        accentColor: tokens.accent,
+        colorTheme: resolvedTheme,
+        isDark,
+      };
 
-      if (success) {
-        setShowExportSheet(false);
+      if (action === "download") {
+        const savedPath = await ExportService.downloadRangePdf(payload, tokens.accent);
+        if (savedPath) {
+          setExportNotice(`Saved to ${savedPath}`);
+        } else {
+          setExportError("Could not save PDF to Downloads");
+        }
       } else {
-        setExportError("Could not generate or share PDF report");
+        const success = await ExportService.shareRangePdf(payload, tokens.accent);
+        if (success) {
+          setShowExportSheet(false);
+        } else {
+          setExportError("Could not share PDF report");
+        }
       }
     } catch (err) {
       console.error("Failed to generate PDF report", err);
@@ -629,7 +644,7 @@ export const StatsScreen: React.FC = () => {
       );
     } finally {
       isGeneratingPdfRef.current = false;
-      setIsGeneratingPdf(false);
+      setPdfAction(null);
     }
   };
 
@@ -1616,45 +1631,112 @@ export const StatsScreen: React.FC = () => {
               {exportSummaryLabel}
             </Text>
 
-            {/* Primary Action Button: Export PDF */}
-            <SpringPressable
-              haptic="none"
-              scaleTo={0.97}
-              disabled={isGeneratingPdf}
-              onPress={handleGeneratePdf}
-              accessibilityRole="button"
-              accessibilityLabel="Export PDF"
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "center",
-                alignSelf: "center",
-                backgroundColor: tokens.accent,
-                borderRadius: 8,
-                height: 38,
-                paddingHorizontal: 24,
-                gap: 7,
-                opacity: isGeneratingPdf ? 0.7 : 1,
-              }}
-            >
-              {isGeneratingPdf ? (
-                <ActivityIndicator size="small" color={tokens.onAccent} />
-              ) : (
-                <>
-                  <Download size={16} color={tokens.onAccent} strokeWidth={1.65} />
-                  <Text
-                    style={{
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 13,
-                      lineHeight: 18,
-                      color: tokens.onAccent,
-                    }}
-                  >
-                    Export PDF
-                  </Text>
-                </>
-              )}
-            </SpringPressable>
+            {exportNotice && (
+              <View
+                style={{
+                  backgroundColor: tokens.successContainer,
+                  paddingHorizontal: 10,
+                  paddingVertical: 8,
+                  borderRadius: 8,
+                  marginBottom: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    color: tokens.success,
+                    fontFamily: "Inter-Medium",
+                    fontSize: 12,
+                    lineHeight: 16,
+                    textAlign: "center",
+                  }}
+                >
+                  {exportNotice}
+                </Text>
+              </View>
+            )}
+
+            {/* Export Actions: Download | Share */}
+            <View style={{ flexDirection: "row", gap: 10 }}>
+              <SpringPressable
+                haptic="none"
+                scaleTo={0.97}
+                disabled={isGeneratingPdf}
+                onPress={() => handleExportPdf("download")}
+                accessibilityRole="button"
+                accessibilityLabel="Download PDF"
+                style={{
+                  flex: 1,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: surfaces.canvas,
+                  borderWidth: 1,
+                  borderColor: surfaces.border,
+                  borderRadius: 10,
+                  height: 42,
+                  paddingHorizontal: 14,
+                  gap: 7,
+                  opacity: isGeneratingPdf ? 0.7 : 1,
+                }}
+              >
+                {pdfAction === "download" ? (
+                  <ActivityIndicator size="small" color={surfaces.textPrimary} />
+                ) : (
+                  <>
+                    <Download size={16} color={surfaces.textPrimary} strokeWidth={1.75} />
+                    <Text
+                      style={{
+                        fontFamily: "Inter-SemiBold",
+                        fontSize: 13.5,
+                        lineHeight: 18,
+                        color: surfaces.textPrimary,
+                      }}
+                    >
+                      Download
+                    </Text>
+                  </>
+                )}
+              </SpringPressable>
+
+              <SpringPressable
+                haptic="none"
+                scaleTo={0.97}
+                disabled={isGeneratingPdf}
+                onPress={() => handleExportPdf("share")}
+                accessibilityRole="button"
+                accessibilityLabel="Share PDF"
+                style={{
+                  flex: 1,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: tokens.accent,
+                  borderRadius: 10,
+                  height: 42,
+                  paddingHorizontal: 14,
+                  gap: 7,
+                  opacity: isGeneratingPdf ? 0.7 : 1,
+                }}
+              >
+                {pdfAction === "share" ? (
+                  <ActivityIndicator size="small" color={tokens.onAccent} />
+                ) : (
+                  <>
+                    <Share2 size={16} color={tokens.onAccent} strokeWidth={1.75} />
+                    <Text
+                      style={{
+                        fontFamily: "Inter-SemiBold",
+                        fontSize: 13.5,
+                        lineHeight: 18,
+                        color: tokens.onAccent,
+                      }}
+                    >
+                      Share
+                    </Text>
+                  </>
+                )}
+              </SpringPressable>
+            </View>
           </View>
         </View>
 

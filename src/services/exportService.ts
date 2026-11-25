@@ -24,6 +24,7 @@ export interface RangeDayApp {
   packageName: string;
   appName: string;
   usedMs: number;
+  openCount?: number;
 }
 
 export interface RangeDayRecord {
@@ -286,11 +287,12 @@ export const generateRangePdfHtml = (
     }
   });
 
-  // Aggregate apps across all days in the range
+  // Aggregate only apps that were actually opened and have recorded usage
   const appMap = new Map<string, { appName: string; usedMs: number }>();
   data.days.forEach((day) => {
     day.apps.forEach((app) => {
-      if (app.usedMs > 0) {
+      const wasOpened = app.openCount === undefined || app.openCount > 0;
+      if (wasOpened && app.usedMs > 0) {
         const existing = appMap.get(app.packageName);
         if (existing) {
           existing.usedMs += app.usedMs;
@@ -305,6 +307,8 @@ export const generateRangePdfHtml = (
   });
 
   const sortedAggregatedApps = sortCopy(Array.from(appMap.values()), (a, b) => b.usedMs - a.usedMs);
+  const appsTotalMs = sortedAggregatedApps.reduce((acc, app) => acc + app.usedMs, 0);
+  const shareDenominatorMs = totalRecordedMs > 0 ? totalRecordedMs : Math.max(1, appsTotalMs);
   const maxDayMs = Math.max(1, ...data.days.map((d) => d.totalUsageMs));
   const isSingleDay = data.days.length <= 1;
 
@@ -329,7 +333,7 @@ export const generateRangePdfHtml = (
       *, *::before, *::after {
         box-sizing: border-box;
       }
-      body, h1, h2, p, table, caption, th, td {
+      body, h1, h2, p {
         margin: 0;
         padding: 0;
       }
@@ -340,7 +344,6 @@ export const generateRangePdfHtml = (
         color-scheme: ${palette.colorScheme};
         --bg-page: ${palette.bgPage};
         --bg-canvas: ${palette.bgCanvas};
-        --bg-table-header: ${palette.bgTableHeader};
         --text-primary: ${palette.textPrimary};
         --text-secondary: ${palette.textSecondary};
         --text-tertiary: ${palette.textTertiary};
@@ -360,7 +363,7 @@ export const generateRangePdfHtml = (
         color: var(--text-primary);
         font-family: var(--font-sans);
         line-height: 1.45;
-        font-size: 12px;
+        font-size: 15px;
         min-height: 100vh;
         padding: 14mm 15mm;
         -webkit-print-color-adjust: exact;
@@ -371,21 +374,14 @@ export const generateRangePdfHtml = (
         max-inline-size: 720px;
         margin-inline: auto;
       }
-      .sr-only {
-        position: absolute;
-        inline-size: 1px;
-        block-size: 1px;
-        overflow: hidden;
-        clip-path: inset(50%);
-        white-space: nowrap;
-      }
     }
 
     @layer components {
       .tabular,
       .metric-value,
       .section-note,
-      .num-cell {
+      .app-time,
+      .app-pct {
         font-family: inherit;
         font-variant-numeric: tabular-nums;
         font-feature-settings: "tnum" 1;
@@ -393,22 +389,22 @@ export const generateRangePdfHtml = (
       .masthead {
         background-color: var(--bg-canvas);
         border: 1px solid var(--border-subtle);
-        border-radius: 14px;
-        padding-block: 16px;
-        padding-inline: 20px;
+        border-radius: 16px;
+        padding-block: 18px;
+        padding-inline: 22px;
         margin-block-end: 16px;
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 16px;
+        gap: 18px;
       }
       .masthead-main {
         flex: 1;
         min-width: 0;
       }
       .masthead-cat {
-        width: 88px;
-        height: 88px;
+        width: 96px;
+        height: 96px;
         object-fit: contain;
         flex-shrink: 0;
       }
@@ -418,71 +414,67 @@ export const generateRangePdfHtml = (
         gap: 10px;
       }
       .brand-name {
-        font-size: 20px;
+        font-size: 24px;
         font-weight: 700;
         letter-spacing: -0.025em;
         color: var(--text-primary);
       }
       .report-subtitle {
-        font-size: 12.5px;
+        font-size: 15px;
         font-weight: 500;
         color: var(--text-secondary);
         margin-block-start: 4px;
       }
       .meta-row {
         margin-block-start: 6px;
-        font-size: 11.5px;
+        font-size: 13.5px;
+        font-weight: 500;
         color: var(--text-tertiary);
       }
       .metrics-strip {
         display: flex;
         background-color: var(--bg-canvas);
         border: 1px solid var(--border-subtle);
-        border-radius: 14px;
+        border-radius: 16px;
         overflow: hidden;
-        margin-block-end: 18px;
+        margin-block-end: 16px;
       }
       .metric-cell {
         flex: 1;
-        padding-block: 13px;
-        padding-inline: 16px;
+        padding-block: 16px;
+        padding-inline: 20px;
         text-align: start;
       }
       .metric-cell:not(:first-child) {
         border-inline-start: 1px solid var(--border-subtle);
       }
       .metric-label {
-        font-size: 10.5px;
+        font-size: 13px;
         font-weight: 500;
         color: var(--text-secondary);
-        margin-block-end: 4px;
+        margin-block-end: 5px;
       }
       .metric-value {
-        font-size: 18px;
+        font-size: 24px;
         font-weight: 700;
-        letter-spacing: -0.02em;
+        letter-spacing: -0.025em;
         color: var(--text-primary);
-      }
-      .metric-sub {
-        font-size: 10.5px;
-        color: var(--text-tertiary);
-        margin-block-start: 3px;
       }
       .card-section {
         background-color: var(--bg-canvas);
         border: 1px solid var(--border-subtle);
-        border-radius: 14px;
-        padding-block: 14px;
-        padding-inline: 18px;
+        border-radius: 16px;
+        padding-block: 18px;
+        padding-inline: 22px;
         margin-block-end: 16px;
       }
       .section-header {
-        font-size: 13px;
+        font-size: 16px;
         font-weight: 600;
         letter-spacing: -0.01em;
         color: var(--text-primary);
-        padding-block-end: 8px;
-        margin-block-end: 10px;
+        padding-block-end: 10px;
+        margin-block-end: 12px;
         border-block-end: 1px solid var(--border-subtle);
         display: flex;
         align-items: baseline;
@@ -494,16 +486,16 @@ export const generateRangePdfHtml = (
         color: inherit;
       }
       .section-note {
-        font-size: 11px;
+        font-size: 13px;
         font-weight: 500;
         color: var(--text-tertiary);
       }
       .chart-bars {
         display: flex;
         align-items: flex-end;
-        block-size: 76px;
-        gap: 6px;
-        padding-block-start: 8px;
+        block-size: 92px;
+        gap: 8px;
+        padding-block-start: 10px;
       }
       .chart-bar-col {
         flex: 1;
@@ -515,98 +507,80 @@ export const generateRangePdfHtml = (
       }
       .chart-bar-fill {
         inline-size: 100%;
-        max-inline-size: 22px;
+        max-inline-size: 26px;
         background-color: var(--accent);
-        border-radius: 5px 5px 2px 2px;
-        min-block-size: 3px;
+        border-radius: 6px 6px 2px 2px;
+        min-block-size: 4px;
       }
       .chart-bar-fill.is-unavailable {
         background-color: var(--bg-page);
         border: 1px solid var(--border-subtle);
       }
       .chart-bar-label {
-        font-size: 9.5px;
+        font-size: 11px;
         color: var(--text-tertiary);
         margin-block-start: 6px;
         white-space: nowrap;
       }
-      .table {
-        inline-size: 100%;
-        border-collapse: collapse;
-        font-size: 12px;
+      .apps-list {
+        display: flex;
+        flex-direction: column;
       }
-      .table th[scope="col"] {
-        text-align: start;
-        font-size: 10.5px;
-        font-weight: 600;
-        color: var(--text-tertiary);
-        padding-block: 6px 8px;
-        padding-inline: 6px;
+      .app-row {
+        padding-block: 12px;
+      }
+      .app-row:not(:last-child) {
         border-block-end: 1px solid var(--border-subtle);
       }
-      .table tbody th[scope="row"],
-      .table td {
-        font-size: 12px;
-        padding-block: 9px;
-        padding-inline: 6px;
-        vertical-align: middle;
+      .app-row-top {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        margin-block-end: 8px;
+      }
+      .app-name {
+        font-size: 15.5px;
+        font-weight: 600;
         color: var(--text-primary);
-        text-align: start;
       }
-      .table tbody tr:not(:last-child) :is(th, td) {
-        border-block-end: 1px solid var(--border-subtle);
+      .app-stats {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        flex-shrink: 0;
       }
-      .table tbody th[scope="row"] {
-        font-weight: 600;
+      .app-time {
+        font-size: 15.5px;
+        font-weight: 700;
+        color: var(--text-primary);
       }
-      .muted-cell {
-        color: var(--text-tertiary);
-      }
-      .secondary-cell {
+      .app-pct {
+        font-size: 13px;
+        font-weight: 500;
         color: var(--text-secondary);
       }
-      .strong-cell {
-        font-weight: 600;
-      }
-      .empty-cell {
-        text-align: center;
-        color: var(--text-tertiary);
-        padding-block: 16px;
-      }
-      .usage-cell {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        gap: 10px;
-      }
       .bar-track {
-        inline-size: 72px;
-        block-size: 5px;
+        inline-size: 100%;
+        block-size: 8px;
         background-color: var(--bg-page);
-        border-radius: 3px;
+        border-radius: 999px;
         overflow: hidden;
-        flex-shrink: 0;
       }
       .bar-inner {
         block-size: 100%;
         background-color: var(--accent);
-        border-radius: 3px;
+        border-radius: 999px;
       }
-      .footer {
-        border-block-start: 1px solid var(--border-subtle);
-        padding-block-start: 10px;
-        display: flex;
-        justify-content: space-between;
-        font-size: 10.5px;
+      .empty-state {
+        text-align: center;
         color: var(--text-tertiary);
-        margin-block-start: 12px;
+        font-size: 14px;
+        padding-block: 20px;
       }
 
       @media print {
-        thead {
-          display: table-header-group;
-        }
-        tr, .masthead, .metrics-strip, .card-section {
+        .app-row, .masthead, .metrics-strip, .card-section {
           break-inside: avoid;
         }
         .section-header {
@@ -621,7 +595,7 @@ export const generateRangePdfHtml = (
     <header class="masthead">
       <div class="masthead-main">
         <div class="brand-left">
-          <svg width="24" height="24" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+          <svg width="26" height="26" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
             <path d="M 74.39 86.55 L 156.86 69.02 C 164.6 105.4 134.35 118.17 135.88 134.32 C 141.05 149.71 173.88 149.07 181.61 185.45 L 99.14 202.98 C 91.4 166.6 121.65 153.83 120.12 137.68 C 114.95 122.29 82.12 122.93 74.39 86.55 Z" fill="var(--bg-page)" stroke="var(--text-primary)" stroke-width="10" stroke-linejoin="round" />
             <path d="M 86.67 96.61 C 104.68 97.86 133.79 91.67 149.74 83.21 C 152.47 107.98 133.4 119.64 126.45 128.72 C 116.42 123.25 94.25 120.36 86.67 96.61 Z M 112.4 193.83 L 165.77 182.48 C 155.14 168.26 141.72 164.78 134.45 166.32 C 127.17 167.87 116.33 176.51 112.4 193.83 Z" fill="${palette.accent}" />
             <path d="M 65.58 71.94 L 158.97 52.09 C 168.07 50.15 168.07 50.15 170 59.25 C 171.93 68.35 171.93 68.35 162.84 70.28 L 69.44 90.13 C 60.35 92.07 60.35 92.07 58.41 82.97 C 56.48 73.87 56.48 73.87 65.58 71.94 Z M 93.16 201.72 L 186.56 181.87 C 195.65 179.93 195.65 179.93 197.59 189.03 C 199.52 198.13 199.52 198.13 190.42 200.06 L 97.03 219.91 C 87.93 221.85 87.93 221.85 86 212.75 C 84.07 203.65 84.07 203.65 93.16 201.72 Z" fill="${palette.accent}" stroke="var(--text-primary)" stroke-width="10" stroke-linejoin="round" />
@@ -645,18 +619,26 @@ export const generateRangePdfHtml = (
         <div class="metric-cell">
           <div class="metric-label">Total</div>
           <div class="metric-value">${formatDuration(totalRecordedMs)}</div>
-          <div class="metric-sub">${data.days.length} ${data.days.length === 1 ? "day" : "days"}</div>
         </div>
+        ${
+          isSingleDay
+            ? `
+        <div class="metric-cell">
+          <div class="metric-label">Apps opened</div>
+          <div class="metric-value">${sortedAggregatedApps.length}</div>
+        </div>
+            `
+            : `
         <div class="metric-cell">
           <div class="metric-label">Daily avg</div>
           <div class="metric-value">${formatDuration(avgDailyMs)}</div>
-          <div class="metric-sub">${availableDaysCount} recorded ${availableDaysCount === 1 ? "day" : "days"}</div>
         </div>
         <div class="metric-cell">
           <div class="metric-label">Peak day</div>
           <div class="metric-value">${peakDay ? formatDuration((peakDay as RangeDayRecord).totalUsageMs) : "0m"}</div>
-          <div class="metric-sub">${peakDay ? escapeHtml((peakDay as RangeDayRecord).shortDateStr) : "—"}</div>
         </div>
+            `
+        }
       </section>
 
       ${
@@ -687,96 +669,36 @@ export const generateRangePdfHtml = (
 
       <section aria-labelledby="top-apps-heading" class="card-section">
         <div class="section-header">
-          <h2 id="top-apps-heading" class="section-heading">Top apps</h2>
-          <span class="section-note">${sortedAggregatedApps.length} ${sortedAggregatedApps.length === 1 ? "app" : "apps"}</span>
+          <h2 id="top-apps-heading" class="section-heading">App usage</h2>
+          <span class="section-note">${sortedAggregatedApps.length} opened</span>
         </div>
-        <table class="table">
-          <caption class="sr-only">Top apps screen time breakdown</caption>
-          <thead>
-            <tr>
-              <th scope="col" style="inline-size: 8%;">#</th>
-              <th scope="col" style="inline-size: 50%;">App</th>
-              <th scope="col" style="inline-size: 42%; text-align: end;">Time</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${
-              sortedAggregatedApps.length === 0
-                ? `<tr><td colspan="3" class="empty-cell">No app usage recorded in this range.</td></tr>`
-                : sortedAggregatedApps
-                    .map((app, idx) => {
-                      const shareNum = totalRecordedMs > 0 ? Math.round((app.usedMs / totalRecordedMs) * 100) : 0;
-                      return `
-                <tr>
-                  <td class="num-cell muted-cell">${idx + 1}</td>
-                  <th scope="row">${escapeHtml(app.appName)}</th>
-                  <td class="num-cell" style="text-align: end;">
-                    <div class="usage-cell">
-                      <div class="bar-track" aria-hidden="true">
-                        <div class="bar-inner" style="width: ${Math.min(100, shareNum)}%;"></div>
-                      </div>
-                      <span class="strong-cell">${formatDuration(app.usedMs)}</span>
-                      <span class="secondary-cell" style="min-inline-size: 32px; text-align: end;">${shareNum}%</span>
-                    </div>
-                  </td>
-                </tr>
-              `;
-                    })
-                    .join("")
-            }
-          </tbody>
-        </table>
-      </section>
-
-      ${
-        !isSingleDay
-          ? `
-      <section aria-labelledby="daily-log-heading" class="card-section">
-        <div class="section-header">
-          <h2 id="daily-log-heading" class="section-heading">Daily breakdown</h2>
-          <span class="section-note">${data.days.length} days</span>
-        </div>
-        <table class="table">
-          <caption class="sr-only">Daily screen time breakdown</caption>
-          <thead>
-            <tr>
-              <th scope="col" style="inline-size: 28%;">Date</th>
-              <th scope="col" style="inline-size: 16%;">Total</th>
-              <th scope="col">Most used</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${data.days
-              .map((d) => {
-                const topAppsStr = d.apps.length > 0
-                  ? d.apps
-                      .slice(0, 3)
-                      .map((a) => `${escapeHtml(a.appName)} (${formatDuration(a.usedMs)})`)
-                      .join(", ")
-                  : d.isUnavailable
-                  ? "History unavailable"
-                  : "No usage recorded";
-                return `
-              <tr>
-                <th scope="row">${escapeHtml(d.dateStr)}</th>
-                <td class="num-cell strong-cell">${d.isUnavailable ? "—" : formatDuration(d.totalUsageMs)}</td>
-                <td class="secondary-cell">${topAppsStr}</td>
-              </tr>
+        <div class="apps-list">
+          ${
+            sortedAggregatedApps.length === 0
+              ? `<div class="empty-state">No opened apps recorded.</div>`
+              : sortedAggregatedApps
+                  .map((app) => {
+                    const shareNum = Math.min(100, Math.max(0, Math.round((app.usedMs / shareDenominatorMs) * 100)));
+                    return `
+              <div class="app-row">
+                <div class="app-row-top">
+                  <span class="app-name">${escapeHtml(app.appName)}</span>
+                  <div class="app-stats">
+                    <span class="app-time">${formatDuration(app.usedMs)}</span>
+                    <span class="app-pct">${shareNum}%</span>
+                  </div>
+                </div>
+                <div class="bar-track" aria-hidden="true">
+                  <div class="bar-inner" style="width: ${shareNum > 0 ? Math.max(2, shareNum) : 0}%;"></div>
+                </div>
+              </div>
             `;
-              })
-              .join("")}
-          </tbody>
-        </table>
+                  })
+                  .join("")
+          }
+        </div>
       </section>
-          `
-          : ""
-      }
     </main>
-
-    <footer class="footer">
-      <span>Generated on-device · <time datetime="${escapeHtml(generatedIsoStr)}">${escapeHtml(generatedDateStr)}</time></span>
-      <span>Reclaim</span>
-    </footer>
   </div>
 </body>
 </html>
@@ -821,6 +743,25 @@ export const ExportService = {
       return targetUri;
     } catch (err) {
       throw new Error("The activity report could not be saved with its filename. Please retry.");
+    }
+  },
+
+  /**
+   * Generates a date-range PDF and saves it directly into the device Downloads folder.
+   */
+  async downloadRangePdf(data: RangeExportData, accentHex: string = DEFAULT_ACCENT_HEX): Promise<string | null> {
+    try {
+      const filename = formatPdfFilename(data.fromDate, data.toDate);
+      const targetUri = await this.generateRangePdf(data, accentHex);
+      const { NativeBridge } = require("./nativeBridge") as typeof import("./nativeBridge");
+      const savedPath = await NativeBridge.savePdfToDownloads(targetUri, filename);
+      if (savedPath) {
+        return savedPath;
+      }
+      return null;
+    } catch (e) {
+      console.error("ExportService.downloadRangePdf error", e);
+      throw e;
     }
   },
 

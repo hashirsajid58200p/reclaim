@@ -116,7 +116,7 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).toContain('<meta name="color-scheme" content="light" />');
     expect(html).toContain('<header class="masthead">');
     expect(html).toContain("<main>");
-    expect(html).toContain('<footer class="footer">');
+    expect(html).not.toContain("Generated on-device");
 
     // Sequential headings (h1 -> h2)
     expect(html).toContain('<h1 class="brand-name">Reclaim</h1>');
@@ -124,15 +124,14 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).not.toContain("<h3");
     expect(html).not.toContain("<h4");
 
-    // Clean accessible tables without stacked mobile-card breakage
-    expect(html).toContain("<table");
-    expect(html).toContain("<caption ");
-    expect(html).toContain("<thead>");
-    expect(html).toContain("<tbody>");
-    expect(html).toContain('<th scope="col"');
-    expect(html).toContain('<th scope="row">');
+    // Clean visual app usage progress bars without dense table headers
+    expect(html).toContain('class="apps-list"');
+    expect(html).toContain('class="app-row"');
+    expect(html).toContain('class="bar-track"');
+    expect(html).toContain('class="bar-inner"');
+    expect(html).not.toContain("<table");
 
-    // Modern CSS tokens, logical properties & print rules (without collapsing A4 tables)
+    // Modern CSS tokens, logical properties & print rules (without collapsing A4 layout)
     expect(html).toContain(":root {");
     expect(html).toContain("--bg-page: #FFFFFF;");
     expect(html).toContain("--bg-canvas: #FAF9F5;");
@@ -152,7 +151,7 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).toContain('<time datetime="2026-10-07">7 Oct 2026</time>');
     expect(html).toContain('<time datetime="2026-10-08">8 Oct 2026</time>');
     expect(html).toContain("1h 30m");
-    expect(html).toContain("History unavailable");
+    expect(html).toContain("Daily trend");
 
     // Zero SpaceMono, zero disallowed greys, zero AI slop
     expect(html).not.toMatch(/Space\s*Mono|ui-monospace|"SF Mono"/i);
@@ -190,7 +189,7 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).toContain("--accent: #E8A08F;");
   });
 
-  it("renders empty range cleanly without fabricated usage", () => {
+  it("renders empty range cleanly and skips unopened background apps (openCount === 0)", () => {
     const day = new Date(2026, 9, 7);
     const html = generateRangePdfHtml({
       fromDate: day,
@@ -202,14 +201,22 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
           shortDateStr: "7 Oct",
           dayName: "Wed",
           totalUsageMs: 0,
-          apps: [],
+          apps: [
+            {
+              packageName: "com.bg.service",
+              appName: "Background Daemon",
+              usedMs: 120000,
+              openCount: 0,
+            },
+          ],
         },
       ],
     });
 
-    expect(html).toContain("No app usage recorded in this range.");
+    expect(html).toContain("No opened apps recorded.");
+    expect(html).not.toContain("Background Daemon");
     expect(html).not.toContain('id="daily-trend-heading"');
-    expect(html).not.toContain('id="daily-log-heading"');
+    expect(html).toContain("Apps opened");
   });
 
   it("syncs PDF surface palette to active dark/light mode and colorTheme, and embeds safe cat data URIs", () => {

@@ -8,6 +8,7 @@ import android.app.usage.UsageStats
 import android.app.usage.UsageStatsManager
 import android.content.ClipData
 import android.content.ComponentName
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -16,8 +17,10 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.os.PowerManager
 import android.os.Process
+import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
 import android.util.Log
@@ -27,6 +30,7 @@ import androidx.core.content.FileProvider
 import com.facebook.react.bridge.*
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FileInputStream
 import java.util.*
 
 open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
@@ -1017,6 +1021,66 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         } catch (e: Exception) {
             Log.e(TAG, "readRawResourceBase64 error", e)
             promise.resolve(null)
+        }
+    }
+
+    @ReactMethod
+    fun savePdfToDownloads(fileUri: String, filename: String, promise: Promise) {
+        try {
+            val parsedPath = Uri.parse(fileUri).path
+            val targetFile = if (!parsedPath.isNullOrBlank()) File(parsedPath) else null
+            if (targetFile == null || !targetFile.exists()) {
+                promise.reject("DOWNLOAD_FILE_MISSING", "Exported file could not be found.")
+                return
+            }
+            val canonicalFile = targetFile.canonicalFile
+            val cacheRoot = reactApplicationContext.cacheDir.canonicalPath
+            val filesRoot = reactApplicationContext.filesDir.canonicalPath
+            if (!canonicalFile.path.startsWith(cacheRoot) && !canonicalFile.path.startsWith(filesRoot)) {
+                promise.reject("DOWNLOAD_FILE_FORBIDDEN", "Cannot access file outside app storage.")
+                return
+            }
+
+            val baseName = File(filename).name.ifBlank { "Screen Time Report.pdf" }
+            val safeName = if (baseName.endsWith(".pdf", ignoreCase = true)) baseName else "$baseName.pdf"
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val resolver = reactApplicationContext.contentResolver
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, safeName)
+                    put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val itemUri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    ?: throw IllegalStateException("Could not create entry in Downloads.")
+                try {
+                    resolver.openOutputStream(itemUri)?.use { outStream ->
+                        FileInputStream(canonicalFile).use { inStream ->
+                            inStream.copyTo(outStream)
+                        }
+                    } ?: throw IllegalStateException("Could not open Downloads output stream.")
+                    values.clear()
+                    values.put(MediaStore.Downloads.IS_PENDING, 0)
+                    resolver.update(itemUri, values, null, null)
+                } catch (writeErr: Exception) {
+                    resolver.delete(itemUri, null, null)
+                    throw writeErr
+                }
+                promise.resolve("Downloads/$safeName")
+            } else {
+                @Suppress("DEPRECATION")
+                val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                if (!downloadsDir.exists()) {
+                    downloadsDir.mkdirs()
+                }
+                val destFile = File(downloadsDir, safeName)
+                canonicalFile.copyTo(destFile, overwrite = true)
+                promise.resolve("Downloads/$safeName")
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "savePdfToDownloads error", e)
+            promise.reject("DOWNLOAD_PDF_ERROR", e.message ?: "Could not save PDF to Downloads.")
         }
     }
 }

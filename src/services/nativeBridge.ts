@@ -558,4 +558,11 @@ export const NativeBridge = {
     }
     return null;
   },
+
+  async savePdfToDownloads(fileUri: string, filename: string): Promise<string | null> {
+    if (Platform.OS === "android" && NativeReclaim?.savePdfToDownloads) {
+      return await NativeReclaim.savePdfToDownloads(fileUri, filename);
+    }
+    return null;
+  },
 };
