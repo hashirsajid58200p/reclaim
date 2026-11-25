@@ -273,6 +273,7 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(darkGlacierHtml).toContain("--bg-page: #161A22;");
     expect(darkGlacierHtml).toContain("--bg-canvas: #1F242F;");
     expect(darkGlacierHtml).toContain("--accent: #9CBFF0;");
+    expect(darkGlacierHtml).toContain('<rect x="4" y="4" width="248" height="248" rx="61" fill="#EEF4FB" />');
     expect(darkGlacierHtml).toContain('<img class="masthead-cat" src="data:image/png;base64,iVBORw0KGgo="');
 
     const lightCoralHtml = generateRangePdfHtml(
@@ -288,6 +289,7 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(lightCoralHtml).toContain('<meta name="color-scheme" content="light" />');
     expect(lightCoralHtml).toContain("--bg-page: #FFFDFC;");
     expect(lightCoralHtml).toContain("--bg-canvas: #FAF0EC;");
+    expect(lightCoralHtml).toContain('<rect x="4" y="4" width="248" height="248" rx="61" fill="#3B231E" />');
     expect(lightCoralHtml).not.toContain("javascript:alert(1)");
     expect(lightCoralHtml).not.toContain('class="masthead-cat"');
   });

@@ -3,8 +3,10 @@ import { ColorTheme, TrackedApp, WeeklyStats } from "../types";
 import { getEffectiveDailyLimitMs } from "./storage";
 import {
   COLOR_THEMES,
+  getReclaimLogoColors,
   getThemeSurfaces,
   getThemeTokens,
+  RECLAIM_HOURGLASS_PATHS,
   resolveColorTheme,
   VALID_COLOR_THEMES,
 } from "../theme/tokens";
@@ -470,6 +472,7 @@ export const generateRangePdfHtml = (
 ): string => {
   const safeAccentHex = /^#[0-9a-fA-F]{6}$/.test(accentHex) ? accentHex : DEFAULT_ACCENT_HEX;
   const palette = resolvePdfThemePalette(data, safeAccentHex);
+  const logoColors = getReclaimLogoColors(palette.resolvedTheme, palette.colorScheme === "dark");
   const safeCatSrc =
     data.catImageDataUri && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data.catImageDataUri)
       ? data.catImageDataUri
@@ -808,10 +811,15 @@ export const generateRangePdfHtml = (
     <header class="masthead">
       <div class="masthead-main">
         <div class="brand-left">
-          <svg width="26" height="26" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-            <path d="M 74.39 86.55 L 156.86 69.02 C 164.6 105.4 134.35 118.17 135.88 134.32 C 141.05 149.71 173.88 149.07 181.61 185.45 L 99.14 202.98 C 91.4 166.6 121.65 153.83 120.12 137.68 C 114.95 122.29 82.12 122.93 74.39 86.55 Z" fill="var(--bg-page)" stroke="var(--text-primary)" stroke-width="10" stroke-linejoin="round" />
-            <path d="M 86.67 96.61 C 104.68 97.86 133.79 91.67 149.74 83.21 C 152.47 107.98 133.4 119.64 126.45 128.72 C 116.42 123.25 94.25 120.36 86.67 96.61 Z M 112.4 193.83 L 165.77 182.48 C 155.14 168.26 141.72 164.78 134.45 166.32 C 127.17 167.87 116.33 176.51 112.4 193.83 Z" fill="${palette.accent}" />
-            <path d="M 65.58 71.94 L 158.97 52.09 C 168.07 50.15 168.07 50.15 170 59.25 C 171.93 68.35 171.93 68.35 162.84 70.28 L 69.44 90.13 C 60.35 92.07 60.35 92.07 58.41 82.97 C 56.48 73.87 56.48 73.87 65.58 71.94 Z M 93.16 201.72 L 186.56 181.87 C 195.65 179.93 195.65 179.93 197.59 189.03 C 199.52 198.13 199.52 198.13 190.42 200.06 L 97.03 219.91 C 87.93 221.85 87.93 221.85 86 212.75 C 84.07 203.65 84.07 203.65 93.16 201.72 Z" fill="${palette.accent}" stroke="var(--text-primary)" stroke-width="10" stroke-linejoin="round" />
+          <svg width="34" height="34" viewBox="0 0 256 256" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <rect x="4" y="4" width="248" height="248" rx="61" fill="${logoColors.cardBg}" />
+            <g transform="translate(23 23) scale(0.82)">
+              <path d="${RECLAIM_HOURGLASS_PATHS.glassBulb}" fill="${logoColors.glassFill}" stroke="${logoColors.strokeColor}" stroke-width="8" stroke-linejoin="round" />
+              <path d="${RECLAIM_HOURGLASS_PATHS.sandFill}" fill="${logoColors.accentFill}" />
+              <path d="${RECLAIM_HOURGLASS_PATHS.glassShine}" fill="none" stroke="${logoColors.highlight}" stroke-width="4.16" stroke-linecap="round" />
+              <path d="${RECLAIM_HOURGLASS_PATHS.caps}" fill="${logoColors.accentFill}" stroke="${logoColors.strokeColor}" stroke-width="8" stroke-linejoin="round" />
+              <path d="${RECLAIM_HOURGLASS_PATHS.sparks}" fill="none" stroke="${logoColors.accentFill}" stroke-width="7.52" stroke-linecap="round" />
+            </g>
           </svg>
           <h1 class="brand-name">Reclaim</h1>
         </div>
