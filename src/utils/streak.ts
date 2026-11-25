@@ -110,12 +110,6 @@ export const updateDurableStreakRecord = (
 export const STREAK_MILESTONES = [7, 30, 100] as const;
 export type StreakMilestone = (typeof STREAK_MILESTONES)[number];
 
-export interface MilestoneInfo {
-  milestone: StreakMilestone;
-  label: string;
-  subtext: string;
-}
-
 /**
  * Checks if the user just crossed a milestone threshold that hasn't been celebrated yet.
  * Returns the milestone number (7, 30, 100) or null.
@@ -129,36 +123,6 @@ export const checkNewStreakMilestone = (
     if (currentStreak >= milestone && lastCelebrated < milestone) {
       return milestone;
     }
-  }
-  return null;
-};
-
-/**
- * Returns the highest achieved milestone info for persistent stamp badge display.
- */
-export const getAchievedMilestone = (
-  currentStreak: number
-): MilestoneInfo | null => {
-  if (currentStreak >= 100) {
-    return {
-      milestone: 100,
-      label: "100 DAYS // CENTURY",
-      subtext: "UNBROKEN RESOLVE",
-    };
-  }
-  if (currentStreak >= 30) {
-    return {
-      milestone: 30,
-      label: "30 DAYS // MONTH",
-      subtext: "IRON DISCIPLINE",
-    };
-  }
-  if (currentStreak >= 7) {
-    return {
-      milestone: 7,
-      label: "7 DAYS // WEEK",
-      subtext: "INITIAL ANCHOR",
-    };
   }
   return null;
 };

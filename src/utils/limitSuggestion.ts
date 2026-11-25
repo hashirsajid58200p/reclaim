@@ -1,5 +1,3 @@
-import { InstalledAppInfo, TrackedApp } from "../types";
-
 export interface SuggestedLimit {
   hours: number;
   minutes: number;
@@ -42,41 +40,4 @@ export const suggestDailyLimit = (
     limitMs: roundedMs,
     reason: historicalAvgMs && historicalAvgMs > 0 ? "historical_reduction" : "today_baseline",
   };
-};
-
-/**
- * Identifies the top most used installed applications that are not yet tracked.
- */
-export const getFrequentlyUsedUntrackedApps = (
-  installedApps: InstalledAppInfo[],
-  trackedApps: TrackedApp[],
-  maxCount: number = 3
-): InstalledAppInfo[] => {
-  if (!installedApps || installedApps.length === 0) {
-    return [];
-  }
-
-  const trackedSet = new Set(trackedApps.map((a) => a.packageName));
-
-  return installedApps
-    .filter((app) => {
-      if (trackedSet.has(app.packageName)) return false;
-      if (
-        app.packageName === "com.reclaim.app" ||
-        app.packageName === "com.blackout.app" ||
-        app.packageName === "com.timecell.app"
-      )
-        return false;
-      const lower = app.packageName.toLowerCase();
-      if (
-        lower.includes("launcher") ||
-        lower.includes("systemui") ||
-        lower.includes("settings")
-      ) {
-        return false;
-      }
-      return (app.usedTodayMs ?? 0) > 0;
-    })
-    .sort((a, b) => (b.usedTodayMs ?? 0) - (a.usedTodayMs ?? 0))
-    .slice(0, maxCount);
 };

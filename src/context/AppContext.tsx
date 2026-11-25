@@ -5,7 +5,6 @@ import {
   TrackedApp,
   Settings,
   WeeklyStats,
-  DowntimeConfig,
   FocusSessionState,
   ColorTheme,
   UserGender,
@@ -52,7 +51,6 @@ interface AppContextType {
   permissions: NativePermissionsStatus;
   refreshPermissions: () => Promise<boolean>;
   updateThemeMode: (mode: "system" | "light" | "dark") => Promise<void>;
-  updateUserName: (name: string) => Promise<void>;
   updateProfile: (updates: {
     userName?: string;
     userGender?: UserGender;
@@ -62,13 +60,11 @@ interface AppContextType {
   colorTheme: ColorTheme;
   updateColorTheme: (theme: ColorTheme) => Promise<void>;
   tokens: ThemeColors;
-  updateAutoCleanSetting: (enabled: boolean) => Promise<void>;
   updateNotificationSetting: (
     key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
     enabled: boolean
   ) => Promise<void>;
   updateHapticSetting: (enabled: boolean) => Promise<void>;
-  updateDowntimeSetting: (downtime: DowntimeConfig) => Promise<void>;
   updateAppAllowance: (
     packageName: string,
     newDailyLimitMs: number,
@@ -90,7 +86,6 @@ interface AppContextType {
   removeTrackedApp: (packageName: string) => Promise<StorageMutationResult>;
   colorScheme: "light" | "dark";
   effectiveTheme: "light" | "dark";
-  refreshData: () => Promise<void>;
   todayDeviceUsage: DeviceAppUsage[];
   todayTotalUsageMs: number;
   weeklyUsageStats: WeeklyStats[];
@@ -102,9 +97,7 @@ interface AppContextType {
   stopFocusSession: () => Promise<FocusSessionActionResult>;
   refreshFocusSession: () => Promise<void>;
   updateCategoryLimit: (category: string, limitMs: number) => Promise<StorageMutationResult>;
-  activeStreak: number;
   bankingExclusions: string[];
-  setBankingExclusions: (exclusions: string[]) => Promise<void>;
   setBankingExclusion: (packageName: string, enabled: boolean) => Promise<void>;
   toggleBankingExclusion: (packageName: string) => Promise<void>;
   isEnforcementPaused: boolean;
@@ -361,11 +354,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await mutateSettings({ colorTheme: resolved });
     scheduleAppIconSync(resolved, effectiveTheme);
   }, [effectiveTheme, mutateSettings, scheduleAppIconSync]);
-
-  const updateUserName = useCallback(async (name: string) => {
-    const trimmed = name.trim();
-    await mutateSettings({ userName: trimmed || undefined });
-  }, [mutateSettings]);
 
   const updateProfile = useCallback(
     async (updates: {
@@ -828,11 +816,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [colorTheme, effectiveTheme, mutateSettings, scheduleAppIconSync]);
 
-  const updateAutoCleanSetting = useCallback(async (enabled: boolean) => {
-    await mutateSettings({ autoCleanUninstalled: enabled });
-    await refreshData();
-  }, [mutateSettings, refreshData]);
-
   const updateNotificationSetting = useCallback(async (
     key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
     enabled: boolean
@@ -842,10 +825,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateHapticSetting = useCallback(async (enabled: boolean) => {
     await mutateSettings({ hapticFeedback: enabled });
-  }, [mutateSettings]);
-
-  const updateDowntimeSetting = useCallback(async (downtime: DowntimeConfig) => {
-    await mutateSettings({ downtime });
   }, [mutateSettings]);
 
   const updateAppAllowance = useCallback(async (
@@ -989,21 +968,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, [withMutationLock]);
 
-  const setBankingExclusions = useCallback(async (exclusions: string[]) => {
-    return withMutationLock(async () => {
-      const persisted = await StorageService.getSettings();
-      const newSettings = {
-        ...persisted,
-        bankingExclusions: exclusions,
-        bankingExclusionsSeeded: true,
-        enforcementPaused: false,
-      };
-      await StorageService.saveSettings(newSettings);
-      setBankingExclusionsState(exclusions);
-      setSettings(newSettings);
-    });
-  }, [withMutationLock]);
-
   const setBankingExclusion = useCallback(async (packageName: string, enabled: boolean) => {
     return withMutationLock(async () => {
       const persisted = await StorageService.getSettings();
@@ -1108,22 +1072,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       permissions,
       refreshPermissions,
       updateThemeMode,
-      updateUserName,
       updateProfile,
       colorTheme,
       updateColorTheme,
       tokens,
-      updateAutoCleanSetting,
       updateNotificationSetting,
       updateHapticSetting,
-      updateDowntimeSetting,
       updateAppAllowance,
       addTrackedApp,
       unlockTrackedApp,
       removeTrackedApp,
       colorScheme: sysScheme,
       effectiveTheme,
-      refreshData,
       todayDeviceUsage,
       todayTotalUsageMs,
       weeklyUsageStats,
@@ -1135,9 +1095,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       stopFocusSession,
       refreshFocusSession,
       updateCategoryLimit,
-      activeStreak,
       bankingExclusions,
-      setBankingExclusions,
       setBankingExclusion,
       toggleBankingExclusion,
       isEnforcementPaused,
@@ -1157,22 +1115,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       permissions,
       refreshPermissions,
       updateThemeMode,
-      updateUserName,
       updateProfile,
       colorTheme,
       updateColorTheme,
       tokens,
-      updateAutoCleanSetting,
       updateNotificationSetting,
       updateHapticSetting,
-      updateDowntimeSetting,
       updateAppAllowance,
       addTrackedApp,
       unlockTrackedApp,
       removeTrackedApp,
       sysScheme,
       effectiveTheme,
-      refreshData,
       todayDeviceUsage,
       todayTotalUsageMs,
       weeklyUsageStats,
@@ -1184,9 +1138,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       stopFocusSession,
       refreshFocusSession,
       updateCategoryLimit,
-      activeStreak,
       bankingExclusions,
-      setBankingExclusions,
       setBankingExclusion,
       toggleBankingExclusion,
       isEnforcementPaused,

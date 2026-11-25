@@ -1,1 +1,0 @@
-User rejected unusual abstract marks as weird. Round 06 prioritizes clear conventional logo structure with one purposeful modification. Recommendation A: Blackout B; its lower counter is deliberately blacked out. B clear switch, C literal screen-time seal. Exploratory wordmarks, filled vector symbols. No trademark clearance or platform compliance claim.

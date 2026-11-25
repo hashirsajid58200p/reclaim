@@ -1,8 +1,6 @@
 jest.mock('react-native', () => ({
   NativeModules: {
     ReclaimModule: {},
-    BlackoutModule: {},
-    TimeCellModule: {},
   },
   Platform: {
     OS: 'android',

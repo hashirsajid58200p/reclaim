@@ -1,8 +1,4 @@
-import {
-  suggestDailyLimit,
-  getFrequentlyUsedUntrackedApps,
-} from "../utils/limitSuggestion";
-import { InstalledAppInfo, TrackedApp } from "../types";
+import { suggestDailyLimit } from "../utils/limitSuggestion";
 
 describe("Limit Suggestion Utility", () => {
   describe("suggestDailyLimit", () => {
@@ -37,42 +33,6 @@ describe("Limit Suggestion Utility", () => {
       const suggestion = suggestDailyLimit(5 * 60 * 1000);
       expect(suggestion.limitMs).toBe(15 * 60 * 1000);
       expect(suggestion.minutes).toBe(15);
-    });
-  });
-
-  describe("getFrequentlyUsedUntrackedApps", () => {
-    const installed: InstalledAppInfo[] = [
-      { packageName: "com.twitter.android", appName: "X / Twitter", usedTodayMs: 90 * 60 * 1000 },
-      { packageName: "com.instagram.android", appName: "Instagram", usedTodayMs: 120 * 60 * 1000 },
-      { packageName: "com.youtube.android", appName: "YouTube", usedTodayMs: 60 * 60 * 1000 },
-      { packageName: "com.reddit.frontpage", appName: "Reddit", usedTodayMs: 40 * 60 * 1000 },
-      { packageName: "com.android.launcher", appName: "Launcher", usedTodayMs: 200 * 60 * 1000 },
-      { packageName: "com.reclaim.app", appName: "Reclaim", usedTodayMs: 58 * 60 * 1000 },
-      { packageName: "com.blackout.app", appName: "Blackout", usedTodayMs: 55 * 60 * 1000 },
-      { packageName: "com.timecell.app", appName: "Time Cell", usedTodayMs: 50 * 60 * 1000 },
-    ];
-
-    it("filters out tracked apps and system apps and sorts by usage descending", () => {
-      const tracked: TrackedApp[] = [
-        {
-          packageName: "com.instagram.android",
-          appName: "Instagram",
-          dailyLimitMs: 60 * 60 * 1000,
-          usedTodayMs: 120 * 60 * 1000,
-          isLocked: true,
-          lockDate: "2026-09-15",
-        },
-      ];
-
-      const top = getFrequentlyUsedUntrackedApps(installed, tracked, 3);
-      expect(top.length).toBe(3);
-      // Instagram was filtered because tracked
-      // Launcher filtered because system
-      // Blackout & Time Cell filtered because self
-      // Remaining: Twitter (90m), YouTube (60m), Reddit (40m)
-      expect(top[0].packageName).toBe("com.twitter.android");
-      expect(top[1].packageName).toBe("com.youtube.android");
-      expect(top[2].packageName).toBe("com.reddit.frontpage");
     });
   });
 });

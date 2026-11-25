@@ -208,14 +208,14 @@ class SecurityHelperTest {
         val sixHoursMs = 6 * 3600 * 1000L
         val endTime = midnight + 3_600_000L
         val yt = "com.google.android.youtube"
-        val blackout = "com.reclaim.app"
+        val reclaim = "com.reclaim.app"
 
         val events = listOf(
             // Started 6h before midnight, closed 30m after midnight
             SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight - sixHoursMs, yt, "WatchActivity", 1),
             SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_PAUSED, midnight + 1_800_000L, yt, "WatchActivity", 1),
             // Trailing open session for Reclaim itself
-            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 2_000_000L, blackout, "MainActivity", 2)
+            SecurityHelper.UsageEventRecord(SecurityHelper.EVENT_ACTIVITY_RESUMED, midnight + 2_000_000L, reclaim, "MainActivity", 2)
         )
 
         val (usageInteractive, _) = SecurityHelper.computeUsageEventsMap(
@@ -229,7 +229,7 @@ class SecurityHelperTest {
         )
 
         assertEquals(1_800_000L, usageInteractive[yt])
-        assertEquals(1_600_000L, usageInteractive[blackout])
+        assertEquals(1_600_000L, usageInteractive[reclaim])
 
         val (usageLocked, _) = SecurityHelper.computeUsageEventsMap(
             events = events,
@@ -241,7 +241,7 @@ class SecurityHelperTest {
             liveInteractive = false
         )
         assertEquals(1_800_000L, usageLocked[yt])
-        assertFalse(usageLocked.containsKey(blackout))
+        assertFalse(usageLocked.containsKey(reclaim))
     }
 
     @Test

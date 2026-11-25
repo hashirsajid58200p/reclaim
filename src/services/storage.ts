@@ -638,31 +638,6 @@ export const StorageService = {
     return apps;
   },
 
-  /**
-   * Compares stored locked apps against installed app package names.
-   * If a locked app is no longer installed, removes it from AsyncStorage.
-   */
-  async cleanUninstalledTrackedApps(installedPackageNames: string[]): Promise<TrackedApp[]> {
-    if (!installedPackageNames || installedPackageNames.length === 0) {
-      return StorageService.getTrackedApps();
-    }
-    const settings = await StorageService.getSettings();
-    if (settings.autoCleanUninstalled === false) {
-      return StorageService.getTrackedApps();
-    }
-    const apps = await StorageService.getTrackedApps();
-    const installedSet = new Set(installedPackageNames);
-
-    const validApps = apps.filter(
-      (app) => app.packageName.startsWith("custom.") || installedSet.has(app.packageName)
-    );
-
-    if (validApps.length !== apps.length) {
-      await StorageService.saveTrackedApps(validApps);
-    }
-    return validApps;
-  },
-
   async addTrackedApp(
     packageName: string,
     appName: string,
@@ -739,32 +714,6 @@ export const StorageService = {
         error: e instanceof Error ? e.message : "Could not save app limit.",
       };
     }
-  },
-
-  async updateAppUsage(packageName: string, currentDeviceUsageMs: number): Promise<TrackedApp[]> {
-    const apps = await StorageService.getTrackedApps();
-    const updated = apps.map((app) => {
-      if (app.packageName === packageName) {
-        const rawInitial = app.initialUsageMs || 0;
-        const effectiveInitial = currentDeviceUsageMs >= rawInitial ? rawInitial : 0;
-        const elapsed = Math.max(app.usedTodayMs || 0, Math.max(0, currentDeviceUsageMs - effectiveInitial));
-        const scheduleActive = isScheduleActiveToday(app.scheduleType);
-        const effectiveLimit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
-        const shouldLock = scheduleActive && effectiveLimit > 0 && elapsed >= effectiveLimit;
-        const lockChanged = !app.isLocked && shouldLock;
-        const nextLocked = app.isLocked || shouldLock;
-        return {
-          ...app,
-          usedTodayMs: elapsed,
-          isLocked: nextLocked,
-          lockedAtTimestamp: lockChanged ? Date.now() : app.lockedAtTimestamp,
-          lockExpirationTimestamp: nextLocked ? (app.lockExpirationTimestamp || getNextMidnightTimestamp()) : 0,
-        };
-      }
-      return app;
-    });
-    await StorageService.saveTrackedApps(updated);
-    return updated;
   },
 
   async unlockTrackedApp(packageName: string): Promise<{ success: boolean; error?: string }> {

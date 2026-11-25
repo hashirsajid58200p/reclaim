@@ -738,12 +738,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     }
 
     @ReactMethod
-    fun isEnforcementPaused(promise: Promise) {
-        val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
-        promise.resolve(false)
-    }
-
-    @ReactMethod
     fun openNotificationSettings() {
         try {
             val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -868,18 +862,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         } catch (e: Exception) {
             Log.e(TAG, "getDiagnostics error", e)
             promise.reject("DIAGNOSTICS_ERROR", e.message)
-        }
-    }
-
-    @ReactMethod
-    fun rearmDiagnostics(promise: Promise) {
-        try {
-            SecurityHelper.scheduleMidnightReset(reactApplicationContext)
-            ReclaimNotificationManager.initChannels(reactApplicationContext)
-            getDiagnostics(promise)
-        } catch (e: Exception) {
-            Log.e(TAG, "rearmDiagnostics error", e)
-            promise.reject("REARM_ERROR", e.message)
         }
     }
 
@@ -1132,52 +1114,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         } catch (e: Exception) {
             ReclaimLogger.e(reactApplicationContext, TAG, "Failed getMonthlyUsageStats", e)
             promise.reject("MONTHLY_STATS_ERROR", e.message)
-        }
-    }
-
-    @ReactMethod
-    fun exportLogs(promise: Promise) {
-        try {
-            val logs = ReclaimLogger.getLogs(reactApplicationContext)
-            promise.resolve(logs)
-        } catch (e: Exception) {
-            promise.reject("LOG_ERROR", e.message)
-        }
-    }
-
-    @ReactMethod
-    fun clearLogs(promise: Promise) {
-        try {
-            val success = ReclaimLogger.clearLogs(reactApplicationContext)
-            promise.resolve(success)
-        } catch (e: Exception) {
-            promise.reject("CLEAR_LOG_ERROR", e.message)
-        }
-    }
-
-    @ReactMethod
-    fun logMessage(level: String, tag: String, message: String) {
-        ReclaimLogger.appendLog(reactApplicationContext, level, tag, message)
-    }
-
-    @ReactMethod
-    fun getNativePrefsSnapshot(promise: Promise) {
-        try {
-            val snapshot = SecurityHelper.getNativePrefsSnapshot(reactApplicationContext)
-            promise.resolve(snapshot)
-        } catch (e: Exception) {
-            promise.reject("SNAPSHOT_ERROR", e.message)
-        }
-    }
-
-    @ReactMethod
-    fun restoreNativePrefsSnapshot(snapshotJson: String, promise: Promise) {
-        try {
-            val success = SecurityHelper.restoreNativePrefsSnapshot(reactApplicationContext, snapshotJson)
-            ReclaimWidgetProvider.updateAllWidgets(reactApplicationContext)
-            promise.resolve(success)
-        } catch (e: Exception) {
-            promise.reject("RESTORE_ERROR", e.message)
         }
     }
 

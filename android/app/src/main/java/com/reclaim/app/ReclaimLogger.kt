@@ -70,13 +70,7 @@ object ReclaimLogger {
     fun getLogs(context: Context): String {
         return try {
             val file = File(context.filesDir, LOG_FILE_NAME)
-            if (file.exists()) {
-                file.readText()
-            } else {
-                // Check legacy log file if present
-                val legacyFile = File(context.filesDir, "timecell_diagnostics.log")
-                if (legacyFile.exists()) legacyFile.readText() else "No diagnostic logs recorded yet."
-            }
+            if (file.exists()) file.readText() else "No diagnostic logs recorded yet."
         } catch (e: Exception) {
             "Error reading diagnostic logs: ${e.message}"
         }
@@ -85,8 +79,6 @@ object ReclaimLogger {
     fun clearLogs(context: Context): Boolean {
         return try {
             val file = File(context.filesDir, LOG_FILE_NAME)
-            val legacyFile = File(context.filesDir, "timecell_diagnostics.log")
-            if (legacyFile.exists()) legacyFile.delete()
             if (file.exists()) file.delete() else true
         } catch (e: Exception) {
             false

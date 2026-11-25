@@ -73,24 +73,6 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
       expect(result[0].isLocked).toBe(false);
       expect(result[0].usedTodayMs).toBe(0);
     });
-
-    it("does not wipe tracked apps when installedPackageNames list is empty (Finding 01)", async () => {
-      const storedApps: TrackedApp[] = [
-        {
-          packageName: "com.test.app",
-          appName: "Test App",
-          dailyLimitMs: 3600000,
-          usedTodayMs: 0,
-          isLocked: false,
-          lockDate: "2026-10-08",
-        },
-      ];
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify(storedApps));
-
-      const cleaned = await StorageService.cleanUninstalledTrackedApps([]);
-      expect(cleaned).toHaveLength(1);
-      expect(cleaned[0].packageName).toBe("com.test.app");
-    });
   });
 
   describe("Finding 27: Dead legacy PDF method removal", () => {

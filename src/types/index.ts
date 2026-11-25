@@ -31,14 +31,6 @@ export interface FocusSessionState {
   durationMinutes: number;
 }
 
-export interface DailyMotivationState {
-  dateStr: string;
-  headline: string;
-  message: string;
-  category: string;
-  deltaText?: string;
-}
-
 export type ColorTheme = "coral" | "ocean" | "glacier" | "mint" | "apricot";
 export type AppearanceMode = "system" | "light" | "dark";
 export type UserGender = "male" | "female";
@@ -83,7 +75,6 @@ export interface Settings {
   enforcementPaused?: boolean; // Whether user intentionally paused accessibility enforcement for banking
   lastCelebratedMilestone?: number; // 7, 30, 100
   focusSession?: FocusSessionState;
-  dailyMotivation?: DailyMotivationState;
 }
 
 export interface SystemDiagnostics {

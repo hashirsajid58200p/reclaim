@@ -10,8 +10,8 @@ import {
 import { sortCopy } from "../utils/sort";
 import * as IntentLauncher from "expo-intent-launcher";
 
-const { ReclaimModule, BlackoutModule, TimeCellModule } = NativeModules || {};
-const NativeReclaim = ReclaimModule || BlackoutModule || TimeCellModule;
+const { ReclaimModule } = NativeModules || {};
+const NativeReclaim = ReclaimModule;
 
 export const RECLAIM_STATUS_CHANNEL_ID = "reclaim_status_v3";
 
@@ -368,11 +368,6 @@ export const NativeBridge = {
     };
   },
 
-  async getInstalledApps(): Promise<Array<{ packageName: string; appName: string; category?: string; iconBase64?: string; iconUri?: string; usedTodayMs?: number }>> {
-    const result = await this.getInstalledAppsResult();
-    return result.apps;
-  },
-
   async syncBankingExclusions(packageNames: string[]): Promise<boolean> {
     if (Platform.OS === "android") {
       if (!NativeReclaim?.syncBankingExclusions) return false;
@@ -413,17 +408,6 @@ export const NativeBridge = {
       }
     }
     return true;
-  },
-
-  async isEnforcementPaused(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.isEnforcementPaused) {
-      try {
-        return Boolean(await NativeReclaim.isEnforcementPaused());
-      } catch {
-        return false;
-      }
-    }
-    return false;
   },
 
   async removeDeviceAdmin(): Promise<boolean> {
@@ -571,32 +555,6 @@ export const NativeBridge = {
         console.warn("Failed to triggerHaptic", e);
       }
     }
-  },
-
-  async rearmDiagnostics(): Promise<SystemDiagnostics> {
-    if (Platform.OS === "android" && NativeReclaim?.rearmDiagnostics) {
-      try {
-        const res = await NativeReclaim.rearmDiagnostics();
-        if (res && typeof res === "object") {
-          return {
-            isAccessibilityActive: Boolean(res.isAccessibilityActive),
-            accessibilityState: normalizeAccessibilityState(res.accessibilityState),
-            isMonitorServiceRunning: Boolean(res.isMonitorServiceRunning),
-            enforcementMode: normalizeEnforcementMode(res.enforcementMode),
-            canScheduleExactAlarms: Boolean(res.canScheduleExactAlarms),
-            isBatteryIgnored: Boolean(res.isBatteryIgnored),
-            isNotificationGranted: Boolean(res.isNotificationGranted),
-            isDeviceAdminActive: Boolean(res.isDeviceAdminActive),
-            nextMidnightTimestamp:
-              typeof res.nextMidnightTimestamp === "number" ? res.nextMidnightTimestamp : Date.now() + 3600000,
-            otherEnabledAccessibilityServices: normalizeExternalServices(res.otherEnabledAccessibilityServices),
-          };
-        }
-      } catch (e) {
-        console.warn("rearmDiagnostics failed", e);
-      }
-    }
-    return this.getDiagnostics();
   },
 
   async getDiagnostics(): Promise<SystemDiagnostics> {
@@ -749,61 +707,6 @@ export const NativeBridge = {
     const stats = await NativeReclaim.getMonthlyUsageStats();
     if (!Array.isArray(stats)) throw new Error("Monthly activity could not be loaded.");
     return stats;
-  },
-
-  async exportLogs(): Promise<string> {
-    if (Platform.OS === "android" && NativeReclaim?.exportLogs) {
-      try {
-        return await NativeReclaim.exportLogs();
-      } catch (e) {
-        return `Error reading logs: ${e}`;
-      }
-    }
-    return "Diagnostic logging is only available on Android devices.";
-  },
-
-  async clearLogs(): Promise<boolean> {
-    if (Platform.OS === "android") {
-      if (!NativeReclaim?.clearLogs) return false;
-      try {
-        return Boolean(await NativeReclaim.clearLogs());
-      } catch {
-        return false;
-      }
-    }
-    return true;
-  },
-
-  logMessage(level: "DEBUG" | "INFO" | "WARN" | "ERROR", tag: string, message: string): void {
-    if (Platform.OS === "android" && NativeReclaim?.logMessage) {
-      try {
-        NativeReclaim.logMessage(level, tag, message);
-      } catch {}
-    }
-  },
-
-  async getNativePrefsSnapshot(): Promise<string> {
-    if (Platform.OS === "android" && NativeReclaim?.getNativePrefsSnapshot) {
-      try {
-        return await NativeReclaim.getNativePrefsSnapshot();
-      } catch (e) {
-        console.warn("getNativePrefsSnapshot failed", e);
-      }
-    }
-    return "{}";
-  },
-
-  async restoreNativePrefsSnapshot(snapshotJson: string): Promise<boolean> {
-    if (Platform.OS === "android") {
-      if (!NativeReclaim?.restoreNativePrefsSnapshot) return false;
-      try {
-        return Boolean(await NativeReclaim.restoreNativePrefsSnapshot(snapshotJson));
-      } catch (e) {
-        console.warn("restoreNativePrefsSnapshot failed", e);
-        return false;
-      }
-    }
-    return true;
   },
 
   async shareFile(fileUri: string, mimeType: string, dialogTitle: string): Promise<boolean> {

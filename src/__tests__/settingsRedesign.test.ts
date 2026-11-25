@@ -106,9 +106,9 @@ describe("Settings Redesign Verification", () => {
 
   describe("Vibration Feedback & Test Action", () => {
     it("calls native bridge once on Android without double-vibrating", () => {
-      expect(() => HapticsService.test()).not.toThrow();
+      expect(() => HapticsService.tick()).not.toThrow();
       expect(NativeBridge.triggerHaptic).toHaveBeenCalledTimes(1);
-      expect(NativeBridge.triggerHaptic).toHaveBeenCalledWith("test");
+      expect(NativeBridge.triggerHaptic).toHaveBeenCalledWith("tick");
     });
 
     it("triggers selection feedback for theme changes", () => {

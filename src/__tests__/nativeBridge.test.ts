@@ -43,8 +43,6 @@ describe("NativeBridge Contract & Android Fallbacks (Phase 2)", () => {
     expect(await NativeBridge.requestIgnoreBatteryOptimization()).toBe(false);
     expect(await NativeBridge.setAppIcon("glacier_light")).toBe(false);
     expect(await NativeBridge.stopFocusSession()).toBe(false);
-    expect(await NativeBridge.clearLogs()).toBe(false);
-    expect(await NativeBridge.restoreNativePrefsSnapshot("{}")).toBe(false);
     await expect(NativeBridge.startFocusSession(25)).rejects.toThrow();
 
     const diagnostics = await NativeBridge.getDiagnostics();
@@ -77,10 +75,7 @@ describe("NativeBridge Contract & Android Fallbacks (Phase 2)", () => {
       requestIgnoreBatteryOptimization: jest.fn().mockRejectedValue(err),
       setAppIcon: jest.fn().mockRejectedValue(err),
       stopFocusSession: jest.fn().mockRejectedValue(err),
-      clearLogs: jest.fn().mockRejectedValue(err),
-      restoreNativePrefsSnapshot: jest.fn().mockRejectedValue(err),
       getDiagnostics: jest.fn().mockRejectedValue(err),
-      rearmDiagnostics: jest.fn().mockRejectedValue(err),
       getTodayUsage: jest.fn().mockRejectedValue(new Error("USAGE_STATS_ERROR")),
       startFocusSession: jest.fn().mockRejectedValue(new Error("FOCUS_SESSION_ERROR")),
     });
@@ -102,12 +97,10 @@ describe("NativeBridge Contract & Android Fallbacks (Phase 2)", () => {
     expect(await NativeBridge.requestIgnoreBatteryOptimization()).toBe(false);
     expect(await NativeBridge.setAppIcon("glacier_light")).toBe(false);
     expect(await NativeBridge.stopFocusSession()).toBe(false);
-    expect(await NativeBridge.clearLogs()).toBe(false);
-    expect(await NativeBridge.restoreNativePrefsSnapshot("{}")).toBe(false);
     await expect(NativeBridge.getTodayUsageStats("com.test")).rejects.toThrow("USAGE_STATS_ERROR");
     await expect(NativeBridge.startFocusSession(25)).rejects.toThrow("FOCUS_SESSION_ERROR");
 
-    const diag = await NativeBridge.rearmDiagnostics();
+    const diag = await NativeBridge.getDiagnostics();
     expect(diag.isAccessibilityActive).toBe(false);
     expect(diag.isBatteryIgnored).toBe(false);
     expect(diag.isNotificationGranted).toBe(false);

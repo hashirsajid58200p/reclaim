@@ -1,4 +1,3 @@
-import { Platform, Vibration } from "react-native";
 import { NativeBridge } from "./nativeBridge";
 
 let hapticsEnabled = true;
@@ -21,10 +20,6 @@ export const HapticsService = {
    */
   setEnabled(enabled: boolean): void {
     hapticsEnabled = enabled;
-  },
-
-  isEnabled(): boolean {
-    return hapticsEnabled;
   },
 
   /**
@@ -53,36 +48,6 @@ export const HapticsService = {
    */
   stamp(): void {
     triggerNative("stamp");
-  },
-
-  /**
-   * Success confirmation waveform for ledger export and report saves.
-   */
-  success(): void {
-    triggerNative("success");
-  },
-
-  /**
-   * High-priority double strike pattern when an application block overlay is enacted.
-   */
-  strike(): void {
-    triggerNative("strike");
-  },
-
-  /**
-   * Dedicated perceptible test vibration for Settings screen verification.
-   */
-  test(): void {
-    if (!hapticsEnabled) return;
-    if (Platform.OS === "android") {
-      triggerNative("test");
-      return;
-    }
-    try {
-      Vibration.vibrate([0, 50, 60, 50]);
-    } catch {
-      // Ignore vibration errors on unsupported platforms
-    }
   },
 };
 

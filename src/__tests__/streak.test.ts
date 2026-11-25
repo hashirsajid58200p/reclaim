@@ -1,7 +1,6 @@
 import {
   calculateFocusStreak,
   checkNewStreakMilestone,
-  getAchievedMilestone,
   updateDurableStreakRecord,
   STREAK_MILESTONES,
 } from "../utils/streak";
@@ -73,33 +72,6 @@ describe("Streak Utility", () => {
 
     it("returns null if streak is below lowest milestone", () => {
       expect(checkNewStreakMilestone(6, 0)).toBeNull();
-    });
-  });
-
-  describe("getAchievedMilestone", () => {
-    it("returns 100-day info when streak is 100+", () => {
-      const info = getAchievedMilestone(120);
-      expect(info).not.toBeNull();
-      expect(info?.milestone).toBe(100);
-      expect(info?.label).toContain("100 DAYS");
-    });
-
-    it("returns 30-day info when streak is between 30 and 99", () => {
-      const info = getAchievedMilestone(45);
-      expect(info).not.toBeNull();
-      expect(info?.milestone).toBe(30);
-      expect(info?.label).toContain("30 DAYS");
-    });
-
-    it("returns 7-day info when streak is between 7 and 29", () => {
-      const info = getAchievedMilestone(14);
-      expect(info).not.toBeNull();
-      expect(info?.milestone).toBe(7);
-      expect(info?.label).toContain("7 DAYS");
-    });
-
-    it("returns null when streak is under 7", () => {
-      expect(getAchievedMilestone(5)).toBeNull();
     });
   });
 

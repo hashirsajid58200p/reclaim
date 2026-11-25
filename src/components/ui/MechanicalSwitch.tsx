@@ -118,6 +118,3 @@ export const Switch: React.FC<SwitchProps> = ({
     </TouchableOpacity>
   );
 };
-
-// Backward-compatible alias for existing imports
-export const MechanicalSwitch = Switch;

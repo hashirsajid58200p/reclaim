@@ -707,10 +707,10 @@ object SecurityHelper {
         var lockedBeforeResetCount = 0
         try {
             val prefs = getPreferences(context)
-            val blackoutPrefs = getAppPrefs(context)
+            val reclaimPrefs = getAppPrefs(context)
             val todayStr = getTodayDateString()
             val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null)
-                ?: blackoutPrefs.getString("locked_apps_json", null)
+                ?: reclaimPrefs.getString("locked_apps_json", null)
             var updatedJsonString: String? = null
             if (jsonString != null) {
                 val jsonArray = JSONArray(jsonString)
@@ -746,8 +746,8 @@ object SecurityHelper {
                     .apply()
             }
 
-            val bEditor = blackoutPrefs.edit()
-            val allEntries = blackoutPrefs.all
+            val bEditor = reclaimPrefs.edit()
+            val allEntries = reclaimPrefs.all
             for ((key, _) in allEntries) {
                 if (key.startsWith("realtime_usage_") || key.startsWith("category_locked_until_")) {
                     bEditor.remove(key)
@@ -1511,8 +1511,8 @@ object SecurityHelper {
                 .putBoolean(KEY_HAS_ACTIVE_LOCKS, true)
                 .apply()
 
-            val blackoutPrefs = getAppPrefs(context)
-            blackoutPrefs.edit().putString("locked_apps_json", updated.toString()).apply()
+            val reclaimPrefs = getAppPrefs(context)
+            reclaimPrefs.edit().putString("locked_apps_json", updated.toString()).apply()
 
             ReclaimAccessibilityService.lockedPackages.add(packageName)
             Log.d(TAG, "Marked package as locked: $packageName")
@@ -1581,8 +1581,8 @@ object SecurityHelper {
                 .putBoolean(KEY_HAS_ACTIVE_LOCKS, hasLocks)
                 .apply()
 
-            val blackoutPrefs = getAppPrefs(context)
-            blackoutPrefs.edit().putString("locked_apps_json", updated.toString()).apply()
+            val reclaimPrefs = getAppPrefs(context)
+            reclaimPrefs.edit().putString("locked_apps_json", updated.toString()).apply()
 
             ReclaimAccessibilityService.lockedPackages.remove(packageName)
             Log.i(TAG, "Successfully unlocked package: $packageName")
@@ -1903,56 +1903,6 @@ object SecurityHelper {
     fun getFocusSessionDuration(context: Context): Int {
         val prefs = getAppPrefs(context)
         return prefs.getInt(KEY_FOCUS_SESSION_DURATION, 25)
-    }
-
-    // --- Native Prefs Snapshot (Backup & Restore) ---
-    fun getNativePrefsSnapshot(context: Context): String {
-        val obj = org.json.JSONObject()
-        try {
-            val prefs = getAppPrefs(context)
-            obj.put("locked_apps_json", prefs.getString(KEY_LOCKED_APPS_JSON, "[]"))
-            obj.put("category_limits_json", prefs.getString(KEY_CATEGORY_LIMITS_JSON, "{}"))
-            obj.put("downtime_enabled", prefs.getBoolean("downtime_enabled", false))
-            obj.put("downtime_start_hour", prefs.getInt("downtime_start_hour", 22))
-            obj.put("downtime_start_min", prefs.getInt("downtime_start_min", 0))
-            obj.put("downtime_end_hour", prefs.getInt("downtime_end_hour", 6))
-            obj.put("downtime_end_min", prefs.getInt("downtime_end_min", 0))
-            obj.put("downtime_active_days", prefs.getString("downtime_active_days", "everyday"))
-            obj.put("haptic_feedback_enabled", prefs.getBoolean("haptic_feedback_enabled", true))
-        } catch (e: Exception) {
-            ReclaimLogger.e(context, TAG, "Error creating native prefs snapshot", e)
-        }
-        return obj.toString()
-    }
-
-    fun restoreNativePrefsSnapshot(context: Context, snapshotJson: String): Boolean {
-        return try {
-            val obj = org.json.JSONObject(snapshotJson)
-            val prefs = getAppPrefs(context)
-            val editor = prefs.edit()
-            if (obj.has("locked_apps_json")) {
-                val appsJson = obj.getString("locked_apps_json")
-                saveLockedApps(context, appsJson)
-            }
-            if (obj.has("category_limits_json")) {
-                val catJson = obj.getString("category_limits_json")
-                editor.putString(KEY_CATEGORY_LIMITS_JSON, catJson)
-            }
-            editor.putBoolean("downtime_enabled", false)
-            editor.putBoolean("enforcement_paused", false)
-            if (obj.has("downtime_start_hour")) editor.putInt("downtime_start_hour", obj.getInt("downtime_start_hour"))
-            if (obj.has("downtime_start_min")) editor.putInt("downtime_start_min", obj.getInt("downtime_start_min"))
-            if (obj.has("downtime_end_hour")) editor.putInt("downtime_end_hour", obj.getInt("downtime_end_hour"))
-            if (obj.has("downtime_end_min")) editor.putInt("downtime_end_min", obj.getInt("downtime_end_min"))
-            if (obj.has("downtime_active_days")) editor.putString("downtime_active_days", obj.getString("downtime_active_days"))
-            if (obj.has("haptic_feedback_enabled")) editor.putBoolean("haptic_feedback_enabled", obj.getBoolean("haptic_feedback_enabled"))
-            editor.apply()
-            ReclaimLogger.i(context, TAG, "Successfully restored native prefs snapshot")
-            true
-        } catch (e: Exception) {
-            ReclaimLogger.e(context, TAG, "Failed restoring native prefs snapshot", e)
-            false
-        }
     }
 
     fun getEnforcementMode(context: Context): String {

@@ -51,52 +51,6 @@ export interface ComputedSquareCrop {
   };
 }
 
-const SUPPORTED_IMAGE_EXTENSIONS = new Set([
-  "jpg",
-  "jpeg",
-  "png",
-  "webp",
-  "gif",
-  "heic",
-  "heif",
-  "bmp",
-  "avif",
-]);
-
-const MIME_TO_EXTENSION: Record<string, string> = {
-  "image/jpeg": "jpg",
-  "image/jpg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-  "image/gif": "gif",
-  "image/heic": "heic",
-  "image/heif": "heif",
-  "image/bmp": "bmp",
-  "image/avif": "avif",
-};
-
-const resolveImageExtension = (
-  name?: string,
-  uri?: string,
-  mimeType?: string
-): string => {
-  for (const candidate of [name, uri]) {
-    if (!candidate) continue;
-    const match = candidate.match(/\.([a-zA-Z0-9]+)(?:\?.*)?$/);
-    if (match) {
-      const ext = match[1].toLowerCase();
-      if (SUPPORTED_IMAGE_EXTENSIONS.has(ext)) {
-        return ext === "jpeg" ? "jpg" : ext;
-      }
-    }
-  }
-  if (mimeType) {
-    const mapped = MIME_TO_EXTENSION[mimeType.toLowerCase()];
-    if (mapped) return mapped;
-  }
-  return "jpg";
-};
-
 const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
@@ -363,44 +317,6 @@ export async function cropAndStoreCustomAvatar(params: {
     return {
       success: false,
       error: error instanceof Error ? error.message : "Could not crop selected image.",
-    };
-  }
-}
-
-export async function pickAndStoreCustomAvatar(): Promise<PickCustomAvatarResult> {
-  try {
-    const result = await DocumentPicker.getDocumentAsync({
-      type: "image/*",
-      copyToCacheDirectory: true,
-    });
-
-    if (result.canceled || !result.assets || result.assets.length === 0) {
-      return { success: false, canceled: true };
-    }
-
-    const asset = result.assets[0];
-    const sizeBytes = await resolveByteSize(asset.uri, asset.size);
-
-    if (typeof sizeBytes === "number" && sizeBytes > MAX_AVATAR_BYTES) {
-      return { success: false, error: "Image must be 10 MB or smaller." };
-    }
-
-    if (!FileSystem.documentDirectory) {
-      return { success: false, error: "Local storage is unavailable." };
-    }
-
-    const ext = resolveImageExtension(asset.name, asset.uri, asset.mimeType);
-    const destinationUri = `${FileSystem.documentDirectory}profile_avatar_${Date.now()}.${ext}`;
-    await FileSystem.copyAsync({
-      from: asset.uri,
-      to: destinationUri,
-    });
-
-    return { success: true, uri: destinationUri };
-  } catch (error) {
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : "Could not load selected image.",
     };
   }
 }

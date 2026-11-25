@@ -1,6 +1,5 @@
 import fs from "fs";
 import path from "path";
-import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
@@ -16,7 +15,6 @@ import {
   computeSquareCropRect,
   cropAndStoreCustomAvatar,
   MAX_AVATAR_BYTES,
-  pickAndStoreCustomAvatar,
   pickAvatarSourceAsset,
 } from "../services/profileAvatar";
 import { ColorTheme } from "../types";
@@ -271,21 +269,11 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     expect(navHeaderSrc).toContain("lineHeight: 26");
   });
 
-  test("micro-minimalist sizing: 116dp / 14dp DonutChart with zero-grey hairline track and 34dp Stats calendar cells", () => {
+  test("micro-minimalist sizing: OrbitalUsageChart in HomeScreen and 34dp Stats calendar cells", () => {
     const srcRoot = path.resolve(__dirname, "..");
-    const donutSrc = fs.readFileSync(path.join(srcRoot, "components/DonutChart.tsx"), "utf-8");
     const orbitalSrc = fs.readFileSync(path.join(srcRoot, "components/OrbitalUsageChart.tsx"), "utf-8");
     const homeSrc = fs.readFileSync(path.join(srcRoot, "screens/HomeScreen.tsx"), "utf-8");
     const statsSrc = fs.readFileSync(path.join(srcRoot, "screens/StatsScreen.tsx"), "utf-8");
-
-    expect(donutSrc).toContain("size = 116");
-    expect(donutSrc).toContain("strokeWidth = 14");
-    expect(donutSrc).toContain("stroke={tokens.surface}");
-    expect(donutSrc).toContain("stroke={tokens.borderSubtle}");
-    expect(donutSrc).not.toContain("tokens.chartTrack");
-    expect(donutSrc).toContain("verticalDir < -0.35");
-    expect(donutSrc).toContain("verticalDir > 0.35");
-    expect(donutSrc).toContain("zIndex: 80");
 
     expect(homeSrc).toContain("<OrbitalUsageChart");
     expect(homeSrc).toContain('onPressViewStats={() => setCurrentScreen("stats")}');
@@ -420,32 +408,6 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
 
   test("enforces MAX_AVATAR_BYTES === 10 MB, gender-filtered preset helpers, circular avatars, GenderIcon, and clean Profile layout", async () => {
     expect(MAX_AVATAR_BYTES).toBe(10 * 1024 * 1024);
-
-    // Reject files larger than 10 MB
-    (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: "file:///tmp/huge.png", name: "huge.png", size: MAX_AVATAR_BYTES + 1 }],
-    });
-    (FileSystem.getInfoAsync as jest.Mock).mockResolvedValueOnce({
-      exists: true,
-      size: MAX_AVATAR_BYTES + 1,
-    });
-    const oversizedResult = await pickAndStoreCustomAvatar();
-    expect(oversizedResult.success).toBe(false);
-    expect(oversizedResult.error).toContain("10 MB");
-
-    // Accept files at exactly 10 MB
-    (DocumentPicker.getDocumentAsync as jest.Mock).mockResolvedValueOnce({
-      canceled: false,
-      assets: [{ uri: "file:///tmp/ok.png", name: "ok.png", size: MAX_AVATAR_BYTES }],
-    });
-    (FileSystem.getInfoAsync as jest.Mock).mockResolvedValueOnce({
-      exists: true,
-      size: MAX_AVATAR_BYTES,
-    });
-    const validResult = await pickAndStoreCustomAvatar();
-    expect(validResult.success).toBe(true);
-    expect(validResult.uri).toMatch(/^file:\/\/\/mock\/documents\/profile_avatar_\d+\.png$/);
 
     // Gender-filtered preset helpers
     expect(getDefaultAvatarId("male")).toBe("male_1");
