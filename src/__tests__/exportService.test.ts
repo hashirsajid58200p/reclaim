@@ -131,7 +131,7 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
 
     // Cardless editorial PDF layout: smooth SVG area/line trend chart + aligned 4-col app rows without divider lines
     expect(html).toContain("max-inline-size: none;");
-    expect(html).toContain("margin: 12mm 9mm;");
+    expect(html).toContain("margin: 12mm 10mm;");
     expect(html).toContain("grid-template-columns: repeat(4, minmax(0, 1fr));");
     expect(html).toContain("inline-size: 52px;");
     expect(html).toContain('class="trend-svg"');
@@ -174,6 +174,7 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).toContain("Daily trend");
     expect(html).toContain("Apps opened");
     expect(html).not.toContain("2 opened");
+    expect(html).not.toContain('class="section-note"');
 
     // Zero SpaceMono, zero disallowed greys, zero AI slop
     expect(html).not.toMatch(/Space\s*Mono|ui-monospace|"SF Mono"/i);

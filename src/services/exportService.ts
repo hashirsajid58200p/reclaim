@@ -338,7 +338,7 @@ const buildDailyTrendChartSvg = (
   const svgW = 720;
   const svgH = 186;
   const padLeft = 54;
-  const padRight = 16;
+  const padRight = 24;
   const padTop = 28;
   const padBottom = 28;
   const plotW = svgW - padLeft - padRight;
@@ -541,7 +541,7 @@ export const generateRangePdfHtml = (
 
     @page {
       size: A4 portrait;
-      margin: 12mm 9mm;
+      margin: 12mm 10mm;
       background-color: ${palette.bgPage};
     }
 
@@ -596,15 +596,14 @@ export const generateRangePdfHtml = (
     @layer components {
       .tabular,
       .metric-value,
-      .section-note,
       .app-time {
         font-family: inherit;
         font-variant-numeric: tabular-nums;
         font-feature-settings: "tnum" 1;
       }
       .masthead {
-        padding-block: 0 10px;
-        margin-block-end: 18px;
+        padding-block: 0;
+        margin-block-end: 24px;
         display: flex;
         align-items: center;
         justify-content: space-between;
@@ -644,18 +643,17 @@ export const generateRangePdfHtml = (
         color: var(--text-tertiary);
       }
       .metrics-strip {
-        display: flex;
-        padding-block: 4px 12px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+        column-gap: 20px;
+        padding-block: 0;
         margin-block-end: 24px;
       }
       .metric-cell {
-        flex: 1;
-        padding-block: 4px;
-        padding-inline: 18px;
+        padding-block: 0;
+        padding-inline: 0;
         text-align: start;
-      }
-      .metric-cell:first-child {
-        padding-inline-start: 0;
+        min-width: 0;
       }
       .metric-label {
         font-size: 14.5px;
@@ -670,32 +668,27 @@ export const generateRangePdfHtml = (
         color: var(--text-primary);
       }
       .report-section {
-        margin-block-end: 28px;
+        margin-block-end: 24px;
       }
       .section-header {
         font-size: 19px;
         font-weight: 700;
         letter-spacing: -0.015em;
         color: var(--text-primary);
-        padding-block-end: 4px;
+        padding-block: 0;
         margin-block-end: 14px;
         display: flex;
         align-items: baseline;
-        justify-content: space-between;
+        justify-content: flex-start;
       }
       .section-heading {
         font-size: inherit;
         font-weight: inherit;
         color: inherit;
       }
-      .section-note {
-        font-size: 14.5px;
-        font-weight: 500;
-        color: var(--text-tertiary);
-      }
       .chart-wrap {
         inline-size: 100%;
-        padding-block-start: 4px;
+        padding-block: 0;
         overflow: hidden;
       }
       .trend-svg {
@@ -705,7 +698,7 @@ export const generateRangePdfHtml = (
         overflow: visible;
       }
       .apps-section {
-        margin-block-end: 8px;
+        margin-block-end: 0;
       }
       .apps-grid {
         display: block;
@@ -713,16 +706,19 @@ export const generateRangePdfHtml = (
       .apps-row {
         display: grid;
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        column-gap: 18px;
+        column-gap: 20px;
         align-items: start;
-        margin-block-end: 20px;
+        margin-block-end: 18px;
+      }
+      .apps-row:last-child {
+        margin-block-end: 0;
       }
       .app-item {
-        padding-block: 2px 6px;
+        padding-block: 0;
         min-width: 0;
         display: flex;
         flex-direction: column;
-        gap: 10px;
+        gap: 8px;
       }
       .app-item-head {
         display: flex;
@@ -791,6 +787,7 @@ export const generateRangePdfHtml = (
         color: var(--text-tertiary);
         font-size: 15px;
         padding-block: 24px;
+        padding-inline: 16px;
       }
 
       @media print {
@@ -862,7 +859,6 @@ export const generateRangePdfHtml = (
       <section aria-labelledby="daily-trend-heading" class="report-section">
         <div class="section-header">
           <h2 id="daily-trend-heading" class="section-heading">Daily trend</h2>
-          <span class="section-note">Avg ${formatDuration(avgDailyMs)} · Peak ${formatDuration(maxDayMs)}</span>
         </div>
         <div class="chart-wrap">
           ${buildDailyTrendChartSvg(data.days, maxDayMs, avgDailyMs)}
