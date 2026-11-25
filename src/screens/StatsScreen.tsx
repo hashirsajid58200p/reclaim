@@ -1216,33 +1216,33 @@ export const StatsScreen: React.FC = () => {
                 borderWidth: 1,
                 borderRadius: 16,
                 marginBottom: 14,
-                padding: 14,
+                paddingHorizontal: 18,
+                paddingVertical: 16,
               }}
             >
               {/* Header */}
-              <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                  <CalendarIcon size={15} color={surfaces.textSecondary} strokeWidth={1.75} />
-                  <Text
-                    style={{
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 13.5,
-                      lineHeight: 18,
-                      color: surfaces.textPrimary,
-                    }}
-                  >
-                    Daily consistency
-                  </Text>
-                </View>
+              <View style={{ marginBottom: 12 }}>
                 <Text
                   style={{
-                    fontFamily: "Inter-Medium",
-                    fontSize: 11.5,
-                    lineHeight: 15,
-                    color: surfaces.textSecondary,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 14.5,
+                    lineHeight: 19,
+                    color: surfaces.textPrimary,
+                    includeFontPadding: false,
                   }}
                 >
-                  Tap a day
+                  Daily consistency
+                </Text>
+                <Text
+                  style={{
+                    fontFamily: "Inter-Regular",
+                    fontSize: 12,
+                    lineHeight: 17,
+                    color: surfaces.textSecondary,
+                    marginTop: 3,
+                  }}
+                >
+                  Select a day to see its screen time and app breakdown.
                 </Text>
               </View>
 
@@ -1348,9 +1348,6 @@ export const StatsScreen: React.FC = () => {
                   justifyContent: "center",
                   gap: 6,
                   marginTop: 12,
-                  paddingTop: 10,
-                  borderTopWidth: 1,
-                  borderTopColor: surfaces.border,
                 }}
               >
                 <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, color: surfaces.textSecondary }}>
