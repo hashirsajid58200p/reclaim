@@ -1,14 +1,42 @@
 {
   "name": "reclaim",
   "version": "1.0.0",
+  "description": "An analog-inspired, offline, zero-telemetry Android digital wellbeing and app-limit utility.",
+  "license": "GPL-3.0-or-later",
   "main": "expo/AppEntry.js",
+  "private": true,
+  "keywords": [
+    "android",
+    "digital-wellbeing",
+    "screen-time",
+    "app-blocker",
+    "focus",
+    "privacy",
+    "offline",
+    "react-native",
+    "expo"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/<owner>/reclaim.git"
+  },
+  "homepage": "https://github.com/<owner>/reclaim#readme",
+  "bugs": {
+    "url": "https://github.com/<owner>/reclaim/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "scripts": {
     "start": "expo start",
     "android": "expo run:android",
     "web": "expo start --web",
     "prebuild": "expo prebuild",
-    "tsc": "tsc",
-    "test": "jest"
+    "tsc": "tsc --noEmit",
+    "test": "jest --watchAll=false",
+    "brand:check": "python3 scripts/sync_logos.py --check",
+    "android:test": "cd android && ./gradlew testDebugUnitTest --no-daemon",
+    "android:debug": "cd android && ./gradlew assembleDebug --no-daemon"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",
@@ -43,6 +71,5 @@
     "tailwindcss": "^3.4.17",
     "ts-jest": "^29.4.12",
     "typescript": "^5.3.3"
-  },
-  "private": true
+  }
 }

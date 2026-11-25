@@ -100,11 +100,28 @@ android {
             keyPassword 'android'
         }
         release {
-            if (project.hasProperty('MYAPP_RELEASE_STORE_FILE')) {
-                storeFile file(MYAPP_RELEASE_STORE_FILE)
-                storePassword MYAPP_RELEASE_STORE_PASSWORD
-                keyAlias MYAPP_RELEASE_KEY_ALIAS
-                keyPassword MYAPP_RELEASE_KEY_PASSWORD
+            def releaseStoreFile = System.getenv("RECLAIM_RELEASE_STORE_FILE")
+                ?: findProperty("RECLAIM_RELEASE_STORE_FILE")
+                ?: System.getenv("RECLAIM_UPLOAD_STORE_FILE")
+                ?: findProperty("RECLAIM_UPLOAD_STORE_FILE")
+            def releaseStorePassword = System.getenv("RECLAIM_RELEASE_STORE_PASSWORD")
+                ?: findProperty("RECLAIM_RELEASE_STORE_PASSWORD")
+                ?: System.getenv("RECLAIM_UPLOAD_STORE_PASSWORD")
+                ?: findProperty("RECLAIM_UPLOAD_STORE_PASSWORD")
+            def releaseKeyAlias = System.getenv("RECLAIM_RELEASE_KEY_ALIAS")
+                ?: findProperty("RECLAIM_RELEASE_KEY_ALIAS")
+                ?: System.getenv("RECLAIM_UPLOAD_KEY_ALIAS")
+                ?: findProperty("RECLAIM_UPLOAD_KEY_ALIAS")
+            def releaseKeyPassword = System.getenv("RECLAIM_RELEASE_KEY_PASSWORD")
+                ?: findProperty("RECLAIM_RELEASE_KEY_PASSWORD")
+                ?: System.getenv("RECLAIM_UPLOAD_KEY_PASSWORD")
+                ?: findProperty("RECLAIM_UPLOAD_KEY_PASSWORD")
+
+            if (releaseStoreFile && releaseStorePassword && releaseKeyAlias && releaseKeyPassword) {
+                storeFile file(releaseStoreFile)
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
             }
         }
     }
@@ -113,8 +130,15 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            signingConfig (project.hasProperty('MYAPP_RELEASE_STORE_FILE') ? signingConfigs.release : signingConfigs.debug)
-            shrinkResources (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: false)
+            def hasReleaseSigning = signingConfigs.release.storeFile != null
+            def allowDebugFallback = (findProperty('reclaim.allowDebugSignRelease') ?: 'false').toBoolean()
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.release
+            } else if (allowDebugFallback) {
+                signingConfig signingConfigs.debug
+            }
+            // If neither is set, APK builds unsigned rather than silently faking a debug-signed release.
+            shrinkResources (enableProguardInReleaseBuilds && (findProperty('android.enableShrinkResourcesInReleaseBuilds')?.toBoolean() ?: false))
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
             crunchPngs (findProperty('android.enablePngCrunchInReleaseBuilds')?.toBoolean() ?: true)

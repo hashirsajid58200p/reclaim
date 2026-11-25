@@ -1,0 +1,26 @@
+name: Feature Request
+description: Suggest an improvement or new capability for Reclaim
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Use Case
+      description: What digital wellbeing or usability problem does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the behavior, UI, or native capability you'd like to see.
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy_check
+    attributes:
+      label: Offline & Privacy Alignment
+      options:
+        - label: This request keeps Reclaim 100% offline with zero network permissions or telemetry.
+          required: true

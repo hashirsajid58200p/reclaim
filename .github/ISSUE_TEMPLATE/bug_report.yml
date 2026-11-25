@@ -1,0 +1,50 @@
+name: Bug Report
+description: Report a crash, permission issue, or enforcement bug in Reclaim
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting an issue. Please avoid sharing personal device serial numbers or sensitive account identifiers.
+  - type: input
+    id: version
+    attributes:
+      label: App Version & Build Type
+      placeholder: e.g. 1.0.0 (Release APK / Debug APK)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Android Version & Device / OEM
+      placeholder: e.g. Android 14 (Pixel 7 / Samsung One UI 6 / etc.)
+    validations:
+      required: true
+  - type: dropdown
+    id: enforcement_mode
+    attributes:
+      label: Enforcement Mode
+      options:
+        - banking_safe (Default)
+        - instant_accessibility
+        - Unknown
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear description of the bug and what you expected to happen.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Open Reclaim and set...
+        2. Switch to...
+        3. Observe...
+    validations:
+      required: true

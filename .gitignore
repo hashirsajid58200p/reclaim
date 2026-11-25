@@ -4,16 +4,30 @@ dist/
 web-build/
 *.log
 
-# Android build outputs
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+!android/app/debug.keystore
+*.p12
+*.pem
+
+# Android build outputs & local machine config
 android/app/build/
 android/build/
 android/.gradle/
+android/.kotlin/
 android/local.properties
 android/app/app.iml
 android/app/src/main/assets/index.android.bundle
 
-# AI / local tooling
+# Test coverage & local AI/editor artifacts
+coverage/
 .agents/
+.idea/
+.vscode/
 
 # OS
 .DS_Store
