@@ -643,13 +643,13 @@ export const generateRangePdfHtml = (
         color: var(--text-tertiary);
       }
       .metrics-strip {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-        column-gap: 20px;
+        display: flex;
+        gap: 20px;
         padding-block: 0;
         margin-block-end: 24px;
       }
       .metric-cell {
+        flex: 1;
         padding-block: 0;
         padding-inline: 0;
         text-align: start;
@@ -945,7 +945,18 @@ export const ExportService = {
     const catImageDataUri = data.catImageDataUri ?? (await loadPdfCatDataUri(resolvedTheme));
     const dataWithIcons = await resolveAppIconsForPdf(data);
     const html = generateRangePdfHtml({ ...dataWithIcons, catImageDataUri }, accentHex);
-    const { uri } = await Print.printToFileAsync({ html });
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const { uri } = await Promise.race([
+      Print.printToFileAsync({ html }),
+      new Promise<never>((_, reject) => {
+        timeoutId = setTimeout(
+          () => reject(new Error("PDF generation timed out. Please try again.")),
+          25000
+        );
+      }),
+    ]).finally(() => {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    });
 
     // Ensure target has exact filename required by spec: Screen Time (DATE_FROM-DATE_TO).pdf
     const targetUri = `${FileSystem.cacheDirectory}${filename}`;
