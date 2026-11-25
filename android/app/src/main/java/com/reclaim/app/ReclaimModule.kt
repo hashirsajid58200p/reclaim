@@ -479,7 +479,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             promise.resolve(totalTimeMs.toDouble())
         } catch (e: Exception) {
             Log.e(TAG, "getTodayUsage error for $packageName", e)
-            promise.resolve(0.0)
+            promise.reject("USAGE_STATS_ERROR", e.message ?: "Usage access is not enabled", e)
         }
     }
 
@@ -650,6 +650,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                     putString("appName", appName)
                     putDouble("usedMs", timeMs.toDouble())
                     putInt("openCount", openCount)
+                    putString("category", SecurityHelper.inferAppCategory(reactApplicationContext, pkg, null))
                     putString("iconUri", iconUri)
                     putString("iconBase64", "")
                 }

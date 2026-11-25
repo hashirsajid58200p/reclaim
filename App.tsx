@@ -25,7 +25,7 @@ import { AnimatedScreen } from "./src/components/AnimatedScreen";
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const MainContent: React.FC = () => {
-  const { currentScreen, setCurrentScreen, effectiveTheme, colorTheme, isInitialized, tokens, settings } = useApp();
+  const { currentScreen, previousScreen, setCurrentScreen, effectiveTheme, colorTheme, isInitialized, tokens, settings } = useApp();
 
   useEffect(() => {
     HapticsService.setEnabled(settings.hapticFeedback !== false);
@@ -33,6 +33,22 @@ const MainContent: React.FC = () => {
 
   useEffect(() => {
     const onBackPress = () => {
+      if (currentScreen === "permissions") {
+        if (previousScreen === "settings") {
+          setCurrentScreen("settings");
+          return true;
+        }
+        if (previousScreen === "home") {
+          setCurrentScreen("home");
+          return true;
+        }
+        setCurrentScreen("onboarding");
+        return true;
+      }
+      if (currentScreen === "add_app" || currentScreen === "profile") {
+        setCurrentScreen(previousScreen || "home");
+        return true;
+      }
       if (
         currentScreen !== "home" &&
         currentScreen !== "onboarding" &&
@@ -46,7 +62,7 @@ const MainContent: React.FC = () => {
 
     const subscription = BackHandler.addEventListener("hardwareBackPress", onBackPress);
     return () => subscription.remove();
-  }, [currentScreen, setCurrentScreen]);
+  }, [currentScreen, previousScreen, setCurrentScreen]);
 
   const isDark = effectiveTheme === "dark";
   const surfaces = getThemeSurfaces(colorTheme, isDark);

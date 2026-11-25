@@ -28,6 +28,13 @@ export const Switch: React.FC<SwitchProps> = ({
   const thumbScale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
+    return () => {
+      translateX.stopAnimation();
+      thumbScale.stopAnimation();
+    };
+  }, [translateX, thumbScale]);
+
+  useEffect(() => {
     translateX.stopAnimation();
     if (reduceMotion) {
       translateX.setValue(value ? 18 : 0);

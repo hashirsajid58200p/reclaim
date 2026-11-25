@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -6,6 +6,7 @@ import {
   ScrollView,
   StatusBar,
   Platform,
+  BackHandler,
   useWindowDimensions,
   ActivityIndicator,
   ImageSourcePropType,
@@ -91,14 +92,24 @@ export const OnboardingScreen: React.FC = () => {
       ? Math.round(heroWidth * (708 / 960))
       : Math.round(heroWidth * (836 / 960));
 
-  const handleBack = () => {
+  const handleBack = useCallback(() => {
+    if (completing.current) return;
     HapticsService.tick();
     if (step === 1) {
       setStep(0);
     } else {
       setCurrentScreen("welcome");
     }
-  };
+  }, [step, setCurrentScreen]);
+
+  useEffect(() => {
+    const onBackPress = () => {
+      handleBack();
+      return true;
+    };
+    const subscription = BackHandler.addEventListener("hardwareBackPress", onBackPress);
+    return () => subscription.remove();
+  }, [handleBack]);
 
   const completeOnboarding = async () => {
     if (completing.current) return;

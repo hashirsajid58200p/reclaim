@@ -15,9 +15,24 @@ jest.mock("expo-sharing", () => ({
   shareAsync: jest.fn(),
 }));
 
+let mockCacheDir: string | null = "file:///mock/cache/";
+jest.mock("expo-file-system/legacy", () => ({
+  get cacheDirectory() {
+    return mockCacheDir;
+  },
+  documentDirectory: "file:///mock/documents/",
+  copyAsync: jest.fn().mockResolvedValue(undefined),
+  deleteAsync: jest.fn().mockResolvedValue(undefined),
+  getInfoAsync: jest.fn().mockResolvedValue({ exists: false }),
+}));
+
+import * as FileSystem from "expo-file-system/legacy";
+import * as Print from "expo-print";
 import {
+  ExportService,
   generateTextReport,
   generateRangePdfHtml,
+  normalizeExportRange,
   LedgerExportData,
   RangeExportData,
 } from "../services/exportService";
@@ -292,5 +307,120 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(lightCoralHtml).toContain('<rect x="4" y="4" width="248" height="248" rx="61" fill="#3B231E" />');
     expect(lightCoralHtml).not.toContain("javascript:alert(1)");
     expect(lightCoralHtml).not.toContain('class="masthead-cat"');
+  });
+});
+
+describe("Export Service - normalizeExportRange & generateRangePdf Cleanup (Phase 2)", () => {
+  const setCacheDir = (val: string | null) => {
+    mockCacheDir = val;
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    setCacheDir("file:///mock/cache/");
+    (FileSystem.getInfoAsync as jest.Mock).mockResolvedValue({ exists: false });
+    (FileSystem.copyAsync as jest.Mock).mockResolvedValue(undefined);
+    (FileSystem.deleteAsync as jest.Mock).mockResolvedValue(undefined);
+  });
+
+  afterAll(() => {
+    setCacheDir("file:///mock/cache/");
+  });
+
+  it("normalizes from to 00:00:00.000 and to to 23:59:59.999 and clamps inverted ranges", () => {
+    const oct5 = new Date(2026, 9, 5, 14, 30, 12, 500);
+    const oct10 = new Date(2026, 9, 10, 11, 15, 0, 0);
+    const oct12 = new Date(2026, 9, 12, 9, 0, 0, 0);
+
+    const res1 = normalizeExportRange("from", oct5, oct10, oct12);
+    expect(res1.from.getHours()).toBe(0);
+    expect(res1.from.getMinutes()).toBe(0);
+    expect(res1.from.getSeconds()).toBe(0);
+    expect(res1.from.getMilliseconds()).toBe(0);
+    expect(res1.to.getHours()).toBe(23);
+    expect(res1.to.getMinutes()).toBe(59);
+    expect(res1.to.getSeconds()).toBe(59);
+    expect(res1.to.getMilliseconds()).toBe(999);
+
+    // Inverted: from > to clamps to to endOfDay(from)
+    const resFromAfterTo = normalizeExportRange("from", oct12, oct5, oct10);
+    expect(resFromAfterTo.from.getDate()).toBe(12);
+    expect(resFromAfterTo.to.getDate()).toBe(12);
+    expect(resFromAfterTo.to.getHours()).toBe(23);
+    expect(resFromAfterTo.to.getMilliseconds()).toBe(999);
+
+    // Inverted: to < from clamps from to startOfDay(to)
+    const resToBeforeFrom = normalizeExportRange("to", oct5, oct10, oct12);
+    expect(resToBeforeFrom.from.getDate()).toBe(5);
+    expect(resToBeforeFrom.from.getHours()).toBe(0);
+    expect(resToBeforeFrom.from.getMilliseconds()).toBe(0);
+    expect(resToBeforeFrom.to.getDate()).toBe(5);
+  });
+
+  const makeSampleRange = (): RangeExportData => {
+    const day = new Date(2026, 9, 7);
+    return {
+      fromDate: day,
+      toDate: day,
+      colorTheme: "glacier",
+      isDark: false,
+      catImageDataUri: "data:image/png;base64,iVBORw0KGgo=",
+      days: [
+        {
+          date: day,
+          dateStr: "Wed, 7 Oct 2026",
+          shortDateStr: "7 Oct",
+          dayName: "Wed",
+          totalUsageMs: 30 * 60_000,
+          apps: [{ packageName: "com.example", appName: "Example", usedMs: 30 * 60_000 }],
+        },
+      ],
+    };
+  };
+
+  it("deletes temporary Print.printToFileAsync URI after copyAsync succeeds", async () => {
+    (Print.printToFileAsync as jest.Mock).mockResolvedValueOnce({
+      uri: "file:///mock/print/raw_temp.pdf",
+    });
+
+    const out = await ExportService.generateRangePdf(makeSampleRange());
+    expect(out).toBe("file:///mock/cache/Screen Time (7 Oct-7 Oct).pdf");
+    expect(FileSystem.deleteAsync).toHaveBeenCalledWith("file:///mock/print/raw_temp.pdf", {
+      idempotent: true,
+    });
+  });
+
+  it("throws cleanly when FileSystem.cacheDirectory is null", async () => {
+    setCacheDir(null);
+    await expect(ExportService.generateRangePdf(makeSampleRange())).rejects.toThrow(
+      "Temporary cache directory is unavailable."
+    );
+    expect(Print.printToFileAsync).not.toHaveBeenCalled();
+  });
+
+  it("cleans up late-resolving print file when PDF generation times out", async () => {
+    jest.useFakeTimers();
+    let resolvePrint!: (value: { uri: string }) => void;
+    (Print.printToFileAsync as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolvePrint = resolve;
+        })
+    );
+
+    const promise = ExportService.generateRangePdf(makeSampleRange());
+    const rejection = expect(promise).rejects.toThrow("PDF generation timed out");
+
+    await jest.advanceTimersByTimeAsync(25001);
+    await rejection;
+
+    resolvePrint({ uri: "file:///mock/print/late_temp.pdf" });
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(FileSystem.deleteAsync).toHaveBeenCalledWith("file:///mock/print/late_temp.pdf", {
+      idempotent: true,
+    });
+    jest.useRealTimers();
   });
 });

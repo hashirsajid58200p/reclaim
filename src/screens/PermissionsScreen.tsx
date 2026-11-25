@@ -107,9 +107,9 @@ export const PermissionsScreen: React.FC = () => {
       StorageService.isOnboardingCompleted(),
       StorageService.hasSetupCompleted(),
     ])
-      .then(([onboardingDone, setupDone]) => {
+      .then(([_onboardingDone, setupDone]) => {
         if (!active) return;
-        setCanGoBack(openedFromApp || onboardingDone);
+        setCanGoBack(openedFromApp || setupDone);
         setSetupCompleted(openedFromApp || setupDone);
       })
       .catch(() => {
@@ -177,6 +177,10 @@ export const PermissionsScreen: React.FC = () => {
   const handleGrantNotifications = async () => {
     HapticsService.tick();
     setStatusNotice(null);
+    if (isNotificationsGranted) {
+      NativeBridge.openNotificationSettings();
+      return;
+    }
     const granted = await NativeBridge.requestNotificationPermission();
     await refreshPermissions();
     if (!granted) {
@@ -227,9 +231,13 @@ export const PermissionsScreen: React.FC = () => {
   const showPrimaryAction = needsMissingCorePermission || showFinishSetupButton;
 
   let buttonLabel = "Finish Setup";
-  let buttonAction = () => {
+  let buttonAction: () => void | Promise<void> = async () => {
     HapticsService.tick();
-    StorageService.setSetupCompleted(true).catch(() => {});
+    try {
+      await StorageService.setSetupCompleted(true);
+    } catch {
+      // Proceed even if persistence fails transiently
+    }
     setCurrentScreen("home");
   };
 
@@ -604,7 +612,9 @@ export const PermissionsScreen: React.FC = () => {
               <SpringPressable
                 haptic="tick"
                 scaleTo={0.97}
-                onPress={buttonAction}
+                onPress={() => {
+                  void buttonAction();
+                }}
                 accessibilityRole="button"
                 accessibilityLabel={buttonLabel}
                 style={{

@@ -1,6 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { TrackedApp, Settings, UserGender } from "../types";
+import {
+  TrackedApp,
+  Settings,
+  UserGender,
+  StorageMutationResult,
+  MIN_DISPLAYED_APP_USAGE_MS,
+} from "../types";
 import { NativeBridge } from "./nativeBridge";
+
+export { MIN_DISPLAYED_APP_USAGE_MS };
 
 const TRACKED_APPS_KEY = "tracked_apps";
 const SETTINGS_KEY = "settings";
@@ -14,6 +22,111 @@ export interface FocusStreakRecord {
   highestMilestoneCelebrated: number;
   lastUpdatedTimestamp?: number;
 }
+
+const SOCIAL_EXACT_PACKAGES = new Set([
+  "com.ss.android.ugc.trill",
+  "com.zhiliaoapp.musically",
+  "com.zhiliaoapp.musically.go",
+  "com.ss.android.ugc.aweme",
+  "com.snapchat.android",
+  "com.instagram.barcelona",
+  "com.discord",
+  "com.x.android",
+  "com.bereal.ft",
+  "xyz.blueskyweb.app",
+  "org.thoughtcrime.securesms",
+  "com.viber.voip",
+  "jp.naver.line.android",
+  "com.tencent.mm",
+  "com.tumblr",
+  "com.quora.android",
+  "com.tinder",
+  "com.bumble.app",
+  "co.hinge.app",
+  "com.kakao.talk",
+  "org.joinmastodon.android",
+  "com.vkontakte.android",
+  "com.imo.android.imoim",
+  "com.sina.weibo",
+  "com.zhihu.android",
+  "com.badoo.mobile",
+  "com.grindrapp.android",
+]);
+
+const MEDIA_EXACT_PACKAGES = new Set([
+  "com.disney.disneyplus",
+  "com.wbd.stream",
+  "com.hbo.hbonow",
+  "com.hulu.plus",
+  "com.soundcloud.android",
+  "deezer.android.app",
+  "com.aspiro.tidal",
+  "com.pandora.android",
+  "com.shazam.android",
+  "com.apple.android.music",
+  "com.amazon.avod.thirdpartyclient",
+  "com.plexapp.android",
+  "org.xbmc.kodi",
+  "com.crunchyroll.crunchyroid",
+  "tv.danmaku.bili",
+  "com.dailymotion.dailymotion",
+  "com.vimeo.android.videoapp",
+  "com.audible.application",
+  "com.amazon.kindle",
+  "com.peacocktv.peacockandroid",
+  "com.tubitv",
+  "tv.pluto.android",
+  "com.jiocinema.app",
+  "com.sonyliv",
+  "com.zee5.international",
+  "au.com.shiftyjelly.pocketcasts",
+  "com.google.android.apps.podcasts",
+  "com.bandcamp.android",
+  "com.bambuna.podcastaddict",
+]);
+
+const BROWSER_EXACT_PACKAGES = new Set([
+  "com.microsoft.emmx",
+  "org.mozilla.fenix",
+  "org.mozilla.focus",
+  "com.ucmobile.intl",
+  "com.ecosia.android",
+  "org.torproject.torbrowser",
+  "com.kiwibrowser.browser",
+  "com.vivaldi.browser",
+  "com.yandex.browser",
+  "com.sec.android.app.sbrowser",
+  "com.transsion.phoenix",
+  "com.naver.whale",
+  "org.cromite.cromite",
+  "com.cloudmosa.puffinfree",
+]);
+
+const GAME_PACKAGE_PREFIXES = [
+  "com.supercell.",
+  "com.tencent.ig",
+  "com.pubg.",
+  "com.activision.",
+  "com.dts.freefire",
+  "com.mojang.",
+  "com.roblox.",
+  "com.king.",
+  "com.kiloo.",
+  "com.mihoyo.",
+  "com.hoyoverse.",
+  "com.riotgames.",
+  "com.mobile.legends",
+  "com.nianticlabs.",
+  "com.miniclip.",
+  "com.ea.gp.",
+  "com.innersloth.",
+  "com.chess",
+  "com.outfit7.",
+  "com.zynga.",
+  "com.playrix.",
+  "com.rovio.",
+  "com.gameloft.",
+];
 
 export const inferAppCategory = (
   packageName: string,
@@ -31,6 +144,7 @@ export const inferAppCategory = (
   }
   const lower = packageName.toLowerCase();
   if (
+    SOCIAL_EXACT_PACKAGES.has(lower) ||
     lower.includes("whatsapp") ||
     lower.includes("instagram") ||
     lower.includes("barcelona") ||
@@ -56,12 +170,12 @@ export const inferAppCategory = (
     lower.includes("tencent.mm") ||
     lower.includes("com.viber") ||
     lower.includes("jp.naver.line") ||
-    lower.includes("org.thoughtcrime.securesms") ||
-    lower === "com.x.android"
+    lower.includes("org.thoughtcrime.securesms")
   ) {
     return "SOCIAL";
   }
   if (
+    MEDIA_EXACT_PACKAGES.has(lower) ||
     lower.includes("youtube") ||
     lower.includes("netflix") ||
     lower.includes("spotify") ||
@@ -85,13 +199,15 @@ export const inferAppCategory = (
     return "MEDIA";
   }
   if (
+    BROWSER_EXACT_PACKAGES.has(lower) ||
     lower.includes("chrome") ||
     lower.includes("firefox") ||
     lower.includes("browser") ||
     lower.includes("opera") ||
     lower.includes("brave") ||
     lower.includes("duckduckgo") ||
-    lower.includes("edge") ||
+    lower.endsWith(".edge") ||
+    lower.includes(".edge.") ||
     lower.includes("emmx") ||
     lower.includes("vivaldi") ||
     lower.includes("kiwi") ||
@@ -103,6 +219,7 @@ export const inferAppCategory = (
   }
   if (
     lower.includes("game") ||
+    GAME_PACKAGE_PREFIXES.some((prefix) => lower.startsWith(prefix)) ||
     lower.includes("supercell") ||
     lower.includes("king.") ||
     lower.includes("rovio") ||
@@ -110,7 +227,6 @@ export const inferAppCategory = (
     lower.includes("mojang") ||
     lower.includes("roblox") ||
     lower.includes("epicgames") ||
-    lower.includes("activision") ||
     lower.includes("tencent.ig") ||
     lower.includes("pubg") ||
     lower.includes("garena") ||
@@ -517,8 +633,6 @@ export const StorageService = {
     if (modified) {
       await StorageService.saveTrackedApps(updatedApps);
       NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updatedApps));
-      const lockedPkgs = updatedApps.filter((a) => a.isLocked).map((a) => a.packageName);
-      NativeBridge.syncLockedPackages?.(lockedPkgs);
       return updatedApps;
     }
     return apps;
@@ -559,62 +673,72 @@ export const StorageService = {
     iconUri?: string,
     scheduleType?: "everyday" | "weekdays" | "weekends",
     weekendLimitMs?: number
-  ): Promise<{ success: boolean; error?: string }> {
-    const apps = await StorageService.getTrackedApps();
-    const today = getTodayDateString();
+  ): Promise<StorageMutationResult> {
+    try {
+      const apps = await StorageService.getTrackedApps();
+      const today = getTodayDateString();
 
-    const existing = apps.find((a) => a.packageName === packageName);
-    if (existing) {
+      const existing = apps.find((a) => a.packageName === packageName);
+      if (existing) {
+        return {
+          success: false,
+          code: "LOCKED",
+          error: "This app already has a lock set for today and cannot be modified.",
+        };
+      }
+
+      let initialUsage = 0;
+      if (!packageName.startsWith("custom.")) {
+        try {
+          initialUsage = await NativeBridge.getTodayUsageStats(packageName);
+        } catch {
+          return {
+            success: false,
+            code: "PERMISSION_DENIED",
+            error: "Usage could not be read. Enable usage access and try again.",
+          };
+        }
+      }
+
+      const resolvedCategory = inferAppCategory(packageName, category);
+      const resolvedSchedule = scheduleType || "everyday";
+      const resolvedWeekendLimit = weekendLimitMs || 0;
+      const effectiveLimit = getEffectiveDailyLimitMs(dailyLimitMs, resolvedWeekendLimit);
+      const shouldLockImmediately =
+        isScheduleActiveToday(resolvedSchedule) &&
+        effectiveLimit > 0 &&
+        initialUsage >= effectiveLimit;
+      const nextMidnight = getNextMidnightTimestamp();
+
+      const newApp: TrackedApp = {
+        packageName,
+        appName,
+        dailyLimitMs,
+        usedTodayMs: initialUsage,
+        initialUsageMs: 0,
+        isLocked: shouldLockImmediately,
+        lockDate: today,
+        lockedAtTimestamp: shouldLockImmediately ? Date.now() : undefined,
+        lockExpirationTimestamp: shouldLockImmediately ? nextMidnight : 0,
+        category: resolvedCategory,
+        iconName,
+        iconBase64,
+        iconUri,
+        scheduleType: resolvedSchedule,
+        weekendLimitMs: resolvedWeekendLimit,
+      };
+
+      const updated = [...apps, newApp];
+      await StorageService.saveTrackedApps(updated);
+      NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
+      return { success: true };
+    } catch (e: unknown) {
       return {
         success: false,
-        error: "This app already has a lock set for today and cannot be modified.",
+        code: "STORAGE_ERROR",
+        error: e instanceof Error ? e.message : "Could not save app limit.",
       };
     }
-
-    let initialUsage = 0;
-    if (!packageName.startsWith("custom.")) {
-      try {
-        initialUsage = await NativeBridge.getTodayUsageStats(packageName);
-      } catch {
-        return { success: false, error: "Usage could not be read. Enable usage access and try again." };
-      }
-    }
-
-    const resolvedCategory = inferAppCategory(packageName, category);
-    const resolvedSchedule = scheduleType || "everyday";
-    const resolvedWeekendLimit = weekendLimitMs || 0;
-    const effectiveLimit = getEffectiveDailyLimitMs(dailyLimitMs, resolvedWeekendLimit);
-    const shouldLockImmediately =
-      isScheduleActiveToday(resolvedSchedule) &&
-      effectiveLimit > 0 &&
-      initialUsage >= effectiveLimit;
-    const nextMidnight = getNextMidnightTimestamp();
-
-    const newApp: TrackedApp = {
-      packageName,
-      appName,
-      dailyLimitMs,
-      usedTodayMs: initialUsage,
-      initialUsageMs: 0,
-      isLocked: shouldLockImmediately,
-      lockDate: today,
-      lockedAtTimestamp: shouldLockImmediately ? Date.now() : undefined,
-      lockExpirationTimestamp: shouldLockImmediately ? nextMidnight : 0,
-      category: resolvedCategory,
-      iconName,
-      iconBase64,
-      iconUri,
-      scheduleType: resolvedSchedule,
-      weekendLimitMs: resolvedWeekendLimit,
-    };
-
-    const updated = [...apps, newApp];
-    await StorageService.saveTrackedApps(updated);
-    NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
-    if (shouldLockImmediately) {
-      NativeBridge.syncLockedPackages?.(updated.filter((a) => a.isLocked).map((a) => a.packageName));
-    }
-    return { success: true };
   },
 
   async updateAppUsage(packageName: string, currentDeviceUsageMs: number): Promise<TrackedApp[]> {
@@ -682,8 +806,6 @@ export const StorageService = {
     const updated = apps.filter((a) => a.packageName !== packageName);
     await StorageService.saveTrackedApps(updated);
     NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
-    const lockedPkgs = updated.filter((a) => a.isLocked).map((a) => a.packageName);
-    NativeBridge.syncLockedPackages?.(lockedPkgs);
 
     return { success: true };
   },
@@ -693,15 +815,26 @@ export const StorageService = {
     newDailyLimitMs: number,
     scheduleType?: "everyday" | "weekdays" | "weekends",
     weekendLimitMs?: number
-  ): Promise<{ success: boolean; error?: string }> {
+  ): Promise<StorageMutationResult> {
     try {
       const apps = await StorageService.getTrackedApps();
       const existingIndex = apps.findIndex((a) => a.packageName === packageName);
       if (existingIndex === -1) {
-        return { success: false, error: "App is not tracked." };
+        return { success: false, code: "NOT_FOUND", error: "App is not tracked." };
       }
       const app = apps[existingIndex];
-      const liveUsage = await NativeBridge.getTodayUsageStats(packageName);
+      let liveUsage = app.usedTodayMs || 0;
+      if (!packageName.startsWith("custom.")) {
+        try {
+          liveUsage = await NativeBridge.getTodayUsageStats(packageName);
+        } catch {
+          return {
+            success: false,
+            code: "PERMISSION_DENIED",
+            error: "Usage could not be read. Enable usage access to modify limits.",
+          };
+        }
+      }
       const rawInitial = app.initialUsageMs || 0;
       const effectiveInitial = liveUsage >= rawInitial ? rawInitial : 0;
       const elapsed = Math.max(app.usedTodayMs || 0, Math.max(0, liveUsage - effectiveInitial));
@@ -709,10 +842,14 @@ export const StorageService = {
       const exhausted = isScheduleActiveToday(app.scheduleType) &&
         effectiveLimit > 0 && elapsed >= effectiveLimit;
       if (app.isLocked || exhausted) {
-        return { success: false, error: "Locked apps cannot be modified until 12:00 AM." };
+        return {
+          success: false,
+          code: "LOCKED",
+          error: "Locked apps cannot be modified until 12:00 AM.",
+        };
       }
       const nextSchedule = scheduleType ?? app.scheduleType ?? "everyday";
-      const nextWeekendLimit = weekendLimitMs !== undefined ? weekendLimitMs : (app.weekendLimitMs ?? 0);
+      const nextWeekendLimit = weekendLimitMs !== undefined ? weekendLimitMs : 0;
       const nextEffectiveLimit = getEffectiveDailyLimitMs(newDailyLimitMs, nextWeekendLimit);
       const nowLocked = isScheduleActiveToday(nextSchedule) && nextEffectiveLimit > 0 && elapsed >= nextEffectiveLimit;
       apps[existingIndex] = {
@@ -727,12 +864,13 @@ export const StorageService = {
       };
       await StorageService.saveTrackedApps(apps);
       NativeBridge.syncLockedAppsToNative?.(JSON.stringify(apps));
-      if (nowLocked) {
-        NativeBridge.syncLockedPackages?.(apps.filter((a) => a.isLocked).map((a) => a.packageName));
-      }
       return { success: true };
-    } catch (e: any) {
-      return { success: false, error: e?.message || "Failed to update allowance" };
+    } catch (e: unknown) {
+      return {
+        success: false,
+        code: "STORAGE_ERROR",
+        error: e instanceof Error ? e.message : "Failed to update allowance",
+      };
     }
   },
 
@@ -740,38 +878,56 @@ export const StorageService = {
    * Removes a tracked app before it is locked.
    * If the app is actively locked, rejects removal with an error to preserve the immutable lock rule.
    */
-  async removeTrackedApp(packageName: string): Promise<{ success: boolean; error?: string }> {
-    const apps = await StorageService.getTrackedApps();
-    const app = apps.find((a) => a.packageName === packageName);
-    if (!app) {
+  async removeTrackedApp(packageName: string): Promise<StorageMutationResult> {
+    try {
+      const apps = await StorageService.getTrackedApps();
+      const app = apps.find((a) => a.packageName === packageName);
+      if (!app) {
+        return { success: false, code: "NOT_FOUND", error: "App is not tracked." };
+      }
+
+      const now = Date.now();
+      const isExpired = Boolean(app.lockExpirationTimestamp && now >= app.lockExpirationTimestamp);
+      let liveUsage = app.usedTodayMs || 0;
+      if (!packageName.startsWith("custom.")) {
+        try {
+          liveUsage = await NativeBridge.getTodayUsageStats(packageName);
+        } catch {
+          return {
+            success: false,
+            code: "PERMISSION_DENIED",
+            error: "Usage could not be read. Enable usage access to modify limits.",
+          };
+        }
+      }
+      const rawInitial = app.initialUsageMs || 0;
+      const effectiveInitial = liveUsage >= rawInitial ? rawInitial : 0;
+      const elapsed = Math.max(app.usedTodayMs || 0, Math.max(0, liveUsage - effectiveInitial));
+      const effectiveLimit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
+      const exhausted = isScheduleActiveToday(app.scheduleType) &&
+        effectiveLimit > 0 && elapsed >= effectiveLimit;
+      const currentlyLocked = !isExpired && (app.isLocked || exhausted);
+
+      if (currentlyLocked) {
+        return {
+          success: false,
+          code: "LOCKED",
+          error: "This application is locked and cannot be removed until midnight in accordance with Reclaim rules.",
+        };
+      }
+
+      const updated = apps.filter((a) => a.packageName !== packageName);
+      await StorageService.saveTrackedApps(updated);
+      NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
+
       return { success: true };
-    }
-
-    const now = Date.now();
-    const isExpired = Boolean(app.lockExpirationTimestamp && now >= app.lockExpirationTimestamp);
-    const liveUsage = await NativeBridge.getTodayUsageStats(packageName);
-    const rawInitial = app.initialUsageMs || 0;
-    const effectiveInitial = liveUsage >= rawInitial ? rawInitial : 0;
-    const elapsed = Math.max(app.usedTodayMs || 0, Math.max(0, liveUsage - effectiveInitial));
-    const effectiveLimit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs);
-    const exhausted = isScheduleActiveToday(app.scheduleType) &&
-      effectiveLimit > 0 && elapsed >= effectiveLimit;
-    const currentlyLocked = !isExpired && (app.isLocked || exhausted);
-
-    if (currentlyLocked) {
+    } catch (e: unknown) {
       return {
         success: false,
-        error: "This application is locked and cannot be removed until midnight in accordance with Reclaim rules.",
+        code: "STORAGE_ERROR",
+        error: e instanceof Error ? e.message : "Failed to remove tracked app.",
       };
     }
-
-    const updated = apps.filter((a) => a.packageName !== packageName);
-    await StorageService.saveTrackedApps(updated);
-    NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
-    const lockedPkgs = updated.filter((a) => a.isLocked).map((a) => a.packageName);
-    NativeBridge.syncLockedPackages?.(lockedPkgs);
-
-    return { success: true };
   },
 
   async isOnboardingCompleted(): Promise<boolean> {

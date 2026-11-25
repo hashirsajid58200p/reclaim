@@ -16,6 +16,44 @@ import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
 
+export type ExportDateTarget = "from" | "to";
+
+export const startOfExportDay = (src: Date): Date => {
+  const d = new Date(src);
+  d.setHours(0, 0, 0, 0);
+  return d;
+};
+
+export const endOfExportDay = (src: Date): Date => {
+  const d = new Date(src);
+  d.setHours(23, 59, 59, 999);
+  return d;
+};
+
+export const normalizeExportRange = (
+  target: ExportDateTarget,
+  pickedDate: Date,
+  currentFrom: Date,
+  currentTo: Date
+): { from: Date; to: Date } => {
+  if (target === "from") {
+    const nextFrom = startOfExportDay(pickedDate);
+    const currentNormalizedTo = endOfExportDay(currentTo);
+    const nextTo =
+      nextFrom.getTime() > currentNormalizedTo.getTime()
+        ? endOfExportDay(pickedDate)
+        : currentNormalizedTo;
+    return { from: nextFrom, to: nextTo };
+  }
+  const nextTo = endOfExportDay(pickedDate);
+  const currentNormalizedFrom = startOfExportDay(currentFrom);
+  const nextFrom =
+    nextTo.getTime() < currentNormalizedFrom.getTime()
+      ? startOfExportDay(pickedDate)
+      : currentNormalizedFrom;
+  return { from: nextFrom, to: nextTo };
+};
+
 export interface LedgerExportData {
   trackedApps: TrackedApp[];
   weeklyUsage: WeeklyStats[];
@@ -946,6 +984,9 @@ export const ExportService = {
    * Generates a date-range PDF and saves with exact filename in cache.
    */
   async generateRangePdf(data: RangeExportData, accentHex: string = DEFAULT_ACCENT_HEX): Promise<string> {
+    if (!FileSystem.cacheDirectory) {
+      throw new Error("Temporary cache directory is unavailable.");
+    }
     const filename = formatPdfFilename(data.fromDate, data.toDate);
     const resolvedTheme = data.colorTheme
       ? resolveColorTheme(data.colorTheme)
@@ -954,13 +995,28 @@ export const ExportService = {
     const dataWithIcons = await resolveAppIconsForPdf(data);
     const html = generateRangePdfHtml({ ...dataWithIcons, catImageDataUri }, accentHex);
     let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    let timedOut = false;
+    const printPromise = Print.printToFileAsync({ html }).then(
+      (res) => {
+        if (timedOut && res?.uri) {
+          FileSystem.deleteAsync(res.uri, { idempotent: true }).catch(() => {});
+        }
+        return res;
+      },
+      (err) => {
+        if (timedOut) {
+          return { uri: "" };
+        }
+        throw err;
+      }
+    );
     const { uri } = await Promise.race([
-      Print.printToFileAsync({ html }),
+      printPromise,
       new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(
-          () => reject(new Error("PDF generation timed out. Please try again.")),
-          25000
-        );
+        timeoutId = setTimeout(() => {
+          timedOut = true;
+          reject(new Error("PDF generation timed out. Please try again."));
+        }, 25000);
       }),
     ]).finally(() => {
       if (timeoutId !== undefined) clearTimeout(timeoutId);
@@ -976,7 +1032,12 @@ export const ExportService = {
       await FileSystem.copyAsync({ from: uri, to: targetUri });
       return targetUri;
     } catch (err) {
+      console.error("ExportService.generateRangePdf copy error", err);
       throw new Error("The activity report could not be saved with its filename. Please retry.");
+    } finally {
+      if (uri) {
+        await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+      }
     }
   },
 

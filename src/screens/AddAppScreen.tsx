@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   FlatList,
   ScrollView,
+  AppState,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "../components/ui/AppIcon";
@@ -22,7 +23,12 @@ import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { ADD_LIMIT_HERO_ASSETS, LIMIT_LOCKED_CAT_ASSETS } from "../constants/profileAssets";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { NativeBridge } from "../services/nativeBridge";
-import { inferAppCategory, getEffectiveDailyLimitMs, isTrackedAppLockedToday } from "../services/storage";
+import {
+  inferAppCategory,
+  getEffectiveDailyLimitMs,
+  getTodayDateString,
+  isTrackedAppLockedToday,
+} from "../services/storage";
 import { Search, X, ChevronDown, Check } from "lucide-react-native";
 import { InstalledAppInfo, TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
@@ -102,6 +108,22 @@ export const AddAppScreen: React.FC = () => {
 
   const isMountedRef = useRef(true);
   const loadReqIdRef = useRef(0);
+  const [localDay, setLocalDay] = useState(getTodayDateString);
+
+  useEffect(() => {
+    const syncDay = () => {
+      const next = getTodayDateString();
+      setLocalDay((prev) => (prev === next ? prev : next));
+    };
+    const timer = setInterval(syncDay, 30000);
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") syncDay();
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -132,13 +154,14 @@ export const AddAppScreen: React.FC = () => {
 
   useEffect(() => {
     loadInstalledApps();
-  }, [loadInstalledApps]);
+  }, [loadInstalledApps, localDay]);
 
   const enrichedApps = useMemo(() => {
     const usageMap = new Map(todayDeviceUsage.map((u) => [u.packageName, u.usedMs]));
+    const hasLiveUsage = todayDeviceUsage.length > 0;
     return appsList.map((app) => ({
       ...app,
-      usedTodayMs: Math.max(app.usedTodayMs || 0, usageMap.get(app.packageName) || 0),
+      usedTodayMs: hasLiveUsage ? (usageMap.get(app.packageName) ?? 0) : (app.usedTodayMs || 0),
       category: inferAppCategory(app.packageName, app.category),
     }));
   }, [appsList, todayDeviceUsage]);
@@ -190,11 +213,52 @@ export const AddAppScreen: React.FC = () => {
   const handleRemoveLimit = useCallback(
     async (packageName: string, appName: string) => {
       const res = await removeTrackedApp(packageName);
+      if (!isMountedRef.current) return;
       if (!res.success) {
+        HapticsService.stamp();
+        if (res.code === "LOCKED") {
+          setDialogConfig({
+            visible: true,
+            title: `${appName} is locked`,
+            description: "Locked apps can't be removed until 12:00 AM",
+            heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+            heroImageLabel: "Cat guarding a padlock saying no",
+            variant: "info",
+            singleButton: true,
+            confirmLabel: "Got it",
+            onCancel: closeDialog,
+          });
+        } else {
+          setDialogConfig({
+            visible: true,
+            title: "Could not remove limit",
+            description: res.error || "Please check permissions and try again.",
+            variant: "danger",
+            singleButton: true,
+            confirmLabel: "OK",
+            onCancel: closeDialog,
+          });
+        }
+        return;
+      }
+      HapticsService.stamp();
+    },
+    [removeTrackedApp, resolvedTheme]
+  );
+
+  const trackedMap = useMemo(() => {
+    const map = new Map<string, TrackedApp>();
+    trackedApps.forEach((ta) => map.set(ta.packageName, ta));
+    return map;
+  }, [trackedApps]);
+
+  const promptRemoveLimit = useCallback(
+    (app: InstalledAppInfo, tracked?: TrackedApp) => {
+      if (tracked && isTrackedAppLockedToday(tracked)) {
         HapticsService.stamp();
         setDialogConfig({
           visible: true,
-          title: `${appName} is locked`,
+          title: `${app.appName} is locked`,
           description: "Locked apps can't be removed until 12:00 AM",
           heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
           heroImageLabel: "Cat guarding a padlock saying no",
@@ -206,8 +270,21 @@ export const AddAppScreen: React.FC = () => {
         return;
       }
       HapticsService.stamp();
+      setDialogConfig({
+        visible: true,
+        title: "Remove app limit?",
+        description: `Stop tracking ${app.appName}? Today's usage stays in your history.`,
+        variant: "danger",
+        confirmLabel: "Remove limit",
+        cancelLabel: "Cancel",
+        onConfirm: () => {
+          closeDialog();
+          void handleRemoveLimit(app.packageName, app.appName);
+        },
+        onCancel: closeDialog,
+      });
     },
-    [removeTrackedApp, resolvedTheme]
+    [handleRemoveLimit, resolvedTheme]
   );
 
   const handleToggleApp = useCallback(
@@ -215,10 +292,10 @@ export const AddAppScreen: React.FC = () => {
       if (nextValue) {
         openAddLimitModal(app);
       } else {
-        void handleRemoveLimit(app.packageName, app.appName);
+        promptRemoveLimit(app, trackedMap.get(app.packageName));
       }
     },
-    [openAddLimitModal, handleRemoveLimit]
+    [openAddLimitModal, promptRemoveLimit, trackedMap]
   );
 
   const handleSaveLimit = async (
@@ -246,8 +323,21 @@ export const AddAppScreen: React.FC = () => {
 
     if (modalMode === "edit") {
       const res = await updateAppAllowance(selectedApp.packageName, totalMs, savedScheduleType);
+      if (!isMountedRef.current) return;
       if (!res.success) {
-        showLimitLockedDialog();
+        if (res.code === "LOCKED") {
+          showLimitLockedDialog();
+        } else {
+          setDialogConfig({
+            visible: true,
+            title: "Could not update limit",
+            description: res.error || "Please check permissions and try again.",
+            variant: "danger",
+            singleButton: true,
+            confirmLabel: "OK",
+            onCancel: closeDialog,
+          });
+        }
         return;
       }
       HapticsService.tick();
@@ -266,6 +356,7 @@ export const AddAppScreen: React.FC = () => {
       savedScheduleType
     );
 
+    if (!isMountedRef.current) return;
     if (!res.success) {
       setDialogConfig({
         visible: true,
@@ -278,12 +369,6 @@ export const AddAppScreen: React.FC = () => {
       });
     }
   };
-
-  const trackedMap = useMemo(() => {
-    const map = new Map<string, TrackedApp>();
-    trackedApps.forEach((ta) => map.set(ta.packageName, ta));
-    return map;
-  }, [trackedApps]);
 
   // Filter & sort logic (Locked -> Tracked -> Remaining)
   const filteredApps = useMemo(() => {
@@ -301,7 +386,7 @@ export const AddAppScreen: React.FC = () => {
     const getTier = (pkg: string): number => {
       const tracked = trackedMap.get(pkg);
       if (!tracked) return 2;
-      return tracked.isLocked ? 0 : 1;
+      return isTrackedAppLockedToday(tracked) ? 0 : 1;
     };
 
     return sortCopy(filtered, (a, b) => {
@@ -328,7 +413,7 @@ export const AddAppScreen: React.FC = () => {
     ({ item }: { item: InstalledAppInfo }) => {
       const tracked = trackedMap.get(item.packageName);
       const isAlreadyTracked = Boolean(tracked);
-      const isLocked = tracked?.isLocked || false;
+      const isLocked = tracked ? isTrackedAppLockedToday(tracked) : false;
       const configuredLimitMs = tracked
         ? getEffectiveDailyLimitMs(tracked.dailyLimitMs, tracked.weekendLimitMs)
         : 0;
@@ -722,6 +807,8 @@ export const AddAppScreen: React.FC = () => {
           keyExtractor={(item) => item.packageName}
           renderItem={renderAppItem}
           ListHeaderComponent={listHeader}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 + Math.max(insets.bottom, 16) }}
           initialNumToRender={15}
           maxToRenderPerBatch={12}
@@ -774,7 +861,7 @@ export const AddAppScreen: React.FC = () => {
             ? () => {
                 const target = selectedApp;
                 setShowConfigModal(false);
-                void handleRemoveLimit(target.packageName, target.appName);
+                promptRemoveLimit(target, trackedMap.get(target.packageName));
               }
             : undefined
         }

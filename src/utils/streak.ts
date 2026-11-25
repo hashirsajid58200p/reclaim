@@ -35,6 +35,11 @@ export const calculateFocusStreak = (
       continue;
     }
 
+    // Stop counting when a past day has no recorded usage history (pre-install empty days)
+    if (i < weeklyStats.length - 1 && day.totalUsageMs <= 0) {
+      break;
+    }
+
     if (day.totalUsageMs <= thresholdMs) {
       streak++;
     } else {
@@ -61,22 +66,15 @@ export const updateDurableStreakRecord = (
   }
 
   if (record.lastActiveDate === todayStr) {
-    const weeklyStreak = calculateFocusStreak(weeklyStats, trackedApps);
-    if (weeklyStreak > record.currentStreak) {
-      return {
-        ...record,
-        currentStreak: weeklyStreak,
-        lastUpdatedTimestamp: Date.now(),
-      };
-    }
     return record;
   }
 
   const parts = record.lastActiveDate.split("-").map(Number);
+  const todayParts = todayStr.split("-").map(Number);
   let daysDiff = 1;
-  if (parts.length === 3) {
+  if (parts.length === 3 && todayParts.length === 3) {
     const lastDate = new Date(parts[0], parts[1] - 1, parts[2]);
-    const todayDate = new Date();
+    const todayDate = new Date(todayParts[0], todayParts[1] - 1, todayParts[2]);
     todayDate.setHours(0, 0, 0, 0);
     lastDate.setHours(0, 0, 0, 0);
     const msDiff = todayDate.getTime() - lastDate.getTime();

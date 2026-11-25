@@ -36,7 +36,12 @@ import {
 } from "lucide-react-native";
 import { TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
-import { getEffectiveDailyLimitMs, isTrackedAppLockedToday } from "../services/storage";
+import {
+  getEffectiveDailyLimitMs,
+  isScheduleActiveToday,
+  isTrackedAppLockedToday,
+  MIN_DISPLAYED_APP_USAGE_MS,
+} from "../services/storage";
 import {
   GreetingPeriod,
   HOME_CAT_ASSETS,
@@ -78,9 +83,29 @@ const formatMs = (ms: number): string => {
   return `${minsRem}m`;
 };
 
+const formatUsedMs = (usedMs: number, limitMs: number): string => {
+  if (usedMs <= 0) return "0m";
+  const totalMinutes =
+    usedMs < limitMs
+      ? Math.floor(usedMs / (1000 * 60))
+      : Math.round(usedMs / (1000 * 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minsRem = totalMinutes % 60;
+  if (hours > 0) {
+    return `${hours}h ${minsRem}m`;
+  }
+  return `${minsRem}m`;
+};
+
 const formatRemaining = (limitMs: number, usedMs: number): string => {
   const rem = Math.max(0, limitMs - usedMs);
-  return `${formatMs(rem)} left`;
+  if (rem === 0) return "0m left";
+  if (rem < 60_000) return "< 1m left";
+  const totalMinutes = Math.ceil(rem / (1000 * 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minsRem = totalMinutes % 60;
+  const label = hours > 0 ? `${hours}h ${minsRem}m` : `${minsRem}m`;
+  return `${label} left`;
 };
 
 interface DialogConfig {
@@ -132,12 +157,23 @@ export const HomeScreen: React.FC = () => {
   const [editMinutes, setEditMinutes] = useState(30);
   const [editScheduleType, setEditScheduleType] = useState<AllowanceScheduleType>("everyday");
   const [focusRemainingSeconds, setFocusRemainingSeconds] = useState(0);
+  const [isUpdatingFocus, setIsUpdatingFocus] = useState(false);
+  const [focusError, setFocusError] = useState<string | null>(null);
   const [selectedSliceKey, setSelectedSliceKey] = useState<string | null>(null);
   const [showAllLimits, setShowAllLimits] = useState(false);
   const [greetingMeta, setGreetingMeta] = useState(() => getGreetingMeta());
 
   const isDark = effectiveTheme === "dark";
   const didMountRefreshRef = useRef(false);
+  const isMountedRef = useRef(true);
+  const isUpdatingFocusRef = useRef(false);
+  const expiredRefreshEndRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const updateGreeting = () => {
@@ -187,20 +223,70 @@ export const HomeScreen: React.FC = () => {
 
   useEffect(() => {
     if (!focusSession?.active || !focusSession.endTimestamp) {
+      expiredRefreshEndRef.current = null;
       setFocusRemainingSeconds(0);
       return;
     }
+    const endTs = focusSession.endTimestamp;
     const updateRemaining = () => {
-      const remaining = Math.max(0, Math.floor((focusSession.endTimestamp - Date.now()) / 1000));
+      const diffMs = endTs - Date.now();
+      const remaining = diffMs > 0 ? Math.ceil(diffMs / 1000) : 0;
       setFocusRemainingSeconds(remaining);
-      if (remaining <= 0) {
-        refreshFocusSession();
+      if (diffMs <= 0 && expiredRefreshEndRef.current !== endTs) {
+        expiredRefreshEndRef.current = endTs;
+        refreshFocusSession().catch(() => {});
       }
     };
     updateRemaining();
     const interval = setInterval(updateRemaining, 1000);
     return () => clearInterval(interval);
   }, [focusSession?.active, focusSession?.endTimestamp, refreshFocusSession]);
+
+  const handleStartFocus = async (durationMinutes: number) => {
+    if (isUpdatingFocusRef.current) return;
+    isUpdatingFocusRef.current = true;
+    setIsUpdatingFocus(true);
+    setFocusError(null);
+    try {
+      const res = await startFocusSession(durationMinutes);
+      if (!isMountedRef.current) return;
+      if (!res.success) {
+        setFocusError(res.error || "Could not start focus session.");
+      }
+    } catch (e) {
+      if (isMountedRef.current) {
+        setFocusError(e instanceof Error ? e.message : "Could not start focus session.");
+      }
+    } finally {
+      isUpdatingFocusRef.current = false;
+      if (isMountedRef.current) {
+        setIsUpdatingFocus(false);
+      }
+    }
+  };
+
+  const handleStopFocus = async () => {
+    if (isUpdatingFocusRef.current) return;
+    isUpdatingFocusRef.current = true;
+    setIsUpdatingFocus(true);
+    setFocusError(null);
+    try {
+      const res = await stopFocusSession();
+      if (!isMountedRef.current) return;
+      if (!res.success) {
+        setFocusError(res.error || "Could not stop focus session.");
+      }
+    } catch (e) {
+      if (isMountedRef.current) {
+        setFocusError(e instanceof Error ? e.message : "Could not stop focus session.");
+      }
+    } finally {
+      isUpdatingFocusRef.current = false;
+      if (isMountedRef.current) {
+        setIsUpdatingFocus(false);
+      }
+    }
+  };
 
   const formatSeconds = (sec: number) => {
     const mins = Math.floor(sec / 60);
@@ -269,9 +355,22 @@ export const HomeScreen: React.FC = () => {
     }
 
     const res = await updateAppAllowance(editingApp.packageName, newLimitMs, scheduleType);
+    if (!isMountedRef.current) return;
     if (!res.success) {
       setEditingApp(null);
-      showLimitLockedDialog();
+      if (res.code === "LOCKED") {
+        showLimitLockedDialog();
+      } else {
+        setDialogConfig({
+          visible: true,
+          title: "Could not update limit",
+          description: res.error || "Please check permissions and try again.",
+          variant: "danger",
+          singleButton: true,
+          confirmLabel: "OK",
+          onCancel: closeDialog,
+        });
+      }
       return;
     }
 
@@ -291,18 +390,31 @@ export const HomeScreen: React.FC = () => {
       onConfirm: async () => {
         closeDialog();
         const res = await removeTrackedApp(app.packageName);
+        if (!isMountedRef.current) return;
         if (!res.success) {
-          setDialogConfig({
-            visible: true,
-            title: `${app.appName} is locked`,
-            description: "Locked apps can't be removed until 12:00 AM",
-            heroImage: LIMIT_LOCKED_CAT_ASSETS[colorTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
-            heroImageLabel: "Cat guarding a padlock saying no",
-            variant: "info",
-            singleButton: true,
-            confirmLabel: "Got it",
-            onCancel: closeDialog,
-          });
+          if (res.code === "LOCKED") {
+            setDialogConfig({
+              visible: true,
+              title: `${app.appName} is locked`,
+              description: "Locked apps can't be removed until 12:00 AM",
+              heroImage: LIMIT_LOCKED_CAT_ASSETS[colorTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+              heroImageLabel: "Cat guarding a padlock saying no",
+              variant: "info",
+              singleButton: true,
+              confirmLabel: "Got it",
+              onCancel: closeDialog,
+            });
+          } else {
+            setDialogConfig({
+              visible: true,
+              title: "Could not remove limit",
+              description: res.error || "Please check permissions and try again.",
+              variant: "danger",
+              singleButton: true,
+              confirmLabel: "OK",
+              onCancel: closeDialog,
+            });
+          }
         }
       },
       onCancel: closeDialog,
@@ -316,7 +428,7 @@ export const HomeScreen: React.FC = () => {
 
   const validDeviceApps = useMemo(() => {
     return sortCopy(
-      todayDeviceUsage.filter((u) => u.usedMs >= 60_000),
+      todayDeviceUsage.filter((u) => u.usedMs > MIN_DISPLAYED_APP_USAGE_MS),
       (a, b) => b.usedMs - a.usedMs
     );
   }, [todayDeviceUsage]);
@@ -326,7 +438,7 @@ export const HomeScreen: React.FC = () => {
     const topApps = validDeviceApps.slice(0, 10);
     if (selectedSliceKey === "__other__") {
       const topAppsSum = topApps.reduce((sum, app) => sum + app.usedMs, 0);
-      if (totalUsedTodayMs - topAppsSum < 60_000) {
+      if (totalUsedTodayMs - topAppsSum <= MIN_DISPLAYED_APP_USAGE_MS) {
         setSelectedSliceKey(null);
       }
       return;
@@ -613,11 +725,13 @@ export const HomeScreen: React.FC = () => {
                       <SpringPressable
                         haptic="tick"
                         scaleTo={0.95}
+                        disabled={isUpdatingFocus}
                         onPress={() => {
-                          void stopFocusSession();
+                          void handleStopFocus();
                         }}
                         accessibilityRole="button"
                         accessibilityLabel="Stop focus mode"
+                        accessibilityState={{ disabled: isUpdatingFocus }}
                         hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
                         style={{
                           backgroundColor: screenBg,
@@ -628,6 +742,7 @@ export const HomeScreen: React.FC = () => {
                           height: 36,
                           alignItems: "center",
                           justifyContent: "center",
+                          opacity: isUpdatingFocus ? 0.6 : 1,
                         }}
                       >
                         <Text
@@ -685,11 +800,13 @@ export const HomeScreen: React.FC = () => {
                             key={preset.id}
                             haptic="stamp"
                             scaleTo={0.95}
+                            disabled={isUpdatingFocus}
                             onPress={() => {
-                              void startFocusSession(preset.durationMinutes);
+                              void handleStartFocus(preset.durationMinutes);
                             }}
                             accessibilityRole="button"
                             accessibilityLabel={`Start ${preset.label}, ${preset.durationMinutes} minutes`}
+                            accessibilityState={{ disabled: isUpdatingFocus }}
                             style={{
                               flex: 1,
                               alignItems: "center",
@@ -697,6 +814,7 @@ export const HomeScreen: React.FC = () => {
                               paddingVertical: 4,
                               paddingHorizontal: 6,
                               borderRadius: 12,
+                              opacity: isUpdatingFocus ? 0.6 : 1,
                             }}
                           >
                             <View
@@ -752,6 +870,11 @@ export const HomeScreen: React.FC = () => {
                   </View>
                 </View>
               )}
+              {focusError ? (
+                <View style={{ marginTop: 10 }}>
+                  <InlineNotice message={focusError} />
+                </View>
+              ) : null}
             </View>
           </View>
 
@@ -828,6 +951,7 @@ export const HomeScreen: React.FC = () => {
                   const limit = getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs) || 1;
                   const progressPct = Math.min(100, (used / limit) * 100);
                   const isOver = isTrackedAppLockedToday(app);
+                  const isActiveToday = isScheduleActiveToday(app.scheduleType);
 
                   return (
                     <SpringPressable
@@ -836,7 +960,7 @@ export const HomeScreen: React.FC = () => {
                       scaleTo={0.988}
                       onPress={() => openEditModal(app)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${app.appName}, ${formatMs(used)} of ${formatMs(limit)}`}
+                      accessibilityLabel={`${app.appName}, ${formatUsedMs(used, limit)} of ${formatMs(limit)}`}
                       style={{
                         backgroundColor: surfaceBg,
                         borderColor: dividerColor,
@@ -904,6 +1028,29 @@ export const HomeScreen: React.FC = () => {
                                   Locked
                                 </Text>
                               </View>
+                            ) : !isActiveToday ? (
+                              <View
+                                style={{
+                                  paddingHorizontal: 8,
+                                  paddingVertical: 3,
+                                  borderRadius: 7,
+                                  backgroundColor: screenBg,
+                                  borderWidth: 1,
+                                  borderColor: dividerColor,
+                                }}
+                              >
+                                <Text
+                                  style={{
+                                    color: subtitleColor,
+                                    fontFamily: "Inter-Medium",
+                                    fontSize: 11,
+                                    lineHeight: 14,
+                                    includeFontPadding: false,
+                                  }}
+                                >
+                                  Off today
+                                </Text>
+                              </View>
                             ) : (
                               <Text
                                 style={{
@@ -931,7 +1078,7 @@ export const HomeScreen: React.FC = () => {
                               includeFontPadding: false,
                             }}
                           >
-                            {formatMs(used)} / {formatMs(limit)}
+                            {formatUsedMs(used, limit)} / {formatMs(limit)}
                           </Text>
                         </View>
                       </View>

@@ -316,23 +316,12 @@ export const NativeBridge = {
     return stats;
   },
 
-  async getDayUsageStats(dayOffset: number): Promise<Array<{ packageName: string; appName: string; usedMs: number; openCount?: number; iconBase64?: string; iconUri?: string }>> {
+  async getDayUsageStats(dayOffset: number): Promise<Array<{ packageName: string; appName: string; usedMs: number; openCount?: number; category?: string; iconBase64?: string; iconUri?: string }>> {
     if (Platform.OS !== "android") return [];
     if (!NativeReclaim?.getDayUsageStats) throw new Error("Android usage tracking is unavailable.");
     const stats = await NativeReclaim.getDayUsageStats(dayOffset);
     if (!Array.isArray(stats)) throw new Error("Daily activity could not be loaded.");
     return stats;
-  },
-
-  async uninstallPackage(packageName: string): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.uninstallPackage) {
-      try {
-        return await NativeReclaim.uninstallPackage(packageName);
-      } catch {
-        return false;
-      }
-    }
-    return false;
   },
 
   async unlockPackage(packageName: string): Promise<boolean> {
@@ -721,7 +710,10 @@ export const NativeBridge = {
   },
 
   async startFocusSession(durationMinutes: number): Promise<number> {
-    if (Platform.OS === "android" && NativeReclaim?.startFocusSession) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.startFocusSession) {
+        throw new Error("Focus session module is unavailable.");
+      }
       return await NativeReclaim.startFocusSession(durationMinutes);
     }
     return Date.now() + durationMinutes * 60 * 1000;
@@ -771,9 +763,10 @@ export const NativeBridge = {
   },
 
   async clearLogs(): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.clearLogs) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.clearLogs) return false;
       try {
-        return await NativeReclaim.clearLogs();
+        return Boolean(await NativeReclaim.clearLogs());
       } catch {
         return false;
       }
@@ -801,9 +794,10 @@ export const NativeBridge = {
   },
 
   async restoreNativePrefsSnapshot(snapshotJson: string): Promise<boolean> {
-    if (Platform.OS === "android" && NativeReclaim?.restoreNativePrefsSnapshot) {
+    if (Platform.OS === "android") {
+      if (!NativeReclaim?.restoreNativePrefsSnapshot) return false;
       try {
-        return await NativeReclaim.restoreNativePrefsSnapshot(snapshotJson);
+        return Boolean(await NativeReclaim.restoreNativePrefsSnapshot(snapshotJson));
       } catch (e) {
         console.warn("restoreNativePrefsSnapshot failed", e);
         return false;

@@ -11,6 +11,7 @@ import Svg, { Circle, G } from "react-native-svg";
 import { ChevronRight } from "lucide-react-native";
 import { DeviceAppUsage } from "../context/AppContext";
 import { HapticsService } from "../services/haptics";
+import { MIN_DISPLAYED_APP_USAGE_MS } from "../services/storage";
 import { getDonutSegmentColors, getThemeSurfaces, ThemeColors } from "../theme/tokens";
 import { ColorTheme } from "../types";
 import { sortCopy } from "../utils/sort";
@@ -31,7 +32,6 @@ const BASE_STAGE_WIDTH = 312;
 const BASE_STAGE_HEIGHT = 316;
 const BASE_RING_SIZE = 196;
 const BASE_STROKE_WIDTH = 12;
-const MIN_APP_USAGE_MS = 60_000;
 const MAX_FLOATING_APPS = 10;
 const MIN_BADGE_SIZE = 24;
 const MAX_BADGE_SIZE = 40;
@@ -183,7 +183,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
     effectiveTotalMs,
   } = useMemo(() => {
     const sortedApps = sortCopy(
-      apps.filter((app) => app.usedMs >= MIN_APP_USAGE_MS),
+      apps.filter((app) => app.usedMs > MIN_DISPLAYED_APP_USAGE_MS),
       (a, b) => b.usedMs - a.usedMs
     );
     const topApps = sortedApps.slice(0, MAX_FLOATING_APPS);
@@ -191,7 +191,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
     const topAppsSum = topApps.reduce((sum, app) => sum + app.usedMs, 0);
     const resolvedTotalMs = totalMs > 0 ? Math.max(totalMs, topAppsSum) : topAppsSum;
     const rawRemainingMs = resolvedTotalMs > 0 ? Math.max(0, resolvedTotalMs - topAppsSum) : 0;
-    const hasOtherSegment = rawRemainingMs >= MIN_APP_USAGE_MS;
+    const hasOtherSegment = rawRemainingMs > MIN_DISPLAYED_APP_USAGE_MS;
     const remainingMs = hasOtherSegment ? rawRemainingMs : 0;
     const effectiveTotal = hasOtherSegment ? resolvedTotalMs : topAppsSum;
 

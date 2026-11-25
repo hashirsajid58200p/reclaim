@@ -116,3 +116,34 @@ export interface WeeklyStats {
   dateStr: string;
   totalUsageMs: number;
 }
+
+export type StorageMutationErrorCode =
+  | "LOCKED"
+  | "PERMISSION_DENIED"
+  | "NOT_FOUND"
+  | "STORAGE_ERROR";
+
+export interface StorageMutationResult {
+  success: boolean;
+  code?: StorageMutationErrorCode;
+  error?: string;
+}
+
+export type CategoryLimitUpdateResult = StorageMutationResult;
+
+export interface FocusSessionActionResult {
+  success: boolean;
+  error?: string;
+}
+
+export interface DeviceAppUsage {
+  packageName: string;
+  appName: string;
+  usedMs: number;
+  openCount?: number;
+  category?: string;
+  iconBase64?: string;
+  iconUri?: string;
+}
+
+export const MIN_DISPLAYED_APP_USAGE_MS = 60_000;

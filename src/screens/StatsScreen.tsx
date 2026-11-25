@@ -35,6 +35,7 @@ import {
 import {
   ExportService,
   formatDuration,
+  normalizeExportRange,
   RangeDayRecord,
 } from "../services/exportService";
 import { HapticsService } from "../services/haptics";
@@ -52,6 +53,24 @@ const MONTH_NAMES_SHORT = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
+
+const buildInitialMonthlyTemplate = (todayTotalUsageMs: number) => {
+  const template = [];
+  for (let i = 29; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    template.push({
+      day: WEEKDAY_NAMES_SHORT[d.getDay()],
+      dateStr: `${d.getMonth() + 1}/${d.getDate()}`,
+      totalUsageMs: i === 0 ? todayTotalUsageMs : 0,
+      dayOfMonth: d.getDate(),
+      month: d.getMonth() + 1,
+      year: d.getFullYear(),
+      timestamp: d.getTime(),
+    });
+  }
+  return template;
+};
 
 export const StatsScreen: React.FC = () => {
   const {
@@ -96,25 +115,16 @@ export const StatsScreen: React.FC = () => {
   const [isLoadingHistorical, setIsLoadingHistorical] = useState<boolean>(false);
   const [isOverviewExpanded, setIsOverviewExpanded] = useState<boolean>(false);
 
-  // 3. 30-Day Calendar State
-  const initialMonthlyTemplate = useMemo(() => {
-    const template = [];
-    for (let i = 29; i >= 0; i--) {
-      const d = new Date();
-      d.setDate(d.getDate() - i);
-      template.push({
-        day: WEEKDAY_NAMES_SHORT[d.getDay()],
-        dateStr: `${d.getMonth() + 1}/${d.getDate()}`,
-        totalUsageMs: i === 0 ? todayTotalUsageMs : 0,
-        dayOfMonth: d.getDate(),
-        month: d.getMonth() + 1,
-        year: d.getFullYear(),
-        timestamp: d.getTime(),
-      });
-    }
-    return template;
-  }, [todayTotalUsageMs]);
+  const isMountedRef = useRef(true);
+  const exportRunIdRef = useRef(0);
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+      exportRunIdRef.current += 1;
+    };
+  }, []);
 
+  // 3. 30-Day Calendar State
   const [monthlyStats, setMonthlyStats] = useState<
     Array<{
       day: string;
@@ -125,7 +135,7 @@ export const StatsScreen: React.FC = () => {
       year?: number;
       timestamp?: number;
     }>
-  >(initialMonthlyTemplate);
+  >(() => buildInitialMonthlyTemplate(todayTotalUsageMs));
   const [selectedCalendarIndex, setSelectedCalendarIndex] = useState<number>(29);
   const [calendarDayApps, setCalendarDayApps] = useState<DayAppUsage[]>([]);
   const [isLoadingCalendarApps, setIsLoadingCalendarApps] = useState<boolean>(false);
@@ -227,15 +237,6 @@ export const StatsScreen: React.FC = () => {
 
     const offset = selectedCalendarIndex - (monthlyStats.length - 1);
     if (offset === 0) {
-      setCalendarDayApps(
-        todayDeviceUsage.map((d) => ({
-          packageName: d.packageName,
-          appName: d.appName,
-          usedMs: d.usedMs,
-          iconUri: d.iconUri,
-          iconBase64: d.iconBase64,
-        }))
-      );
       setIsLoadingCalendarApps(false);
       return;
     }
@@ -269,11 +270,27 @@ export const StatsScreen: React.FC = () => {
     };
   }, [selectedCalendarIndex, monthlyStats.length, localDay, dataRetry]);
 
-  useEffect(() => {
-    if (selectedCalendarIndex === monthlyStats.length - 1) {
-      setCalendarDayApps(todayDeviceUsage);
+  const resolvedCalendarApps: DayAppUsage[] = useMemo(() => {
+    const offset = selectedCalendarIndex - (monthlyStats.length - 1);
+    if (offset === 0) {
+      return todayDeviceUsage.map((d) => ({
+        packageName: d.packageName,
+        appName: d.appName,
+        usedMs: d.usedMs,
+        iconUri: d.iconUri,
+        iconBase64: d.iconBase64,
+      }));
     }
-  }, [selectedCalendarIndex, monthlyStats.length, todayDeviceUsage]);
+    return calendarDayApps;
+  }, [selectedCalendarIndex, monthlyStats.length, todayDeviceUsage, calendarDayApps]);
+
+  const closeExportSheet = () => {
+    exportRunIdRef.current += 1;
+    isGeneratingPdfRef.current = false;
+    setPdfAction(null);
+    setDatePickerTarget(null);
+    setShowExportSheet(false);
+  };
 
   // Android Back Button handler for Export Sheet
   useEffect(() => {
@@ -283,7 +300,7 @@ export const StatsScreen: React.FC = () => {
         return true;
       }
       if (showExportSheet) {
-        setShowExportSheet(false);
+        closeExportSheet();
         return true;
       }
       return false;
@@ -314,7 +331,7 @@ export const StatsScreen: React.FC = () => {
       });
     }
     return fallback;
-  }, [weeklyUsageStats, todayTotalUsageMs]);
+  }, [weeklyUsageStats, todayTotalUsageMs, localDay]);
 
   const totalWeeklyMs = useMemo(() => {
     return activeWeeklyStats.reduce((acc, curr) => acc + curr.totalUsageMs, 0);
@@ -394,7 +411,7 @@ export const StatsScreen: React.FC = () => {
     start.setDate(start.getDate() - 29);
     start.setHours(0, 0, 0, 0);
     return { start, end };
-  }, []);
+  }, [localDay]);
 
   const thirtyDayRangeLabel = useMemo(() => {
     const startDay = thirtyDayRange.start.getDate();
@@ -442,7 +459,7 @@ export const StatsScreen: React.FC = () => {
     }
 
     return cells;
-  }, [monthlyStats]);
+  }, [monthlyStats, localDay]);
 
   const calendarWeeks = useMemo(() => {
     const weeks: Array<typeof calendarCells> = [];
@@ -463,7 +480,7 @@ export const StatsScreen: React.FC = () => {
     const d = new Date();
     d.setDate(d.getDate() - (monthlyStats.length - 1 - selectedCalendarIndex));
     return d;
-  }, [selectedCalendarDay, monthlyStats.length, selectedCalendarIndex]);
+  }, [selectedCalendarDay, monthlyStats.length, selectedCalendarIndex, localDay]);
 
   const selectedCalendarDateLabel = useMemo(() => {
     const weekday = WEEKDAY_NAMES_SHORT[selectedCalendarDate.getDay()];
@@ -475,14 +492,15 @@ export const StatsScreen: React.FC = () => {
   const selectedCalendarTotalMs = useMemo(() => {
     const offset = selectedCalendarIndex - (monthlyStats.length - 1);
     if (offset === 0) return todayTotalUsageMs;
-    const appsSum = calendarDayApps.reduce((acc, curr) => acc + curr.usedMs, 0);
+    const appsSum = resolvedCalendarApps.reduce((acc, curr) => acc + curr.usedMs, 0);
     return appsSum > 0 ? appsSum : (selectedCalendarDay?.totalUsageMs || 0);
-  }, [selectedCalendarIndex, monthlyStats.length, todayTotalUsageMs, calendarDayApps, selectedCalendarDay]);
+  }, [selectedCalendarIndex, monthlyStats.length, todayTotalUsageMs, resolvedCalendarApps, selectedCalendarDay]);
 
   // Export Presets Handlers
   const handleSelectPreset = (preset: "today" | "7days" | "30days") => {
     HapticsService.tick();
     setExportNotice(null);
+    setExportError(null);
     setExportPreset(preset);
     const to = new Date();
     to.setHours(23, 59, 59, 999);
@@ -528,6 +546,7 @@ export const StatsScreen: React.FC = () => {
   const handleExportPdf = async (action: "download" | "share") => {
     if (isGeneratingPdfRef.current || isGeneratingPdf) return;
     if (usageError) { setExportError(usageError); return; }
+    const runId = ++exportRunIdRef.current;
     isGeneratingPdfRef.current = true;
     setExportError(null);
     setExportNotice(null);
@@ -535,7 +554,6 @@ export const StatsScreen: React.FC = () => {
     setPdfAction(action);
 
     try {
-      const daysList: RangeDayRecord[] = [];
       const currentDate = new Date(exportFrom);
       currentDate.setHours(0, 0, 0, 0);
       const endLimit = new Date(exportTo);
@@ -544,24 +562,86 @@ export const StatsScreen: React.FC = () => {
       const todayMidnight = new Date();
       todayMidnight.setHours(0, 0, 0, 0);
 
+      interface DayDescriptor {
+        date: Date;
+        offset: number;
+        dateStr: string;
+        shortDateStr: string;
+        dayName: string;
+      }
+
+      const dayDescriptors: DayDescriptor[] = [];
       while (currentDate.getTime() <= endLimit.getTime()) {
         const offset = Math.round(
           (currentDate.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24)
         );
-
-        const dayName = WEEKDAY_NAMES_SHORT[currentDate.getDay()];
-        const dayOfMonth = currentDate.getDate();
-        const monthShort = MONTH_NAMES_SHORT[currentDate.getMonth()];
-        const year = currentDate.getFullYear();
-        const shortDateStr = `${dayOfMonth} ${monthShort}`;
-        const dateStr = `${dayName}, ${dayOfMonth} ${monthShort} ${year}`;
-
-        if (offset === 0) {
-          daysList.push({
+        if (offset <= 0) {
+          const dayName = WEEKDAY_NAMES_SHORT[currentDate.getDay()];
+          const dayOfMonth = currentDate.getDate();
+          const monthShort = MONTH_NAMES_SHORT[currentDate.getMonth()];
+          const year = currentDate.getFullYear();
+          dayDescriptors.push({
             date: new Date(currentDate),
-            dateStr,
-            shortDateStr,
+            offset,
+            dateStr: `${dayName}, ${dayOfMonth} ${monthShort} ${year}`,
+            shortDateStr: `${dayOfMonth} ${monthShort}`,
             dayName,
+          });
+        }
+        currentDate.setDate(currentDate.getDate() + 1);
+      }
+
+      if (dayDescriptors.length === 0) {
+        if (isMountedRef.current && runId === exportRunIdRef.current) {
+          setExportError("No recorded dates in the selected range.");
+        }
+        return;
+      }
+
+      const historicalDescriptors = dayDescriptors.filter((d) => d.offset < 0);
+      const historicalByOffset = new Map<number, RangeDayRecord["apps"]>();
+      const CHUNK_SIZE = 4;
+
+      for (let i = 0; i < historicalDescriptors.length; i += CHUNK_SIZE) {
+        if (!isMountedRef.current || runId !== exportRunIdRef.current) return;
+        const chunk = historicalDescriptors.slice(i, i + CHUNK_SIZE);
+        const results = await Promise.all(
+          chunk.map(async (desc) => {
+            try {
+              const apps = await NativeBridge.getDayUsageStats(desc.offset);
+              return { offset: desc.offset, apps };
+            } catch {
+              throw new Error(
+                `Usage for ${desc.shortDateStr} could not be loaded. Restore usage access and retry.`
+              );
+            }
+          })
+        );
+        if (!isMountedRef.current || runId !== exportRunIdRef.current) return;
+        for (const item of results) {
+          historicalByOffset.set(
+            item.offset,
+            item.apps.map((a) => ({
+              packageName: a.packageName,
+              appName: a.appName,
+              usedMs: a.usedMs,
+              openCount: a.openCount,
+              iconUri: a.iconUri,
+              iconBase64: a.iconBase64,
+            }))
+          );
+        }
+      }
+
+      if (!isMountedRef.current || runId !== exportRunIdRef.current) return;
+
+      const daysList: RangeDayRecord[] = dayDescriptors.map((desc) => {
+        if (desc.offset === 0) {
+          return {
+            date: desc.date,
+            dateStr: desc.dateStr,
+            shortDateStr: desc.shortDateStr,
+            dayName: desc.dayName,
             totalUsageMs: todayTotalUsageMs,
             apps: todayDeviceUsage.map((a) => ({
               packageName: a.packageName,
@@ -571,33 +651,19 @@ export const StatsScreen: React.FC = () => {
               iconUri: a.iconUri,
               iconBase64: a.iconBase64,
             })),
-          });
-        } else if (offset < 0) {
-          try {
-            const apps = await NativeBridge.getDayUsageStats(offset);
-            const totalMs = apps.reduce((acc, a) => acc + a.usedMs, 0);
-            daysList.push({
-              date: new Date(currentDate),
-              dateStr,
-              shortDateStr,
-              dayName,
-              totalUsageMs: totalMs,
-              apps: apps.map((a) => ({
-                packageName: a.packageName,
-                appName: a.appName,
-                usedMs: a.usedMs,
-                openCount: a.openCount,
-                iconUri: a.iconUri,
-                iconBase64: a.iconBase64,
-              })),
-            });
-          } catch {
-            throw new Error(`Usage for ${shortDateStr} could not be loaded. Restore usage access and retry.`);
-          }
+          };
         }
-
-        currentDate.setDate(currentDate.getDate() + 1);
-      }
+        const apps = historicalByOffset.get(desc.offset) || [];
+        const totalMs = apps.reduce((acc, a) => acc + a.usedMs, 0);
+        return {
+          date: desc.date,
+          dateStr: desc.dateStr,
+          shortDateStr: desc.shortDateStr,
+          dayName: desc.dayName,
+          totalUsageMs: totalMs,
+          apps,
+        };
+      });
 
       const payload = {
         fromDate: exportFrom,
@@ -610,6 +676,7 @@ export const StatsScreen: React.FC = () => {
 
       if (action === "download") {
         const savedPath = await ExportService.downloadRangePdf(payload, tokens.accent);
+        if (!isMountedRef.current || runId !== exportRunIdRef.current) return;
         if (savedPath) {
           setExportNotice(savedPath.replace(/^Downloads\//, ""));
         } else {
@@ -617,13 +684,15 @@ export const StatsScreen: React.FC = () => {
         }
       } else {
         const success = await ExportService.shareRangePdf(payload, tokens.accent);
+        if (!isMountedRef.current || runId !== exportRunIdRef.current) return;
         if (success) {
-          setShowExportSheet(false);
+          closeExportSheet();
         } else {
           setExportError("Could not share PDF report");
         }
       }
     } catch (err) {
+      if (!isMountedRef.current || runId !== exportRunIdRef.current) return;
       console.error("Failed to generate PDF report", err);
       setExportError(
         err instanceof Error && err.message
@@ -631,8 +700,12 @@ export const StatsScreen: React.FC = () => {
           : "Could not export PDF report"
       );
     } finally {
-      isGeneratingPdfRef.current = false;
-      setPdfAction(null);
+      if (runId === exportRunIdRef.current) {
+        isGeneratingPdfRef.current = false;
+        if (isMountedRef.current) {
+          setPdfAction(null);
+        }
+      }
     }
   };
 
@@ -1402,7 +1475,7 @@ export const StatsScreen: React.FC = () => {
             {/* Selected-Day App Usage */}
             <View style={{ marginBottom: 14 }}>
               <AppBreakdownCard
-                apps={calendarDayApps}
+                apps={resolvedCalendarApps}
                 totalMs={selectedCalendarTotalMs}
                 isLoading={isLoadingCalendarApps}
                 errorMessage={selectedCalendarIndex === monthlyStats.length - 1 ? null : calendarError}
@@ -1432,11 +1505,11 @@ export const StatsScreen: React.FC = () => {
         animationType="slide"
         onRequestClose={() => {
           if (datePickerTarget) setDatePickerTarget(null);
-          else setShowExportSheet(false);
+          else closeExportSheet();
         }}
       >
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}>
-          <TouchableWithoutFeedback onPress={() => setShowExportSheet(false)} accessible={false}>
+          <TouchableWithoutFeedback onPress={closeExportSheet} accessible={false}>
             <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
           </TouchableWithoutFeedback>
           <View
@@ -1488,7 +1561,7 @@ export const StatsScreen: React.FC = () => {
               <SpringPressable
                 haptic="tick"
                 scaleTo={0.9}
-                onPress={() => setShowExportSheet(false)}
+                onPress={closeExportSheet}
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel="Close export sheet"
@@ -1782,7 +1855,6 @@ export const StatsScreen: React.FC = () => {
                 {Array.from({ length: 30 }).map((_, i) => {
                   const d = new Date();
                   d.setDate(d.getDate() - i);
-                  d.setHours(datePickerTarget === "from" ? 0 : 23, datePickerTarget === "from" ? 0 : 59, 59, 999);
 
                   const label = `${WEEKDAY_NAMES_SHORT[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES_SHORT[d.getMonth()]} ${d.getFullYear()}`;
                   const currentSelected = datePickerTarget === "from" ? exportFrom : exportTo;
@@ -1794,18 +1866,15 @@ export const StatsScreen: React.FC = () => {
                       haptic="tick"
                       scaleTo={0.98}
                       onPress={() => {
-                        if (datePickerTarget === "from") {
-                          if (d.getTime() > exportTo.getTime()) {
-                            setExportTo(new Date(d));
-                          }
-                          setExportFrom(new Date(d));
-                        } else {
-                          if (d.getTime() < exportFrom.getTime()) {
-                            setExportFrom(new Date(d));
-                          }
-                          setExportTo(new Date(d));
+                        const target = datePickerTarget;
+                        if (target) {
+                          const normalized = normalizeExportRange(target, d, exportFrom, exportTo);
+                          setExportFrom(normalized.from);
+                          setExportTo(normalized.to);
                         }
                         setExportPreset("custom");
+                        setExportNotice(null);
+                        setExportError(null);
                         setDatePickerTarget(null);
                       }}
                       style={{

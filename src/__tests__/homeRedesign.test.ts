@@ -711,8 +711,8 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(orbitalSrc).toContain('strokeLinecap="butt"');
     expect(orbitalSrc).not.toContain('strokeLinecap="round"');
     expect(orbitalSrc).toContain("const badgeBorderColor = badge.color;");
-    expect(orbitalSrc).toContain("apps.filter((app) => app.usedMs >= MIN_APP_USAGE_MS)");
-    expect(orbitalSrc).toContain("const hasOtherSegment = rawRemainingMs >= MIN_APP_USAGE_MS;");
+    expect(orbitalSrc).toContain("apps.filter((app) => app.usedMs > MIN_DISPLAYED_APP_USAGE_MS)");
+    expect(orbitalSrc).toContain("const hasOtherSegment = rawRemainingMs > MIN_DISPLAYED_APP_USAGE_MS;");
     expect(orbitalSrc).toContain("const effectiveTotal = hasOtherSegment ? resolvedTotalMs : topAppsSum;");
     expect(orbitalSrc).not.toContain("ORBIT_DECOR_CIRCLES");
     expect(orbitalSrc).not.toContain("decorCircles");

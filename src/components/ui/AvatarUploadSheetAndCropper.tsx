@@ -20,6 +20,7 @@ import {
   ZoomIn,
   ZoomOut,
 } from "lucide-react-native";
+import * as FileSystem from "expo-file-system/legacy";
 import { ColorTheme } from "../../types";
 import { getThemeSurfaces, ThemeColors } from "../../theme/tokens";
 import { SpringPressable } from "./AnimatedPrimitives";
@@ -96,11 +97,25 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   cropSizeRef.current = cropSize;
   sliderWidthRef.current = sliderWidth;
 
+  const isMountedRef = useRef(true);
   const gestureModeRef = useRef<"none" | "pan" | "pinch">("none");
   const panStartRef = useRef({ x: 0, y: 0 });
   const pinchStartDistRef = useRef(0);
   const pinchStartZoomRef = useRef(1);
   const sliderStartRatioRef = useRef(0);
+
+  const cleanupDraftFile = (uri?: string | null) => {
+    if (!uri || !FileSystem.cacheDirectory) return;
+    if (!uri.startsWith(FileSystem.cacheDirectory)) return;
+    FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+  };
+
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+      cleanupDraftFile(draftRef.current?.uri);
+    };
+  }, []);
 
   useEffect(() => {
     if (!visible && !draftImage) {
@@ -207,12 +222,26 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
     []
   );
 
+  const discardDraftImage = (reopenPicker = false) => {
+    const uriToClean = draftRef.current?.uri;
+    draftRef.current = null;
+    setDraftImage(null);
+    cleanupDraftFile(uriToClean);
+    if (reopenPicker) {
+      onRequestReplace?.();
+    }
+  };
+
   const handleChooseSource = async (source: AvatarUploadSource) => {
     if (isPickingSource || isSavingCrop) return;
     HapticsService.selection();
     setIsPickingSource(true);
     try {
       const picked = await pickAvatarSourceAsset(source);
+      if (!isMountedRef.current) {
+        if (picked.uri) cleanupDraftFile(picked.uri);
+        return;
+      }
       if (picked.canceled) {
         return;
       }
@@ -235,10 +264,13 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
       setDraftImage(nextDraft);
       onClose();
     } catch {
+      if (!isMountedRef.current) return;
       onError("Could not load selected image.");
       onClose();
     } finally {
-      setIsPickingSource(false);
+      if (isMountedRef.current) {
+        setIsPickingSource(false);
+      }
     }
   };
 
@@ -253,32 +285,42 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   };
 
   const handleSaveCrop = async () => {
-    if (!draftImage || isSavingCrop) return;
+    const currentDraft = draftImage;
+    if (!currentDraft || isSavingCrop) return;
     setIsSavingCrop(true);
     try {
       const result = await cropAndStoreCustomAvatar({
-        uri: draftImage.uri,
-        imageWidth: draftImage.width,
-        imageHeight: draftImage.height,
+        uri: currentDraft.uri,
+        imageWidth: currentDraft.width,
+        imageHeight: currentDraft.height,
         viewportSize: cropSize,
         zoom: zoomRef.current,
         offsetX: offsetRef.current.x,
         offsetY: offsetRef.current.y,
       });
 
+      cleanupDraftFile(currentDraft.uri);
+      if (!isMountedRef.current) return;
+
+      draftRef.current = null;
+      setDraftImage(null);
+
       if (!result.success || !result.uri) {
         onError(result.error || "Could not crop selected image.");
-        setDraftImage(null);
         return;
       }
 
-      setDraftImage(null);
       onCropped(result.uri);
     } catch {
-      onError("Could not crop selected image.");
+      cleanupDraftFile(currentDraft.uri);
+      if (!isMountedRef.current) return;
+      draftRef.current = null;
       setDraftImage(null);
+      onError("Could not crop selected image.");
     } finally {
-      setIsSavingCrop(false);
+      if (isMountedRef.current) {
+        setIsSavingCrop(false);
+      }
     }
   };
 
@@ -302,16 +344,20 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   const maskPath = `M 0 0 H ${cropSize} V ${cropSize} H 0 Z M ${cx} ${cx - circleRadius} A ${circleRadius} ${circleRadius} 0 1 0 ${cx} ${cx + circleRadius} A ${circleRadius} ${circleRadius} 0 1 0 ${cx} ${cx - circleRadius} Z`;
 
   return (
-    <>
-      {/* 1. Anchored Bottom Sheet: Camera / Photo Gallery / Files */}
-      <Modal
-        visible={visible && draftImage === null}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
-          if (!isPickingSource) onClose();
-        }}
-      >
+    <Modal
+      visible={visible || draftImage !== null}
+      transparent
+      animationType={draftImage !== null ? "fade" : "slide"}
+      onRequestClose={() => {
+        if (draftImage !== null) {
+          if (!isSavingCrop) discardDraftImage(false);
+        } else if (!isPickingSource) {
+          onClose();
+        }
+      }}
+    >
+      {draftImage === null ? (
+        /* 1. Anchored Bottom Sheet: Camera / Photo Gallery / Files */
         <View
           style={{
             flex: 1,
@@ -584,17 +630,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
             ) : null}
           </View>
         </View>
-      </Modal>
-
-      {/* 2. Locked 1:1 Crop & Zoom Modal */}
-      <Modal
-        visible={draftImage !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => {
-          if (!isSavingCrop) setDraftImage(null);
-        }}
-      >
+      ) : (
+        /* 2. Locked 1:1 Crop & Zoom View */
         <View
           style={{
             flex: 1,
@@ -664,7 +701,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 haptic="none"
                 scaleTo={0.92}
                 disabled={isSavingCrop}
-                onPress={() => setDraftImage(null)}
+                onPress={() => discardDraftImage(false)}
                 accessibilityRole="button"
                 accessibilityLabel="Cancel crop"
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
@@ -903,10 +940,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 haptic="tick"
                 scaleTo={0.97}
                 disabled={isSavingCrop}
-                onPress={() => {
-                  setDraftImage(null);
-                  onRequestReplace?.();
-                }}
+                onPress={() => discardDraftImage(true)}
                 accessibilityRole="button"
                 accessibilityLabel={onRequestReplace ? "Replace photo source" : "Cancel photo edit"}
                 style={{
@@ -976,7 +1010,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
             </View>
           </View>
         </View>
-      </Modal>
-    </>
+      )}
+    </Modal>
   );
 };

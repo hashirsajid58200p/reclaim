@@ -17,6 +17,7 @@ import { useApp } from "../context/AppContext";
 import { FlushSegmentedGroup, SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { AvatarUploadSheetAndCropper } from "../components/ui/AvatarUploadSheetAndCropper";
 import { GenderIcon } from "../components/ui/GenderIcon";
+import { InlineNotice } from "../components/ui/InlineNotice";
 import { UserAvatar } from "../components/ui/UserAvatar";
 import { ColorTheme, UserGender } from "../types";
 import {
@@ -84,6 +85,7 @@ export const WelcomeScreen: React.FC = () => {
   const [isUploadSheetOpen, setIsUploadSheetOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const sessionUploadsRef = useRef<Set<string>>(new Set());
   const persistedCustomUriRef = useRef<string | undefined>(settings.customAvatarUri);
@@ -177,6 +179,7 @@ export const WelcomeScreen: React.FC = () => {
   const handleGetStarted = async () => {
     if (isSubmitting || !trimmedName || !selectedGender) return;
     setIsSubmitting(true);
+    setSaveError(null);
     const keptCustomUri = customAvatarUri ?? null;
     try {
       await updateProfile({
@@ -191,12 +194,16 @@ export const WelcomeScreen: React.FC = () => {
         }
       });
       sessionUploadsRef.current.clear();
-    } catch {
-      // Never block getting started if storage write throws.
+      setCurrentScreen("onboarding");
+    } catch (err) {
+      setSaveError(
+        err instanceof Error && err.message
+          ? err.message
+          : "Could not save your profile. Please try again."
+      );
     } finally {
       setIsSubmitting(false);
     }
-    setCurrentScreen("onboarding");
   };
 
   const topPadding =
@@ -672,6 +679,12 @@ export const WelcomeScreen: React.FC = () => {
               })}
             </View>
           </View>
+
+          {saveError ? (
+            <View style={{ width: "100%", marginBottom: isCompactHeight ? 8 : 12 }}>
+              <InlineNotice message={saveError} />
+            </View>
+          ) : null}
 
           {/* 6. 4-Step Indicator + Primary Continue Button */}
           <View

@@ -41,6 +41,12 @@ export const SpringPressable: React.FC<SpringPressableProps> = ({
   const reduceMotion = useReducedMotion();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
+  useEffect(() => {
+    return () => {
+      scaleAnim.stopAnimation();
+    };
+  }, [scaleAnim]);
+
   const handlePressIn = (e: GestureResponderEvent) => {
     if (!disabled && !reduceMotion) {
       scaleAnim.stopAnimation();

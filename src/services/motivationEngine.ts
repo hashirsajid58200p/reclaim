@@ -2,6 +2,7 @@ import rawMessages from "../data/motivationMessages.json";
 import { TrackedApp, WeeklyStats } from "../types";
 import { sortCopy } from "../utils/sort";
 import { checkNewStreakMilestone, StreakMilestone } from "../utils/streak";
+import { getTodayDateString } from "./storage";
 
 export type MotivationCategory =
   | "IMPROVED_MAJOR"
@@ -62,8 +63,13 @@ export const renderMotivationMessage = (
     return "Focus is the preservation of your finite hours.";
   }
 
-  // Pick deterministically by day seed so it is consistent within a day
-  const daySeed = Math.floor(Date.now() / 86400000);
+  // Pick deterministically by local calendar day seed so it is consistent within a local day
+  const todayParts = getTodayDateString().split("-").map(Number);
+  const localDayMs =
+    todayParts.length === 3
+      ? Date.UTC(todayParts[0], todayParts[1] - 1, todayParts[2])
+      : Date.now();
+  const daySeed = Math.floor(localDayMs / 86400000);
   const index = daySeed % matching.length;
   let template = matching[index].text;
 
@@ -120,8 +126,8 @@ export const evaluateDailyBehavior = (
     };
   }
 
-  // Calculate 7-day average excluding today
-  const pastDays = weeklyStats.slice(0, -1);
+  // Calculate 7-day average excluding today and zero-usage pre-install days
+  const pastDays = weeklyStats.slice(0, -1).filter((d) => d.totalUsageMs > 0);
   const pastTotal = pastDays.reduce((acc, curr) => acc + curr.totalUsageMs, 0);
   const avgMs = pastDays.length > 0 ? pastTotal / pastDays.length : yesterdayUsageMs;
 

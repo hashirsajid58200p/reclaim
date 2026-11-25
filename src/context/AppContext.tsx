@@ -1,25 +1,37 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useColorScheme as useRNColorScheme, Appearance, AppState, DeviceEventEmitter, Platform } from "react-native";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
-import { TrackedApp, Settings, WeeklyStats, DowntimeConfig, FocusSessionState, DailyMotivationState, ColorTheme, UserGender, EnforcementMode } from "../types";
+import {
+  TrackedApp,
+  Settings,
+  WeeklyStats,
+  DowntimeConfig,
+  FocusSessionState,
+  ColorTheme,
+  UserGender,
+  EnforcementMode,
+  DeviceAppUsage,
+  StorageMutationResult,
+  FocusSessionActionResult,
+} from "../types";
 import { ThemeColors, getThemeSurfaces, getThemeTokens, resolveColorTheme } from "../theme/tokens";
 import {
   StorageService,
   getTodayDateString,
   isScheduleActiveToday,
   getEffectiveDailyLimitMs,
+  inferAppCategory,
   FocusStreakRecord,
 } from "../services/storage";
 import { deleteCustomAvatarFile } from "../services/profileAvatar";
 import { NativeBridge, NativePermissionsStatus } from "../services/nativeBridge";
-import { evaluateDailyBehavior } from "../services/motivationEngine";
 import {
   calculateFocusStreak,
   updateDurableStreakRecord,
   checkNewStreakMilestone,
 } from "../utils/streak";
 
-export type { UserGender } from "../types";
+export type { UserGender, DeviceAppUsage } from "../types";
 
 export type ScreenType =
   | "welcome"
@@ -30,15 +42,6 @@ export type ScreenType =
   | "stats"
   | "settings"
   | "profile";
-
-export interface DeviceAppUsage {
-  packageName: string;
-  appName: string;
-  usedMs: number;
-  openCount?: number;
-  iconBase64?: string;
-  iconUri?: string;
-}
 
 interface AppContextType {
   currentScreen: ScreenType;
@@ -71,7 +74,7 @@ interface AppContextType {
     newDailyLimitMs: number,
     scheduleType?: "everyday" | "weekdays" | "weekends",
     weekendLimitMs?: number
-  ) => Promise<{ success: boolean; error?: string }>;
+  ) => Promise<StorageMutationResult>;
   addTrackedApp: (
     packageName: string,
     appName: string,
@@ -82,9 +85,9 @@ interface AppContextType {
     iconUri?: string,
     scheduleType?: "everyday" | "weekdays" | "weekends",
     weekendLimitMs?: number
-  ) => Promise<{ success: boolean; error?: string }>;
+  ) => Promise<StorageMutationResult>;
   unlockTrackedApp: (packageName: string) => Promise<{ success: boolean; error?: string }>;
-  removeTrackedApp: (packageName: string) => Promise<{ success: boolean; error?: string }>;
+  removeTrackedApp: (packageName: string) => Promise<StorageMutationResult>;
   colorScheme: "light" | "dark";
   effectiveTheme: "light" | "dark";
   refreshData: () => Promise<void>;
@@ -95,14 +98,14 @@ interface AppContextType {
   usageError: string | null;
   isInitialized: boolean;
   focusSession: FocusSessionState;
-  startFocusSession: (durationMinutes: number) => Promise<void>;
-  stopFocusSession: () => Promise<void>;
+  startFocusSession: (durationMinutes: number) => Promise<FocusSessionActionResult>;
+  stopFocusSession: () => Promise<FocusSessionActionResult>;
   refreshFocusSession: () => Promise<void>;
-  updateCategoryLimit: (category: string, limitMs: number) => Promise<void>;
-  dailyMotivation: DailyMotivationState | null;
+  updateCategoryLimit: (category: string, limitMs: number) => Promise<StorageMutationResult>;
   activeStreak: number;
   bankingExclusions: string[];
   setBankingExclusions: (exclusions: string[]) => Promise<void>;
+  setBankingExclusion: (packageName: string, enabled: boolean) => Promise<void>;
   toggleBankingExclusion: (packageName: string) => Promise<void>;
   isEnforcementPaused: boolean;
   pauseEnforcement: () => Promise<void>;
@@ -114,6 +117,79 @@ interface AppContextType {
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export const areDeviceUsagesEqual = (a: DeviceAppUsage[], b: DeviceAppUsage[]): boolean => {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const left = a[i];
+    const right = b[i];
+    if (
+      left.packageName !== right.packageName ||
+      left.appName !== right.appName ||
+      left.usedMs !== right.usedMs ||
+      left.openCount !== right.openCount ||
+      left.category !== right.category ||
+      left.iconUri !== right.iconUri
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+export const areWeeklyStatsEqual = (a: WeeklyStats[], b: WeeklyStats[]): boolean => {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const left = a[i];
+    const right = b[i];
+    if (
+      left.day !== right.day ||
+      left.dateStr !== right.dateStr ||
+      left.totalUsageMs !== right.totalUsageMs
+    ) {
+      return false;
+    }
+  }
+  return true;
+};
+
+export const isCategoryLockedToday = (
+  category: string,
+  existingCapMs: number,
+  todayDeviceUsage: DeviceAppUsage[],
+  trackedApps: TrackedApp[],
+  bankingExclusions: string[]
+): boolean => {
+  if (existingCapMs <= 0) return false;
+  const normalizedCat = category.trim().toUpperCase();
+  if (!normalizedCat) return false;
+  const excludedSet = new Set(bankingExclusions);
+  const trackedCategoryByPkg = new Map<string, string>();
+  trackedApps.forEach((app) => {
+    if (app.category) {
+      trackedCategoryByPkg.set(app.packageName, app.category);
+    }
+  });
+  let totalCategoryMs = 0;
+  for (const app of todayDeviceUsage) {
+    if (app.usedMs <= 0 || excludedSet.has(app.packageName)) continue;
+    const resolved = inferAppCategory(
+      app.packageName,
+      trackedCategoryByPkg.get(app.packageName) || app.category
+    );
+    if (resolved === normalizedCat) {
+      totalCategoryMs += app.usedMs;
+    }
+  }
+  return totalCategoryMs >= existingCapMs;
+};
+
+export const computeFocusRemainingSeconds = (
+  endTimestamp: number,
+  now: number = Date.now()
+): number => Math.max(0, Math.ceil((endTimestamp - now) / 1000));
 
 const areTrackedAppsEqual = (a: TrackedApp[], b: TrackedApp[]): boolean => {
   if (a === b) return true;
@@ -164,11 +240,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       currentScreenRef.current = nextScreen;
     }
     setCurrentScreenState(nextScreen);
-    if (nextScreen === "home") {
-      StorageService.setSetupCompleted(true).catch(() => {});
-    }
   }, []);
   const [trackedApps, setTrackedApps] = useState<TrackedApp[]>([]);
+  const trackedAppsRef = useRef(trackedApps);
+  trackedAppsRef.current = trackedApps;
   const [settings, setSettings] = useState<Settings>({ themeMode: "system", logoVersion: "light", autoCleanUninstalled: true, hapticFeedback: true });
   const [permissions, setPermissions] = useState<NativePermissionsStatus>({
     usageStats: false,
@@ -193,16 +268,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const weeklyRefreshAtRef = useRef(0);
   const weeklyRefreshDayRef = useRef("");
   const [todayDeviceUsage, setTodayDeviceUsage] = useState<DeviceAppUsage[]>([]);
+  const todayDeviceUsageRef = useRef(todayDeviceUsage);
+  todayDeviceUsageRef.current = todayDeviceUsage;
   const [todayTotalUsageMs, setTodayTotalUsageMs] = useState<number>(0);
   const [weeklyUsageStats, setWeeklyUsageStats] = useState<WeeklyStats[]>([]);
-  const weeklyUsageStatsRef = useRef(weeklyUsageStats);
-  weeklyUsageStatsRef.current = weeklyUsageStats;
   const [focusSession, setFocusSession] = useState<FocusSessionState>({
     active: false,
     endTimestamp: 0,
     durationMinutes: 25,
   });
-  const [dailyMotivation, setDailyMotivation] = useState<DailyMotivationState | null>(null);
   const [streakRecord, setStreakRecord] = useState<FocusStreakRecord | null>(null);
   const streakRecordRef = useRef(streakRecord);
   streakRecordRef.current = streakRecord;
@@ -457,11 +531,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           refreshWeek ? NativeBridge.getWeeklyUsageStats() : Promise.resolve(null),
         ]);
         const total = dayStats.reduce((sum, app) => sum + app.usedMs, 0);
-        setTodayDeviceUsage(dayStats);
-        setTodayTotalUsageMs(total);
+        setTodayDeviceUsage((previous) =>
+          areDeviceUsagesEqual(previous, dayStats) ? previous : dayStats
+        );
+        setTodayTotalUsageMs((previous) => (previous === total ? previous : total));
         setWeeklyUsageStats((previous) => {
           const source = weekly?.length ? weekly : previous;
-          return source.map((item, index) => index === source.length - 1 ? { ...item, totalUsageMs: total } : item);
+          const next = source.map((item, index) =>
+            index === source.length - 1 ? { ...item, totalUsageMs: total } : item
+          );
+          return areWeeklyStatsEqual(previous, next) ? previous : next;
         });
         if (weekly) {
           weeklyRefreshAtRef.current = Date.now();
@@ -587,26 +666,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       await StorageService.saveTrackedApps(loadedApps);
     }
 
-    setTrackedApps(loadedApps);
+    setTrackedApps((previous) =>
+      areTrackedAppsEqual(previous, loadedApps) ? previous : loadedApps
+    );
 
-    const lockedPkgs = loadedApps.filter((a) => a.isLocked).map((a) => a.packageName);
     NativeBridge.syncLockedAppsToNative(JSON.stringify(loadedApps));
-    NativeBridge.syncLockedPackages(lockedPkgs);
-
-    // Sync durable focus streak record
-    try {
-      const currentStreakRecord = await StorageService.getFocusStreakRecord();
-      const updatedStreak = updateDurableStreakRecord(currentStreakRecord, weeklyUsageStatsRef.current, loadedApps);
-      if (
-        updatedStreak.currentStreak !== currentStreakRecord.currentStreak ||
-        updatedStreak.lastActiveDate !== currentStreakRecord.lastActiveDate
-      ) {
-        await StorageService.saveFocusStreakRecord(updatedStreak);
-      }
-      setStreakRecord(updatedStreak);
-    } catch (e) {
-      console.warn("Failed to sync durable streak record", e);
-    }
   }, [refreshPermissions, refreshFocusSession, refreshUsageStats]);
 
   const refreshData = useCallback(() => withMutationLock(refreshDataUnlocked), [withMutationLock, refreshDataUnlocked]);
@@ -718,7 +782,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           );
           if (changed) {
             NativeBridge.syncLockedAppsToNative(JSON.stringify(updatedApps));
-            NativeBridge.syncLockedPackages(updatedApps.filter((app) => app.isLocked).map((app) => app.packageName));
           }
         });
       } catch (error) {
@@ -731,12 +794,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => clearInterval(interval);
   }, [refreshUsageStats, withMutationLock]);
 
-  const updateThemeMode = async (mode: "system" | "light" | "dark") => {
+  const updateThemeMode = useCallback(async (mode: "system" | "light" | "dark") => {
     await mutateSettings({ themeMode: mode });
     setColorSchemeRef.current(mode);
     const nextEffective: "light" | "dark" = mode === "system" ? sysSchemeRef.current : mode;
     scheduleAppIconSync(colorTheme, nextEffective);
-  };
+  }, [colorTheme, mutateSettings, scheduleAppIconSync]);
 
   const updateEnforcementMode = useCallback(async (mode: EnforcementMode): Promise<EnforcementMode> => {
     const applied = await NativeBridge.setEnforcementMode(mode);
@@ -763,20 +826,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [colorTheme, effectiveTheme, mutateSettings, scheduleAppIconSync]);
 
-  const updateAutoCleanSetting = async (enabled: boolean) => {
+  const updateAutoCleanSetting = useCallback(async (enabled: boolean) => {
     await mutateSettings({ autoCleanUninstalled: enabled });
     await refreshData();
-  };
+  }, [mutateSettings, refreshData]);
 
-  const updateNotificationSetting = async (
-    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification", enabled: boolean
-  ) => { await mutateSettings({ [key]: enabled }); };
+  const updateNotificationSetting = useCallback(async (
+    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
+    enabled: boolean
+  ) => {
+    await mutateSettings({ [key]: enabled });
+  }, [mutateSettings]);
 
-  const updateHapticSetting = async (enabled: boolean) => { await mutateSettings({ hapticFeedback: enabled }); };
+  const updateHapticSetting = useCallback(async (enabled: boolean) => {
+    await mutateSettings({ hapticFeedback: enabled });
+  }, [mutateSettings]);
 
-  const updateDowntimeSetting = async (downtime: DowntimeConfig) => { await mutateSettings({ downtime }); };
+  const updateDowntimeSetting = useCallback(async (downtime: DowntimeConfig) => {
+    await mutateSettings({ downtime });
+  }, [mutateSettings]);
 
-  const updateAppAllowance = async (
+  const updateAppAllowance = useCallback(async (
     packageName: string,
     newDailyLimitMs: number,
     scheduleType?: "everyday" | "weekdays" | "weekends",
@@ -794,9 +864,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return result;
     });
-  };
+  }, [withMutationLock, refreshDataUnlocked]);
 
-  const addTrackedApp = async (
+  const addTrackedApp = useCallback(async (
     packageName: string,
     appName: string,
     dailyLimitMs: number,
@@ -824,9 +894,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return result;
     });
-  };
+  }, [withMutationLock, refreshDataUnlocked]);
 
-  const unlockTrackedApp = async (packageName: string) => {
+  const unlockTrackedApp = useCallback(async (packageName: string) => {
     return withMutationLock(async () => {
       const result = await StorageService.unlockTrackedApp(packageName);
       if (result.success) {
@@ -834,9 +904,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return result;
     });
-  };
+  }, [withMutationLock, refreshDataUnlocked]);
 
-  const removeTrackedApp = async (packageName: string) => {
+  const removeTrackedApp = useCallback(async (packageName: string) => {
     return withMutationLock(async () => {
       const result = await StorageService.removeTrackedApp(packageName);
       if (result.success) {
@@ -844,33 +914,80 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return result;
     });
-  };
+  }, [withMutationLock, refreshDataUnlocked]);
 
-  const startFocusSession = async (durationMinutes: number) => {
-    await NativeBridge.startFocusSession(durationMinutes);
-    NativeBridge.triggerHaptic("stamp");
-    setFocusSession(await NativeBridge.getFocusSessionStatus());
-  };
-
-  const stopFocusSession = useCallback(async () => {
-    await NativeBridge.stopFocusSession();
-    NativeBridge.triggerHaptic("tick");
-    setFocusSession(await NativeBridge.getFocusSessionStatus());
+  const startFocusSession = useCallback(async (durationMinutes: number): Promise<FocusSessionActionResult> => {
+    try {
+      await NativeBridge.startFocusSession(durationMinutes);
+      setFocusSession(await NativeBridge.getFocusSessionStatus());
+      return { success: true };
+    } catch (error: unknown) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Could not start focus mode.",
+      };
+    }
   }, []);
 
-  const updateCategoryLimit = async (category: string, limitMs: number) => {
-    return withMutationLock(async () => {
-      const persisted = await StorageService.getSettings();
-      const prevLimits = persisted.categoryLimits || {};
-      const normalizedLimit = Math.max(0, limitMs);
-      const newLimits = { ...prevLimits, [category.toUpperCase()]: normalizedLimit };
-      const newSettings: Settings = { ...persisted, categoryLimits: newLimits, enforcementPaused: false };
-      await StorageService.saveSettings(newSettings);
-      setSettings(newSettings);
-    });
-  };
+  const stopFocusSession = useCallback(async (): Promise<FocusSessionActionResult> => {
+    try {
+      const stopped = await NativeBridge.stopFocusSession();
+      const status = await NativeBridge.getFocusSessionStatus();
+      setFocusSession(status);
+      if (!stopped && status.active) {
+        return { success: false, error: "Could not stop focus mode." };
+      }
+      return { success: true };
+    } catch (error: unknown) {
+      return {
+        success: false,
+        error: error instanceof Error ? error.message : "Could not stop focus mode.",
+      };
+    }
+  }, []);
 
-  const setBankingExclusions = async (exclusions: string[]) => {
+  const updateCategoryLimit = useCallback(async (
+    category: string,
+    limitMs: number
+  ): Promise<StorageMutationResult> => {
+    return withMutationLock(async () => {
+      try {
+        const catKey = category.trim().toUpperCase();
+        const persisted = await StorageService.getSettings();
+        const prevLimits = persisted.categoryLimits || {};
+        const existingCap = prevLimits[catKey] || 0;
+        if (
+          isCategoryLockedToday(
+            catKey,
+            existingCap,
+            todayDeviceUsageRef.current,
+            trackedAppsRef.current,
+            persisted.bankingExclusions || []
+          )
+        ) {
+          return {
+            success: false,
+            code: "LOCKED",
+            error: "Locked category limits cannot be modified until 12:00 AM.",
+          };
+        }
+        const normalizedLimit = Math.max(0, limitMs);
+        const newLimits = { ...prevLimits, [catKey]: normalizedLimit };
+        const newSettings: Settings = { ...persisted, categoryLimits: newLimits, enforcementPaused: false };
+        await StorageService.saveSettings(newSettings);
+        setSettings(newSettings);
+        return { success: true };
+      } catch (error: unknown) {
+        return {
+          success: false,
+          code: "STORAGE_ERROR",
+          error: error instanceof Error ? error.message : "Failed to update category limit.",
+        };
+      }
+    });
+  }, [withMutationLock]);
+
+  const setBankingExclusions = useCallback(async (exclusions: string[]) => {
     return withMutationLock(async () => {
       const persisted = await StorageService.getSettings();
       const newSettings = {
@@ -883,9 +1000,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setBankingExclusionsState(exclusions);
       setSettings(newSettings);
     });
-  };
+  }, [withMutationLock]);
 
-  const toggleBankingExclusion = async (packageName: string) => {
+  const setBankingExclusion = useCallback(async (packageName: string, enabled: boolean) => {
+    return withMutationLock(async () => {
+      const persisted = await StorageService.getSettings();
+      const current = persisted.bankingExclusions || [];
+      const alreadyIncluded = current.includes(packageName);
+      const updated = enabled
+        ? (alreadyIncluded ? current : [...current, packageName])
+        : current.filter((p) => p !== packageName);
+      if (updated.length === current.length && persisted.bankingExclusionsSeeded) {
+        return;
+      }
+      const newSettings = {
+        ...persisted,
+        bankingExclusions: updated,
+        bankingExclusionsSeeded: true,
+        enforcementPaused: false,
+      };
+      await StorageService.saveSettings(newSettings);
+      setBankingExclusionsState(updated);
+      setSettings(newSettings);
+    });
+  }, [withMutationLock]);
+
+  const toggleBankingExclusion = useCallback(async (packageName: string) => {
     return withMutationLock(async () => {
       const persisted = await StorageService.getSettings();
       const current = persisted.bankingExclusions || [];
@@ -902,13 +1042,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setBankingExclusionsState(updated);
       setSettings(newSettings);
     });
-  };
+  }, [withMutationLock]);
 
   // Retired pause APIs remain harmless for existing callers and stored backups.
-  const resumeEnforcement = async () => {
+  const resumeEnforcement = useCallback(async () => {
     await mutateSettings({ enforcementPaused: false });
     setIsEnforcementPaused(false);
-  };
+  }, [mutateSettings]);
   const pauseEnforcement = resumeEnforcement;
 
   const activeStreak = streakRecord
@@ -956,86 +1096,109 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [activeStreak, streakRecord, settings.lastCelebratedMilestone, mutateSettings]);
 
-  useEffect(() => {
-    if (weeklyUsageStats.length > 0) {
-      const todayMs = todayTotalUsageMs;
-      const yesterday = weeklyUsageStats[weeklyUsageStats.length - 2]?.totalUsageMs || 0;
-      const evalResult = evaluateDailyBehavior(
-        todayMs,
-        yesterday,
-        weeklyUsageStats,
-        trackedApps,
-        activeStreak,
-        settings.lastCelebratedMilestone || 0
-      );
-      setDailyMotivation((prev) => {
-        const todayStr = getTodayDateString();
-        if (prev?.category === "STREAK_MILESTONE" && prev.dateStr === todayStr && evalResult.category !== "STREAK_MILESTONE") {
-          return prev;
-        }
-        return {
-          dateStr: todayStr,
-          headline: evalResult.headline,
-          message: evalResult.message,
-          category: evalResult.category,
-          deltaText: evalResult.deltaText,
-        };
-      });
-    }
-  }, [todayTotalUsageMs, weeklyUsageStats, trackedApps, activeStreak, settings.lastCelebratedMilestone]);
+  const contextValue = useMemo<AppContextType>(
+    () => ({
+      currentScreen,
+      previousScreen,
+      setCurrentScreen,
+      trackedApps,
+      settings,
+      permissions,
+      refreshPermissions,
+      updateThemeMode,
+      updateUserName,
+      updateProfile,
+      colorTheme,
+      updateColorTheme,
+      tokens,
+      updateAutoCleanSetting,
+      updateNotificationSetting,
+      updateHapticSetting,
+      updateDowntimeSetting,
+      updateAppAllowance,
+      addTrackedApp,
+      unlockTrackedApp,
+      removeTrackedApp,
+      colorScheme: sysScheme,
+      effectiveTheme,
+      refreshData,
+      todayDeviceUsage,
+      todayTotalUsageMs,
+      weeklyUsageStats,
+      refreshUsageStats,
+      usageError,
+      isInitialized,
+      focusSession,
+      startFocusSession,
+      stopFocusSession,
+      refreshFocusSession,
+      updateCategoryLimit,
+      activeStreak,
+      bankingExclusions,
+      setBankingExclusions,
+      setBankingExclusion,
+      toggleBankingExclusion,
+      isEnforcementPaused,
+      pauseEnforcement,
+      resumeEnforcement,
+      enforcementMode,
+      updateEnforcementMode,
+      dynamicIconEnabled,
+      updateDynamicIconEnabled,
+    }),
+    [
+      currentScreen,
+      previousScreen,
+      setCurrentScreen,
+      trackedApps,
+      settings,
+      permissions,
+      refreshPermissions,
+      updateThemeMode,
+      updateUserName,
+      updateProfile,
+      colorTheme,
+      updateColorTheme,
+      tokens,
+      updateAutoCleanSetting,
+      updateNotificationSetting,
+      updateHapticSetting,
+      updateDowntimeSetting,
+      updateAppAllowance,
+      addTrackedApp,
+      unlockTrackedApp,
+      removeTrackedApp,
+      sysScheme,
+      effectiveTheme,
+      refreshData,
+      todayDeviceUsage,
+      todayTotalUsageMs,
+      weeklyUsageStats,
+      refreshUsageStats,
+      usageError,
+      isInitialized,
+      focusSession,
+      startFocusSession,
+      stopFocusSession,
+      refreshFocusSession,
+      updateCategoryLimit,
+      activeStreak,
+      bankingExclusions,
+      setBankingExclusions,
+      setBankingExclusion,
+      toggleBankingExclusion,
+      isEnforcementPaused,
+      pauseEnforcement,
+      resumeEnforcement,
+      enforcementMode,
+      updateEnforcementMode,
+      dynamicIconEnabled,
+      updateDynamicIconEnabled,
+    ]
+  );
 
   return (
-    <AppContext.Provider
-      value={{
-        currentScreen,
-        previousScreen,
-        setCurrentScreen,
-        trackedApps,
-        settings,
-        permissions,
-        refreshPermissions,
-        updateThemeMode,
-        updateUserName,
-        updateProfile,
-        colorTheme,
-        updateColorTheme,
-        tokens,
-        updateAutoCleanSetting,
-        updateNotificationSetting,
-        updateHapticSetting,
-        updateDowntimeSetting,
-        updateAppAllowance,
-        addTrackedApp,
-        unlockTrackedApp,
-        removeTrackedApp,
-        colorScheme: sysScheme,
-        effectiveTheme,
-        refreshData,
-        todayDeviceUsage,
-        todayTotalUsageMs,
-        weeklyUsageStats,
-        refreshUsageStats,
-        usageError,
-        isInitialized,
-        focusSession,
-        startFocusSession,
-        stopFocusSession,
-        refreshFocusSession,
-        updateCategoryLimit,
-        dailyMotivation,
-        activeStreak,
-        bankingExclusions,
-        setBankingExclusions,
-        toggleBankingExclusion,
-        isEnforcementPaused,
-        pauseEnforcement,
-        resumeEnforcement,
-        enforcementMode,
-        updateEnforcementMode,
-        dynamicIconEnabled,
-        updateDynamicIconEnabled,
-      }}
-    >
+    <AppContext.Provider value={contextValue}>
       {children}
     </AppContext.Provider>
   );

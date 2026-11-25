@@ -18,9 +18,11 @@ import { ReclaimLogo } from "../components/ui/ReclaimLogo";
 import { useApp } from "../context/AppContext";
 import { BottomNavBar } from "../components/BottomNavBar";
 import { Switch } from "../components/ui/MechanicalSwitch";
+import { Modal } from "../components/ui/Modal";
 import { StatusPill } from "../components/ui/StatusPill";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
+import { LIMIT_LOCKED_CAT_ASSETS } from "../constants/profileAssets";
 import { NativeBridge, RECLAIM_STATUS_CHANNEL_ID } from "../services/nativeBridge";
 import { inferAppCategory } from "../services/storage";
 import { sortCopy } from "../utils/sort";
@@ -139,7 +141,7 @@ export const SettingsScreen: React.FC = () => {
     refreshPermissions,
     setCurrentScreen,
     bankingExclusions,
-    toggleBankingExclusion,
+    setBankingExclusion,
     todayDeviceUsage,
     trackedApps,
     enforcementMode,
@@ -177,6 +179,11 @@ export const SettingsScreen: React.FC = () => {
   // Category Limit Bottom Sheet Editor State
   const [editingCategory, setEditingCategory] = useState<CategoryDef | null>(null);
   const [selectedCategoryMs, setSelectedCategoryMs] = useState<number>(0);
+  const [lockedCategoryDialog, setLockedCategoryDialog] = useState<{
+    title: string;
+    description: string;
+    isLocked: boolean;
+  } | null>(null);
 
   // Notification permission feedback
   const [notificationNotice, setNotificationNotice] = useState<string | null>(null);
@@ -209,7 +216,10 @@ export const SettingsScreen: React.FC = () => {
       BROWSERS: 0,
     };
     todayDeviceUsage.forEach((app) => {
-      const cat = inferAppCategory(app.packageName, trackedCategoryByPkg.get(app.packageName));
+      const cat = inferAppCategory(
+        app.packageName,
+        trackedCategoryByPkg.get(app.packageName) || app.category
+      );
       if (cat in totals) {
         totals[cat] += app.usedMs;
       }
@@ -331,8 +341,18 @@ export const SettingsScreen: React.FC = () => {
   }, [refreshPermissions]);
 
   const handleOpenCategoryEditor = (cat: CategoryDef) => {
-    if (isHapticEnabled) HapticsService.tick();
     const currentMs = settings.categoryLimits?.[cat.key] || 0;
+    const usedMs = categoryUsageMap[cat.key] || 0;
+    if (currentMs > 0 && usedMs >= currentMs) {
+      if (isHapticEnabled) HapticsService.stamp();
+      setLockedCategoryDialog({
+        title: `${cat.label} is locked`,
+        description: "Daily category limit reached. Editable again tomorrow at 12:00 AM.",
+        isLocked: true,
+      });
+      return;
+    }
+    if (isHapticEnabled) HapticsService.tick();
     setSelectedCategoryMs(currentMs);
     setEditingCategory(cat);
   };
@@ -340,8 +360,21 @@ export const SettingsScreen: React.FC = () => {
   const handleSaveCategoryLimit = async () => {
     if (!editingCategory) return;
     if (isHapticEnabled) HapticsService.pulse();
-    await updateCategoryLimit(editingCategory.key, selectedCategoryMs);
+    const targetCat = editingCategory;
+    const res = await updateCategoryLimit(targetCat.key, selectedCategoryMs);
+    if (!isMountedRef.current) return;
     setEditingCategory(null);
+    if (!res.success) {
+      setLockedCategoryDialog({
+        title: res.code === "LOCKED" ? `${targetCat.label} is locked` : "Could not update limit",
+        description:
+          res.error ||
+          (res.code === "LOCKED"
+            ? "Daily category limit reached. Editable again tomorrow at 12:00 AM."
+            : "Please try again."),
+        isLocked: res.code === "LOCKED",
+      });
+    }
   };
 
   const themeOptions: Array<{ mode: "system" | "light" | "dark"; label: string }> = [
@@ -878,15 +911,7 @@ export const SettingsScreen: React.FC = () => {
           {notificationNotice && (
             <InlineNotice
               message={notificationNotice}
-              onRetry={() =>
-                NativeBridge.requestNotificationPermission().then((granted) =>
-                  refreshPermissions().then(() => {
-                    if (!granted) {
-                      NativeBridge.openNotificationSettings();
-                    }
-                  })
-                )
-              }
+              onRetry={() => NativeBridge.openNotificationSettings()}
             />
           )}
         </View>
@@ -1677,6 +1702,8 @@ export const SettingsScreen: React.FC = () => {
                 data={sortedBankingApps}
                 extraData={bankingExclusions}
                 keyExtractor={(item) => item.packageName}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
                 initialNumToRender={15}
                 maxToRenderPerBatch={10}
                 windowSize={5}
@@ -1702,7 +1729,7 @@ export const SettingsScreen: React.FC = () => {
                     <SpringPressable
                       haptic={isHapticEnabled ? "tick" : "none"}
                       scaleTo={0.985}
-                      onPress={() => toggleBankingExclusion(item.packageName)}
+                      onPress={() => void setBankingExclusion(item.packageName, !isExcluded)}
                       className="flex-row items-center justify-between py-2.5 border-b"
                       style={{ borderBottomColor: surfaces.border }}
                     >
@@ -1724,8 +1751,8 @@ export const SettingsScreen: React.FC = () => {
 
                       <Switch
                         value={isExcluded}
-                        onValueChange={() => {
-                          toggleBankingExclusion(item.packageName);
+                        onValueChange={(next) => {
+                          void setBankingExclusion(item.packageName, next);
                         }}
                         accessibilityLabel={`Exclude ${item.appName}`}
                       />
@@ -1756,6 +1783,26 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </View>
       </RNModal>
+
+      {lockedCategoryDialog !== null && (
+        <Modal
+          visible={lockedCategoryDialog !== null}
+          title={lockedCategoryDialog.title}
+          description={lockedCategoryDialog.description}
+          heroImage={
+            lockedCategoryDialog.isLocked
+              ? LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.glacier
+              : undefined
+          }
+          heroImageLabel={
+            lockedCategoryDialog.isLocked ? "Cat guarding a padlock saying no" : undefined
+          }
+          variant={lockedCategoryDialog.isLocked ? "info" : "danger"}
+          singleButton
+          confirmLabel={lockedCategoryDialog.isLocked ? "Got it" : "OK"}
+          onCancel={() => setLockedCategoryDialog(null)}
+        />
+      )}
 
       <BottomNavBar />
     </View>

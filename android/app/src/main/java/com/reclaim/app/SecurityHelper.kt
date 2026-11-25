@@ -1650,16 +1650,44 @@ object SecurityHelper {
     fun saveCategoryLimits(context: Context, jsonString: String) {
         try {
             val prefs = getAppPrefs(context)
+            val existingLimits = getCategoryLimits(context)
             val parsedLimits = try {
                 parseCategoryLimitsJson(jsonString)
             } catch (_: Exception) {
                 emptyMap()
             }
-            val editor = prefs.edit().putString(KEY_CATEGORY_LIMITS_JSON, jsonString)
+            val now = System.currentTimeMillis()
+            val finalLimits = parsedLimits.toMutableMap()
+            val allCats = existingLimits.keys + parsedLimits.keys
+            for (cat in allCats) {
+                val existingCap = existingLimits[cat] ?: 0L
+                if (existingCap <= 0L) continue
+                val lockUntil = prefs.getLong("category_locked_until_$cat", 0L)
+                val isLockedUntilMidnight = lockUntil > now
+                val isLiveExhausted = try {
+                    getCategoryTotalUsage(context, cat) >= existingCap
+                } catch (_: Exception) {
+                    false
+                }
+                if (isLockedUntilMidnight || isLiveExhausted) {
+                    // Enforce immutable category lock until 12:00 AM
+                    finalLimits[cat] = existingCap
+                }
+            }
+            val finalJson = org.json.JSONObject().apply {
+                for ((cat, cap) in finalLimits) {
+                    put(cat, cap)
+                }
+            }.toString()
+            val editor = prefs.edit().putString(KEY_CATEGORY_LIMITS_JSON, finalJson)
             for (prefKey in prefs.all.keys) {
                 if (!prefKey.startsWith("category_locked_until_")) continue
                 val cat = prefKey.removePrefix("category_locked_until_").trim().uppercase(java.util.Locale.US)
-                val newCapMs = parsedLimits[cat] ?: 0L
+                val lockUntil = prefs.getLong(prefKey, 0L)
+                if (lockUntil > now) {
+                    continue
+                }
+                val newCapMs = finalLimits[cat] ?: 0L
                 val currentUsageMs = if (newCapMs > 0L) {
                     try { getCategoryTotalUsage(context, cat) } catch (_: Exception) { 0L }
                 } else {
@@ -1670,7 +1698,7 @@ object SecurityHelper {
                 }
             }
             editor.apply()
-            ReclaimLogger.d(context, TAG, "Saved category limits: $jsonString")
+            ReclaimLogger.d(context, TAG, "Saved category limits: $finalJson")
         } catch (e: Exception) {
             ReclaimLogger.e(context, TAG, "Failed to save category limits", e)
         }

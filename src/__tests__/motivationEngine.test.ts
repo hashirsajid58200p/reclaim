@@ -82,5 +82,27 @@ describe("Motivation Engine", () => {
       expect(evaluation.headline).toBe("7-day streak");
       expect(evaluation.newMilestone).toBe(7);
     });
+
+    it("does NOT falsely classify Day 2 improvement as DECLINED due to 0ms pre-install days", () => {
+      const day2Stats: WeeklyStats[] = [
+        { day: "Mon", totalUsageMs: 0, dateStr: "2026-09-08" },
+        { day: "Tue", totalUsageMs: 0, dateStr: "2026-09-09" },
+        { day: "Wed", totalUsageMs: 0, dateStr: "2026-09-10" },
+        { day: "Thu", totalUsageMs: 0, dateStr: "2026-09-11" },
+        { day: "Fri", totalUsageMs: 0, dateStr: "2026-09-12" },
+        { day: "Sat", totalUsageMs: 2 * 3600 * 1000, dateStr: "2026-09-13" },
+        { day: "Sun", totalUsageMs: 105 * 60 * 1000, dateStr: "2026-09-14" },
+      ];
+      const evaluation = evaluateDailyBehavior(
+        105 * 60 * 1000,
+        2 * 3600 * 1000,
+        day2Stats,
+        [],
+        2,
+        0
+      );
+      expect(evaluation.category).toBe("IMPROVED_MINOR");
+      expect(evaluation.category).not.toBe("DECLINED");
+    });
   });
 });

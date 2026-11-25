@@ -367,7 +367,7 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
       const filteredAppsIndex = addAppSrc.indexOf("const filteredApps = useMemo");
       expect(trackedMapIndex).toBeGreaterThan(-1);
       expect(filteredAppsIndex).toBeGreaterThan(trackedMapIndex);
-      expect(addAppSrc).toContain("return tracked.isLocked ? 0 : 1;");
+      expect(addAppSrc).toContain("return isTrackedAppLockedToday(tracked) ? 0 : 1;");
       expect(addAppSrc).toContain("sortCopy(filtered");
       expect(addAppSrc).toContain("extraData={trackedMap}");
       expect(addAppSrc).not.toMatch(/opacity:\s*isAlreadyTracked\s*\?\s*0\.6/);

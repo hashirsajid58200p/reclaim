@@ -1,3 +1,4 @@
+import { Image } from "react-native";
 import * as DocumentPicker from "expo-document-picker";
 import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
@@ -154,6 +155,35 @@ async function resolveByteSize(uri: string, fallbackSize?: number): Promise<numb
   return fallbackSize;
 }
 
+const resolveImageDimensions = (uri: string): Promise<{ width: number; height: number } | null> =>
+  new Promise((resolve) => {
+    if (typeof Image?.getSize !== "function") {
+      resolve(null);
+      return;
+    }
+    Image.getSize(
+      uri,
+      (width, height) => {
+        if (width > 0 && height > 0) {
+          resolve({ width, height });
+        } else {
+          resolve(null);
+        }
+      },
+      () => resolve(null)
+    );
+  });
+
+export async function cleanupAvatarDraftFile(uri?: string): Promise<void> {
+  try {
+    if (!uri || !FileSystem.cacheDirectory) return;
+    if (!uri.startsWith(FileSystem.cacheDirectory)) return;
+    await FileSystem.deleteAsync(uri, { idempotent: true });
+  } catch {
+    // Cleanup is best-effort and must never throw.
+  }
+}
+
 export async function pickAvatarSourceAsset(
   source: AvatarUploadSource
 ): Promise<PickedAvatarDraft> {
@@ -229,8 +259,8 @@ export async function pickAvatarSourceAsset(
 
     // Bake EXIF orientation once so preview coordinates and crop rect match upright pixels.
     let draftUri = rawUri;
-    let width = fallbackWidth && fallbackWidth > 0 ? fallbackWidth : 1000;
-    let height = fallbackHeight && fallbackHeight > 0 ? fallbackHeight : 1000;
+    let width = fallbackWidth && fallbackWidth > 0 ? fallbackWidth : 0;
+    let height = fallbackHeight && fallbackHeight > 0 ? fallbackHeight : 0;
 
     try {
       const normalized = await ImageManipulator.manipulateAsync(rawUri, [], {
@@ -239,13 +269,29 @@ export async function pickAvatarSourceAsset(
       });
       if (normalized?.uri) {
         draftUri = normalized.uri;
+        if (normalized.uri !== rawUri) {
+          await cleanupAvatarDraftFile(rawUri);
+        }
       }
       if (normalized?.width && normalized?.height) {
         width = normalized.width;
         height = normalized.height;
       }
     } catch {
-      // Keep rawUri + fallback dimensions if normalization is unavailable.
+      // Fall through to real dimension lookup when normalization fails.
+    }
+
+    if (width <= 0 || height <= 0) {
+      const measured = await resolveImageDimensions(draftUri);
+      if (!measured) {
+        await cleanupAvatarDraftFile(draftUri);
+        return {
+          success: false,
+          error: "Unsupported or corrupted image file.",
+        };
+      }
+      width = measured.width;
+      height = measured.height;
     }
 
     return {
@@ -295,18 +341,24 @@ export async function cropAndStoreCustomAvatar(params: {
       format: ImageManipulator.SaveFormat.JPEG,
     });
 
-    const sizeBytes = await resolveByteSize(edited.uri);
-    if (typeof sizeBytes === "number" && sizeBytes > MAX_AVATAR_BYTES) {
-      return { success: false, error: "Image must be 10 MB or smaller." };
+    try {
+      const sizeBytes = await resolveByteSize(edited.uri);
+      if (typeof sizeBytes === "number" && sizeBytes > MAX_AVATAR_BYTES) {
+        return { success: false, error: "Image must be 10 MB or smaller." };
+      }
+
+      const destinationUri = `${FileSystem.documentDirectory}profile_avatar_${Date.now()}.jpg`;
+      await FileSystem.copyAsync({
+        from: edited.uri,
+        to: destinationUri,
+      });
+
+      return { success: true, uri: destinationUri };
+    } finally {
+      if (edited?.uri) {
+        await FileSystem.deleteAsync(edited.uri, { idempotent: true }).catch(() => {});
+      }
     }
-
-    const destinationUri = `${FileSystem.documentDirectory}profile_avatar_${Date.now()}.jpg`;
-    await FileSystem.copyAsync({
-      from: edited.uri,
-      to: destinationUri,
-    });
-
-    return { success: true, uri: destinationUri };
   } catch (error) {
     return {
       success: false,

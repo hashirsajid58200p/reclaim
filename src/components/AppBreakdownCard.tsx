@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { ChevronDown, ChevronUp, Layers } from "lucide-react-native";
 import { ThemeColors } from "../theme/tokens";
+import { MIN_DISPLAYED_APP_USAGE_MS } from "../services/storage";
 import { sortCopy } from "../utils/sort";
 import { AppIcon } from "./ui/AppIcon";
 import { SpringPressable } from "./ui/AnimatedPrimitives";
@@ -45,7 +46,7 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
   const qualifyingApps = useMemo(
     () =>
       sortCopy(
-        apps.filter((a) => a.usedMs > 60000),
+        apps.filter((a) => a.usedMs > MIN_DISPLAYED_APP_USAGE_MS),
         (a, b) => b.usedMs - a.usedMs
       ),
     [apps]
