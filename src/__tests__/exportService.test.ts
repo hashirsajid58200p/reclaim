@@ -172,6 +172,8 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).toContain('<time datetime="2026-10-08">8 Oct 2026</time>');
     expect(html).toContain("1h 30m");
     expect(html).toContain("Daily trend");
+    expect(html).toContain("Apps opened");
+    expect(html).not.toContain("2 opened");
 
     // Zero SpaceMono, zero disallowed greys, zero AI slop
     expect(html).not.toMatch(/Space\s*Mono|ui-monospace|"SF Mono"/i);

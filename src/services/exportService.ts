@@ -99,10 +99,9 @@ const resolvePdfThemePalette = (
   const isDark = Boolean(data.isDark);
   const surfaces = getThemeSurfaces(resolvedTheme, isDark);
   const tokens = getThemeTokens(resolvedTheme, isDark);
-  const accent =
-    data.colorTheme && safeAccentHex === DEFAULT_ACCENT_HEX
-      ? tokens.accent
-      : safeAccentHex || tokens.accent;
+  const accent = data.colorTheme
+    ? tokens.accent
+    : safeAccentHex || tokens.accent;
 
   return {
     colorScheme: isDark ? "dark" : "light",
@@ -665,7 +664,7 @@ export const generateRangePdfHtml = (
         margin-block-end: 6px;
       }
       .metric-value {
-        font-size: 30px;
+        font-size: 28px;
         font-weight: 700;
         letter-spacing: -0.025em;
         color: var(--text-primary);
@@ -838,14 +837,8 @@ export const generateRangePdfHtml = (
           <div class="metric-value">${formatDuration(totalRecordedMs)}</div>
         </div>
         ${
-          isSingleDay
+          !isSingleDay
             ? `
-        <div class="metric-cell">
-          <div class="metric-label">Apps opened</div>
-          <div class="metric-value">${sortedAggregatedApps.length}</div>
-        </div>
-            `
-            : `
         <div class="metric-cell">
           <div class="metric-label">Daily avg</div>
           <div class="metric-value">${formatDuration(avgDailyMs)}</div>
@@ -855,7 +848,12 @@ export const generateRangePdfHtml = (
           <div class="metric-value">${peakDay ? formatDuration((peakDay as RangeDayRecord).totalUsageMs) : "0m"}</div>
         </div>
             `
+            : ""
         }
+        <div class="metric-cell">
+          <div class="metric-label">Apps opened</div>
+          <div class="metric-value">${sortedAggregatedApps.length}</div>
+        </div>
       </section>
 
       ${
@@ -877,7 +875,6 @@ export const generateRangePdfHtml = (
       <section aria-labelledby="top-apps-heading" class="apps-section">
         <div class="section-header">
           <h2 id="top-apps-heading" class="section-heading">App usage</h2>
-          <span class="section-note">${sortedAggregatedApps.length} opened</span>
         </div>
         ${
           sortedAggregatedApps.length === 0

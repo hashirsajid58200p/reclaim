@@ -1046,6 +1046,15 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val resolver = reactApplicationContext.contentResolver
+                try {
+                    resolver.delete(
+                        MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                        "${MediaStore.Downloads.DISPLAY_NAME} = ?",
+                        arrayOf(safeName)
+                    )
+                } catch (_: Exception) {
+                    // Best-effort cleanup of previous app-owned export with same name
+                }
                 val values = ContentValues().apply {
                     put(MediaStore.Downloads.DISPLAY_NAME, safeName)
                     put(MediaStore.Downloads.MIME_TYPE, "application/pdf")
