@@ -261,9 +261,12 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     expect(homeSrc).not.toContain("Bell");
     expect(homeSrc).not.toContain("borderRadius: 999");
 
-    expect(navHeaderSrc).toContain("w-8 h-8 -ml-1 mr-2");
-    expect(navHeaderSrc).toContain("size={18}");
-    expect(navHeaderSrc).toContain("strokeWidth={1.65}");
+    expect(navHeaderSrc).toContain("width: 36");
+    expect(navHeaderSrc).toContain("height: 36");
+    expect(navHeaderSrc).toContain("borderRadius: 11");
+    expect(navHeaderSrc).toContain("backgroundColor: tokens.accent");
+    expect(navHeaderSrc).toContain("size={19}");
+    expect(navHeaderSrc).toContain("strokeWidth={2.2}");
     expect(navHeaderSrc).toContain("fontSize: 20");
     expect(navHeaderSrc).toContain("lineHeight: 26");
   });

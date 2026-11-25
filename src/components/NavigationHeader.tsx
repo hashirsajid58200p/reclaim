@@ -60,9 +60,17 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
               accessibilityRole="button"
               accessibilityLabel="Go back"
               hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              className="w-8 h-8 -ml-1 mr-2 items-center justify-center rounded-[8px]"
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 11,
+                backgroundColor: tokens.accent,
+                alignItems: "center",
+                justifyContent: "center",
+                marginRight: 10,
+              }}
             >
-              <ChevronLeft size={18} color={tokens.textPrimary} strokeWidth={1.65} />
+              <ChevronLeft size={19} color={tokens.onAccent} strokeWidth={2.2} />
             </SpringPressable>
           )}
 
