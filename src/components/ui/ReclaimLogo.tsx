@@ -2,7 +2,7 @@ import React from "react";
 import { View, StyleProp, ViewStyle } from "react-native";
 import Svg, { Path, Rect, G } from "react-native-svg";
 import { useApp } from "../../context/AppContext";
-import { getReclaimLogoColors, RECLAIM_HOURGLASS_PATHS, resolveColorTheme } from "../../theme/tokens";
+import { getReclaimLogoColors, getThemeSurfaces, RECLAIM_HOURGLASS_PATHS, resolveColorTheme } from "../../theme/tokens";
 import { ColorTheme } from "../../types";
 
 export interface ReclaimLogoProps {
@@ -15,7 +15,6 @@ export interface ReclaimLogoProps {
   framed?: boolean;
   /** Whether to draw the frame border stroke around the squircle when framed is true. */
   framedBorder?: boolean;
-  variant?: "symbol" | "horizontal";
   accessibilityLabel?: string;
   accessible?: boolean;
   style?: StyleProp<ViewStyle>;
@@ -34,10 +33,11 @@ export const ReclaimLogo: React.FC<ReclaimLogoProps> = ({
   accessible = true,
   style,
 }) => {
-  const { tokens, effectiveTheme, colorTheme } = useApp();
+  const { effectiveTheme, colorTheme } = useApp();
   const isDark = effectiveTheme === "dark";
   const resolved = resolveColorTheme(colorThemeOverride ?? colorTheme);
   const logoColors = getReclaimLogoColors(resolved, isDark);
+  const themeSurfaces = getThemeSurfaces(resolved, isDark);
 
   const cardBg = logoColors.cardBg;
   const glassFill = logoColors.glassFill;
@@ -62,7 +62,7 @@ export const ReclaimLogo: React.FC<ReclaimLogoProps> = ({
             height={248}
             rx={cornerRadius}
             fill={cardBg}
-            stroke={framedBorder ? tokens.borderSubtle : "none"}
+            stroke={framedBorder ? themeSurfaces.border : "none"}
             strokeWidth={framedBorder ? 6 : 0}
           />
         )}

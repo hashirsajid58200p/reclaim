@@ -108,7 +108,7 @@ export interface SlidingSegmentedOption<T extends string | number> {
 
 export interface SlidingSegmentedControlProps<T extends string | number> {
   options: Array<{ label: string; value: T; icon?: React.ReactNode }>;
-  value: T;
+  value: T | null;
   onChange: (value: T) => void;
   containerStyle?: StyleProp<ViewStyle>;
   activeColor?: string;
@@ -131,8 +131,7 @@ export function SlidingSegmentedControl<T extends string | number>({
   borderRadius = 8,
   fontSize = 12,
 }: SlidingSegmentedControlProps<T>) {
-  const { tokens, effectiveTheme } = useApp();
-  const isDark = effectiveTheme === "dark";
+  const { tokens } = useApp();
   const reduceMotion = useReducedMotion();
 
   const [trackWidth, setTrackWidth] = useState(0);
@@ -140,15 +139,14 @@ export function SlidingSegmentedControl<T extends string | number>({
   const hasInitializedRef = useRef(false);
 
   const segmentCount = Math.max(1, options.length);
-  const activeIndex = Math.max(
-    0,
-    options.findIndex((opt) => opt.value === value)
-  );
+  const rawIndex = value === null ? -1 : options.findIndex((opt) => opt.value === value);
+  const hasSelection = rawIndex >= 0;
+  const activeIndex = Math.max(0, rawIndex);
   const prevActiveIndexRef = useRef(activeIndex);
   const segmentWidth = trackWidth > 0 ? trackWidth / segmentCount : 0;
 
   useEffect(() => {
-    if (segmentWidth <= 0) return;
+    if (!hasSelection || segmentWidth <= 0) return;
     const targetX = activeIndex * segmentWidth;
 
     if (!hasInitializedRef.current || reduceMotion || prevActiveIndexRef.current === activeIndex) {
@@ -169,7 +167,7 @@ export function SlidingSegmentedControl<T extends string | number>({
     });
     anim.start();
     return () => anim.stop();
-  }, [activeIndex, segmentWidth, reduceMotion, translateX]);
+  }, [hasSelection, activeIndex, segmentWidth, reduceMotion, translateX]);
 
   const resolvedActiveColor = activeColor ?? tokens.accent;
   const resolvedActiveTextColor = activeTextColor ?? tokens.onAccent;
@@ -216,7 +214,7 @@ export function SlidingSegmentedControl<T extends string | number>({
           overflow: "hidden",
         }}
       >
-        {(segmentWidth > 0 || activeIndex === 0) && (
+        {hasSelection && (segmentWidth > 0 || activeIndex === 0) && (
           <Animated.View
             pointerEvents="none"
             style={{

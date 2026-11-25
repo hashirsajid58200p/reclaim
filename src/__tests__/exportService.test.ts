@@ -204,7 +204,7 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).not.toContain("Zero telemetry");
   });
 
-  it("falls back to Coral #E8A08F when accentHex is omitted or invalid", () => {
+  it("falls back to Glacier #9CBFF0 when accentHex is omitted or invalid", () => {
     const day = new Date(2026, 9, 7);
     const html = generateRangePdfHtml(
       {
@@ -224,7 +224,8 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
       "invalid-hex"
     );
 
-    expect(html).toContain("--accent: #E8A08F;");
+    expect(html).toContain("--accent: #9CBFF0;");
+    expect(html).toContain("--accent-ink: #315D94;");
   });
 
   it("renders empty range cleanly and skips unopened background apps (openCount === 0)", () => {

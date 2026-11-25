@@ -311,7 +311,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       textSecondary: surfaces.textSecondary,
       textTertiary: surfaces.textTertiary,
       borderSubtle: surfaces.border,
-      borderControl: surfaces.border,
+      borderControl: surfaces.textTertiary,
+      chartNeutral: surfaces.border,
+      chartTertiary: surfaces.textSecondary,
       chartTrack: surfaces.track,
     };
   }, [colorTheme, effectiveTheme]);

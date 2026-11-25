@@ -19,7 +19,7 @@ import { Modal } from "../components/ui/Modal";
 import { StatusPill } from "../components/ui/StatusPill";
 import { Switch } from "../components/ui/MechanicalSwitch";
 import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
-import { SpringPressable } from "../components/ui/AnimatedPrimitives";
+import { SlidingSegmentedControl, SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { ADD_LIMIT_HERO_ASSETS, LIMIT_LOCKED_CAT_ASSETS } from "../constants/profileAssets";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { NativeBridge } from "../services/nativeBridge";
@@ -29,7 +29,7 @@ import {
   getTodayDateString,
   isTrackedAppLockedToday,
 } from "../services/storage";
-import { Search, X, ChevronDown, Check } from "lucide-react-native";
+import { Search, X } from "lucide-react-native";
 import { InstalledAppInfo, TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
 import { suggestDailyLimit } from "../utils/limitSuggestion";
@@ -82,9 +82,9 @@ export const AddAppScreen: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const [sortMode, setSortMode] = useState<SortMode>("alpha");
-  const [showSortDropdown, setShowSortDropdown] = useState(false);
 
   // Limit configuration modal state
   const [selectedApp, setSelectedApp] = useState<InstalledAppInfo | null>(null);
@@ -166,8 +166,10 @@ export const AddAppScreen: React.FC = () => {
     }));
   }, [appsList, todayDeviceUsage]);
 
-  const openAddLimitModal = useCallback((app: InstalledAppInfo) => {
-    HapticsService.tick();
+  const openAddLimitModal = useCallback((app: InstalledAppInfo, fromSwitch = false) => {
+    if (!fromSwitch) {
+      HapticsService.tick();
+    }
     setModalMode("add");
     setSelectedApp(app);
     const suggested = suggestDailyLimit(app.usedTodayMs);
@@ -182,8 +184,8 @@ export const AddAppScreen: React.FC = () => {
     setDialogConfig({
       visible: true,
       title: "Daily limit reached",
-      description: "Editable again tomorrow at 12 AM.",
-      heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+      description: "Editable again tomorrow at 12:00 AM.",
+      heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.glacier,
       heroImageLabel: "Cat guarding a padlock saying no",
       variant: "info",
       singleButton: true,
@@ -221,7 +223,7 @@ export const AddAppScreen: React.FC = () => {
             visible: true,
             title: `${appName} is locked`,
             description: "Locked apps can't be removed until 12:00 AM",
-            heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+            heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.glacier,
             heroImageLabel: "Cat guarding a padlock saying no",
             variant: "info",
             singleButton: true,
@@ -253,14 +255,16 @@ export const AddAppScreen: React.FC = () => {
   }, [trackedApps]);
 
   const promptRemoveLimit = useCallback(
-    (app: InstalledAppInfo, tracked?: TrackedApp) => {
+    (app: InstalledAppInfo, tracked?: TrackedApp, fromSwitch = false) => {
       if (tracked && isTrackedAppLockedToday(tracked)) {
-        HapticsService.stamp();
+        if (!fromSwitch) {
+          HapticsService.stamp();
+        }
         setDialogConfig({
           visible: true,
           title: `${app.appName} is locked`,
           description: "Locked apps can't be removed until 12:00 AM",
-          heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+          heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.glacier,
           heroImageLabel: "Cat guarding a padlock saying no",
           variant: "info",
           singleButton: true,
@@ -269,7 +273,9 @@ export const AddAppScreen: React.FC = () => {
         });
         return;
       }
-      HapticsService.stamp();
+      if (!fromSwitch) {
+        HapticsService.stamp();
+      }
       setDialogConfig({
         visible: true,
         title: "Remove app limit?",
@@ -290,9 +296,9 @@ export const AddAppScreen: React.FC = () => {
   const handleToggleApp = useCallback(
     (app: InstalledAppInfo, nextValue: boolean) => {
       if (nextValue) {
-        openAddLimitModal(app);
+        openAddLimitModal(app, true);
       } else {
-        promptRemoveLimit(app, trackedMap.get(app.packageName));
+        promptRemoveLimit(app, trackedMap.get(app.packageName), true);
       }
     },
     [openAddLimitModal, promptRemoveLimit, trackedMap]
@@ -309,8 +315,8 @@ export const AddAppScreen: React.FC = () => {
       setShowConfigModal(false);
       setDialogConfig({
         visible: true,
-        title: "Invalid limit",
-        description: "Daily limit must be at least 1 minute",
+        title: "Minimum limit required",
+        description: "Daily limits must be at least 1 minute",
         variant: "warning",
         singleButton: true,
         confirmLabel: "OK",
@@ -432,17 +438,22 @@ export const AddAppScreen: React.FC = () => {
         <SpringPressable
           haptic="none"
           scaleTo={0.985}
+          accessibilityRole="button"
+          accessibilityLabel={`${item.appName}, ${formatUsage()}${isAlreadyTracked && configuredLimitMs > 0 ? `, limit ${formatAllowance(configuredLimitMs)}` : ""}${isLocked ? ", locked" : ""}`}
           onPress={() =>
             tracked ? openEditLimitModal(item, tracked) : openAddLimitModal(item)
           }
           style={{
+            width: "100%",
+            maxWidth: 520,
+            alignSelf: "center",
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             backgroundColor: surfaceBg,
             borderColor,
             borderWidth: 1,
-            borderRadius: 12,
+            borderRadius: 16,
             paddingHorizontal: 16,
             paddingVertical: 13,
             marginBottom: 8,
@@ -519,14 +530,17 @@ export const AddAppScreen: React.FC = () => {
 
   const listHeader = useMemo(() => {
     return (
-      <View className="flex-col gap-3 pt-3 pb-2">
+      <View
+        className="flex-col gap-3 pt-3 pb-2"
+        style={{ width: "100%", maxWidth: 520, alignSelf: "center" }}
+      >
         {/* Cat Hero Banner */}
         <View
           style={{
             backgroundColor: surfaceBg,
             borderColor,
             borderWidth: 1,
-            borderRadius: 12,
+            borderRadius: 16,
             paddingHorizontal: 18,
             paddingVertical: 14,
             flexDirection: "row",
@@ -547,7 +561,7 @@ export const AddAppScreen: React.FC = () => {
               }}
             >
               {"Set daily "}
-              <Text style={{ color: tokens.accent }}>app limits</Text>
+              <Text style={{ color: tokens.accentInk }}>app limits</Text>
             </Text>
             <Text
               style={{
@@ -563,7 +577,7 @@ export const AddAppScreen: React.FC = () => {
           </View>
 
           <Image
-            source={ADD_LIMIT_HERO_ASSETS[resolvedTheme] || ADD_LIMIT_HERO_ASSETS.coral}
+            source={ADD_LIMIT_HERO_ASSETS[resolvedTheme] || ADD_LIMIT_HERO_ASSETS.glacier}
             resizeMode="contain"
             accessible
             accessibilityLabel="Cat setting an app timer limit"
@@ -576,9 +590,9 @@ export const AddAppScreen: React.FC = () => {
           className="flex-row items-center px-3"
           style={{
             height: 42,
-            borderRadius: 8,
+            borderRadius: 12,
             backgroundColor: surfaceBg,
-            borderColor,
+            borderColor: isSearchFocused ? tokens.accentInk : borderColor,
             borderWidth: 1,
           }}
         >
@@ -586,8 +600,11 @@ export const AddAppScreen: React.FC = () => {
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
+            onFocus={() => setIsSearchFocused(true)}
+            onBlur={() => setIsSearchFocused(false)}
             placeholder="Search apps"
-            placeholderTextColor={subtitleColor}
+            placeholderTextColor={surfaces.placeholder}
+            accessibilityLabel="Search apps"
             className="flex-1 px-2"
             style={{
               color: titleColor,
@@ -601,7 +618,8 @@ export const AddAppScreen: React.FC = () => {
               haptic="tick"
               scaleTo={0.9}
               onPress={() => setSearchQuery("")}
-              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              hitSlop={{ top: 14, bottom: 14, left: 14, right: 14 }}
+              accessibilityRole="button"
               accessibilityLabel="Clear search"
             >
               <X size={16} color={subtitleColor} strokeWidth={1.75} />
@@ -613,6 +631,7 @@ export const AddAppScreen: React.FC = () => {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ gap: 8, paddingRight: 4 }}
         >
           {CATEGORIES.map((cat) => {
@@ -623,10 +642,14 @@ export const AddAppScreen: React.FC = () => {
                 haptic="tick"
                 scaleTo={0.95}
                 onPress={() => setSelectedCategory(cat)}
+                accessibilityRole="button"
+                accessibilityLabel={`${cat} category`}
+                accessibilityState={{ selected: isSelected }}
+                hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }}
                 style={{
                   height: 34,
                   paddingHorizontal: 13,
-                  borderRadius: 8,
+                  borderRadius: 10,
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor: isSelected ? tokens.accent : surfaceBg,
@@ -650,7 +673,7 @@ export const AddAppScreen: React.FC = () => {
           })}
         </ScrollView>
 
-        {/* Section Header: Installed apps + A – Z sort toggle */}
+        {/* Section Header: Installed apps + inline A–Z | Most used sort */}
         <View className="flex-row items-center justify-between mt-1 pt-0.5 pb-0.5">
           <Text
             style={{
@@ -663,112 +686,42 @@ export const AddAppScreen: React.FC = () => {
             Installed apps
           </Text>
 
-          <SpringPressable
-            haptic="tick"
-            scaleTo={0.95}
-            onPress={() => setShowSortDropdown(!showSortDropdown)}
-            style={{
-              height: 32,
-              paddingHorizontal: 10,
-              borderRadius: 8,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: 4,
-              backgroundColor: surfaceBg,
-              borderColor,
-              borderWidth: 1,
-            }}
-          >
-            <Text
-              style={{
-                color: subtitleColor,
-                fontFamily: "Inter-Medium",
-                fontSize: 12,
-                lineHeight: 16,
+          <View style={{ width: 164 }}>
+            <SlidingSegmentedControl<SortMode>
+              value={sortMode}
+              onChange={setSortMode}
+              options={[
+                { label: "A–Z", value: "alpha" },
+                { label: "Most used", value: "usage" },
+              ]}
+              height={36}
+              borderRadius={10}
+              fontSize={12}
+              activeColor={tokens.accent}
+              activeTextColor={tokens.onAccent}
+              inactiveTextColor={subtitleColor}
+              containerStyle={{
+                backgroundColor: surfaceBg,
+                borderColor,
               }}
-            >
-              {sortMode === "alpha" ? "A – Z" : "Most used"}
-            </Text>
-            <ChevronDown size={14} color={subtitleColor} strokeWidth={1.75} />
-          </SpringPressable>
-        </View>
-
-        {/* Sort Dropdown Menu */}
-        {showSortDropdown && (
-          <View
-            className="rounded-[10px] p-1 flex-col gap-0.5 self-end"
-            style={{
-              backgroundColor: surfaceBg,
-              borderColor,
-              borderWidth: 1,
-              width: 132,
-            }}
-          >
-            <SpringPressable
-              haptic="tick"
-              scaleTo={0.96}
-              onPress={() => {
-                setSortMode("alpha");
-                setShowSortDropdown(false);
-              }}
-              className="py-1.5 px-2.5 rounded-[8px] flex-row items-center justify-between"
-              style={{
-                backgroundColor: sortMode === "alpha" ? tokens.accentContainer : "transparent",
-              }}
-            >
-              <Text
-                style={{
-                  color: sortMode === "alpha" ? tokens.onAccentContainer : titleColor,
-                  fontFamily: sortMode === "alpha" ? "Inter-Medium" : "Inter-Regular",
-                  fontSize: 12,
-                  lineHeight: 16,
-                }}
-              >
-                A – Z
-              </Text>
-              {sortMode === "alpha" && <Check size={14} color={accentInk} strokeWidth={1.75} />}
-            </SpringPressable>
-            <SpringPressable
-              haptic="tick"
-              scaleTo={0.96}
-              onPress={() => {
-                setSortMode("usage");
-                setShowSortDropdown(false);
-              }}
-              className="py-1.5 px-2.5 rounded-[8px] flex-row items-center justify-between"
-              style={{
-                backgroundColor: sortMode === "usage" ? tokens.accentContainer : "transparent",
-              }}
-            >
-              <Text
-                style={{
-                  color: sortMode === "usage" ? tokens.onAccentContainer : titleColor,
-                  fontFamily: sortMode === "usage" ? "Inter-Medium" : "Inter-Regular",
-                  fontSize: 12,
-                  lineHeight: 16,
-                }}
-              >
-                Most used
-              </Text>
-              {sortMode === "usage" && <Check size={14} color={accentInk} strokeWidth={1.75} />}
-            </SpringPressable>
+            />
           </View>
-        )}
+        </View>
       </View>
     );
   }, [
     tokens,
     resolvedTheme,
+    surfaces.placeholder,
     surfaceBg,
     borderColor,
     titleColor,
     subtitleColor,
-    accentInk,
     searchQuery,
+    isSearchFocused,
     iconColor,
     selectedCategory,
     sortMode,
-    showSortDropdown,
   ]);
 
   return (
@@ -781,7 +734,10 @@ export const AddAppScreen: React.FC = () => {
       />
 
       {loadError && !loading && (
-        <View className="px-5 pt-2">
+        <View
+          className="px-5 pt-2"
+          style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}
+        >
           <InlineNotice message={loadError} onRetry={loadInstalledApps} />
         </View>
       )}
@@ -816,8 +772,12 @@ export const AddAppScreen: React.FC = () => {
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View
-              className="p-6 rounded-[12px] items-center justify-center mt-2"
+              className="p-6 items-center justify-center mt-2"
               style={{
+                width: "100%",
+                maxWidth: 520,
+                alignSelf: "center",
+                borderRadius: 16,
                 backgroundColor: surfaceBg,
                 borderColor,
                 borderWidth: 1,

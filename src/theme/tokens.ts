@@ -4,9 +4,9 @@ import { ColorTheme } from "../types";
  * Reclaim Semantic Design Tokens
  * 
  * Five-theme personalization system:
- * - Coral (Default)
+ * - Glacier (Default)
+ * - Coral
  * - Ocean
- * - Glacier
  * - Mint
  * - Apricot
  * 
@@ -252,19 +252,21 @@ export const spacing = {
   section: 24,
   huge: 32,
   pageMargin: 20,
-  touchTarget: 40,
+  touchTarget: 44,
   rowVertical: 10,
 };
 
 export const radii = {
   xs: 4,
   sm: 6,
-  md: 8,
-  input: 8,
-  button: 8,
-  segmented: 8,
-  card: 12,
-  dialog: 14,
+  md: 10,
+  input: 12,
+  button: 14,
+  segmented: 10,
+  card: 16,
+  heroCard: 18,
+  dialog: 20,
+  sheet: 22,
   full: 9999,
 };
 
@@ -386,10 +388,10 @@ export const THEME_SURFACES_DARK: Record<ColorTheme, ThemeSurfaces> = {
     border: "#382E2B",
     textPrimary: "#F7F2F0",
     textSecondary: "#B3A6A2",
-    textTertiary: "#8A7D79",
+    textTertiary: "#9C8F8B",
     inactiveDot: "#3F3532",
     track: "#342B29",
-    placeholder: "#8A7D79",
+    placeholder: "#9C8F8B",
     outline: "#F7F2F0",
   },
   ocean: {
@@ -399,10 +401,10 @@ export const THEME_SURFACES_DARK: Record<ColorTheme, ThemeSurfaces> = {
     border: "#2D3C3A",
     textPrimary: "#F0F6F5",
     textSecondary: "#A0B0AE",
-    textTertiary: "#768987",
+    textTertiary: "#879A98",
     inactiveDot: "#314240",
     track: "#293836",
-    placeholder: "#768987",
+    placeholder: "#879A98",
     outline: "#F0F6F5",
   },
   glacier: {
@@ -412,10 +414,10 @@ export const THEME_SURFACES_DARK: Record<ColorTheme, ThemeSurfaces> = {
     border: "#30384A",
     textPrimary: "#F0F4FA",
     textSecondary: "#A1AAB8",
-    textTertiary: "#778191",
+    textTertiary: "#8A94A6",
     inactiveDot: "#353E52",
     track: "#2C3445",
-    placeholder: "#778191",
+    placeholder: "#8A94A6",
     outline: "#F0F4FA",
   },
   mint: {
@@ -425,10 +427,10 @@ export const THEME_SURFACES_DARK: Record<ColorTheme, ThemeSurfaces> = {
     border: "#2E3D33",
     textPrimary: "#F0F7F2",
     textSecondary: "#A1B0A6",
-    textTertiary: "#77877D",
+    textTertiary: "#88998E",
     inactiveDot: "#34443A",
     track: "#2A382F",
-    placeholder: "#77877D",
+    placeholder: "#88998E",
     outline: "#F0F7F2",
   },
   apricot: {
@@ -438,10 +440,10 @@ export const THEME_SURFACES_DARK: Record<ColorTheme, ThemeSurfaces> = {
     border: "#393127",
     textPrimary: "#F7F3EE",
     textSecondary: "#B3AAA0",
-    textTertiary: "#8A8076",
+    textTertiary: "#9C9288",
     inactiveDot: "#40372C",
     track: "#342D23",
-    placeholder: "#8A8076",
+    placeholder: "#9C9288",
     outline: "#F7F3EE",
   },
 };
@@ -454,10 +456,10 @@ export const THEME_SURFACES_LIGHT: Record<ColorTheme, ThemeSurfaces> = {
     border: "#EADAD4",
     textPrimary: "#1C1716",
     textSecondary: "#635855",
-    textTertiary: "#8C7F7B",
+    textTertiary: "#70635F",
     inactiveDot: "#DFCEC8",
     track: "#EADAD4",
-    placeholder: "#8C7F7B",
+    placeholder: "#70635F",
     outline: "#1C1716",
   },
   ocean: {
@@ -467,10 +469,10 @@ export const THEME_SURFACES_LIGHT: Record<ColorTheme, ThemeSurfaces> = {
     border: "#CFE5E3",
     textPrimary: "#141C1B",
     textSecondary: "#4F6361",
-    textTertiary: "#798E8C",
+    textTertiary: "#5B716F",
     inactiveDot: "#C2DCDA",
     track: "#D2E7E5",
-    placeholder: "#798E8C",
+    placeholder: "#5B716F",
     outline: "#141C1B",
   },
   glacier: {
@@ -480,10 +482,10 @@ export const THEME_SURFACES_LIGHT: Record<ColorTheme, ThemeSurfaces> = {
     border: "#D2DFF0",
     textPrimary: "#151922",
     textSecondary: "#525D70",
-    textTertiary: "#7C879B",
+    textTertiary: "#606B7E",
     inactiveDot: "#C4D3E8",
     track: "#D4E1F2",
-    placeholder: "#7C879B",
+    placeholder: "#606B7E",
     outline: "#151922",
   },
   mint: {
@@ -493,10 +495,10 @@ export const THEME_SURFACES_LIGHT: Record<ColorTheme, ThemeSurfaces> = {
     border: "#D0E5D5",
     textPrimary: "#141D17",
     textSecondary: "#506356",
-    textTertiary: "#7A8E80",
+    textTertiary: "#5C7162",
     inactiveDot: "#C2DEC8",
     track: "#D2E8D7",
-    placeholder: "#7A8E80",
+    placeholder: "#5C7162",
     outline: "#141D17",
   },
   apricot: {
@@ -506,10 +508,10 @@ export const THEME_SURFACES_LIGHT: Record<ColorTheme, ThemeSurfaces> = {
     border: "#EAE0D0",
     textPrimary: "#1C1915",
     textSecondary: "#635B52",
-    textTertiary: "#8C8277",
+    textTertiary: "#6F655B",
     inactiveDot: "#DFD3C1",
     track: "#EAE0D0",
-    placeholder: "#8C8277",
+    placeholder: "#6F655B",
     outline: "#1C1915",
   },
 };

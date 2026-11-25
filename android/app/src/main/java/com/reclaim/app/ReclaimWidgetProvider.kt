@@ -32,15 +32,28 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
             }
         }
 
+        private val PROGRESS_VIEW_IDS = intArrayOf(
+            R.id.widget_progress,
+            R.id.widget_progress_light,
+            R.id.widget_progress_coral_dark,
+            R.id.widget_progress_coral_light,
+            R.id.widget_progress_ocean_dark,
+            R.id.widget_progress_ocean_light,
+            R.id.widget_progress_mint_dark,
+            R.id.widget_progress_mint_light,
+            R.id.widget_progress_apricot_dark,
+            R.id.widget_progress_apricot_light
+        )
+
         fun getThemeAccentHex(context: Context): String {
             val prefs = SecurityHelper.getAppPrefs(context)
             val theme = (prefs.getString("pref_color_theme", "glacier") ?: "glacier").lowercase()
             return when (theme) {
                 "ocean" -> "#8ED3CC"
-                "glacier" -> "#9CBFF0"
+                "coral" -> "#E8A08F"
                 "mint" -> "#A9D8B2"
                 "apricot" -> "#EDB075"
-                else -> "#E8A08F"
+                else -> "#9CBFF0"
             }
         }
 
@@ -49,18 +62,44 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
             val theme = (prefs.getString("pref_color_theme", "glacier") ?: "glacier").lowercase()
             return when (theme) {
                 "ocean" -> "#276862"
-                "glacier" -> "#315D94"
+                "coral" -> "#965043"
                 "mint" -> "#326343"
                 "apricot" -> "#8B4C1F"
-                else -> "#965043"
+                else -> "#315D94"
             }
         }
 
-        private fun setWidgetProgress(views: RemoteViews, dark: Boolean, accentColor: Int, progress: Int) {
-            val activeId = if (dark) R.id.widget_progress else R.id.widget_progress_light
-            val inactiveId = if (dark) R.id.widget_progress_light else R.id.widget_progress
-            views.setViewVisibility(activeId, View.VISIBLE)
-            views.setViewVisibility(inactiveId, View.GONE)
+        private fun resolveWidgetBgDrawable(themeKey: String, dark: Boolean): Int {
+            return when (themeKey) {
+                "coral" -> if (dark) R.drawable.widget_bg_coral_dark else R.drawable.widget_bg_coral_light
+                "ocean" -> if (dark) R.drawable.widget_bg_ocean_dark else R.drawable.widget_bg_ocean_light
+                "mint" -> if (dark) R.drawable.widget_bg_mint_dark else R.drawable.widget_bg_mint_light
+                "apricot" -> if (dark) R.drawable.widget_bg_apricot_dark else R.drawable.widget_bg_apricot_light
+                else -> if (dark) R.drawable.widget_bg_glacier_dark else R.drawable.widget_bg_glacier_light
+            }
+        }
+
+        private fun resolveProgressViewId(themeKey: String, dark: Boolean): Int {
+            return when (themeKey) {
+                "coral" -> if (dark) R.id.widget_progress_coral_dark else R.id.widget_progress_coral_light
+                "ocean" -> if (dark) R.id.widget_progress_ocean_dark else R.id.widget_progress_ocean_light
+                "mint" -> if (dark) R.id.widget_progress_mint_dark else R.id.widget_progress_mint_light
+                "apricot" -> if (dark) R.id.widget_progress_apricot_dark else R.id.widget_progress_apricot_light
+                else -> if (dark) R.id.widget_progress else R.id.widget_progress_light
+            }
+        }
+
+        private fun setWidgetProgress(
+            views: RemoteViews,
+            themeKey: String,
+            dark: Boolean,
+            accentColor: Int,
+            progress: Int
+        ) {
+            val activeId = resolveProgressViewId(themeKey, dark)
+            for (viewId in PROGRESS_VIEW_IDS) {
+                views.setViewVisibility(viewId, if (viewId == activeId) View.VISIBLE else View.GONE)
+            }
             views.setProgressBar(activeId, 100, progress, false)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 views.setColorStateList(activeId, "setProgressTintList", ColorStateList.valueOf(accentColor))
@@ -80,9 +119,11 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
             views.setOnClickPendingIntent(R.id.widget_root, pendingIntent)
 
             val dark = isWidgetDark(context)
-            val bgDrawableRes = if (dark) R.drawable.widget_bg_dark else R.drawable.widget_bg_light
-            val primaryColor = Color.parseColor(if (dark) "#F5F4F0" else "#181715")
-            val secondaryColor = Color.parseColor(if (dark) "#A6A49E" else "#5F5D57")
+            val themeKey = ReclaimAccessibilityService.getNativeThemeKey(context)
+            val surfaces = ReclaimAccessibilityService.getNativeSurfaces(context, dark)
+            val bgDrawableRes = resolveWidgetBgDrawable(themeKey, dark)
+            val primaryColor = surfaces.primary
+            val secondaryColor = surfaces.secondary
             val accentColor = Color.parseColor(getThemeAccentHex(context))
             val statusAccentColor = if (dark) accentColor else Color.parseColor(getThemeLightInkHex(context))
 
@@ -100,7 +141,7 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
                 views.setTextColor(R.id.widget_status, statusAccentColor)
                 views.setTextViewText(R.id.widget_app_name, "Focus session active")
                 views.setTextViewText(R.id.widget_remaining, "${remainingMins}m remaining")
-                setWidgetProgress(views, dark, accentColor, 100)
+                setWidgetProgress(views, themeKey, dark, accentColor, 100)
                 appWidgetManager.updateAppWidget(appWidgetId, views)
                 return
             }
@@ -161,21 +202,21 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
                         views.setTextColor(R.id.widget_status, statusAccentColor)
                         views.setTextViewText(R.id.widget_app_name, lockedAppName)
                         views.setTextViewText(R.id.widget_remaining, "Locked until 12:00 AM")
-                        setWidgetProgress(views, dark, accentColor, 100)
+                        setWidgetProgress(views, themeKey, dark, accentColor, 100)
                     } else if (mostConstrainedApp != null) {
                         views.setTextViewText(R.id.widget_header, "Reclaim")
                         views.setTextViewText(R.id.widget_status, "Active")
                         views.setTextColor(R.id.widget_status, statusAccentColor)
                         views.setTextViewText(R.id.widget_app_name, mostConstrainedApp)
                         views.setTextViewText(R.id.widget_remaining, "${mostConstrainedRemainingMins}m left · $highestPercent% used")
-                        setWidgetProgress(views, dark, accentColor, highestPercent)
+                        setWidgetProgress(views, themeKey, dark, accentColor, highestPercent)
                     } else {
                         views.setTextViewText(R.id.widget_header, "Reclaim")
                         views.setTextViewText(R.id.widget_status, "Clear")
                         views.setTextColor(R.id.widget_status, secondaryColor)
                         views.setTextViewText(R.id.widget_app_name, "All clear")
                         views.setTextViewText(R.id.widget_remaining, "Within daily limits")
-                        setWidgetProgress(views, dark, accentColor, 0)
+                        setWidgetProgress(views, themeKey, dark, accentColor, 0)
                     }
                 } else {
                     views.setTextViewText(R.id.widget_header, "Reclaim")
@@ -183,11 +224,11 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
                     views.setTextColor(R.id.widget_status, secondaryColor)
                     views.setTextViewText(R.id.widget_app_name, "No limits set")
                     views.setTextViewText(R.id.widget_remaining, "Tap to add an app")
-                    setWidgetProgress(views, dark, accentColor, 0)
+                    setWidgetProgress(views, themeKey, dark, accentColor, 0)
                 }
             } catch (e: Exception) {
                 ReclaimLogger.e(context, "ReclaimWidget", "Error updating widget view", e)
-                setWidgetProgress(views, dark, accentColor, 0)
+                setWidgetProgress(views, themeKey, dark, accentColor, 0)
             }
 
             appWidgetManager.updateAppWidget(appWidgetId, views)

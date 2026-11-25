@@ -16,7 +16,6 @@ import { useApp } from "../context/AppContext";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { AppBreakdownCard } from "../components/AppBreakdownCard";
 import { getTodayDateString } from "../services/storage";
-import { BottomNavBar } from "../components/BottomNavBar";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { NativeBridge } from "../services/nativeBridge";
 import { WeeklyStats } from "../types";
@@ -715,9 +714,9 @@ export const StatsScreen: React.FC = () => {
       <View
         style={{
           paddingTop:
-            Platform.OS === "android"
-              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 18
-              : Math.max(insets.top, 18),
+            (Platform.OS === "android"
+              ? Math.max(insets.top, StatusBar.currentHeight || 0)
+              : insets.top) + 16,
           paddingHorizontal: 20,
           paddingBottom: 8,
           backgroundColor: surfaces.canvas,
@@ -746,6 +745,7 @@ export const StatsScreen: React.FC = () => {
             haptic="tick"
             scaleTo={0.95}
             onPress={handleOpenExport}
+            hitSlop={{ top: 5, bottom: 5, left: 6, right: 6 }}
             accessibilityRole="button"
             accessibilityLabel="Export activity report"
             style={{
@@ -804,7 +804,7 @@ export const StatsScreen: React.FC = () => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 80 + Math.max(insets.bottom, 12), paddingHorizontal: 20, paddingTop: 6 }}
+        contentContainerStyle={{ paddingBottom: 108 + Math.max(insets.bottom, 12), paddingHorizontal: 20, paddingTop: 6 }}
         className="flex-1"
       >
         {activeTab === "overview" ? (
@@ -845,7 +845,7 @@ export const StatsScreen: React.FC = () => {
                       onPress={() => setSelectedDayOffset((prev) => Math.max(-6, prev - 1))}
                       accessibilityRole="button"
                       accessibilityLabel="Previous day"
-                      hitSlop={6}
+                      hitSlop={10}
                       style={{
                         width: 24,
                         height: 24,
@@ -865,6 +865,7 @@ export const StatsScreen: React.FC = () => {
                         fontFamily: "Inter-SemiBold",
                         fontSize: 12.5,
                         lineHeight: 16,
+                        fontVariant: ["tabular-nums"],
                         color: surfaces.textSecondary,
                       }}
                     >
@@ -878,7 +879,7 @@ export const StatsScreen: React.FC = () => {
                       onPress={() => setSelectedDayOffset((prev) => Math.min(0, prev + 1))}
                       accessibilityRole="button"
                       accessibilityLabel="Next day"
-                      hitSlop={6}
+                      hitSlop={10}
                       style={{
                         width: 24,
                         height: 24,
@@ -913,6 +914,7 @@ export const StatsScreen: React.FC = () => {
                       fontFamily: "Inter-Regular",
                       fontSize: 12,
                       lineHeight: 16,
+                      fontVariant: ["tabular-nums"],
                       color: surfaces.textSecondary,
                       marginTop: 4,
                     }}
@@ -922,7 +924,7 @@ export const StatsScreen: React.FC = () => {
                 </View>
 
                 <Image
-                  source={STATS_HERO_ASSETS[resolvedTheme] || STATS_HERO_ASSETS.coral}
+                  source={STATS_HERO_ASSETS[resolvedTheme] || STATS_HERO_ASSETS.glacier}
                   resizeMode="contain"
                   accessible
                   accessibilityLabel="Cat checking weekly screen time chart"
@@ -1047,7 +1049,7 @@ export const StatsScreen: React.FC = () => {
                                 backgroundColor: isSelected
                                   ? tokens.accent
                                   : hasUsage
-                                  ? (isDark ? surfaces.elevated : tokens.accentContainer)
+                                  ? (isDark ? `${tokens.accent}4D` : `${tokens.accent}66`)
                                   : surfaces.canvas,
                                 borderTopLeftRadius: 6,
                                 borderTopRightRadius: 6,
@@ -1064,7 +1066,7 @@ export const StatsScreen: React.FC = () => {
                                   adjustsFontSizeToFit
                                   minimumFontScale={0.7}
                                   style={{
-                                    fontSize: 9,
+                                    fontSize: 9.5,
                                     fontFamily: "Inter-SemiBold",
                                     color: tokens.onAccent,
                                     position: "absolute",
@@ -1094,7 +1096,7 @@ export const StatsScreen: React.FC = () => {
                               alignItems: "center",
                               backgroundColor: isSelected ? surfaces.canvas : "transparent",
                               borderWidth: isSelected ? 1 : 0,
-                              borderColor: isSelected ? tokens.accent : "transparent",
+                              borderColor: isSelected ? tokens.accentInk : "transparent",
                               minWidth: 36,
                             }}
                           >
@@ -1117,8 +1119,8 @@ export const StatsScreen: React.FC = () => {
                               minimumFontScale={0.8}
                               style={{
                                 fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
-                                fontSize: 9.5,
-                                lineHeight: 12,
+                                fontSize: 10,
+                                lineHeight: 13,
                                 marginTop: 1,
                                 color: isSelected ? tokens.accentInk : surfaces.textTertiary,
                                 includeFontPadding: false,
@@ -1264,6 +1266,7 @@ export const StatsScreen: React.FC = () => {
                     fontFamily: "Inter-Regular",
                     fontSize: 12,
                     lineHeight: 16,
+                    fontVariant: ["tabular-nums"],
                     color: surfaces.textSecondary,
                     marginTop: 4,
                   }}
@@ -1273,7 +1276,7 @@ export const StatsScreen: React.FC = () => {
               </View>
 
               <Image
-                source={STATS_CALENDAR_ASSETS[resolvedTheme] || STATS_CALENDAR_ASSETS.coral}
+                source={STATS_CALENDAR_ASSETS[resolvedTheme] || STATS_CALENDAR_ASSETS.glacier}
                 resizeMode="contain"
                 accessible
                 accessibilityLabel="Cat resting beside monthly progress calendar"
@@ -1374,6 +1377,7 @@ export const StatsScreen: React.FC = () => {
                           key={`day-${weekIdx}-${colIdx}`}
                           haptic="tick"
                           scaleTo={0.92}
+                          hitSlop={{ top: 5, bottom: 5, left: 2, right: 2 }}
                           accessibilityRole="button"
                           accessibilityLabel={`${cell.date?.toLocaleDateString()}: ${formatDuration(cell.totalUsageMs || 0)}`}
                           accessibilityState={{ selected: isSelected }}
@@ -1454,6 +1458,7 @@ export const StatsScreen: React.FC = () => {
                   fontFamily: "Inter-SemiBold",
                   fontSize: 15,
                   lineHeight: 20,
+                  fontVariant: ["tabular-nums"],
                   color: surfaces.textPrimary,
                 }}
               >
@@ -1495,12 +1500,11 @@ export const StatsScreen: React.FC = () => {
         )}
       </ScrollView>
 
-      {/* Global Fixed Bottom Navigation */}
-      <BottomNavBar />
-
       {/* 5. EXPORT REPORT BOTTOM SHEET */}
       <RNModal
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={showExportSheet}
         animationType="slide"
         onRequestClose={() => {
@@ -1508,31 +1512,31 @@ export const StatsScreen: React.FC = () => {
           else closeExportSheet();
         }}
       >
-        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" }}>
+        <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.55)", justifyContent: "flex-end" }}>
           <TouchableWithoutFeedback onPress={closeExportSheet} accessible={false}>
             <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
           </TouchableWithoutFeedback>
           <View
             style={{
-              backgroundColor: tokens.surface,
-              borderTopLeftRadius: 14,
-              borderTopRightRadius: 14,
+              backgroundColor: surfaces.surface,
+              borderTopLeftRadius: 22,
+              borderTopRightRadius: 22,
               borderTopWidth: 1,
               borderLeftWidth: 1,
               borderRightWidth: 1,
-              borderColor: tokens.borderSubtle,
-              paddingHorizontal: 16,
+              borderColor: surfaces.border,
+              paddingHorizontal: 20,
               paddingTop: 10,
-              paddingBottom: Math.max(insets.bottom, 18),
+              paddingBottom: Math.max(insets.bottom, 20),
               maxHeight: "90%",
             }}
           >
             {/* Drag Handle */}
             <View
               style={{
-                width: 32,
-                height: 3.5,
-                backgroundColor: tokens.borderSubtle,
+                width: 36,
+                height: 4,
+                backgroundColor: surfaces.border,
                 borderRadius: 2,
                 alignSelf: "center",
                 marginBottom: 12,
@@ -1550,10 +1554,10 @@ export const StatsScreen: React.FC = () => {
             >
               <Text
                 style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 16,
+                  fontFamily: "Inter-Bold",
+                  fontSize: 17,
                   lineHeight: 22,
-                  color: tokens.textPrimary,
+                  color: surfaces.textPrimary,
                 }}
               >
                 Export PDF
@@ -1566,17 +1570,15 @@ export const StatsScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityLabel="Close export sheet"
                 style={{
-                  width: 32,
-                  height: 32,
-                  borderRadius: 8,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: "transparent",
-                  borderWidth: 1,
-                  borderColor: tokens.borderSubtle,
+                  backgroundColor: surfaces.canvas,
                 }}
               >
-                <X size={16} color={tokens.textSecondary} strokeWidth={1.65} />
+                <X size={16} color={surfaces.textSecondary} strokeWidth={2} />
               </SpringPressable>
             </View>
 
@@ -1584,9 +1586,9 @@ export const StatsScreen: React.FC = () => {
               <View
                 style={{
                   backgroundColor: tokens.dangerContainer,
-                  padding: 8,
-                  borderRadius: 8,
-                  marginBottom: 10,
+                  padding: 10,
+                  borderRadius: 12,
+                  marginBottom: 12,
                 }}
               >
                 <Text
@@ -1611,12 +1613,16 @@ export const StatsScreen: React.FC = () => {
               ]}
               value={exportPreset as "today" | "7days" | "30days"}
               onChange={(preset) => handleSelectPreset(preset)}
-              containerStyle={{ marginBottom: 12 }}
+              containerStyle={{
+                marginBottom: 12,
+                backgroundColor: surfaces.canvas,
+                borderColor: surfaces.border,
+              }}
               activeColor={exportPreset === "custom" ? "transparent" : tokens.accent}
-              activeTextColor={exportPreset === "custom" ? tokens.textSecondary : tokens.onAccent}
-              inactiveTextColor={tokens.textSecondary}
-              height={34}
-              borderRadius={8}
+              activeTextColor={exportPreset === "custom" ? surfaces.textSecondary : tokens.onAccent}
+              inactiveTextColor={surfaces.textSecondary}
+              height={38}
+              borderRadius={10}
             />
 
             {/* From & To Fields */}
@@ -1626,21 +1632,23 @@ export const StatsScreen: React.FC = () => {
                 haptic="tick"
                 scaleTo={0.97}
                 onPress={() => setDatePickerTarget("from")}
+                accessibilityRole="button"
+                accessibilityLabel={`Select start date, currently ${exportFrom.getDate()} ${MONTH_NAMES_SHORT[exportFrom.getMonth()]} ${exportFrom.getFullYear()}`}
                 style={{
                   flex: 1,
-                  backgroundColor: tokens.background,
+                  backgroundColor: surfaces.canvas,
                   borderWidth: 1,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: 8,
-                  padding: 10,
+                  borderColor: surfaces.border,
+                  borderRadius: 12,
+                  padding: 12,
                 }}
               >
-                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, color: tokens.textSecondary, marginBottom: 3 }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, color: surfaces.textSecondary, marginBottom: 3 }}>
                   From
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                  <CalendarIcon size={14} color={tokens.textSecondary} strokeWidth={1.65} />
-                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: tokens.textPrimary }}>
+                  <CalendarIcon size={14} color={surfaces.textSecondary} strokeWidth={1.65} />
+                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: surfaces.textPrimary }}>
                     {exportFrom.getDate()} {MONTH_NAMES_SHORT[exportFrom.getMonth()]} {exportFrom.getFullYear()}
                   </Text>
                 </View>
@@ -1651,21 +1659,23 @@ export const StatsScreen: React.FC = () => {
                 haptic="tick"
                 scaleTo={0.97}
                 onPress={() => setDatePickerTarget("to")}
+                accessibilityRole="button"
+                accessibilityLabel={`Select end date, currently ${exportTo.getDate()} ${MONTH_NAMES_SHORT[exportTo.getMonth()]} ${exportTo.getFullYear()}`}
                 style={{
                   flex: 1,
-                  backgroundColor: tokens.background,
+                  backgroundColor: surfaces.canvas,
                   borderWidth: 1,
-                  borderColor: tokens.borderSubtle,
-                  borderRadius: 8,
-                  padding: 10,
+                  borderColor: surfaces.border,
+                  borderRadius: 12,
+                  padding: 12,
                 }}
               >
-                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, color: tokens.textSecondary, marginBottom: 3 }}>
+                <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, color: surfaces.textSecondary, marginBottom: 3 }}>
                   To
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                  <CalendarIcon size={14} color={tokens.textSecondary} strokeWidth={1.65} />
-                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: tokens.textPrimary }}>
+                  <CalendarIcon size={14} color={surfaces.textSecondary} strokeWidth={1.65} />
+                  <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: surfaces.textPrimary }}>
                     {exportTo.getDate()} {MONTH_NAMES_SHORT[exportTo.getMonth()]} {exportTo.getFullYear()}
                   </Text>
                 </View>
@@ -1682,7 +1692,7 @@ export const StatsScreen: React.FC = () => {
                   borderColor: surfaces.border,
                   paddingHorizontal: 12,
                   paddingVertical: 10,
-                  borderRadius: 10,
+                  borderRadius: 12,
                   marginBottom: 12,
                   gap: 10,
                 }}
@@ -1697,7 +1707,7 @@ export const StatsScreen: React.FC = () => {
                     justifyContent: "center",
                   }}
                 >
-                  <Check size={13} color={tokens.onAccentContainer} strokeWidth={2.3} />
+                  <Check size={13} color={tokens.accentInk} strokeWidth={2.3} />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
@@ -1744,8 +1754,8 @@ export const StatsScreen: React.FC = () => {
                   backgroundColor: surfaces.canvas,
                   borderWidth: 1,
                   borderColor: surfaces.border,
-                  borderRadius: 10,
-                  height: 42,
+                  borderRadius: 14,
+                  height: 48,
                   paddingHorizontal: 14,
                   gap: 7,
                   opacity: isGeneratingPdf ? 0.7 : 1,
@@ -1783,8 +1793,8 @@ export const StatsScreen: React.FC = () => {
                   alignItems: "center",
                   justifyContent: "center",
                   backgroundColor: tokens.accent,
-                  borderRadius: 10,
-                  height: 42,
+                  borderRadius: 14,
+                  height: 48,
                   paddingHorizontal: 14,
                   gap: 7,
                   opacity: isGeneratingPdf ? 0.7 : 1,
@@ -1822,7 +1832,7 @@ export const StatsScreen: React.FC = () => {
               right: 0,
               bottom: 0,
               zIndex: 100,
-              backgroundColor: "rgba(0,0,0,0.6)",
+              backgroundColor: "rgba(0,0,0,0.35)",
               justifyContent: "center",
               alignItems: "center",
               padding: 20,
@@ -1835,19 +1845,34 @@ export const StatsScreen: React.FC = () => {
               style={{
                 width: "100%",
                 maxHeight: 380,
-                backgroundColor: tokens.surface,
-                borderRadius: 14,
+                backgroundColor: surfaces.surface,
+                borderRadius: 20,
                 borderWidth: 1,
-                borderColor: tokens.borderSubtle,
-                padding: 16,
+                borderColor: surfaces.border,
+                padding: 18,
               }}
             >
-              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
-                <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 16, lineHeight: 22, color: tokens.textPrimary }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                <Text style={{ fontFamily: "Inter-Bold", fontSize: 17, lineHeight: 22, color: surfaces.textPrimary }}>
                   Select {datePickerTarget === "from" ? "start" : "end"} date
                 </Text>
-                <SpringPressable haptic="tick" scaleTo={0.9} hitSlop={8} onPress={() => setDatePickerTarget(null)}>
-                  <X size={16} color={tokens.textSecondary} strokeWidth={1.65} />
+                <SpringPressable
+                  haptic="tick"
+                  scaleTo={0.9}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close date picker"
+                  onPress={() => setDatePickerTarget(null)}
+                  style={{
+                    width: 34,
+                    height: 34,
+                    borderRadius: 17,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: surfaces.canvas,
+                  }}
+                >
+                  <X size={16} color={surfaces.textSecondary} strokeWidth={2} />
                 </SpringPressable>
               </View>
 
@@ -1859,12 +1884,16 @@ export const StatsScreen: React.FC = () => {
                   const label = `${WEEKDAY_NAMES_SHORT[d.getDay()]}, ${d.getDate()} ${MONTH_NAMES_SHORT[d.getMonth()]} ${d.getFullYear()}`;
                   const currentSelected = datePickerTarget === "from" ? exportFrom : exportTo;
                   const isSelectedDate = d.toDateString() === currentSelected.toDateString();
+                  const rowLabel = i === 0 ? `Today (${label})` : label;
 
                   return (
                     <SpringPressable
                       key={`picker-date-${i}`}
                       haptic="tick"
                       scaleTo={0.98}
+                      accessibilityRole="button"
+                      accessibilityLabel={rowLabel}
+                      accessibilityState={{ selected: isSelectedDate }}
                       onPress={() => {
                         const target = datePickerTarget;
                         if (target) {
@@ -1878,9 +1907,11 @@ export const StatsScreen: React.FC = () => {
                         setDatePickerTarget(null);
                       }}
                       style={{
+                        minHeight: 44,
+                        justifyContent: "center",
                         paddingVertical: 10,
                         paddingHorizontal: 12,
-                        borderRadius: 8,
+                        borderRadius: 10,
                         backgroundColor: isSelectedDate ? tokens.accentContainer : "transparent",
                         marginBottom: 3,
                       }}
@@ -1891,10 +1922,10 @@ export const StatsScreen: React.FC = () => {
                           fontSize: 13,
                           lineHeight: 18,
                           fontVariant: ["tabular-nums"],
-                          color: isSelectedDate ? tokens.onAccentContainer : tokens.textSecondary,
+                          color: isSelectedDate ? tokens.accentInk : surfaces.textSecondary,
                         }}
                       >
-                        {i === 0 ? `Today (${label})` : label}
+                        {rowLabel}
                       </Text>
                     </SpringPressable>
                   );

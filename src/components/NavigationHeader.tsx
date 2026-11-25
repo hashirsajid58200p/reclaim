@@ -3,6 +3,7 @@ import { Platform, StatusBar, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChevronLeft } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
+import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { SpringPressable } from "./ui/AnimatedPrimitives";
 
 interface NavigationHeaderProps {
@@ -24,13 +25,14 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
   backgroundColor,
   borderColor,
 }) => {
-  const { setCurrentScreen, tokens } = useApp();
+  const { setCurrentScreen, tokens, colorTheme, effectiveTheme } = useApp();
   const insets = useSafeAreaInsets();
+  const surfaces = getThemeSurfaces(resolveColorTheme(colorTheme), effectiveTheme === "dark");
 
   const topPadding =
-    Platform.OS === "android"
-      ? Math.max(insets.top, StatusBar.currentHeight || 0) + 20
-      : Math.max(insets.top, 20);
+    (Platform.OS === "android"
+      ? Math.max(insets.top, StatusBar.currentHeight || 0)
+      : insets.top) + 16;
 
   const handleBack = () => {
     if (onBackPress) {
@@ -44,8 +46,8 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
     <View
       style={{
         paddingTop: topPadding,
-        backgroundColor: backgroundColor ?? tokens.background,
-        borderBottomColor: borderColor ?? tokens.borderSubtle,
+        backgroundColor: backgroundColor ?? surfaces.canvas,
+        borderBottomColor: borderColor ?? surfaces.border,
         borderBottomWidth: 1,
       }}
       className="z-40"
@@ -79,7 +81,7 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
               numberOfLines={1}
               ellipsizeMode="tail"
               style={{
-                color: tokens.textPrimary,
+                color: surfaces.textPrimary,
                 fontFamily: "Inter-SemiBold",
                 fontSize: 20,
                 lineHeight: 26,
@@ -93,7 +95,7 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
                 numberOfLines={1}
                 ellipsizeMode="tail"
                 style={{
-                  color: tokens.textSecondary,
+                  color: surfaces.textSecondary,
                   fontFamily: "Inter-Regular",
                   fontSize: 11.5,
                   lineHeight: 16,

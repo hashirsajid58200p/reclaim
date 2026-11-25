@@ -11,12 +11,12 @@ import {
   StatusBar,
   ActivityIndicator,
   AppState,
+  KeyboardAvoidingView,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "../components/ui/AppIcon";
 import { ReclaimLogo } from "../components/ui/ReclaimLogo";
 import { useApp } from "../context/AppContext";
-import { BottomNavBar } from "../components/BottomNavBar";
 import { Switch } from "../components/ui/MechanicalSwitch";
 import { Modal } from "../components/ui/Modal";
 import { StatusPill } from "../components/ui/StatusPill";
@@ -194,6 +194,7 @@ export const SettingsScreen: React.FC = () => {
   const [bankingLoading, setBankingLoading] = useState<boolean>(false);
   const [bankingError, setBankingError] = useState<string | null>(null);
   const [bankingSearch, setBankingSearch] = useState<string>("");
+  const [isBankingSearchFocused, setIsBankingSearchFocused] = useState<boolean>(false);
   const [otherAccessibilityServices, setOtherAccessibilityServices] = useState<ExternalAccessibilityServiceInfo[]>([]);
   const [accessibilityStatus, setAccessibilityStatus] = useState<AccessibilityServiceStatus | null>(null);
   const isMountedRef = useRef(true);
@@ -400,9 +401,9 @@ export const SettingsScreen: React.FC = () => {
         style={{
           backgroundColor: surfaces.canvas,
           paddingTop:
-            Platform.OS === "android"
-              ? Math.max(insets.top, StatusBar.currentHeight || 0) + 18
-              : Math.max(insets.top, 18),
+            (Platform.OS === "android"
+              ? Math.max(insets.top, StatusBar.currentHeight || 0)
+              : insets.top) + 16,
         }}
       >
         <Text
@@ -421,7 +422,7 @@ export const SettingsScreen: React.FC = () => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 82 + Math.max(insets.bottom, 12) }}
+        contentContainerStyle={{ paddingBottom: 108 + Math.max(insets.bottom, 12) }}
         className="px-5 pt-2 flex-1"
       >
         {/* ── 1. Appearance ────────────────────────────────────────────────────── */}
@@ -540,6 +541,8 @@ export const SettingsScreen: React.FC = () => {
                           borderRadius: 3,
                           flexDirection: "row",
                           overflow: "hidden",
+                          borderWidth: 1,
+                          borderColor: isSelected ? `${themeDef.onAccentText}33` : surfaces.border,
                         }}
                       >
                         {shades.map((hex, i) => (
@@ -643,6 +646,8 @@ export const SettingsScreen: React.FC = () => {
                   haptic="none"
                   scaleTo={0.985}
                   onPress={() => handleOpenCategoryEditor(cat)}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${cat.label}, ${isCategoryLocked ? "Locked" : formatCategoryQuota(currentMs)}`}
                   className="flex-row items-center justify-between py-3 px-3.5"
                   style={
                     !isLast
@@ -731,7 +736,13 @@ export const SettingsScreen: React.FC = () => {
             }}
           >
             {/* 5-minute warning */}
-            <View
+            <SpringPressable
+              haptic={isHapticEnabled ? "tick" : "none"}
+              scaleTo={0.99}
+              onPress={() => void handleToggleNotification("warningNotifications", !(permissions.notifications && isWarningNotifEnabled))}
+              accessibilityRole="switch"
+              accessibilityLabel="5-minute warning notifications"
+              accessibilityState={{ checked: permissions.notifications && isWarningNotifEnabled }}
               className="flex-row items-center justify-between py-3 px-3.5 gap-3"
               style={{
                 borderBottomWidth: 1,
@@ -770,10 +781,16 @@ export const SettingsScreen: React.FC = () => {
                 onValueChange={(val) => handleToggleNotification("warningNotifications", val)}
                 accessibilityLabel="Toggle 5-minute warning notifications"
               />
-            </View>
+            </SpringPressable>
 
             {/* App blocked alert */}
-            <View
+            <SpringPressable
+              haptic={isHapticEnabled ? "tick" : "none"}
+              scaleTo={0.99}
+              onPress={() => void handleToggleNotification("lockoutNotifications", !(permissions.notifications && isLockoutNotifEnabled))}
+              accessibilityRole="switch"
+              accessibilityLabel="App blocked alert notifications"
+              accessibilityState={{ checked: permissions.notifications && isLockoutNotifEnabled }}
               className="flex-row items-center justify-between py-3 px-3.5 gap-3"
               style={{
                 borderBottomWidth: 1,
@@ -812,10 +829,16 @@ export const SettingsScreen: React.FC = () => {
                 onValueChange={(val) => handleToggleNotification("lockoutNotifications", val)}
                 accessibilityLabel="Toggle app blocked notifications"
               />
-            </View>
+            </SpringPressable>
 
             {/* Daily reset notice */}
-            <View
+            <SpringPressable
+              haptic={isHapticEnabled ? "tick" : "none"}
+              scaleTo={0.99}
+              onPress={() => void handleToggleNotification("midnightResetNotifications", !(permissions.notifications && isMidnightNotifEnabled))}
+              accessibilityRole="switch"
+              accessibilityLabel="Daily reset notice notifications"
+              accessibilityState={{ checked: permissions.notifications && isMidnightNotifEnabled }}
               className="flex-row items-center justify-between py-3 px-3.5 gap-3"
               style={{
                 borderBottomWidth: 1,
@@ -854,7 +877,7 @@ export const SettingsScreen: React.FC = () => {
                 onValueChange={(val) => handleToggleNotification("midnightResetNotifications", val)}
                 accessibilityLabel="Toggle daily reset notifications"
               />
-            </View>
+            </SpringPressable>
 
             {/* Foreground Shield notification */}
             <SpringPressable
@@ -930,7 +953,13 @@ export const SettingsScreen: React.FC = () => {
             Preferences
           </Text>
 
-          <View
+          <SpringPressable
+            haptic={isHapticEnabled ? "tick" : "none"}
+            scaleTo={0.99}
+            onPress={() => void updateHapticSetting(!isHapticEnabled)}
+            accessibilityRole="switch"
+            accessibilityLabel="Vibration feedback"
+            accessibilityState={{ checked: isHapticEnabled }}
             style={{
               backgroundColor: surfaces.surface,
               borderColor: surfaces.border,
@@ -974,7 +1003,7 @@ export const SettingsScreen: React.FC = () => {
                 accessibilityLabel="Toggle vibration feedback"
               />
             </View>
-          </View>
+          </SpringPressable>
         </View>
 
         {/* ── 5. App protection ────────────────────────────────────────────────── */}
@@ -1063,6 +1092,8 @@ export const SettingsScreen: React.FC = () => {
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.985}
               onPress={() => setCurrentScreen("permissions")}
+              accessibilityRole="button"
+              accessibilityLabel={`App permissions, ${requiredGrantedCount} of ${requiredTotalCount} active`}
               className="flex-row items-center justify-between py-3 px-3.5"
               style={{
                 borderBottomWidth: 1,
@@ -1119,6 +1150,8 @@ export const SettingsScreen: React.FC = () => {
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.985}
               onPress={() => NativeBridge.openOemBackgroundSettings()}
+              accessibilityRole="button"
+              accessibilityLabel={`Battery and OEM background access, ${permissions.batteryOptimization ? "Unrestricted" : "Action needed"}`}
               className="flex-row items-center justify-between py-3 px-3.5"
               style={{
                 borderBottomWidth: 1,
@@ -1174,6 +1207,8 @@ export const SettingsScreen: React.FC = () => {
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.985}
               onPress={() => NativeBridge.openExactAlarmSettings()}
+              accessibilityRole="button"
+              accessibilityLabel={`Exact midnight alarms, ${permissions.exactAlarms ? "Active" : "Enable"}`}
               className="flex-row items-center justify-between py-3 px-3.5"
               style={{
                 borderBottomWidth: 1,
@@ -1229,6 +1264,8 @@ export const SettingsScreen: React.FC = () => {
               haptic="none"
               scaleTo={0.985}
               onPress={handleOpenBankingModal}
+              accessibilityRole="button"
+              accessibilityLabel={`Banking and sensitive apps, ${bankingExclusions.length > 0 ? `${bankingExclusions.length} excluded` : "None"}`}
               className="flex-row items-center justify-between py-3 px-3.5"
             >
               <View className="flex-row items-center gap-3 flex-1 pr-2">
@@ -1337,7 +1374,7 @@ export const SettingsScreen: React.FC = () => {
             style={{
               paddingHorizontal: 8,
               paddingVertical: 3,
-              borderRadius: 8,
+              borderRadius: 6,
               backgroundColor: surfaces.canvas,
               borderWidth: 1,
               borderColor: surfaces.border,
@@ -1361,29 +1398,32 @@ export const SettingsScreen: React.FC = () => {
       {/* Category Limit Bottom Sheet Editor */}
       <RNModal
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         visible={editingCategory !== null}
         animationType="slide"
         onRequestClose={() => setEditingCategory(null)}
       >
-        <TouchableWithoutFeedback onPress={() => setEditingCategory(null)}>
-          <View className="flex-1 bg-black/55 justify-end">
-            <TouchableWithoutFeedback>
-              <View
-                style={{
-                  width: "100%",
-                  backgroundColor: surfaces.surface,
-                  borderColor: surfaces.border,
-                  borderTopWidth: 1,
-                  borderLeftWidth: 1,
-                  borderRightWidth: 1,
-                  borderTopLeftRadius: 22,
-                  borderTopRightRadius: 22,
-                  paddingHorizontal: 20,
-                  paddingTop: 10,
-                  paddingBottom: Math.max(insets.bottom, 20),
-                  gap: 14,
-                }}
-              >
+        <View style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.55)" }}>
+          <TouchableWithoutFeedback onPress={() => setEditingCategory(null)} accessible={false}>
+            <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
+          </TouchableWithoutFeedback>
+          <View
+            style={{
+              width: "100%",
+              backgroundColor: surfaces.surface,
+              borderColor: surfaces.border,
+              borderTopWidth: 1,
+              borderLeftWidth: 1,
+              borderRightWidth: 1,
+              borderTopLeftRadius: 22,
+              borderTopRightRadius: 22,
+              paddingHorizontal: 20,
+              paddingTop: 10,
+              paddingBottom: Math.max(insets.bottom, 20),
+              gap: 14,
+            }}
+          >
                 {/* Grabber */}
                 <View className="items-center">
                   <View
@@ -1482,8 +1522,11 @@ export const SettingsScreen: React.FC = () => {
                         haptic={isHapticEnabled ? "tick" : "none"}
                         scaleTo={0.94}
                         onPress={() => setSelectedCategoryMs(preset.ms)}
+                        accessibilityRole="button"
+                        accessibilityLabel={preset.label}
+                        accessibilityState={{ selected: isSelected }}
                         style={{
-                          minHeight: 38,
+                          minHeight: 44,
                           paddingHorizontal: 14,
                           borderRadius: 10,
                           alignItems: "center",
@@ -1516,6 +1559,8 @@ export const SettingsScreen: React.FC = () => {
                   haptic="none"
                   scaleTo={0.98}
                   onPress={handleSaveCategoryLimit}
+                  accessibilityRole="button"
+                  accessibilityLabel="Save limit"
                   style={{
                     backgroundColor: tokens.accent,
                     height: 48,
@@ -1535,21 +1580,24 @@ export const SettingsScreen: React.FC = () => {
                     Save limit
                   </Text>
                 </SpringPressable>
-              </View>
-            </TouchableWithoutFeedback>
           </View>
-        </TouchableWithoutFeedback>
+        </View>
       </RNModal>
 
       {/* Banking & Sensitive Apps Exclusions Modal */}
       <RNModal
         visible={showBankingModal}
         transparent
+        statusBarTranslucent
+        navigationBarTranslucent
         animationType="slide"
         onRequestClose={closeBankingModal}
       >
-        <View className="flex-1 justify-end bg-black/55">
-          <TouchableWithoutFeedback onPress={closeBankingModal}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.55)" }}
+        >
+          <TouchableWithoutFeedback onPress={closeBankingModal} accessible={false}>
             <View style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />
           </TouchableWithoutFeedback>
           <View
@@ -1647,7 +1695,7 @@ export const SettingsScreen: React.FC = () => {
                 height: 42,
                 borderRadius: 12,
                 backgroundColor: surfaces.canvas,
-                borderColor: surfaces.border,
+                borderColor: isBankingSearchFocused ? accentInk : surfaces.border,
                 borderWidth: 1,
               }}
             >
@@ -1655,8 +1703,10 @@ export const SettingsScreen: React.FC = () => {
               <TextInput
                 value={bankingSearch}
                 onChangeText={setBankingSearch}
+                onFocus={() => setIsBankingSearchFocused(true)}
+                onBlur={() => setIsBankingSearchFocused(false)}
                 placeholder="Search apps"
-                placeholderTextColor={surfaces.textSecondary}
+                placeholderTextColor={surfaces.placeholder}
                 className="flex-1 px-2"
                 style={{
                   color: surfaces.textPrimary,
@@ -1671,6 +1721,7 @@ export const SettingsScreen: React.FC = () => {
                   scaleTo={0.9}
                   onPress={() => setBankingSearch("")}
                   hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  accessibilityRole="button"
                   accessibilityLabel="Clear search"
                 >
                   <X size={16} color={surfaces.textSecondary} strokeWidth={1.75} />
@@ -1685,7 +1736,7 @@ export const SettingsScreen: React.FC = () => {
             {/* Apps List */}
             {bankingLoading ? (
               <View className="py-10 items-center justify-center">
-                <ActivityIndicator size="small" color={tokens.accent} />
+                <ActivityIndicator size="small" color={accentInk} />
                 <Text
                   style={{
                     color: surfaces.textSecondary,
@@ -1723,15 +1774,23 @@ export const SettingsScreen: React.FC = () => {
                     </Text>
                   </View>
                 }
-                renderItem={({ item }) => {
+                renderItem={({ item, index }) => {
                   const isExcluded = bankingExclusions.includes(item.packageName);
+                  const isLastItem = index === sortedBankingApps.length - 1;
                   return (
                     <SpringPressable
                       haptic={isHapticEnabled ? "tick" : "none"}
                       scaleTo={0.985}
                       onPress={() => void setBankingExclusion(item.packageName, !isExcluded)}
-                      className="flex-row items-center justify-between py-2.5 border-b"
-                      style={{ borderBottomColor: surfaces.border }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`${item.appName}, ${isExcluded ? "excluded" : "not excluded"}`}
+                      accessibilityState={{ checked: isExcluded }}
+                      className="flex-row items-center justify-between py-2.5"
+                      style={
+                        isLastItem
+                          ? undefined
+                          : { borderBottomWidth: 1, borderBottomColor: surfaces.border }
+                      }
                     >
                       <View className="flex-row items-center gap-3 flex-1 pr-3">
                         <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={32} />
@@ -1781,7 +1840,7 @@ export const SettingsScreen: React.FC = () => {
               </Text>
             </SpringPressable>
           </View>
-        </View>
+        </KeyboardAvoidingView>
       </RNModal>
 
       {lockedCategoryDialog !== null && (
@@ -1803,8 +1862,6 @@ export const SettingsScreen: React.FC = () => {
           onCancel={() => setLockedCategoryDialog(null)}
         />
       )}
-
-      <BottomNavBar />
     </View>
   );
 };

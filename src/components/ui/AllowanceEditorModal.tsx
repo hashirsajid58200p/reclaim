@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Animated,
   Modal as RNModal,
   Text,
@@ -129,6 +130,10 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
       : `${minutes}m`;
 
   const hasValidLimit = hours * 60 + minutes >= 1;
+  const canDecHours = !saving && hours > 0;
+  const canIncHours = !saving && hours < 23;
+  const canDecMinutes = !saving && minutes > 0;
+  const canIncMinutes = !saving && minutes < 59;
   const saveLabel = mode === "add" ? "Set limit" : "Save limit";
   const ctaText = hasValidLimit
     ? `${mode === "add" ? "Set" : "Save"} ${formattedLimit} limit`
@@ -138,6 +143,8 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
     <RNModal
       visible={visible && Boolean(app)}
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType="slide"
       onRequestClose={onClose}
     >
@@ -283,12 +290,16 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                   <SpringPressable
                     haptic="tick"
                     scaleTo={0.9}
+                    disabled={!canDecHours}
+                    hitSlop={6}
                     onPress={() => {
+                      if (!canDecHours) return;
                       bumpAnim(hoursBumpAnim);
                       setHours((prev) => Math.max(0, prev - 1));
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Decrease hours"
+                    accessibilityState={{ disabled: !canDecHours }}
                     style={{
                       width: 34,
                       height: 34,
@@ -298,6 +309,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       borderColor: surfaces.border,
                       alignItems: "center",
                       justifyContent: "center",
+                      opacity: canDecHours ? 1 : 0.35,
                     }}
                   >
                     <Minus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
@@ -329,12 +341,16 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                   <SpringPressable
                     haptic="tick"
                     scaleTo={0.9}
+                    disabled={!canIncHours}
+                    hitSlop={6}
                     onPress={() => {
+                      if (!canIncHours) return;
                       bumpAnim(hoursBumpAnim);
                       setHours((prev) => Math.min(23, prev + 1));
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Increase hours"
+                    accessibilityState={{ disabled: !canIncHours }}
                     style={{
                       width: 34,
                       height: 34,
@@ -344,6 +360,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       borderColor: surfaces.border,
                       alignItems: "center",
                       justifyContent: "center",
+                      opacity: canIncHours ? 1 : 0.35,
                     }}
                   >
                     <Plus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
@@ -388,12 +405,16 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                   <SpringPressable
                     haptic="tick"
                     scaleTo={0.9}
+                    disabled={!canDecMinutes}
+                    hitSlop={6}
                     onPress={() => {
+                      if (!canDecMinutes) return;
                       bumpAnim(minutesBumpAnim);
                       setMinutes((prev) => Math.max(0, prev - 1));
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Decrease minutes"
+                    accessibilityState={{ disabled: !canDecMinutes }}
                     style={{
                       width: 34,
                       height: 34,
@@ -403,6 +424,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       borderColor: surfaces.border,
                       alignItems: "center",
                       justifyContent: "center",
+                      opacity: canDecMinutes ? 1 : 0.35,
                     }}
                   >
                     <Minus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
@@ -434,12 +456,16 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                   <SpringPressable
                     haptic="tick"
                     scaleTo={0.9}
+                    disabled={!canIncMinutes}
+                    hitSlop={6}
                     onPress={() => {
+                      if (!canIncMinutes) return;
                       bumpAnim(minutesBumpAnim);
                       setMinutes((prev) => Math.min(59, prev + 1));
                     }}
                     accessibilityRole="button"
                     accessibilityLabel="Increase minutes"
+                    accessibilityState={{ disabled: !canIncMinutes }}
                     style={{
                       width: 34,
                       height: 34,
@@ -449,6 +475,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       borderColor: surfaces.border,
                       alignItems: "center",
                       justifyContent: "center",
+                      opacity: canIncMinutes ? 1 : 0.35,
                     }}
                   >
                     <Plus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
@@ -521,33 +548,52 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
 
           {/* Primary Action & Optional Remove Link */}
           <View style={{ gap: 10 }}>
+            {!hasValidLimit ? (
+              <Text
+                style={{
+                  color: surfaces.textSecondary,
+                  fontFamily: "Inter-Medium",
+                  fontSize: 12,
+                  lineHeight: 16,
+                  textAlign: "center",
+                }}
+              >
+                Select at least 1m
+              </Text>
+            ) : null}
+
             <SpringPressable
               haptic="tick"
               scaleTo={0.98}
               onPress={handleSavePress}
-              disabled={saving}
+              disabled={saving || !hasValidLimit}
               accessibilityRole="button"
               accessibilityLabel={saveLabel}
+              accessibilityState={{ disabled: saving || !hasValidLimit, busy: saving }}
               style={{
                 height: 48,
                 borderRadius: 14,
                 backgroundColor: tokens.accent,
-                opacity: saving ? 0.6 : 1,
+                opacity: saving || !hasValidLimit ? 0.45 : 1,
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Text
-                style={{
-                  color: tokens.onAccent,
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 15,
-                  lineHeight: 20,
-                  includeFontPadding: false,
-                }}
-              >
-                {ctaText}
-              </Text>
+              {saving ? (
+                <ActivityIndicator size="small" color={tokens.onAccent} />
+              ) : (
+                <Text
+                  style={{
+                    color: tokens.onAccent,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 15,
+                    lineHeight: 20,
+                    includeFontPadding: false,
+                  }}
+                >
+                  {ctaText}
+                </Text>
+              )}
             </SpringPressable>
 
             {mode === "edit" && onRemove ? (

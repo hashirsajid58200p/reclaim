@@ -5,7 +5,7 @@ import { UserGender } from "../../types";
 export interface GenderIconProps {
   gender: UserGender;
   size?: number;
-  color?: string;
+  color: string;
   strokeWidth?: number;
 }
 
@@ -15,7 +15,7 @@ export interface GenderIconProps {
 export const GenderIcon: React.FC<GenderIconProps> = ({
   gender,
   size = 15,
-  color = "#181715",
+  color,
   strokeWidth = 2,
 }) => {
   if (gender === "female") {

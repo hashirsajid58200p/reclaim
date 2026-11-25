@@ -100,16 +100,17 @@ interface PdfThemePalette {
   textTertiary: string;
   borderSubtle: string;
   accent: string;
+  accentInk: string;
   resolvedTheme: ColorTheme;
 }
 
 const inferThemeFromAccent = (accentHex?: string): ColorTheme => {
-  if (!accentHex) return "coral";
+  if (!accentHex) return "glacier";
   const normalized = accentHex.trim().toUpperCase();
   const matched = VALID_COLOR_THEMES.find(
     (themeKey) => COLOR_THEMES[themeKey].accentFill.toUpperCase() === normalized
   );
-  return matched ?? "coral";
+  return matched ?? "glacier";
 };
 
 const resolvePdfThemePalette = (
@@ -132,6 +133,7 @@ const resolvePdfThemePalette = (
       textTertiary: "#838079",
       borderSubtle: "#E6E3DA",
       accent: safeAccentHex,
+      accentInk: COLOR_THEMES[resolvedTheme].lightModeAccentInk,
       resolvedTheme,
     };
   }
@@ -153,6 +155,7 @@ const resolvePdfThemePalette = (
     textTertiary: surfaces.textTertiary,
     borderSubtle: surfaces.border,
     accent,
+    accentInk: isDark ? accent : tokens.accentInk,
     resolvedTheme,
   };
 };
@@ -171,7 +174,7 @@ const loadPdfCatDataUri = async (colorTheme: ColorTheme): Promise<string | undef
   try {
     const { Asset } = require("expo-asset") as typeof import("expo-asset");
     const { PDF_REPORT_CAT_ASSETS } = require("../constants/profileAssets") as typeof import("../constants/profileAssets");
-    const assetModule = PDF_REPORT_CAT_ASSETS[colorTheme] || PDF_REPORT_CAT_ASSETS.coral;
+    const assetModule = PDF_REPORT_CAT_ASSETS[colorTheme] || PDF_REPORT_CAT_ASSETS.glacier;
     const asset = Asset.fromModule(assetModule as number | string);
     await asset.downloadAsync();
     const assetUri = asset.localUri ?? asset.uri;
@@ -261,7 +264,7 @@ const MONTH_NAMES_SHORT = [
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
-const DEFAULT_ACCENT_HEX = "#E8A08F";
+const DEFAULT_ACCENT_HEX = "#9CBFF0";
 
 const pad2 = (value: number): string => String(value).padStart(2, "0");
 
@@ -606,6 +609,7 @@ export const generateRangePdfHtml = (
         --text-tertiary: ${palette.textTertiary};
         --border-subtle: ${palette.borderSubtle};
         --accent: ${palette.accent};
+        --accent-ink: ${palette.accentInk};
         --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       }
     }
@@ -785,7 +789,7 @@ export const generateRangePdfHtml = (
         align-items: center;
         justify-content: center;
         background-color: var(--bg-canvas);
-        color: var(--accent);
+        color: var(--accent-ink);
         font-size: 22px;
         font-weight: 700;
       }

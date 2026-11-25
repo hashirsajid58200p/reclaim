@@ -12,7 +12,7 @@ import {
   ImageSourcePropType,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeft, Timer, Target, BellOff, LucideIcon } from "lucide-react-native";
+import { ChevronLeft, Timer, Target, BellOff, LucideIcon } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { StorageService } from "../services/storage";
 import { InlineNotice } from "../components/ui/InlineNotice";
@@ -148,31 +148,29 @@ export const OnboardingScreen: React.FC = () => {
           flexGrow: 1,
           paddingTop: topPadding,
           paddingBottom: bottomPadding,
-          paddingHorizontal: 18,
+          paddingHorizontal: 20,
           alignItems: "center",
           justifyContent: "space-between",
         }}
       >
         <View style={{ width: "100%", maxWidth: maxContentWidth, alignItems: "flex-start" }}>
           <SpringPressable
-            haptic="tick"
+            haptic="none"
             scaleTo={0.94}
             onPress={handleBack}
             accessibilityRole="button"
             accessibilityLabel="Back"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
             style={{
-              width: 38,
-              height: 38,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor: cardBorder,
-              backgroundColor: surfaces.surface,
+              width: 36,
+              height: 36,
+              borderRadius: 11,
+              backgroundColor: tokens.accent,
               alignItems: "center",
               justifyContent: "center",
             }}
           >
-            <ArrowLeft size={18} color={titleColor} strokeWidth={1.9} />
+            <ChevronLeft size={19} color={tokens.onAccent} strokeWidth={2.2} />
           </SpringPressable>
         </View>
 
@@ -189,8 +187,8 @@ export const OnboardingScreen: React.FC = () => {
           <Image
             source={
               step === 0
-                ? WELCOME_HERO_ASSETS[resolvedTheme] || WELCOME_HERO_ASSETS.coral
-                : ONBOARDING_HERO_ASSETS[resolvedTheme] || ONBOARDING_HERO_ASSETS.coral
+                ? WELCOME_HERO_ASSETS[resolvedTheme] || WELCOME_HERO_ASSETS.glacier
+                : ONBOARDING_HERO_ASSETS[resolvedTheme] || ONBOARDING_HERO_ASSETS.glacier
             }
             resizeMode="contain"
             accessible
@@ -223,7 +221,7 @@ export const OnboardingScreen: React.FC = () => {
             }}
           >
             {step === 0 ? "Take back " : "Set boundaries, "}
-            <Text style={{ color: tokens.accent }}>
+            <Text style={{ color: tokens.accentInk }}>
               {step === 0 ? "your time." : "stay focused."}
             </Text>
           </Text>
@@ -272,7 +270,7 @@ export const OnboardingScreen: React.FC = () => {
                     gap: 8,
                   }}
                 >
-                  <Icon size={22} strokeWidth={1.85} color={tokens.accent} accessible={false} />
+                  <Icon size={22} strokeWidth={1.85} color={tokens.accentInk} accessible={false} />
                   <Text
                     style={{
                       textAlign: "center",
@@ -318,7 +316,7 @@ export const OnboardingScreen: React.FC = () => {
                   width: 8,
                   height: 8,
                   borderRadius: 4,
-                  backgroundColor: dotIndex === activeDotIndex ? tokens.accent : inactiveDotColor,
+                  backgroundColor: dotIndex === activeDotIndex ? tokens.accentInk : inactiveDotColor,
                 }}
               />
             ))}

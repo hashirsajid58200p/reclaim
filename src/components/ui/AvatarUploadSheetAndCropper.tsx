@@ -5,9 +5,11 @@ import {
   Modal,
   PanResponder,
   Text,
+  TouchableWithoutFeedback,
   useWindowDimensions,
   View,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import {
   Camera,
@@ -22,7 +24,7 @@ import {
 } from "lucide-react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import { ColorTheme } from "../../types";
-import { getThemeSurfaces, ThemeColors } from "../../theme/tokens";
+import { getThemeSurfaces, resolveColorTheme, ThemeColors } from "../../theme/tokens";
 import { SpringPressable } from "./AnimatedPrimitives";
 import { HapticsService } from "../../services/haptics";
 import {
@@ -69,6 +71,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   onRemoveCustomAvatar,
 }) => {
   const { width: windowWidth } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [isPickingSource, setIsPickingSource] = useState(false);
   const [isSavingCrop, setIsSavingCrop] = useState(false);
   const [draftImage, setDraftImage] = useState<DraftImage | null>(null);
@@ -78,7 +81,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   const [sliderWidth, setSliderWidth] = useState(200);
 
   const cropSize = Math.min(276, Math.max(200, Math.round(windowWidth - 76)));
-  const surfaces = getThemeSurfaces(colorTheme, isDark);
+  const surfaces = getThemeSurfaces(resolveColorTheme(colorTheme), isDark);
+  const accentInk = isDark ? tokens.accent : tokens.accentInk;
   const titleColor = surfaces.textPrimary;
   const subtitleColor = surfaces.textSecondary;
   const sheetBg = surfaces.surface;
@@ -347,6 +351,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
     <Modal
       visible={visible || draftImage !== null}
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType={draftImage !== null ? "fade" : "slide"}
       onRequestClose={() => {
         if (draftImage !== null) {
@@ -361,25 +367,34 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
         <View
           style={{
             flex: 1,
-            backgroundColor: "rgba(0,0,0,0.52)",
+            backgroundColor: "rgba(0,0,0,0.55)",
             justifyContent: "flex-end",
           }}
         >
+          <TouchableWithoutFeedback
+            onPress={() => {
+              if (!isPickingSource) onClose();
+            }}
+            accessible={false}
+          >
+            <View style={{ flex: 1 }} />
+          </TouchableWithoutFeedback>
+
           <View
             style={{
               width: "100%",
               maxWidth: 480,
               alignSelf: "center",
               backgroundColor: sheetBg,
-              borderTopLeftRadius: 20,
-              borderTopRightRadius: 20,
+              borderTopLeftRadius: 22,
+              borderTopRightRadius: 22,
               borderTopWidth: 1,
               borderLeftWidth: 1,
               borderRightWidth: 1,
               borderColor,
               paddingTop: 10,
               paddingHorizontal: 20,
-              paddingBottom: 28,
+              paddingBottom: Math.max(insets.bottom, 20),
             }}
           >
             {/* Drag handle */}
@@ -404,14 +419,14 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
             >
               <Text
                 style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 16,
+                  fontFamily: "Inter-Bold",
+                  fontSize: 17,
                   lineHeight: 22,
                   includeFontPadding: false,
                   color: titleColor,
                 }}
               >
-                Upload your profile pic
+                Upload profile photo
               </Text>
               <SpringPressable
                 haptic="none"
@@ -422,17 +437,15 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 accessibilityLabel="Close photo source picker"
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 15,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
                   backgroundColor: cardBg,
-                  borderWidth: 1,
-                  borderColor,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <X size={15} color={subtitleColor} strokeWidth={2} />
+                <X size={16} color={subtitleColor} strokeWidth={2} />
               </SpringPressable>
             </View>
 
@@ -583,8 +596,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  height: 42,
-                  borderRadius: 8,
+                  height: 44,
+                  borderRadius: 12,
                   borderWidth: 1,
                   borderColor: `${tokens.danger}55`,
                   backgroundColor: tokens.dangerContainer,
@@ -616,7 +629,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   gap: 8,
                 }}
               >
-                <ActivityIndicator size="small" color={tokens.accent} />
+                <ActivityIndicator size="small" color={accentInk} />
                 <Text
                   style={{
                     fontFamily: "Inter-Medium",
@@ -665,13 +678,13 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 <Text
                   style={{
                     fontFamily: "Inter-Bold",
-                    fontSize: 16.5,
+                    fontSize: 17,
                     lineHeight: 22,
                     includeFontPadding: false,
                     color: titleColor,
                   }}
                 >
-                  Adjust Photo
+                  Adjust photo
                 </Text>
                 <View
                   style={{
@@ -680,7 +693,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     borderRadius: 8,
                     backgroundColor: tokens.accentContainer,
                     borderWidth: 1,
-                    borderColor: tokens.accent,
+                    borderColor: accentInk,
                   }}
                 >
                   <Text
@@ -688,8 +701,9 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                       fontFamily: "Inter-SemiBold",
                       fontSize: 11.5,
                       lineHeight: 15,
+                      fontVariant: ["tabular-nums"],
                       includeFontPadding: false,
-                      color: tokens.accentInk,
+                      color: accentInk,
                     }}
                   >
                     1:1
@@ -706,17 +720,15 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 accessibilityLabel="Cancel crop"
                 hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
                 style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: 15,
+                  width: 34,
+                  height: 34,
+                  borderRadius: 17,
                   backgroundColor: cardBg,
-                  borderWidth: 1,
-                  borderColor,
                   alignItems: "center",
                   justifyContent: "center",
                 }}
               >
-                <X size={15} color={subtitleColor} strokeWidth={2.2} />
+                <X size={16} color={subtitleColor} strokeWidth={2} />
               </SpringPressable>
             </View>
 
@@ -729,7 +741,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   height: cropSize,
                   borderRadius: 16,
                   overflow: "hidden",
-                  backgroundColor: "#0E0D0C",
+                  backgroundColor: isDark ? surfaces.canvas : "#141414",
                   borderWidth: 1,
                   borderColor,
                   position: "relative",
@@ -767,7 +779,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                       y={4}
                       width={cropSize - 8}
                       height={cropSize - 8}
-                      stroke="rgba(245,243,240,0.35)"
+                      stroke="rgba(255,255,255,0.35)"
                       strokeWidth={1}
                       fill="none"
                     />
@@ -799,6 +811,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     fontFamily: "Inter-Medium",
                     fontSize: 12,
                     lineHeight: 16,
+                    fontVariant: ["tabular-nums"],
                     includeFontPadding: false,
                     color: subtitleColor,
                   }}
@@ -839,6 +852,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 <SpringPressable
                   haptic="none"
                   scaleTo={0.92}
+                  hitSlop={6}
                   disabled={isSavingCrop || zoom <= MIN_CROP_ZOOM}
                   onPress={() => handleStepZoom(-0.3)}
                   accessibilityRole="button"
@@ -898,7 +912,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                       borderRadius: 9,
                       backgroundColor: surfaces.outline,
                       borderWidth: 2,
-                      borderColor: tokens.accent,
+                      borderColor: accentInk,
                     }}
                   />
                 </View>
@@ -906,6 +920,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 <SpringPressable
                   haptic="none"
                   scaleTo={0.92}
+                  hitSlop={6}
                   disabled={isSavingCrop || zoom >= MAX_CROP_ZOOM}
                   onPress={() => handleStepZoom(0.3)}
                   accessibilityRole="button"
@@ -945,8 +960,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 accessibilityLabel={onRequestReplace ? "Replace photo source" : "Cancel photo edit"}
                 style={{
                   flex: 1,
-                  height: 44,
-                  borderRadius: 12,
+                  height: 48,
+                  borderRadius: 14,
                   borderWidth: 1,
                   borderColor,
                   backgroundColor: cardBg,
@@ -979,8 +994,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 accessibilityLabel="Save 1:1 cropped avatar"
                 style={{
                   flex: 1.3,
-                  height: 44,
-                  borderRadius: 12,
+                  height: 48,
+                  borderRadius: 14,
                   backgroundColor: tokens.accent,
                   flexDirection: "row",
                   alignItems: "center",
@@ -1002,7 +1017,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                         color: tokens.onAccent,
                       }}
                     >
-                      Save Photo
+                      Save photo
                     </Text>
                   </>
                 )}

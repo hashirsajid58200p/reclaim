@@ -4,7 +4,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@drawable/widget_bg_dark"
+    android:background="@drawable/widget_bg_glacier_dark"
     android:padding="16dp">
 
     <!-- Top Label Header -->
@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:text="Reclaim"
-            android:textColor="#A6A49E"
+            android:textColor="#A1AAB8"
             android:textSize="11sp"
             android:fontFamily="sans-serif-medium" />
 
@@ -28,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Active"
-            android:textColor="#E8A08F"
+            android:textColor="#9CBFF0"
             android:textSize="11sp"
             android:fontFamily="sans-serif-medium"
             android:textStyle="bold" />
@@ -49,7 +49,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="All clear"
-            android:textColor="#F5F4F0"
+            android:textColor="#F0F4FA"
             android:textSize="15sp"
             android:fontFamily="sans-serif-medium"
             android:textStyle="bold"
@@ -62,12 +62,12 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
             android:text="Within daily limits"
-            android:textColor="#A6A49E"
+            android:textColor="#A1AAB8"
             android:textSize="12sp"
             android:fontFamily="sans-serif" />
     </LinearLayout>
 
-    <!-- Progress Gauge Bar (Dark & Light bordered tracks) -->
+    <!-- Progress Gauge Bars (5-Theme Dark & Light tinted tracks for all API levels) -->
     <ProgressBar
         android:id="@+id/widget_progress"
         style="?android:attr/progressBarStyleHorizontal"
@@ -75,8 +75,8 @@
         android:layout_height="4dp"
         android:max="100"
         android:progress="0"
-        android:progressDrawable="@drawable/widget_progress_dark"
-        android:progressTint="#E8A08F" />
+        android:progressDrawable="@drawable/widget_progress_glacier_dark"
+        android:progressTint="#9CBFF0" />
 
     <ProgressBar
         android:id="@+id/widget_progress_light"
@@ -85,8 +85,96 @@
         android:layout_height="4dp"
         android:max="100"
         android:progress="0"
-        android:progressDrawable="@drawable/widget_progress_light"
+        android:progressDrawable="@drawable/widget_progress_glacier_light"
+        android:progressTint="#9CBFF0"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_coral_dark"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_coral_dark"
         android:progressTint="#E8A08F"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_coral_light"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_coral_light"
+        android:progressTint="#E8A08F"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_ocean_dark"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_ocean_dark"
+        android:progressTint="#8ED3CC"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_ocean_light"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_ocean_light"
+        android:progressTint="#8ED3CC"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_mint_dark"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_mint_dark"
+        android:progressTint="#A9D8B2"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_mint_light"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_mint_light"
+        android:progressTint="#A9D8B2"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_apricot_dark"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_apricot_dark"
+        android:progressTint="#EDB075"
+        android:visibility="gone" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_apricot_light"
+        style="?android:attr/progressBarStyleHorizontal"
+        android:layout_width="match_parent"
+        android:layout_height="4dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_apricot_light"
+        android:progressTint="#EDB075"
         android:visibility="gone" />
 
 </LinearLayout>

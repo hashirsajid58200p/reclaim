@@ -8,8 +8,11 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
+import androidx.core.view.WindowCompat
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
@@ -155,6 +158,39 @@ open class MainActivity : ReactActivity() {
         }
       } catch (_: Exception) {}
     }
+
+    fun applySystemBarsTheme(activity: Activity, themeKey: String, isDark: Boolean) {
+      try {
+        val window = activity.window ?: return
+        val canvasHex = if (isDark) {
+          when (themeKey.lowercase()) {
+            "ocean" -> "#151D1C"
+            "coral" -> "#1D1817"
+            "mint" -> "#161D18"
+            "apricot" -> "#1E1A15"
+            else -> "#161A22"
+          }
+        } else {
+          when (themeKey.lowercase()) {
+            "ocean" -> "#EDF7F6"
+            "coral" -> "#FAF0EC"
+            "mint" -> "#EEF7F0"
+            "apricot" -> "#FAF3E8"
+            else -> "#EEF4FB"
+          }
+        }
+        window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = Color.parseColor(canvasHex)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+          window.isNavigationBarContrastEnforced = false
+        }
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+          isAppearanceLightStatusBars = !isDark
+          isAppearanceLightNavigationBars = !isDark
+        }
+      } catch (_: Exception) {}
+    }
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -176,6 +212,7 @@ open class MainActivity : ReactActivity() {
     // @generated end expo-splashscreen
     super.onCreate(null)
     applyThemedTaskDescription(this, themeKey, iconMode)
+    applySystemBarsTheme(this, themeKey, iconMode == "light")
   }
 
   override fun onResume() {

@@ -175,13 +175,15 @@ describe("Theme System & Tokens", () => {
     });
   });
 
-  test("enforces unified radii scale (14/12/8/6) and Inter-only typography hierarchy", () => {
-    expect(radii.dialog).toBe(14);
-    expect(radii.card).toBe(12);
-    expect(radii.md).toBe(8);
-    expect(radii.button).toBe(8);
-    expect(radii.input).toBe(8);
-    expect(radii.segmented).toBe(8);
+  test("enforces unified radii scale (22/20/18/16/14/12/10/6) and Inter-only typography hierarchy", () => {
+    expect(radii.sheet).toBe(22);
+    expect(radii.dialog).toBe(20);
+    expect(radii.heroCard).toBe(18);
+    expect(radii.card).toBe(16);
+    expect(radii.button).toBe(14);
+    expect(radii.input).toBe(12);
+    expect(radii.md).toBe(10);
+    expect(radii.segmented).toBe(10);
     expect(radii.sm).toBe(6);
 
     const allowedFonts = new Set([

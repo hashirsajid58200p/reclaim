@@ -88,7 +88,7 @@ describe("Reclaim Branding & Logo Kit Integration", () => {
     expect(expo.android.package).toBe("com.reclaim.app");
     expect(expo.icon).toBe("./assets/icon.png");
     expect(expo.splash.image).toBe("./assets/splash-icon.png");
-    expect(expo.splash.backgroundColor).toBe("#000000");
+    expect(expo.splash.backgroundColor).toBe("#EEF4FB");
     expect(expo.android.adaptiveIcon.backgroundColor).toBe("#EEF4FB");
     expect(expo.android.adaptiveIcon.foregroundImage).toBe("./assets/adaptive-icon.png");
     expect(expo.android.adaptiveIcon.monochromeImage).toBe("./assets/reclaim-monochrome.png");
@@ -99,7 +99,8 @@ describe("Reclaim Branding & Logo Kit Integration", () => {
     const colorsXmlPath = path.join(ANDROID_RES_DIR, "values/colors.xml");
     const colorsXml = fs.readFileSync(colorsXmlPath, "utf-8");
 
-    expect(colorsXml).toContain('<color name="splashscreen_background">#000000</color>');
+    expect(colorsXml).toContain('<color name="splashscreen_background">#EEF4FB</color>');
     expect(colorsXml).toContain('<color name="iconBackground">#EEF4FB</color>');
+    expect(colorsXml).toContain('<color name="colorPrimary">#9CBFF0</color>');
   });
 });

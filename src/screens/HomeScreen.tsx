@@ -12,11 +12,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
-import { getThemeSurfaces } from "../theme/tokens";
-import { BottomNavBar } from "../components/BottomNavBar";
+import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { AppIcon } from "../components/ui/AppIcon";
 import { Modal } from "../components/ui/Modal";
+import { StatusPill } from "../components/ui/StatusPill";
 import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { UserAvatar } from "../components/ui/UserAvatar";
@@ -195,7 +195,8 @@ export const HomeScreen: React.FC = () => {
     };
   }, []);
 
-  const surfaces = getThemeSurfaces(colorTheme, isDark);
+  const resolvedTheme = resolveColorTheme(colorTheme);
+  const surfaces = getThemeSurfaces(resolvedTheme, isDark);
   const screenBg = surfaces.canvas;
   const surfaceBg = surfaces.surface;
   const dividerColor = surfaces.border;
@@ -310,8 +311,8 @@ export const HomeScreen: React.FC = () => {
     setDialogConfig({
       visible: true,
       title: "Daily limit reached",
-      description: "Editable again tomorrow at 12 AM.",
-      heroImage: LIMIT_LOCKED_CAT_ASSETS[colorTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+      description: "Editable again tomorrow at 12:00 AM.",
+      heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.glacier,
       heroImageLabel: "Cat guarding a padlock saying no",
       variant: "info",
       singleButton: true,
@@ -396,8 +397,8 @@ export const HomeScreen: React.FC = () => {
             setDialogConfig({
               visible: true,
               title: `${app.appName} is locked`,
-              description: "Locked apps can't be removed until 12:00 AM",
-              heroImage: LIMIT_LOCKED_CAT_ASSETS[colorTheme] || LIMIT_LOCKED_CAT_ASSETS.coral,
+              description: "Locked apps can't be removed until 12:00 AM.",
+              heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.glacier,
               heroImageLabel: "Cat guarding a padlock saying no",
               variant: "info",
               singleButton: true,
@@ -506,6 +507,8 @@ export const HomeScreen: React.FC = () => {
               haptic="tick"
               scaleTo={0.985}
               onPress={() => setCurrentScreen("permissions")}
+              accessibilityRole="button"
+              accessibilityLabel="Permissions required. Tap to grant permissions."
               style={{
                 borderColor: `${tokens.warning}44`,
                 backgroundColor: tokens.warningContainer,
@@ -628,7 +631,7 @@ export const HomeScreen: React.FC = () => {
 
               <View style={{ alignItems: "flex-end", justifyContent: "flex-end" }}>
                 <Image
-                  source={HOME_CAT_ASSETS[greetingMeta.period][colorTheme]}
+                  source={HOME_CAT_ASSETS[greetingMeta.period][colorTheme] || HOME_CAT_ASSETS[greetingMeta.period].glacier}
                   resizeMode="contain"
                   accessible
                   accessibilityLabel={`${greetingMeta.accessibilityLabel} cat illustration`}
@@ -723,7 +726,7 @@ export const HomeScreen: React.FC = () => {
                       </View>
 
                       <SpringPressable
-                        haptic="tick"
+                        haptic="none"
                         scaleTo={0.95}
                         disabled={isUpdatingFocus}
                         onPress={() => {
@@ -798,7 +801,7 @@ export const HomeScreen: React.FC = () => {
                       return (
                           <SpringPressable
                             key={preset.id}
-                            haptic="stamp"
+                            haptic="none"
                             scaleTo={0.95}
                             disabled={isUpdatingFocus}
                             onPress={() => {
@@ -878,7 +881,7 @@ export const HomeScreen: React.FC = () => {
             </View>
           </View>
 
-          {/* 4. Bounded Daily App Limits (Priority sorted, capped at 3 with expand toggle) */}
+          {/* 4. Bounded Daily App Limits (Priority sorted, capped at 5 with expand toggle) */}
           <View>
             <Text
               style={{
@@ -903,7 +906,7 @@ export const HomeScreen: React.FC = () => {
                   backgroundColor: surfaceBg,
                   borderColor: dividerColor,
                   borderWidth: 1,
-                  borderRadius: 12,
+                  borderRadius: 16,
                   paddingHorizontal: 18,
                   paddingVertical: 16,
                   flexDirection: "row",
@@ -937,7 +940,7 @@ export const HomeScreen: React.FC = () => {
                 </View>
 
                 <Image
-                  source={ADD_LIMIT_HERO_ASSETS[colorTheme] || ADD_LIMIT_HERO_ASSETS.coral}
+                  source={ADD_LIMIT_HERO_ASSETS[resolvedTheme] || ADD_LIMIT_HERO_ASSETS.glacier}
                   resizeMode="contain"
                   accessible
                   accessibilityLabel="Cat setting an app timer limit"
@@ -965,7 +968,7 @@ export const HomeScreen: React.FC = () => {
                         backgroundColor: surfaceBg,
                         borderColor: dividerColor,
                         borderWidth: 1,
-                        borderRadius: 12,
+                        borderRadius: 16,
                         paddingHorizontal: 16,
                         paddingVertical: 14,
                       }}
@@ -1004,36 +1007,16 @@ export const HomeScreen: React.FC = () => {
                             </Text>
 
                             {isOver ? (
-                              <View
-                                style={{
-                                  flexDirection: "row",
-                                  alignItems: "center",
-                                  gap: 4,
-                                  paddingHorizontal: 8,
-                                  paddingVertical: 3,
-                                  borderRadius: 7,
-                                  backgroundColor: tokens.accent,
-                                }}
-                              >
-                                <Lock size={10} color={tokens.onAccent} strokeWidth={2.2} />
-                                <Text
-                                  style={{
-                                    color: tokens.onAccent,
-                                    fontFamily: "Inter-SemiBold",
-                                    fontSize: 11,
-                                    lineHeight: 14,
-                                    includeFontPadding: false,
-                                  }}
-                                >
-                                  Locked
-                                </Text>
-                              </View>
+                              <StatusPill
+                                isLocked
+                                icon={<Lock size={10} color={tokens.onAccent} strokeWidth={2.2} />}
+                              />
                             ) : !isActiveToday ? (
                               <View
                                 style={{
                                   paddingHorizontal: 8,
                                   paddingVertical: 3,
-                                  borderRadius: 7,
+                                  borderRadius: 6,
                                   backgroundColor: screenBg,
                                   borderWidth: 1,
                                   borderColor: dividerColor,
@@ -1043,7 +1026,7 @@ export const HomeScreen: React.FC = () => {
                                   style={{
                                     color: subtitleColor,
                                     fontFamily: "Inter-Medium",
-                                    fontSize: 11,
+                                    fontSize: 10.5,
                                     lineHeight: 14,
                                     includeFontPadding: false,
                                   }}
@@ -1118,8 +1101,9 @@ export const HomeScreen: React.FC = () => {
                         : "Show more"
                     }
                     style={{
+                      minHeight: 44,
                       paddingVertical: 10,
-                      borderRadius: 10,
+                      borderRadius: 12,
                       backgroundColor: surfaceBg,
                       borderColor: dividerColor,
                       borderWidth: 1,
@@ -1163,7 +1147,7 @@ export const HomeScreen: React.FC = () => {
         accessibilityLabel="Add an app limit"
         style={{
           position: "absolute",
-          right: 20,
+          right: Math.max(20, (width - maxContentWidth) / 2 + 20),
           bottom: 72 + Math.max(insets.bottom, 6),
           width: 52,
           height: 52,
@@ -1202,9 +1186,6 @@ export const HomeScreen: React.FC = () => {
             : undefined
         }
       />
-
-      {/* Fixed Bottom Navigation */}
-      <BottomNavBar />
 
       {/* Confirmation & Alert Dialogs */}
       {dialogConfig.visible && (

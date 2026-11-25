@@ -2,9 +2,11 @@ package com.reclaim.app
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.os.Build
@@ -16,12 +18,16 @@ import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
+import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.graphics.ColorUtils
 import org.json.JSONArray
 import java.util.Calendar
 import java.util.Locale
@@ -301,7 +307,14 @@ class ReclaimOverlayController(
         blockOverlayCloseBtn = btn
         centerContainer.addView(btn)
 
-        root.addView(
+        val scrollView = ScrollView(context).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            setOnTouchListener { _, _ -> false }
+        }
+        val scrollContent = FrameLayout(context)
+        scrollContent.addView(
             centerContainer,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT,
@@ -309,8 +322,69 @@ class ReclaimOverlayController(
                 Gravity.CENTER
             )
         )
+        scrollView.addView(
+            scrollContent,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            )
+        )
+
+        root.setOnApplyWindowInsetsListener { _, insets ->
+            val (left, top, right, bottom) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val sysBars = insets.getInsets(WindowInsets.Type.systemBars())
+                intArrayOf(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
+            } else {
+                @Suppress("DEPRECATION")
+                intArrayOf(
+                    insets.systemWindowInsetLeft,
+                    insets.systemWindowInsetTop,
+                    insets.systemWindowInsetRight,
+                    insets.systemWindowInsetBottom
+                )
+            }
+            scrollView.setPadding(left, top, right, bottom)
+            insets
+        }
+
+        root.addView(
+            scrollView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
         blockOverlayView = root
         return root
+    }
+
+    private fun applyOverlaySystemBarAppearance(view: FrameLayout, dark: Boolean) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                view.windowInsetsController?.let { controller ->
+                    val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                    controller.setSystemBarsAppearance(if (!dark) mask else 0, mask)
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                var flags = view.systemUiVisibility
+                @Suppress("DEPRECATION")
+                if (!dark) {
+                    flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                    }
+                } else {
+                    flags = flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                        flags = flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                    }
+                }
+                @Suppress("DEPRECATION")
+                view.systemUiVisibility = flags
+            }
+        } catch (_: Exception) {}
     }
 
     private fun applyBlockOverlayTheme() {
@@ -319,17 +393,23 @@ class ReclaimOverlayController(
         val surfaces = ReclaimAccessibilityService.getNativeSurfaces(context, dark)
         val themeColors = ReclaimAccessibilityService.getNativeThemeColors(context)
 
-        blockOverlayView?.setBackgroundColor(surfaces.canvas)
+        blockOverlayView?.let { view ->
+            view.setBackgroundColor(surfaces.canvas)
+            applyOverlaySystemBarAppearance(view, dark)
+        }
         blockOverlayCatImage?.setImageResource(ReclaimAccessibilityService.getNativeOverlayCatDrawable(context))
         blockOverlayHeadline?.setTextColor(surfaces.primary)
         blockOverlayMeta?.setTextColor(surfaces.secondary)
         blockOverlayCloseBtn?.apply {
-            setTextColor(Color.parseColor(themeColors.onFill))
-            background = GradientDrawable().apply {
+            val onFillColor = Color.parseColor(themeColors.onFill)
+            setTextColor(onFillColor)
+            val bgDrawable = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 14f * density
                 setColor(Color.parseColor(themeColors.fill))
             }
+            val rippleColor = ColorUtils.setAlphaComponent(onFillColor, 46)
+            background = RippleDrawable(ColorStateList.valueOf(rippleColor), bgDrawable, null)
         }
     }
 
@@ -358,10 +438,13 @@ class ReclaimOverlayController(
                     view.visibility = View.VISIBLE
                     windowManager?.addView(view, params)
                     blockOverlayAttached = true
+                    view.requestApplyInsets()
                 } else {
                     view.visibility = View.VISIBLE
                     windowManager?.updateViewLayout(view, params)
                 }
+                val dark = ReclaimAccessibilityService.isNativeDark(context)
+                view.post { applyOverlaySystemBarAppearance(view, dark) }
                 activeOverlayPackage = packageName
                 activeOverlayMode = mode
                 onOverlayStateChanged?.invoke(true)

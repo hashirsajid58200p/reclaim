@@ -98,6 +98,8 @@ export const Modal: React.FC<ModalProps> = ({
     <RNModal
       visible={visible}
       transparent
+      statusBarTranslucent
+      navigationBarTranslucent
       animationType="none"
       onRequestClose={onCancel}
     >
@@ -114,7 +116,7 @@ export const Modal: React.FC<ModalProps> = ({
                 backgroundColor: tokens.surface,
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
-                borderRadius: hasHeroImage ? 20 : 14,
+                borderRadius: 20,
                 paddingHorizontal: hasHeroImage ? 22 : 16,
                 paddingTop: hasHeroImage ? 22 : 16,
                 paddingBottom: hasHeroImage ? 20 : 16,

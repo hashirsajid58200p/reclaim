@@ -27,7 +27,22 @@ export const AppIcon: React.FC<AppIconProps> = ({ iconUri, iconBase64, size = 28
           resizeMode="contain"
           onError={() => useUri ? setFailedUri(true) : setFailedBase64(true)}
         />
-      ) : <AppWindow size={size * 0.65} color={tokens.textSecondary} strokeWidth={1.65} />}
+      ) : (
+        <View
+          style={{
+            width: size,
+            height: size,
+            borderRadius: Math.round(size * 0.25),
+            backgroundColor: tokens.background,
+            borderWidth: 1,
+            borderColor: tokens.borderSubtle,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <AppWindow size={size * 0.56} color={tokens.textSecondary} strokeWidth={1.65} />
+        </View>
+      )}
     </View>
   );
 };

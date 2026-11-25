@@ -222,7 +222,7 @@ export const WelcomeScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: screenBg }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
       <ScrollView
         bounces={false}
@@ -259,7 +259,7 @@ export const WelcomeScreen: React.FC = () => {
             }}
           >
             {"Before we begin, let's set up "}
-            <Text style={{ color: tokens.accent }}>your profile</Text>
+            <Text style={{ color: tokens.accentInk }}>your profile</Text>
           </Text>
 
           {/* 1. Largest Circular Avatar Preview at Top with right-bottom Upload Button */}
@@ -346,7 +346,7 @@ export const WelcomeScreen: React.FC = () => {
                   onPress={handleClearCustomAvatar}
                   accessibilityRole="button"
                   accessibilityLabel="Remove custom photo"
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
@@ -432,7 +432,7 @@ export const WelcomeScreen: React.FC = () => {
                           bottom: -2,
                           width: 18,
                           height: 18,
-                          borderRadius: 6,
+                          borderRadius: 9,
                           backgroundColor: avatarOutlineColor,
                           borderWidth: 1.5,
                           borderColor: screenBg,
@@ -499,7 +499,7 @@ export const WelcomeScreen: React.FC = () => {
               }}
             >
               {"Gender "}
-              <Text style={{ color: tokens.accent }}>*</Text>
+              <Text style={{ color: tokens.accentInk }}>*</Text>
             </Text>
             <FlushSegmentedGroup
               accessibilityRole="radiogroup"
@@ -518,7 +518,7 @@ export const WelcomeScreen: React.FC = () => {
                 ),
               }))}
               height={isCompactHeight ? 42 : 46}
-              borderRadius={8}
+              borderRadius={10}
               borderColor={borderColor}
               activeBackgroundColor={tokens.accent}
               inactiveBackgroundColor={surfaceBg}
@@ -547,7 +547,7 @@ export const WelcomeScreen: React.FC = () => {
               }}
             >
               {"Full name "}
-              <Text style={{ color: tokens.accent }}>*</Text>
+              <Text style={{ color: tokens.accentInk }}>*</Text>
             </Text>
             <TextInput
               value={nameInput}
@@ -567,9 +567,9 @@ export const WelcomeScreen: React.FC = () => {
               style={{
                 width: "100%",
                 height: isCompactHeight ? 42 : 46,
-                borderRadius: 8,
+                borderRadius: 12,
                 borderWidth: 1,
-                borderColor: isFocused ? tokens.accent : borderColor,
+                borderColor: isFocused ? tokens.accentInk : borderColor,
                 backgroundColor: inputBg,
                 paddingHorizontal: 14,
                 fontFamily: "Inter-Medium",
@@ -586,7 +586,7 @@ export const WelcomeScreen: React.FC = () => {
               backgroundColor: surfaceBg,
               borderWidth: 1,
               borderColor,
-              borderRadius: 8,
+              borderRadius: 16,
               padding: 14,
               marginBottom: isCompactHeight ? 14 : 18,
               gap: 14,
@@ -599,7 +599,6 @@ export const WelcomeScreen: React.FC = () => {
               }))}
               value={settings.themeMode}
               onChange={(mode) => {
-                HapticsService.tick();
                 void updateThemeMode(mode);
               }}
               containerStyle={{
@@ -610,7 +609,7 @@ export const WelcomeScreen: React.FC = () => {
               activeTextColor={tokens.onAccent}
               inactiveTextColor={subtitleColor}
               height={42}
-              borderRadius={8}
+              borderRadius={10}
               fontSize={13}
             />
 
@@ -641,7 +640,7 @@ export const WelcomeScreen: React.FC = () => {
                       alignItems: "center",
                       justifyContent: "center",
                       paddingVertical: 6,
-                      borderRadius: 8,
+                      borderRadius: 12,
                       backgroundColor: isSelected ? themeDef.accentFill : "transparent",
                     }}
                   >
@@ -650,9 +649,11 @@ export const WelcomeScreen: React.FC = () => {
                         width: 34,
                         height: 34,
                         borderRadius: 17,
-                        backgroundColor: themeDef.accentFill,
-                        borderWidth: isSelected ? 0 : 1,
-                        borderColor: isSelected ? "transparent" : borderColor,
+                        backgroundColor: isSelected
+                          ? `${themeDef.onAccentText}1F`
+                          : themeDef.accentFill,
+                        borderWidth: 1,
+                        borderColor: isSelected ? `${themeDef.onAccentText}33` : borderColor,
                         alignItems: "center",
                         justifyContent: "center",
                         marginBottom: 4,
@@ -705,7 +706,7 @@ export const WelcomeScreen: React.FC = () => {
                   width: 8,
                   height: 8,
                   borderRadius: 4,
-                  backgroundColor: dotIndex === 0 ? tokens.accent : inactiveDotColor,
+                  backgroundColor: dotIndex === 0 ? tokens.accentInk : inactiveDotColor,
                 }}
               />
             ))}
@@ -720,8 +721,8 @@ export const WelcomeScreen: React.FC = () => {
             accessibilityLabel="Continue"
             accessibilityState={{ disabled: isSubmitting || !isFormComplete, busy: isSubmitting }}
             style={{
-              height: 48,
-              borderRadius: 8,
+              height: 50,
+              borderRadius: 14,
               alignSelf: "center",
               paddingHorizontal: 44,
               backgroundColor: tokens.accent,

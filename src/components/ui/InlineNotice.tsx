@@ -3,26 +3,67 @@ import { View, Text, Pressable } from "react-native";
 import { CircleAlert, RotateCcw } from "lucide-react-native";
 import { useApp } from "../../context/AppContext";
 
-export const InlineNotice: React.FC<{ message: string; onRetry?: () => void }> = ({ message, onRetry }) => {
+export interface InlineNoticeProps {
+  message: string;
+  onRetry?: () => void;
+  retryLabel?: string;
+  variant?: "warning" | "danger";
+}
+
+export const InlineNotice: React.FC<InlineNoticeProps> = ({
+  message,
+  onRetry,
+  retryLabel = "Retry",
+  variant = "warning",
+}) => {
   const { tokens } = useApp();
+  const isDanger = variant === "danger";
   return (
     <View
       style={{
         marginBottom: 12,
-        borderRadius: 8,
+        borderRadius: 12,
         borderWidth: 1,
-        borderColor: tokens.borderSubtle,
-        backgroundColor: tokens.surface,
+        borderColor: isDanger ? `${tokens.danger}44` : tokens.borderSubtle,
+        backgroundColor: isDanger ? tokens.dangerContainer : tokens.surface,
         flexDirection: "row",
         alignItems: "center",
         gap: 8,
       }}
       className="p-3"
     >
-      <CircleAlert size={16} color={tokens.warning} strokeWidth={1.65} accessible={false} />
-      <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontFamily: "Inter-Regular", fontSize: 12, lineHeight: 17, color: tokens.textSecondary }}>{message}</Text>
+      <CircleAlert
+        size={16}
+        color={isDanger ? tokens.danger : tokens.warning}
+        strokeWidth={1.65}
+        accessible={false}
+      />
+      <Text
+        accessibilityLiveRegion="polite"
+        style={{
+          flex: 1,
+          fontFamily: "Inter-Regular",
+          fontSize: 12,
+          lineHeight: 17,
+          color: isDanger ? tokens.danger : tokens.textSecondary,
+        }}
+      >
+        {message}
+      </Text>
       {onRetry && (
-        <Pressable onPress={onRetry} accessibilityRole="button" accessibilityLabel="Retry loading activity" hitSlop={8} style={({ pressed }) => ({ minWidth: 32, minHeight: 32, alignItems: "center", justifyContent: "center", opacity: pressed ? 0.6 : 1 })}>
+        <Pressable
+          onPress={onRetry}
+          accessibilityRole="button"
+          accessibilityLabel={retryLabel}
+          hitSlop={8}
+          style={({ pressed }) => ({
+            minWidth: 32,
+            minHeight: 32,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
           <RotateCcw size={16} color={tokens.accentInk} strokeWidth={1.65} />
         </Pressable>
       )}

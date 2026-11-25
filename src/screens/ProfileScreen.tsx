@@ -5,15 +5,15 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
-  StatusBar,
   Text,
   TextInput,
   useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Camera, Check, ChevronLeft, CircleAlert, X } from "lucide-react-native";
+import { Camera, Check, CircleAlert, X } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
+import { NavigationHeader } from "../components/NavigationHeader";
 import { FlushSegmentedGroup, SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { AvatarUploadSheetAndCropper } from "../components/ui/AvatarUploadSheetAndCropper";
 import { GenderIcon } from "../components/ui/GenderIcon";
@@ -109,7 +109,6 @@ export const ProfileScreen: React.FC = () => {
 
   const screenBg = surfaces.canvas;
   const surfaceBg = surfaces.surface;
-  const elevatedBg = isDark ? surfaces.elevated : tokens.accentContainer;
   const borderColor = surfaces.border;
   const titleColor = surfaces.textPrimary;
   const subtitleColor = surfaces.textSecondary;
@@ -209,10 +208,6 @@ export const ProfileScreen: React.FC = () => {
     }
   };
 
-  const topSafeAreaPadding =
-    Platform.OS === "android"
-      ? Math.max(insets.top, StatusBar.currentHeight || 0)
-      : insets.top;
   const bottomSafeAreaPadding = Math.max(insets.bottom, 20) + 14;
   const maxContentWidth = Math.min(Math.max(240, width - 40), 520);
   const cardInnerWidth = maxContentWidth - 32;
@@ -224,65 +219,15 @@ export const ProfileScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: screenBg }}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
-      {/* Header */}
-      <View
-        style={{
-          paddingTop: topSafeAreaPadding + 8,
-          paddingBottom: 12,
-          paddingHorizontal: 18,
-          backgroundColor: screenBg,
-          borderBottomWidth: 1,
-          borderBottomColor: borderColor,
-          alignItems: "center",
-        }}
-      >
-        <View
-          style={{
-            width: "100%",
-            maxWidth: maxContentWidth,
-            flexDirection: "row",
-            alignItems: "center",
-          }}
-        >
-          <SpringPressable
-            haptic="tick"
-            scaleTo={0.92}
-            onPress={handleBack}
-            accessibilityRole="button"
-            accessibilityLabel="Back to home"
-            hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-            style={{
-              width: 40,
-              height: 40,
-              borderRadius: 12,
-              borderWidth: 1,
-              borderColor,
-              backgroundColor: surfaceBg,
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <ChevronLeft size={20} color={titleColor} strokeWidth={2} />
-          </SpringPressable>
-
-          <Text
-            accessibilityRole="header"
-            style={{
-              marginLeft: 12,
-              fontFamily: "Inter-Bold",
-              fontSize: 20,
-              lineHeight: 26,
-              letterSpacing: -0.3,
-              includeFontPadding: false,
-              color: titleColor,
-            }}
-          >
-            Profile
-          </Text>
-        </View>
-      </View>
+      <NavigationHeader
+        title="Profile"
+        showBack
+        onBackPress={handleBack}
+        backgroundColor={screenBg}
+        borderColor={borderColor}
+      />
 
       <ScrollView
         showsVerticalScrollIndicator={false}
@@ -315,7 +260,7 @@ export const ProfileScreen: React.FC = () => {
                 accessibilityLabel="Current profile avatar"
               />
               <SpringPressable
-                haptic="tick"
+                haptic="none"
                 scaleTo={0.92}
                 onPress={handleOpenAvatarUpload}
                 accessibilityRole="button"
@@ -376,10 +321,8 @@ export const ProfileScreen: React.FC = () => {
               <Text
                 style={{
                   fontFamily: "Inter-SemiBold",
-                  fontSize: 12,
-                  lineHeight: 16,
-                  letterSpacing: 0.5,
-                  textTransform: "uppercase",
+                  fontSize: 13.5,
+                  lineHeight: 18,
                   includeFontPadding: false,
                   color: subtitleColor,
                 }}
@@ -393,7 +336,7 @@ export const ProfileScreen: React.FC = () => {
                   onPress={handleRemovePhoto}
                   accessibilityRole="button"
                   accessibilityLabel="Remove Photo"
-                  hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                  hitSlop={{ top: 12, bottom: 12, left: 8, right: 8 }}
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
@@ -479,7 +422,7 @@ export const ProfileScreen: React.FC = () => {
                           bottom: -2,
                           width: 20,
                           height: 20,
-                          borderRadius: 7,
+                          borderRadius: 10,
                           backgroundColor: avatarOutlineColor,
                           borderWidth: 1.5,
                           borderColor: surfaceBg,
@@ -487,7 +430,7 @@ export const ProfileScreen: React.FC = () => {
                           justifyContent: "center",
                         }}
                       >
-                        <Check size={11} color={screenBg} strokeWidth={3} />
+                        <Check size={11} color={surfaceBg} strokeWidth={3} />
                       </View>
                     )}
                   </SpringPressable>
@@ -542,10 +485,8 @@ export const ProfileScreen: React.FC = () => {
             <Text
               style={{
                 fontFamily: "Inter-SemiBold",
-                fontSize: 12,
-                lineHeight: 16,
-                letterSpacing: 0.5,
-                textTransform: "uppercase",
+                fontSize: 13.5,
+                lineHeight: 18,
                 includeFontPadding: false,
                 color: subtitleColor,
                 marginBottom: 8,
@@ -572,9 +513,9 @@ export const ProfileScreen: React.FC = () => {
               style={{
                 width: "100%",
                 height: 48,
-                borderRadius: 8,
+                borderRadius: 12,
                 borderWidth: 1,
-                borderColor: isNameFocused ? tokens.accent : borderColor,
+                borderColor: isNameFocused ? tokens.accentInk : borderColor,
                 backgroundColor: inputBg,
                 paddingHorizontal: 14,
                 fontFamily: "Inter-Medium",
@@ -598,10 +539,8 @@ export const ProfileScreen: React.FC = () => {
             <Text
               style={{
                 fontFamily: "Inter-SemiBold",
-                fontSize: 12,
-                lineHeight: 16,
-                letterSpacing: 0.5,
-                textTransform: "uppercase",
+                fontSize: 13.5,
+                lineHeight: 18,
                 includeFontPadding: false,
                 color: subtitleColor,
                 marginBottom: 10,
@@ -627,7 +566,7 @@ export const ProfileScreen: React.FC = () => {
                 ),
               }))}
               height={46}
-              borderRadius={8}
+              borderRadius={10}
               borderColor={borderColor}
               activeBackgroundColor={tokens.accent}
               inactiveBackgroundColor={inputBg}
@@ -680,7 +619,7 @@ export const ProfileScreen: React.FC = () => {
             style={{
               width: "100%",
               height: 50,
-              borderRadius: 8,
+              borderRadius: 14,
               backgroundColor: tokens.accent,
               alignItems: "center",
               justifyContent: "center",

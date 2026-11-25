@@ -19,8 +19,7 @@ export const Switch: React.FC<SwitchProps> = ({
   accessibilityLabel,
   testID,
 }) => {
-  const { tokens, effectiveTheme } = useApp();
-  const isDark = effectiveTheme === "dark";
+  const { tokens } = useApp();
   const reduceMotion = useReducedMotion();
 
   // Track: 40px width, 22px height. Thumb: 16px diameter. Travel distance: 40 - 16 - 6 = 18px

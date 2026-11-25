@@ -119,8 +119,8 @@ export const Button: React.FC<ButtonProps> = ({
       <Animated.View
         style={[
           {
-            minHeight: 38,
-            borderRadius: 8,
+            minHeight: 44,
+            borderRadius: 12,
             backgroundColor,
             borderColor,
             borderWidth,

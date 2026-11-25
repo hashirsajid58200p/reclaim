@@ -12,7 +12,7 @@ import { ChevronRight } from "lucide-react-native";
 import { DeviceAppUsage } from "../context/AppContext";
 import { HapticsService } from "../services/haptics";
 import { MIN_DISPLAYED_APP_USAGE_MS } from "../services/storage";
-import { getDonutSegmentColors, getThemeSurfaces, ThemeColors } from "../theme/tokens";
+import { getDonutSegmentColors, getThemeSurfaces, resolveColorTheme, ThemeColors } from "../theme/tokens";
 import { ColorTheme } from "../types";
 import { sortCopy } from "../utils/sort";
 import { AppIcon } from "./ui/AppIcon";
@@ -175,6 +175,10 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
   const stageCenterX = stageWidth / 2;
   const stageCenterY = stageHeight / 2;
 
+  const surfaces = getThemeSurfaces(resolveColorTheme(colorTheme), isDark);
+  const badgeSurfaceBg = surfaces.elevated;
+  const accentInk = isDark ? tokens.accent : tokens.accentInk;
+
   const {
     hasUsage,
     segments,
@@ -250,9 +254,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
         color:
           idx < segmentColors.length
             ? segmentColors[idx]
-            : isDark
-              ? "#4A4644"
-              : "#CFC5BE",
+            : surfaces.inactiveDot,
         dashLength,
         dashOffset,
         startAngle,
@@ -353,6 +355,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
     stageHeight,
     stageCenterX,
     stageCenterY,
+    surfaces.inactiveDot,
   ]);
 
   const innerDiameter = Math.max(108, ringSize - strokeWidth * 2 - 24);
@@ -360,10 +363,6 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
     selectedSegment && effectiveTotalMs > 0
       ? Math.max(1, Math.round((selectedSegment.valueMs / effectiveTotalMs) * 100))
       : 0;
-
-  const surfaces = getThemeSurfaces(colorTheme, isDark);
-  const badgeSurfaceBg = surfaces.elevated;
-  const accentInk = isDark ? tokens.accent : tokens.accentInk;
 
   const accessibleSummary = selectedSegment
     ? `${selectedSegment.label}: ${formatUsage(selectedSegment.valueMs)}, ${selectedPercent} percent of today's ${formatUsage(effectiveTotalMs)} screen time.`
@@ -444,6 +443,8 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
           <Pressable
             onPress={handleRingPress}
             disabled={!hasUsage || !onSelectApp}
+            accessibilityRole="button"
+            accessibilityLabel={accessibleSummary}
             style={{
               width: svgSize,
               height: svgSize,
@@ -459,7 +460,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                     cx={svgCenter}
                     cy={svgCenter}
                     r={ringRadius}
-                    stroke={tokens.borderSubtle}
+                    stroke={surfaces.border}
                     strokeWidth={hasUsage ? Math.max(2, strokeWidth - 6) : strokeWidth}
                     strokeOpacity={hasUsage ? (isDark ? 0.45 : 0.55) : 0.85}
                     fill="none"
@@ -535,7 +536,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                   fontFamily: "Inter-SemiBold",
                   textTransform: "uppercase",
                   letterSpacing: 1.1,
-                  color: tokens.textSecondary,
+                  color: surfaces.textSecondary,
                   textAlign: "center",
                   includeFontPadding: false,
                 }}
@@ -568,7 +569,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                       lineHeight: 28,
                       fontFamily: "Inter-Bold",
                       fontVariant: ["tabular-nums"],
-                      color: tokens.textPrimary,
+                      color: surfaces.textPrimary,
                       textAlign: "center",
                       marginTop: 1,
                       includeFontPadding: false,
@@ -583,7 +584,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                       lineHeight: 14,
                       fontFamily: "Inter-Medium",
                       fontVariant: ["tabular-nums"],
-                      color: tokens.textSecondary,
+                      color: surfaces.textSecondary,
                       textAlign: "center",
                       marginTop: 2,
                       includeFontPadding: false,
@@ -601,7 +602,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                     lineHeight: 32,
                     fontFamily: "Inter-Bold",
                     fontVariant: ["tabular-nums"],
-                    color: tokens.textPrimary,
+                    color: surfaces.textPrimary,
                     textAlign: "center",
                     marginTop: 4,
                     includeFontPadding: false,
@@ -664,7 +665,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
           const isSelected = Boolean(selectedSegment && badge.app.packageName === selectedSegment.key);
           const isDimmed = Boolean(selectedSegment && !isSelected);
           const iconSize = Math.max(16, badge.badgeSize - 6);
-          const hitPad = badge.badgeSize < 40 ? Math.ceil((40 - badge.badgeSize) / 2) : 0;
+          const hitPad = badge.badgeSize < 44 ? Math.ceil((44 - badge.badgeSize) / 2) : 0;
           const badgeBorderColor = badge.color;
 
           return (

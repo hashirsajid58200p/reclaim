@@ -21,11 +21,12 @@ import { StatsScreen } from "./src/screens/StatsScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { AnimatedScreen } from "./src/components/AnimatedScreen";
+import { BottomNavBar } from "./src/components/BottomNavBar";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 const MainContent: React.FC = () => {
-  const { currentScreen, previousScreen, setCurrentScreen, effectiveTheme, colorTheme, isInitialized, tokens, settings } = useApp();
+  const { currentScreen, previousScreen, setCurrentScreen, effectiveTheme, colorTheme, isInitialized, settings } = useApp();
 
   useEffect(() => {
     HapticsService.setEnabled(settings.hapticFeedback !== false);
@@ -113,10 +114,19 @@ const MainContent: React.FC = () => {
     return (
       <View
         className="flex-1"
-        style={{ backgroundColor: tokens.background }}
-      />
+        style={{ backgroundColor: activeBackground }}
+      >
+        <StatusBar
+          translucent
+          backgroundColor="transparent"
+          barStyle={isDark ? "light-content" : "dark-content"}
+        />
+      </View>
     );
   }
+
+  const showBottomNav =
+    currentScreen === "home" || currentScreen === "stats" || currentScreen === "settings";
 
   return (
     <View className="flex-1" style={{ backgroundColor: activeBackground }}>
@@ -128,6 +138,7 @@ const MainContent: React.FC = () => {
       <AnimatedScreen key={currentScreen}>
         {renderScreen()}
       </AnimatedScreen>
+      {showBottomNav && <BottomNavBar />}
     </View>
   );
 };

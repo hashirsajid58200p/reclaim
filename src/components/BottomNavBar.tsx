@@ -20,12 +20,13 @@ interface NavButtonProps {
 }
 
 const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
-  const { tokens } = useApp();
+  const { tokens, effectiveTheme, colorTheme } = useApp();
   const reduceMotion = useReducedMotion();
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const IconComponent = item.icon;
+  const surfaces = getThemeSurfaces(colorTheme, effectiveTheme === "dark");
 
-  const color = isActive ? tokens.onAccent : tokens.textTertiary;
+  const color = isActive ? tokens.onAccent : surfaces.textSecondary;
 
   const handlePressIn = () => {
     if (reduceMotion) return;

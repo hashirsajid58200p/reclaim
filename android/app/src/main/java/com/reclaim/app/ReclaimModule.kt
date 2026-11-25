@@ -1193,6 +1193,11 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                 .putBoolean("pref_is_dark", isDark)
                 .apply()
             ReclaimWidgetProvider.updateAllWidgets(reactApplicationContext)
+            reactApplicationContext.currentActivity?.let { activity ->
+                activity.runOnUiThread {
+                    MainActivity.applySystemBarsTheme(activity, sanitized, isDark)
+                }
+            }
         } catch (e: Exception) {
             ReclaimLogger.e(reactApplicationContext, TAG, "Failed to syncTheme", e)
         }
