@@ -5,25 +5,21 @@
     "scheme": "reclaim",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/brand/icon.png",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": false,
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/brand/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#EEF4FB"
-    },
-    "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "com.reclaim.app"
     },
     "android": {
       "compileSdkVersion": 35,
       "targetSdkVersion": 35,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/brand/adaptive-icon.png",
         "backgroundColor": "#EEF4FB",
-        "monochromeImage": "./assets/reclaim-monochrome.png"
+        "monochromeImage": "./assets/brand/reclaim-monochrome.png"
       },
       "package": "com.reclaim.app",
       "permissions": [
@@ -34,7 +30,7 @@
       ]
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/brand/favicon.png"
     },
     "plugins": [
       "./plugins/withReclaimNativeModule.js",

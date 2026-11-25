@@ -1,22 +1,22 @@
 #!/usr/bin/env python3
 """
-Sync approved Reclaim branding assets from `reclaim-logo-kit/` into `assets/`,
-`android/app/src/main/res/`, and `ios/` (if present).
+Sync approved Reclaim branding assets from `brand/` into `assets/brand/` and
+`android/app/src/main/res/`.
 
 Approved Direction: Storybook Ink Hourglass (Glacier default + 5 themed variants).
-Authoritative geometry source: `reclaim-logo-kit/`.
+Authoritative geometry source: `brand/`.
 """
 
+import argparse
 import os
 import sys
 import shutil
 from PIL import Image, ImageDraw
 
 ROOT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-KIT_DIR = os.path.join(ROOT_DIR, "reclaim-logo-kit")
-ASSETS_DIR = os.path.join(ROOT_DIR, "assets")
+KIT_DIR = os.path.join(ROOT_DIR, "brand")
+ASSETS_DIR = os.path.join(ROOT_DIR, "assets", "brand")
 ANDROID_RES_DIR = os.path.join(ROOT_DIR, "android", "app", "src", "main", "res")
-IOS_DIR = os.path.join(ROOT_DIR, "ios")
 
 REQUIRED_KIT_FILES = [
     os.path.join(KIT_DIR, "png", "reclaim-google-play-512.png"),
@@ -44,7 +44,7 @@ def validate_kit():
             rel = os.path.relpath(req, ROOT_DIR)
             print(f"ERROR: Missing required logo kit input: {rel}", file=sys.stderr)
             sys.exit(1)
-    print("✓ Verified approved reclaim-logo-kit master assets.")
+    print("✓ Verified approved brand/ master assets.")
 
 
 def sync_expo_assets():
@@ -76,7 +76,7 @@ def sync_expo_assets():
     coral_512_src = os.path.join(KIT_DIR, "png", "reclaim-symbol-coral-512.png")
     shutil.copy2(coral_512_src, os.path.join(ASSETS_DIR, "favicon.png"))
 
-    print("✓ Synced Expo assets/ (icon, adaptive-icon, splash-icon, favicon, monochrome).")
+    print("✓ Synced Expo assets/brand/ (icon, adaptive-icon, splash-icon, favicon, monochrome).")
 
 
 def sync_android_resources():
@@ -216,38 +216,63 @@ def sync_android_resources():
     print("✓ Synced Android native drawables, mipmaps (API 26+ adaptive & API 33+ themed monochrome), and notification drawables.")
 
 
-def sync_ios_resources():
-    if not os.path.isdir(IOS_DIR):
-        return
+def check_synced_outputs():
+    expected_expo_assets = [
+        "icon.png",
+        "adaptive-icon.png",
+        "reclaim-monochrome.png",
+        "splash-icon.png",
+        "favicon.png",
+    ]
+    missing = [
+        os.path.relpath(os.path.join(ASSETS_DIR, f), ROOT_DIR)
+        for f in expected_expo_assets
+        if not os.path.isfile(os.path.join(ASSETS_DIR, f))
+    ]
+    expected_android_drawables = [
+        os.path.join(ANDROID_RES_DIR, "drawable", "reclaim_background.xml"),
+        os.path.join(ANDROID_RES_DIR, "drawable", "reclaim_foreground.xml"),
+        os.path.join(ANDROID_RES_DIR, "drawable", "reclaim_monochrome.xml"),
+        os.path.join(ANDROID_RES_DIR, "drawable", "reclaim_notification.xml"),
+        os.path.join(ANDROID_RES_DIR, "mipmap-anydpi-v26", "ic_launcher.xml"),
+        os.path.join(ANDROID_RES_DIR, "mipmap-anydpi-v33", "ic_launcher.xml"),
+    ]
+    missing.extend(
+        os.path.relpath(p, ROOT_DIR)
+        for p in expected_android_drawables
+        if not os.path.isfile(p)
+    )
+    if missing:
+        for rel in missing:
+            print(f"ERROR: Missing synced brand output: {rel}", file=sys.stderr)
+        sys.exit(1)
+    print("✓ Verified synced assets/brand/ and Android res/ branding outputs.")
 
-    ios_app_dir = "Reclaim"
-    appicon_dir = os.path.join(IOS_DIR, ios_app_dir, "Images.xcassets", "AppIcon.appiconset")
-    if os.path.isdir(appicon_dir):
-        shutil.copy2(os.path.join(ASSETS_DIR, "icon.png"), os.path.join(appicon_dir, "App-Icon-1024x1024@1x.png"))
-        print("✓ Synced iOS AppIcon 1024x1024 opaque asset.")
 
-    splash_logo_dir = os.path.join(IOS_DIR, ios_app_dir, "Images.xcassets", "SplashScreenLogo.imageset")
-    if os.path.isdir(splash_logo_dir):
-        coral_1024 = Image.open(os.path.join(KIT_DIR, "png", "reclaim-symbol-coral-1024.png")).convert("RGBA")
-        for scale, filename in [(1, "image.png"), (2, "image@2x.png"), (3, "image@3x.png")]:
-            dim = 64 * scale
-            scaled = coral_1024.resize((dim, dim), Image.Resampling.LANCZOS)
-            scaled.save(os.path.join(splash_logo_dir, filename), "PNG")
-        print("✓ Synced iOS SplashScreenLogo imageset.")
-
-
-def run():
+def run(check_only: bool = False):
     print("==================================================")
     print("RECLAIM — BRAND ASSET SYNC PIPELINE")
     print("==================================================")
     validate_kit()
+    if check_only:
+        check_synced_outputs()
+        print("==================================================")
+        print("✓ Brand asset sync check passed!")
+        print("==================================================")
+        return
     sync_expo_assets()
     sync_android_resources()
-    sync_ios_resources()
     print("==================================================")
     print("✓ All branding assets successfully synchronized!")
     print("==================================================")
 
 
 if __name__ == "__main__":
-    run()
+    parser = argparse.ArgumentParser(description="Sync Reclaim brand assets.")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Verify brand/ inputs and synced outputs exist without modifying files.",
+    )
+    args = parser.parse_args()
+    run(check_only=args.check)

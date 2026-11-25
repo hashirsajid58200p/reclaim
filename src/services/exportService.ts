@@ -173,7 +173,7 @@ const loadPdfCatDataUri = async (colorTheme: ColorTheme): Promise<string | undef
 
   try {
     const { Asset } = require("expo-asset") as typeof import("expo-asset");
-    const { PDF_REPORT_CAT_ASSETS } = require("../constants/profileAssets") as typeof import("../constants/profileAssets");
+    const { PDF_REPORT_CAT_ASSETS } = require("../constants/assets") as typeof import("../constants/assets");
     const assetModule = PDF_REPORT_CAT_ASSETS[colorTheme] || PDF_REPORT_CAT_ASSETS.glacier;
     const asset = Asset.fromModule(assetModule as number | string);
     await asset.downloadAsync();

@@ -14,13 +14,13 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
 import { InlineNotice } from "../components/ui/InlineNotice";
-import { AppBreakdownCard } from "../components/AppBreakdownCard";
+import { AppBreakdownCard } from "../components/charts/AppBreakdownCard";
 import { getTodayDateString } from "../services/storage";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { NativeBridge } from "../services/nativeBridge";
 import { WeeklyStats } from "../types";
 import { sortCopy } from "../utils/sort";
-import { STATS_CALENDAR_ASSETS, STATS_HERO_ASSETS } from "../constants/profileAssets";
+import { STATS_CALENDAR_ASSETS, STATS_HERO_ASSETS } from "../constants/assets";
 import { getDonutSegmentColors, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import {
   ChevronLeft,

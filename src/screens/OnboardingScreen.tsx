@@ -22,19 +22,19 @@ import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { ColorTheme } from "../types";
 
 const WELCOME_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
-  coral: require("../../assets/redesign/welcome-hero-coral.png"),
-  ocean: require("../../assets/redesign/welcome-hero-ocean.png"),
-  glacier: require("../../assets/redesign/welcome-hero-glacier.png"),
-  mint: require("../../assets/redesign/welcome-hero-mint.png"),
-  apricot: require("../../assets/redesign/welcome-hero-apricot.png"),
+  coral: require("../../assets/illustrations/onboarding/welcome-hero-coral.png"),
+  ocean: require("../../assets/illustrations/onboarding/welcome-hero-ocean.png"),
+  glacier: require("../../assets/illustrations/onboarding/welcome-hero-glacier.png"),
+  mint: require("../../assets/illustrations/onboarding/welcome-hero-mint.png"),
+  apricot: require("../../assets/illustrations/onboarding/welcome-hero-apricot.png"),
 };
 
 const ONBOARDING_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
-  coral: require("../../assets/redesign/onboarding-hero-coral.png"),
-  ocean: require("../../assets/redesign/onboarding-hero-ocean.png"),
-  glacier: require("../../assets/redesign/onboarding-hero-glacier.png"),
-  mint: require("../../assets/redesign/onboarding-hero-mint.png"),
-  apricot: require("../../assets/redesign/onboarding-hero-apricot.png"),
+  coral: require("../../assets/illustrations/onboarding/onboarding-hero-coral.png"),
+  ocean: require("../../assets/illustrations/onboarding/onboarding-hero-ocean.png"),
+  glacier: require("../../assets/illustrations/onboarding/onboarding-hero-glacier.png"),
+  mint: require("../../assets/illustrations/onboarding/onboarding-hero-mint.png"),
+  apricot: require("../../assets/illustrations/onboarding/onboarding-hero-apricot.png"),
 };
 
 interface FeatureHighlight {

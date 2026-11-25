@@ -15,7 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Camera, Check, CircleAlert, X } from "lucide-react-native";
 import { useApp } from "../context/AppContext";
 import { FlushSegmentedGroup, SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
-import { AvatarUploadSheetAndCropper } from "../components/ui/AvatarUploadSheetAndCropper";
+import { AvatarUploadSheetAndCropper } from "../components/modals/AvatarUploadSheetAndCropper";
 import { GenderIcon } from "../components/ui/GenderIcon";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { UserAvatar } from "../components/ui/UserAvatar";
@@ -24,7 +24,7 @@ import {
   AvatarId,
   getDefaultAvatarId,
   PRESET_AVATARS,
-} from "../constants/profileAssets";
+} from "../constants/assets";
 import { deleteCustomAvatarFile } from "../services/profileAvatar";
 import { COLOR_THEMES, getAvatarOutlineColor, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";

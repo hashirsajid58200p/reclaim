@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { useApp } from "../../context/AppContext";
 import { HapticsService } from "../../services/haptics";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+import { useReducedMotion } from "../../hooks/useReducedMotion";
 
 const AnimatedTouchableOpacity = Animated.createAnimatedComponent(TouchableOpacity);
 

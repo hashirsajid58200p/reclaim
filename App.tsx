@@ -20,8 +20,8 @@ import { AddAppScreen } from "./src/screens/AddAppScreen";
 import { StatsScreen } from "./src/screens/StatsScreen";
 import { SettingsScreen } from "./src/screens/SettingsScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
-import { AnimatedScreen } from "./src/components/AnimatedScreen";
-import { BottomNavBar } from "./src/components/BottomNavBar";
+import { AnimatedScreen } from "./src/components/navigation/AnimatedScreen";
+import { BottomNavBar } from "./src/components/navigation/BottomNavBar";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 

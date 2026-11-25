@@ -15,13 +15,12 @@ import { useApp } from "../context/AppContext";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { AppIcon } from "../components/ui/AppIcon";
-import { Modal } from "../components/ui/Modal";
+import { Modal } from "../components/modals/Modal";
 import { StatusPill } from "../components/ui/StatusPill";
-import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
+import { AllowanceEditorModal, AllowanceScheduleType } from "../components/modals/AllowanceEditorModal";
 import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { UserAvatar } from "../components/ui/UserAvatar";
-import { OrbitalUsageChart } from "../components/OrbitalUsageChart";
-import { ADD_LIMIT_HERO_ASSETS } from "../constants/profileAssets";
+import { OrbitalUsageChart } from "../components/charts/OrbitalUsageChart";
 import { sortCopy } from "../utils/sort";
 import {
   BookOpen,
@@ -43,11 +42,12 @@ import {
   MIN_DISPLAYED_APP_USAGE_MS,
 } from "../services/storage";
 import {
+  ADD_LIMIT_HERO_ASSETS,
   GreetingPeriod,
   HOME_CAT_ASSETS,
   LIMIT_LOCKED_CAT_ASSETS,
   getGreetingMeta,
-} from "../constants/profileAssets";
+} from "../constants/assets";
 
 interface FocusPreset {
   id: "work" | "study" | "me";

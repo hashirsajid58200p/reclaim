@@ -46,7 +46,7 @@ import {
   subscribeReducedMotion,
   getReducedMotionSnapshot,
   resetReducedMotionForTest,
-} from "../utils/useReducedMotion";
+} from "../hooks/useReducedMotion";
 import { DeviceAppUsage, TrackedApp, WeeklyStats } from "../types";
 
 describe("AppContext Logic & Shared Helpers (Phase 2)", () => {

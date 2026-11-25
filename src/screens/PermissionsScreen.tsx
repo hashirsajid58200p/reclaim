@@ -25,18 +25,18 @@ import {
 import { useApp } from "../context/AppContext";
 import { NativeBridge } from "../services/nativeBridge";
 import { StorageService } from "../services/storage";
-import { Switch } from "../components/ui/MechanicalSwitch";
+import { Switch } from "../components/ui/Switch";
 import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { AccessibilityServiceStatus, ColorTheme } from "../types";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 
 const PERMISSIONS_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
-  coral: require("../../assets/redesign/permissions-hero-coral.png"),
-  ocean: require("../../assets/redesign/permissions-hero-ocean.png"),
-  glacier: require("../../assets/redesign/permissions-hero-glacier.png"),
-  mint: require("../../assets/redesign/permissions-hero-mint.png"),
-  apricot: require("../../assets/redesign/permissions-hero-apricot.png"),
+  coral: require("../../assets/illustrations/permissions/permissions-hero-coral.png"),
+  ocean: require("../../assets/illustrations/permissions/permissions-hero-ocean.png"),
+  glacier: require("../../assets/illustrations/permissions/permissions-hero-glacier.png"),
+  mint: require("../../assets/illustrations/permissions/permissions-hero-mint.png"),
+  apricot: require("../../assets/illustrations/permissions/permissions-hero-apricot.png"),
 };
 
 type PermissionGlyphName =

@@ -13,14 +13,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { AppIcon } from "../components/ui/AppIcon";
 import { useApp } from "../context/AppContext";
-import { NavigationHeader } from "../components/NavigationHeader";
+import { NavigationHeader } from "../components/navigation/NavigationHeader";
 import { InlineNotice } from "../components/ui/InlineNotice";
-import { Modal } from "../components/ui/Modal";
+import { Modal } from "../components/modals/Modal";
 import { StatusPill } from "../components/ui/StatusPill";
-import { Switch } from "../components/ui/MechanicalSwitch";
-import { AllowanceEditorModal, AllowanceScheduleType } from "../components/ui/AllowanceEditorModal";
+import { Switch } from "../components/ui/Switch";
+import { AllowanceEditorModal, AllowanceScheduleType } from "../components/modals/AllowanceEditorModal";
 import { SlidingSegmentedControl, SpringPressable } from "../components/ui/AnimatedPrimitives";
-import { ADD_LIMIT_HERO_ASSETS, LIMIT_LOCKED_CAT_ASSETS } from "../constants/profileAssets";
+import { ADD_LIMIT_HERO_ASSETS, LIMIT_LOCKED_CAT_ASSETS } from "../constants/assets";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { NativeBridge } from "../services/nativeBridge";
 import {

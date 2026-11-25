@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Image, StyleProp, View, ViewStyle } from "react-native";
-import { getAvatarImageSource } from "../../constants/profileAssets";
+import { getAvatarImageSource } from "../../constants/assets";
 import { getAvatarOutlineColor, getThemeTokens, resolveColorTheme, ThemeColors } from "../../theme/tokens";
 import { ColorTheme, UserGender } from "../../types";
 

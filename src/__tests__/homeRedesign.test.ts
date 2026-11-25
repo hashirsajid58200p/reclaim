@@ -53,23 +53,24 @@ const AVATAR_IDS = [
 for (const period of GREETING_PERIODS) {
   for (const theme of THEME_NAMES) {
     const token = `home-cat-${period}-${theme}.png`;
-    jest.doMock(`../../assets/redesign/home-cat-${period}-${theme}.png`, () => token);
+    jest.doMock(`../../assets/illustrations/home/home-cat-${period}-${theme}.png`, () => token);
   }
 }
 
 for (const theme of THEME_NAMES) {
   const token = `add-limit-hero-${theme}.png`;
-  jest.doMock(`../../assets/redesign/add-limit-hero-${theme}.png`, () => token);
-  jest.doMock(`../../assets/redesign/stats-hero-${theme}.png`, () => `stats-hero-${theme}.png`);
-  jest.doMock(`../../assets/redesign/stats-calendar-${theme}.png`, () => `stats-calendar-${theme}.png`);
-  jest.doMock(`../../assets/redesign/limit-locked-cat-${theme}.png`, () => `limit-locked-cat-${theme}.png`);
-  jest.doMock(`../../assets/redesign/pdf-report-cat-${theme}.png`, () => `pdf-report-cat-${theme}.png`);
+  jest.doMock(`../../assets/illustrations/limits/add-limit-hero-${theme}.png`, () => token);
+  jest.doMock(`../../assets/illustrations/stats/stats-hero-${theme}.png`, () => `stats-hero-${theme}.png`);
+  jest.doMock(`../../assets/illustrations/stats/stats-calendar-${theme}.png`, () => `stats-calendar-${theme}.png`);
+  jest.doMock(`../../assets/illustrations/limits/limit-locked-cat-${theme}.png`, () => `limit-locked-cat-${theme}.png`);
+  jest.doMock(`../../assets/illustrations/pdf/pdf-report-cat-${theme}.png`, () => `pdf-report-cat-${theme}.png`);
 }
 
 for (const id of AVATAR_IDS) {
   for (const theme of THEME_NAMES) {
     const token = `${id}-${theme}.png`;
-    jest.doMock(`../../assets/avatars/${id}-${theme}.png`, () => token);
+    const genderDir = id.startsWith("female") ? "female" : "male";
+    jest.doMock(`../../assets/avatars/${genderDir}/${id}-${theme}.png`, () => token);
   }
 }
 
@@ -82,7 +83,7 @@ const {
   getGreetingMeta,
   getDefaultAvatarId,
   getAvatarImageSource,
-} = require("../constants/profileAssets") as typeof import("../constants/profileAssets");
+} = require("../constants/assets") as typeof import("../constants/assets");
 
 describe("Home Redesign — Data Aggregation & Theme Shades", () => {
   const THEMES: ColorTheme[] = ["coral", "ocean", "glacier", "mint", "apricot"];
@@ -215,11 +216,11 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     const statsSrc = fs.readFileSync(path.join(srcRoot, "screens/StatsScreen.tsx"), "utf-8");
     const settingsSrc = fs.readFileSync(path.join(srcRoot, "screens/SettingsScreen.tsx"), "utf-8");
     const modalSrc = fs.readFileSync(
-      path.join(srcRoot, "components/ui/AllowanceEditorModal.tsx"),
+      path.join(srcRoot, "components/modals/AllowanceEditorModal.tsx"),
       "utf-8"
     );
     const navHeaderSrc = fs.readFileSync(
-      path.join(srcRoot, "components/NavigationHeader.tsx"),
+      path.join(srcRoot, "components/navigation/NavigationHeader.tsx"),
       "utf-8"
     );
 
@@ -271,7 +272,7 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
 
   test("micro-minimalist sizing: OrbitalUsageChart in HomeScreen and 34dp Stats calendar cells", () => {
     const srcRoot = path.resolve(__dirname, "..");
-    const orbitalSrc = fs.readFileSync(path.join(srcRoot, "components/OrbitalUsageChart.tsx"), "utf-8");
+    const orbitalSrc = fs.readFileSync(path.join(srcRoot, "components/charts/OrbitalUsageChart.tsx"), "utf-8");
     const homeSrc = fs.readFileSync(path.join(srcRoot, "screens/HomeScreen.tsx"), "utf-8");
     const statsSrc = fs.readFileSync(path.join(srcRoot, "screens/StatsScreen.tsx"), "utf-8");
 
@@ -317,12 +318,12 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     jest.clearAllMocks();
   });
 
-  test("all 20 time-of-day cat assets and 50 theme-tinted avatar assets exist on disk and match profileAssets manifest", () => {
+  test("all 20 time-of-day cat assets and 50 theme-tinted avatar assets exist on disk and match assets manifest", () => {
     const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
 
     for (const period of GREETING_PERIODS) {
       for (const theme of THEME_NAMES) {
-        const catPath = path.join(ROOT_DIR, `assets/redesign/home-cat-${period}-${theme}.png`);
+        const catPath = path.join(ROOT_DIR, `assets/illustrations/home/home-cat-${period}-${theme}.png`);
         expect(fs.existsSync(catPath)).toBe(true);
         const stat = fs.statSync(catPath);
         expect(stat.size).toBeGreaterThan(0);
@@ -333,7 +334,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     }
 
     for (const theme of THEME_NAMES) {
-      const addLimitPath = path.join(ROOT_DIR, `assets/redesign/add-limit-hero-${theme}.png`);
+      const addLimitPath = path.join(ROOT_DIR, `assets/illustrations/limits/add-limit-hero-${theme}.png`);
       expect(fs.existsSync(addLimitPath)).toBe(true);
       const stat = fs.statSync(addLimitPath);
       expect(stat.size).toBeGreaterThan(0);
@@ -341,13 +342,13 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       expect(header.equals(PNG_MAGIC)).toBe(true);
       expect(ADD_LIMIT_HERO_ASSETS[theme]).toBe(`add-limit-hero-${theme}.png`);
 
-      const lockedCatPath = path.join(ROOT_DIR, `assets/redesign/limit-locked-cat-${theme}.png`);
+      const lockedCatPath = path.join(ROOT_DIR, `assets/illustrations/limits/limit-locked-cat-${theme}.png`);
       expect(fs.existsSync(lockedCatPath)).toBe(true);
       expect(fs.statSync(lockedCatPath).size).toBeGreaterThan(0);
       expect(fs.readFileSync(lockedCatPath).subarray(0, 4).equals(PNG_MAGIC)).toBe(true);
       expect(LIMIT_LOCKED_CAT_ASSETS[theme]).toBe(`limit-locked-cat-${theme}.png`);
 
-      const pdfCatPath = path.join(ROOT_DIR, `assets/redesign/pdf-report-cat-${theme}.png`);
+      const pdfCatPath = path.join(ROOT_DIR, `assets/illustrations/pdf/pdf-report-cat-${theme}.png`);
       expect(fs.existsSync(pdfCatPath)).toBe(true);
       expect(fs.statSync(pdfCatPath).size).toBeGreaterThan(0);
       expect(fs.readFileSync(pdfCatPath).subarray(0, 4).equals(PNG_MAGIC)).toBe(true);
@@ -356,7 +357,8 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
 
     for (const id of AVATAR_IDS) {
       for (const theme of THEME_NAMES) {
-        const avatarPath = path.join(ROOT_DIR, `assets/avatars/${id}-${theme}.png`);
+        const genderDir = id.startsWith("female") ? "female" : "male";
+        const avatarPath = path.join(ROOT_DIR, `assets/avatars/${genderDir}/${id}-${theme}.png`);
         expect(fs.existsSync(avatarPath)).toBe(true);
         const stat = fs.statSync(avatarPath);
         expect(stat.size).toBeGreaterThan(0);
@@ -435,7 +437,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       "screens/ProfileScreen.tsx",
       "components/ui/UserAvatar.tsx",
       "screens/HomeScreen.tsx",
-      "components/OrbitalUsageChart.tsx",
+      "components/charts/OrbitalUsageChart.tsx",
     ];
     uiFiles.forEach((relPath) => {
       const content = fs.readFileSync(path.join(SRC_ROOT, relPath), "utf-8");
@@ -513,7 +515,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(wLightIdx).toBeLessThan(wDarkIdx);
 
     const uploadCropSrc = fs.readFileSync(
-      path.join(SRC_ROOT, "components/ui/AvatarUploadSheetAndCropper.tsx"),
+      path.join(SRC_ROOT, "components/modals/AvatarUploadSheetAndCropper.tsx"),
       "utf-8"
     );
     expect(uploadCropSrc).toContain("Upload profile photo");
@@ -644,7 +646,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
 
   test("HomeScreen and OrbitalUsageChart implement top-left avatar, 60/30/15 reversed Focus Mode, sharp butt segments, no 0m Other slice, no yesterday delta, circular orbital badges, and no empty bubbles", () => {
     const homeSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/HomeScreen.tsx"), "utf-8");
-    const orbitalSrc = fs.readFileSync(path.join(SRC_ROOT, "components/OrbitalUsageChart.tsx"), "utf-8");
+    const orbitalSrc = fs.readFileSync(path.join(SRC_ROOT, "components/charts/OrbitalUsageChart.tsx"), "utf-8");
 
     // Time-of-day greeting + cat hero + top-left circular avatar before greeting
     expect(homeSrc).toContain("getGreetingMeta");
@@ -727,11 +729,11 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
 
     [
       "context/AppContext.tsx",
-      "components/BottomNavBar.tsx",
-      "components/OrbitalUsageChart.tsx",
+      "components/navigation/BottomNavBar.tsx",
+      "components/charts/OrbitalUsageChart.tsx",
       "components/ui/UserAvatar.tsx",
-      "components/ui/AvatarUploadSheetAndCropper.tsx",
-      "components/ui/AllowanceEditorModal.tsx",
+      "components/modals/AvatarUploadSheetAndCropper.tsx",
+      "components/modals/AllowanceEditorModal.tsx",
       "screens/WelcomeScreen.tsx",
       "screens/OnboardingScreen.tsx",
       "screens/PermissionsScreen.tsx",
@@ -786,7 +788,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
   test("AddAppScreen uses per-row Switch toggles and redesigned AllowanceEditorModal removes slop chrome", () => {
     const addAppSrc = fs.readFileSync(path.join(SRC_ROOT, "screens/AddAppScreen.tsx"), "utf-8");
     const modalSrc = fs.readFileSync(
-      path.join(SRC_ROOT, "components/ui/AllowanceEditorModal.tsx"),
+      path.join(SRC_ROOT, "components/modals/AllowanceEditorModal.tsx"),
       "utf-8"
     );
 

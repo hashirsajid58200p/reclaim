@@ -2,12 +2,12 @@ import fs from "fs";
 import path from "path";
 
 const ROOT_DIR = path.resolve(__dirname, "../..");
-const KIT_DIR = path.join(ROOT_DIR, "reclaim-logo-kit");
-const ASSETS_DIR = path.join(ROOT_DIR, "assets");
+const KIT_DIR = path.join(ROOT_DIR, "brand");
+const ASSETS_DIR = path.join(ROOT_DIR, "assets/brand");
 const ANDROID_RES_DIR = path.join(ROOT_DIR, "android/app/src/main/res");
 
 describe("Reclaim Branding & Logo Kit Integration", () => {
-  test("master reclaim-logo-kit is intact and contains required assets", () => {
+  test("master brand kit is intact and contains required assets", () => {
     expect(fs.existsSync(KIT_DIR)).toBe(true);
     expect(fs.existsSync(path.join(KIT_DIR, "USAGE-GUIDE.md"))).toBe(true);
     expect(fs.existsSync(path.join(KIT_DIR, "asset-manifest.json"))).toBe(true);
@@ -86,13 +86,13 @@ describe("Reclaim Branding & Logo Kit Integration", () => {
 
     expect(expo.name).toBe("Reclaim");
     expect(expo.android.package).toBe("com.reclaim.app");
-    expect(expo.icon).toBe("./assets/icon.png");
-    expect(expo.splash.image).toBe("./assets/splash-icon.png");
+    expect(expo.icon).toBe("./assets/brand/icon.png");
+    expect(expo.splash.image).toBe("./assets/brand/splash-icon.png");
     expect(expo.splash.backgroundColor).toBe("#EEF4FB");
     expect(expo.android.adaptiveIcon.backgroundColor).toBe("#EEF4FB");
-    expect(expo.android.adaptiveIcon.foregroundImage).toBe("./assets/adaptive-icon.png");
-    expect(expo.android.adaptiveIcon.monochromeImage).toBe("./assets/reclaim-monochrome.png");
-    expect(expo.web.favicon).toBe("./assets/favicon.png");
+    expect(expo.android.adaptiveIcon.foregroundImage).toBe("./assets/brand/adaptive-icon.png");
+    expect(expo.android.adaptiveIcon.monochromeImage).toBe("./assets/brand/reclaim-monochrome.png");
+    expect(expo.web.favicon).toBe("./assets/brand/favicon.png");
   });
 
   test("colors.xml contains approved splashscreen and launcher background colors", () => {

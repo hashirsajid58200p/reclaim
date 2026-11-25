@@ -1,7 +1,7 @@
 import React, { useRef } from "react";
 import { ActivityIndicator, Animated, Text, TouchableWithoutFeedback, View } from "react-native";
 import { HapticsService } from "../../services/haptics";
-import { useReducedMotion } from "../../utils/useReducedMotion";
+import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { useApp } from "../../context/AppContext";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
