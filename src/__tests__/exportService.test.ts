@@ -129,14 +129,19 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).not.toContain("<h3");
     expect(html).not.toContain("<h4");
 
-    // 2-column app usage grid cards with real icons/fallback, progress bars, and timing metadata
+    // Full-width layout + 5-column square app cards with real icons/fallback and total timing
+    expect(html).toContain("max-inline-size: none;");
+    expect(html).toContain("grid-template-columns: repeat(5, minmax(0, 1fr));");
+    expect(html).toContain("aspect-ratio: 1 / 1;");
+    expect(html).toContain('class="trend-svg"');
     expect(html).toContain('class="apps-grid"');
     expect(html).toContain('class="app-card"');
     expect(html).toContain('<img class="app-icon" src="data:image/png;base64,iVBORw0KGgo="');
     expect(html).toContain('<div class="app-icon-fallback" aria-hidden="true">X</div>');
-    expect(html).toContain('class="app-card-meta"');
+    expect(html).toContain('class="app-card-bottom"');
     expect(html).toContain('class="bar-track"');
     expect(html).toContain('class="bar-inner"');
+    expect(html.indexOf("Instagram")).toBeLessThan(html.indexOf('<div class="app-icon-fallback" aria-hidden="true">X</div>'));
     expect(html).not.toContain("<table");
 
     // Modern CSS tokens, logical properties & print rules (without collapsing A4 layout)

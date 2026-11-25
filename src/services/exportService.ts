@@ -330,6 +330,107 @@ const escapeHtml = (text: string): string => {
     .replace(/'/g, "&#039;");
 };
 
+const buildDailyTrendChartSvg = (
+  days: RangeDayRecord[],
+  maxDayMs: number,
+  avgDailyMs: number
+): string => {
+  const n = Math.max(1, days.length);
+  const svgW = 720;
+  const svgH = 164;
+  const padLeft = 50;
+  const padRight = 10;
+  const padTop = 20;
+  const padBottom = 26;
+  const plotW = svgW - padLeft - padRight;
+  const plotH = svgH - padTop - padBottom;
+  const baseY = padTop + plotH;
+  const slotW = plotW / n;
+  const barW = Math.min(28, Math.max(6, Number((slotW * 0.58).toFixed(1))));
+
+  const midLabel = formatDuration(Math.round(maxDayMs / 2));
+  const topLabel = formatDuration(maxDayMs);
+  const midY = (padTop + plotH / 2).toFixed(1);
+
+  const gridLines = `
+    <line x1="${padLeft}" y1="${padTop}" x2="${padLeft + plotW}" y2="${padTop}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="3 3" />
+    <text x="${padLeft - 8}" y="${padTop + 3}" text-anchor="end" font-size="10" font-weight="500" fill="var(--text-tertiary)">${escapeHtml(topLabel)}</text>
+    <line x1="${padLeft}" y1="${midY}" x2="${padLeft + plotW}" y2="${midY}" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.7" />
+    <text x="${padLeft - 8}" y="${Number(midY) + 3}" text-anchor="end" font-size="10" font-weight="500" fill="var(--text-tertiary)">${escapeHtml(midLabel)}</text>
+    <line x1="${padLeft}" y1="${baseY}" x2="${padLeft + plotW}" y2="${baseY}" stroke="var(--border-subtle)" stroke-width="1" />
+    <text x="${padLeft - 8}" y="${baseY + 3}" text-anchor="end" font-size="10" font-weight="500" fill="var(--text-tertiary)">0m</text>
+  `;
+
+  const avgLine =
+    avgDailyMs > 0 && maxDayMs > 0
+      ? (() => {
+          const avgY = Math.max(padTop, Math.min(baseY - 2, baseY - (avgDailyMs / maxDayMs) * plotH));
+          return `<line x1="${padLeft}" y1="${avgY.toFixed(1)}" x2="${padLeft + plotW}" y2="${avgY.toFixed(1)}" stroke="var(--accent)" stroke-width="1.25" stroke-dasharray="4 3" stroke-opacity="0.55" />`;
+        })()
+      : "";
+
+  const tickSet = new Set<number>();
+  if (n <= 10) {
+    for (let i = 0; i < n; i++) tickSet.add(i);
+  } else {
+    const step = Math.ceil(n / 6);
+    tickSet.add(0);
+    for (let i = step; i < n - 1; i += step) {
+      if (n - 1 - i >= Math.ceil(step * 0.6)) {
+        tickSet.add(i);
+      }
+    }
+    tickSet.add(n - 1);
+  }
+
+  let peakHighlighted = false;
+  const barsAndLabels = days
+    .map((d, i) => {
+      const cx = padLeft + (i + 0.5) * slotW;
+      const x = cx - barW / 2;
+      const isPeak = !d.isUnavailable && maxDayMs > 0 && d.totalUsageMs === maxDayMs && !peakHighlighted;
+      if (isPeak) peakHighlighted = true;
+
+      let barEl: string;
+      let valEl = "";
+
+      if (d.isUnavailable || d.totalUsageMs <= 0 || maxDayMs <= 0) {
+        const stubY = baseY - 3;
+        barEl = `<rect x="${x.toFixed(1)}" y="${stubY.toFixed(1)}" width="${barW}" height="3" rx="1.5" fill="var(--border-subtle)" fill-opacity="${d.isUnavailable ? "0.45" : "0.75"}" />`;
+      } else {
+        const rawH = (d.totalUsageMs / maxDayMs) * plotH;
+        const h = Math.max(6, Number(rawH.toFixed(1)));
+        const y = baseY - h;
+        const opacity = isPeak ? "1" : "0.74";
+        barEl = `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${barW}" height="${h}" rx="4" fill="var(--accent)" fill-opacity="${opacity}" />`;
+
+        if (n <= 10 || isPeak) {
+          const safeTextX = Math.max(padLeft + 18, Math.min(padLeft + plotW - 18, cx));
+          const labelY = Math.max(11, y - 5);
+          valEl = `<text x="${safeTextX.toFixed(1)}" y="${labelY.toFixed(1)}" text-anchor="middle" font-size="9.5" font-weight="${isPeak ? "700" : "600"}" fill="${isPeak ? "var(--text-primary)" : "var(--text-secondary)"}">${escapeHtml(formatDuration(d.totalUsageMs))}</text>`;
+        }
+      }
+
+      let xLabel = "";
+      if (tickSet.has(i)) {
+        const anchor = n > 10 && i === 0 ? "start" : n > 10 && i === n - 1 ? "end" : "middle";
+        const labelX = anchor === "start" ? padLeft : anchor === "end" ? padLeft + plotW : cx;
+        xLabel = `<text x="${labelX.toFixed(1)}" y="${baseY + 16}" text-anchor="${anchor}" font-size="10.5" font-weight="500" fill="var(--text-tertiary)">${escapeHtml(d.shortDateStr)}</text>`;
+      }
+
+      return `${barEl}${valEl}${xLabel}`;
+    })
+    .join("");
+
+  return `
+    <svg class="trend-svg" viewBox="0 0 ${svgW} ${svgH}" width="100%" role="img" aria-label="Daily screen time trend chart">
+      ${gridLines}
+      ${avgLine}
+      ${barsAndLabels}
+    </svg>
+  `;
+};
+
 export const generateRangePdfHtml = (
   data: RangeExportData,
   accentHex: string = DEFAULT_ACCENT_HEX
@@ -385,10 +486,13 @@ export const generateRangePdfHtml = (
     });
   });
 
-  const sortedAggregatedApps = sortCopy(Array.from(appMap.values()), (a, b) => b.usedMs - a.usedMs);
-  const appsTotalMs = sortedAggregatedApps.reduce((acc, app) => acc + app.usedMs, 0);
-  const shareDenominatorMs = totalRecordedMs > 0 ? totalRecordedMs : Math.max(1, appsTotalMs);
-  const maxDayMs = Math.max(1, ...data.days.map((d) => d.totalUsageMs));
+  const sortedAggregatedApps = sortCopy(
+    Array.from(appMap.values()),
+    (a, b) => b.usedMs - a.usedMs || a.appName.localeCompare(b.appName)
+  );
+  const topAppMs = Math.max(1, sortedAggregatedApps[0]?.usedMs ?? 1);
+  const recordedDayValues = availableDays.map((d) => d.totalUsageMs);
+  const maxDayMs = Math.max(0, ...recordedDayValues);
   const isSingleDay = data.days.length <= 1;
 
   return `
@@ -444,14 +548,15 @@ export const generateRangePdfHtml = (
         line-height: 1.45;
         font-size: 15px;
         min-height: 100vh;
-        padding: 14mm 15mm;
+        padding: 8mm 7mm;
+        overflow-x: hidden;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
       .container {
         inline-size: 100%;
-        max-inline-size: 720px;
-        margin-inline: auto;
+        max-inline-size: none;
+        margin-inline: 0;
       }
     }
 
@@ -570,39 +675,17 @@ export const generateRangePdfHtml = (
         color: var(--text-tertiary);
       }
       .chart-bars {
-        display: flex;
-        align-items: flex-end;
-        block-size: 92px;
-        gap: 8px;
-        padding-block-start: 10px;
-      }
-      .chart-bar-col {
-        flex: 1;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        block-size: 100%;
-        justify-content: flex-end;
-      }
-      .chart-bar-fill {
         inline-size: 100%;
-        max-inline-size: 26px;
-        background-color: var(--accent);
-        border-radius: 6px 6px 2px 2px;
-        min-block-size: 4px;
+        overflow: hidden;
       }
-      .chart-bar-fill.is-unavailable {
-        background-color: var(--bg-page);
-        border: 1px solid var(--border-subtle);
-      }
-      .chart-bar-label {
-        font-size: 11px;
-        color: var(--text-tertiary);
-        margin-block-start: 6px;
-        white-space: nowrap;
+      .trend-svg {
+        display: block;
+        inline-size: 100%;
+        block-size: auto;
+        overflow: visible;
       }
       .apps-section {
-        margin-block-end: 16px;
+        margin-block-end: 14px;
       }
       .apps-section-header {
         border-block-end: 1px solid var(--border-subtle);
@@ -611,34 +694,34 @@ export const generateRangePdfHtml = (
       }
       .apps-grid {
         display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 12px;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 9px;
       }
       .app-card {
         background-color: var(--bg-canvas);
         border: 1px solid var(--border-subtle);
         border-radius: 14px;
-        padding: 14px 16px;
+        padding: 12px 10px 10px;
+        aspect-ratio: 1 / 1;
         min-width: 0;
-      }
-      .app-card-top {
         display: flex;
+        flex-direction: column;
         align-items: center;
-        gap: 10px;
-        min-width: 0;
+        justify-content: space-between;
+        text-align: center;
       }
       .app-icon {
-        inline-size: 36px;
-        block-size: 36px;
-        border-radius: 9px;
+        inline-size: 42px;
+        block-size: 42px;
+        border-radius: 11px;
         object-fit: cover;
         flex-shrink: 0;
         background-color: var(--bg-page);
       }
       .app-icon-fallback {
-        inline-size: 36px;
-        block-size: 36px;
-        border-radius: 9px;
+        inline-size: 42px;
+        block-size: 42px;
+        border-radius: 11px;
         flex-shrink: 0;
         display: flex;
         align-items: center;
@@ -646,40 +729,32 @@ export const generateRangePdfHtml = (
         background-color: var(--bg-page);
         border: 1px solid var(--border-subtle);
         color: var(--accent);
-        font-size: 16px;
+        font-size: 18px;
         font-weight: 700;
       }
       .app-name {
-        font-size: 15px;
+        font-size: 12.5px;
         font-weight: 600;
         color: var(--text-primary);
+        max-inline-size: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
         min-width: 0;
       }
-      .app-card .bar-track {
-        margin-block: 10px 8px;
-      }
-      .app-card-meta {
-        display: flex;
-        align-items: baseline;
-        justify-content: space-between;
-        gap: 8px;
+      .app-card-bottom {
+        inline-size: 100%;
       }
       .app-time {
-        font-size: 15px;
+        display: block;
+        font-size: 14px;
         font-weight: 700;
         color: var(--text-primary);
-      }
-      .app-pct {
-        font-size: 13px;
-        font-weight: 500;
-        color: var(--text-secondary);
+        margin-block-end: 6px;
       }
       .bar-track {
         inline-size: 100%;
-        block-size: 8px;
+        block-size: 5px;
         background-color: var(--bg-page);
         border-radius: 999px;
         overflow: hidden;
@@ -766,20 +841,10 @@ export const generateRangePdfHtml = (
       <section aria-labelledby="daily-trend-heading" class="card-section">
         <div class="section-header">
           <h2 id="daily-trend-heading" class="section-heading">Daily trend</h2>
-          <span class="section-note">Peak ${formatDuration(maxDayMs)}</span>
+          <span class="section-note">Avg ${formatDuration(avgDailyMs)} · Peak ${formatDuration(maxDayMs)}</span>
         </div>
-        <div class="chart-bars" role="img" aria-label="Daily screen time trend chart">
-          ${data.days
-            .map((d) => {
-              const heightPct = maxDayMs > 0 ? Math.min(100, Math.max(4, Math.round((d.totalUsageMs / maxDayMs) * 100))) : 4;
-              return `
-            <div class="chart-bar-col">
-              <div class="chart-bar-fill${d.isUnavailable ? " is-unavailable" : ""}" style="height: ${heightPct}%;"></div>
-              <span class="chart-bar-label">${escapeHtml(d.shortDateStr)}</span>
-            </div>
-          `;
-            })
-            .join("")}
+        <div class="chart-bars">
+          ${buildDailyTrendChartSvg(data.days, maxDayMs, avgDailyMs)}
         </div>
       </section>
           `
@@ -797,23 +862,20 @@ export const generateRangePdfHtml = (
             : `<div class="apps-grid">
           ${sortedAggregatedApps
             .map((app) => {
-              const shareNum = Math.min(100, Math.max(0, Math.round((app.usedMs / shareDenominatorMs) * 100)));
+              const barPct = Math.min(100, Math.max(4, Math.round((app.usedMs / topAppMs) * 100)));
               const initial = escapeHtml((app.appName || "?").trim().charAt(0).toUpperCase() || "?");
               const iconMarkup = app.iconDataUri
                 ? `<img class="app-icon" src="${app.iconDataUri}" alt="" />`
                 : `<div class="app-icon-fallback" aria-hidden="true">${initial}</div>`;
               return `
               <div class="app-card">
-                <div class="app-card-top">
-                  ${iconMarkup}
-                  <span class="app-name">${escapeHtml(app.appName)}</span>
-                </div>
-                <div class="bar-track" aria-hidden="true">
-                  <div class="bar-inner" style="width: ${shareNum > 0 ? Math.max(2, shareNum) : 0}%;"></div>
-                </div>
-                <div class="app-card-meta">
+                ${iconMarkup}
+                <span class="app-name">${escapeHtml(app.appName)}</span>
+                <div class="app-card-bottom">
                   <span class="app-time">${formatDuration(app.usedMs)}</span>
-                  <span class="app-pct">${shareNum}%</span>
+                  <div class="bar-track" aria-hidden="true">
+                    <div class="bar-inner" style="width: ${barPct}%;"></div>
+                  </div>
                 </div>
               </div>
             `;
