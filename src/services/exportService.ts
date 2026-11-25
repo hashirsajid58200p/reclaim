@@ -523,8 +523,7 @@ export const generateRangePdfHtml = (
         white-space: nowrap;
       }
       .apps-list {
-        display: flex;
-        flex-direction: column;
+        display: block;
       }
       .app-row {
         padding-block: 12px;
@@ -580,11 +579,13 @@ export const generateRangePdfHtml = (
       }
 
       @media print {
-        .app-row, .masthead, .metrics-strip, .card-section {
+        .app-row, .masthead, .metrics-strip, .chart-bars {
           break-inside: avoid;
+          page-break-inside: avoid;
         }
         .section-header {
           break-after: avoid;
+          page-break-after: avoid;
         }
       }
     }
