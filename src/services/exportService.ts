@@ -542,7 +542,7 @@ export const generateRangePdfHtml = (
 
     @page {
       size: A4 portrait;
-      margin: 0;
+      margin: 12mm 9mm;
       background-color: ${palette.bgPage};
     }
 
@@ -581,8 +581,8 @@ export const generateRangePdfHtml = (
         font-family: var(--font-sans);
         line-height: 1.45;
         font-size: 16px;
-        min-height: 100vh;
-        padding: 10mm 9mm;
+        min-height: 100%;
+        padding: 0;
         overflow-x: hidden;
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
@@ -604,8 +604,7 @@ export const generateRangePdfHtml = (
         font-feature-settings: "tnum" 1;
       }
       .masthead {
-        padding-block: 4px 18px;
-        border-block-end: 1.5px solid var(--border-subtle);
+        padding-block: 0 10px;
         margin-block-end: 18px;
         display: flex;
         align-items: center;
@@ -647,8 +646,7 @@ export const generateRangePdfHtml = (
       }
       .metrics-strip {
         display: flex;
-        padding-block: 8px 18px;
-        border-block-end: 1px solid var(--border-subtle);
+        padding-block: 4px 12px;
         margin-block-end: 24px;
       }
       .metric-cell {
@@ -659,9 +657,6 @@ export const generateRangePdfHtml = (
       }
       .metric-cell:first-child {
         padding-inline-start: 0;
-      }
-      .metric-cell:not(:first-child) {
-        border-inline-start: 1px solid var(--border-subtle);
       }
       .metric-label {
         font-size: 14.5px;
@@ -676,16 +671,15 @@ export const generateRangePdfHtml = (
         color: var(--text-primary);
       }
       .report-section {
-        margin-block-end: 26px;
+        margin-block-end: 28px;
       }
       .section-header {
         font-size: 19px;
         font-weight: 700;
         letter-spacing: -0.015em;
         color: var(--text-primary);
-        padding-block-end: 10px;
+        padding-block-end: 4px;
         margin-block-end: 14px;
-        border-block-end: 1px solid var(--border-subtle);
         display: flex;
         align-items: baseline;
         justify-content: space-between;
@@ -712,17 +706,20 @@ export const generateRangePdfHtml = (
         overflow: visible;
       }
       .apps-section {
-        margin-block-end: 16px;
+        margin-block-end: 8px;
       }
       .apps-grid {
+        display: block;
+      }
+      .apps-row {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        column-gap: 22px;
-        row-gap: 18px;
+        column-gap: 24px;
+        align-items: start;
+        margin-block-end: 20px;
       }
       .app-item {
-        padding-block: 6px 14px;
-        border-block-end: 1px solid var(--border-subtle);
+        padding-block: 2px 6px;
         min-width: 0;
         display: flex;
         flex-direction: column;
@@ -735,6 +732,7 @@ export const generateRangePdfHtml = (
         min-width: 0;
       }
       .app-icon {
+        display: block;
         inline-size: 52px;
         block-size: 52px;
         border-radius: 12px;
@@ -751,7 +749,6 @@ export const generateRangePdfHtml = (
         align-items: center;
         justify-content: center;
         background-color: var(--bg-canvas);
-        border: 1px solid var(--border-subtle);
         color: var(--accent);
         font-size: 22px;
         font-weight: 700;
@@ -764,6 +761,7 @@ export const generateRangePdfHtml = (
         display: block;
         font-size: 16px;
         font-weight: 600;
+        line-height: 20px;
         color: var(--text-primary);
         overflow: hidden;
         text-overflow: ellipsis;
@@ -773,6 +771,7 @@ export const generateRangePdfHtml = (
         display: block;
         font-size: 17.5px;
         font-weight: 700;
+        line-height: 22px;
         color: var(--text-primary);
         margin-block-start: 2px;
       }
@@ -796,7 +795,7 @@ export const generateRangePdfHtml = (
       }
 
       @media print {
-        .app-item, .masthead, .metrics-strip, .chart-wrap {
+        .apps-row, .app-item, .masthead, .metrics-strip, .chart-wrap {
           break-inside: avoid;
           page-break-inside: avoid;
         }
@@ -884,28 +883,38 @@ export const generateRangePdfHtml = (
           sortedAggregatedApps.length === 0
             ? `<div class="empty-state">No opened apps recorded.</div>`
             : `<div class="apps-grid">
-          ${sortedAggregatedApps
-            .map((app) => {
-              const barPct = Math.min(100, Math.max(4, Math.round((app.usedMs / topAppMs) * 100)));
-              const initial = escapeHtml((app.appName || "?").trim().charAt(0).toUpperCase() || "?");
-              const iconMarkup = app.iconDataUri
-                ? `<img class="app-icon" src="${app.iconDataUri}" alt="" />`
-                : `<div class="app-icon-fallback" aria-hidden="true">${initial}</div>`;
-              return `
-              <div class="app-item">
-                <div class="app-item-head">
-                  ${iconMarkup}
-                  <div class="app-item-text">
-                    <span class="app-name">${escapeHtml(app.appName)}</span>
-                    <span class="app-time">${formatDuration(app.usedMs)}</span>
+          ${Array.from({ length: Math.ceil(sortedAggregatedApps.length / 3) }, (_, rowIndex) =>
+            sortedAggregatedApps.slice(rowIndex * 3, rowIndex * 3 + 3)
+          )
+            .map(
+              (rowApps) => `
+            <div class="apps-row">
+              ${rowApps
+                .map((app) => {
+                  const barPct = Math.min(100, Math.max(4, Math.round((app.usedMs / topAppMs) * 100)));
+                  const initial = escapeHtml((app.appName || "?").trim().charAt(0).toUpperCase() || "?");
+                  const iconMarkup = app.iconDataUri
+                    ? `<img class="app-icon" src="${app.iconDataUri}" alt="" />`
+                    : `<div class="app-icon-fallback" aria-hidden="true">${initial}</div>`;
+                  return `
+                <div class="app-item">
+                  <div class="app-item-head">
+                    ${iconMarkup}
+                    <div class="app-item-text">
+                      <span class="app-name">${escapeHtml(app.appName)}</span>
+                      <span class="app-time">${formatDuration(app.usedMs)}</span>
+                    </div>
+                  </div>
+                  <div class="bar-track" aria-hidden="true">
+                    <div class="bar-inner" style="width: ${barPct}%;"></div>
                   </div>
                 </div>
-                <div class="bar-track" aria-hidden="true">
-                  <div class="bar-inner" style="width: ${barPct}%;"></div>
-                </div>
-              </div>
-            `;
-            })
+              `;
+                })
+                .join("")}
+            </div>
+          `
+            )
             .join("")}
         </div>`
         }
