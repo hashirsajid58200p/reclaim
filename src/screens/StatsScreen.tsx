@@ -776,14 +776,14 @@ export const StatsScreen: React.FC = () => {
                       style={{
                         width: 24,
                         height: 24,
-                        borderRadius: 7,
+                        borderRadius: 8,
                         alignItems: "center",
                         justifyContent: "center",
-                        backgroundColor: surfaces.canvas,
+                        backgroundColor: tokens.accent,
                         opacity: selectedDayOffset <= -6 ? 0.35 : 1,
                       }}
                     >
-                      <ChevronLeft size={14} color={surfaces.textPrimary} strokeWidth={2} />
+                      <ChevronLeft size={14} color={tokens.onAccent} strokeWidth={2.2} />
                     </SpringPressable>
 
                     <Text
@@ -809,14 +809,14 @@ export const StatsScreen: React.FC = () => {
                       style={{
                         width: 24,
                         height: 24,
-                        borderRadius: 7,
+                        borderRadius: 8,
                         alignItems: "center",
                         justifyContent: "center",
-                        backgroundColor: surfaces.canvas,
+                        backgroundColor: tokens.accent,
                         opacity: selectedDayOffset >= 0 ? 0.35 : 1,
                       }}
                     >
-                      <ChevronRight size={14} color={surfaces.textPrimary} strokeWidth={2} />
+                      <ChevronRight size={14} color={tokens.onAccent} strokeWidth={2.2} />
                     </SpringPressable>
                   </View>
 
