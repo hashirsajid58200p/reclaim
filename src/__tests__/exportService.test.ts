@@ -129,19 +129,23 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).not.toContain("<h3");
     expect(html).not.toContain("<h4");
 
-    // Full-width layout + 5-column square app cards with real icons/fallback and total timing
+    // Cardless editorial PDF layout: smooth SVG area/line trend chart + 3-column larger app items
     expect(html).toContain("max-inline-size: none;");
-    expect(html).toContain("grid-template-columns: repeat(5, minmax(0, 1fr));");
-    expect(html).toContain("aspect-ratio: 1 / 1;");
+    expect(html).toContain("grid-template-columns: repeat(3, minmax(0, 1fr));");
+    expect(html).toContain("inline-size: 52px;");
     expect(html).toContain('class="trend-svg"');
+    expect(html).toContain('id="trendAreaFill"');
     expect(html).toContain('class="apps-grid"');
-    expect(html).toContain('class="app-card"');
+    expect(html).toContain('class="app-item"');
+    expect(html).toContain('class="app-item-head"');
+    expect(html).toContain('class="app-item-text"');
     expect(html).toContain('<img class="app-icon" src="data:image/png;base64,iVBORw0KGgo="');
     expect(html).toContain('<div class="app-icon-fallback" aria-hidden="true">X</div>');
-    expect(html).toContain('class="app-card-bottom"');
     expect(html).toContain('class="bar-track"');
     expect(html).toContain('class="bar-inner"');
     expect(html.indexOf("Instagram")).toBeLessThan(html.indexOf('<div class="app-icon-fallback" aria-hidden="true">X</div>'));
+    expect(html).not.toContain('class="card-section"');
+    expect(html).not.toContain('class="app-card"');
     expect(html).not.toContain("<table");
 
     // Modern CSS tokens, logical properties & print rules (without collapsing A4 layout)
