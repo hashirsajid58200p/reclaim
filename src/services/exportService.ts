@@ -713,8 +713,8 @@ export const generateRangePdfHtml = (
       }
       .apps-row {
         display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        column-gap: 24px;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        column-gap: 18px;
         align-items: start;
         margin-block-end: 20px;
       }
@@ -883,8 +883,8 @@ export const generateRangePdfHtml = (
           sortedAggregatedApps.length === 0
             ? `<div class="empty-state">No opened apps recorded.</div>`
             : `<div class="apps-grid">
-          ${Array.from({ length: Math.ceil(sortedAggregatedApps.length / 3) }, (_, rowIndex) =>
-            sortedAggregatedApps.slice(rowIndex * 3, rowIndex * 3 + 3)
+          ${Array.from({ length: Math.ceil(sortedAggregatedApps.length / 4) }, (_, rowIndex) =>
+            sortedAggregatedApps.slice(rowIndex * 4, rowIndex * 4 + 4)
           )
             .map(
               (rowApps) => `

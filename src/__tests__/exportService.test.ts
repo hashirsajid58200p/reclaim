@@ -129,10 +129,10 @@ describe("Export Service - generateRangePdfHtml minimal editorial output", () =>
     expect(html).not.toContain("<h3");
     expect(html).not.toContain("<h4");
 
-    // Cardless editorial PDF layout: smooth SVG area/line trend chart + aligned 3-col app rows without divider lines
+    // Cardless editorial PDF layout: smooth SVG area/line trend chart + aligned 4-col app rows without divider lines
     expect(html).toContain("max-inline-size: none;");
     expect(html).toContain("margin: 12mm 9mm;");
-    expect(html).toContain("grid-template-columns: repeat(3, minmax(0, 1fr));");
+    expect(html).toContain("grid-template-columns: repeat(4, minmax(0, 1fr));");
     expect(html).toContain("inline-size: 52px;");
     expect(html).toContain('class="trend-svg"');
     expect(html).toContain('id="trendAreaFill"');
