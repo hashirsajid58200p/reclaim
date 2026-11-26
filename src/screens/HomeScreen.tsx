@@ -27,6 +27,7 @@ import {
   BriefcaseIcon,
   CaretDownIcon,
   CaretUpIcon,
+  ClockIcon,
   CoffeeIcon,
   LockIcon,
   PlusIcon,
@@ -128,6 +129,17 @@ interface DialogConfig {
  * Main Home Hub featuring a personalized greeting + lounging cat hero,
  * centered OrbitalUsageChart, bounded Daily App Limits, Focus Session launcher, and floating + FAB.
  */
+const formatClockTime = (date: Date = new Date()): string => {
+  try {
+    return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  } catch {
+    const hours24 = date.getHours();
+    const hours12 = hours24 % 12 || 12;
+    const mins = String(date.getMinutes()).padStart(2, "0");
+    return `${hours12}:${mins} ${hours24 >= 12 ? "PM" : "AM"}`;
+  }
+};
+
 export const HomeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -163,6 +175,7 @@ export const HomeScreen: React.FC = () => {
   const [selectedSliceKey, setSelectedSliceKey] = useState<string | null>(null);
   const [showAllLimits, setShowAllLimits] = useState(false);
   const [greetingMeta, setGreetingMeta] = useState(() => getGreetingMeta());
+  const [currentTimeLabel, setCurrentTimeLabel] = useState(() => formatClockTime());
 
   const isDark = effectiveTheme === "dark";
   const didMountRefreshRef = useRef(false);
@@ -177,21 +190,27 @@ export const HomeScreen: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    const updateGreeting = () => {
-      const next = getGreetingMeta();
+    let timeoutId: ReturnType<typeof setTimeout> | null = null;
+    const syncClockAndGreeting = () => {
+      const now = new Date();
+      const next = getGreetingMeta(now);
       setGreetingMeta((prev) =>
         prev.period === next.period && prev.greeting === next.greeting ? prev : next
       );
+      const nextTime = formatClockTime(now);
+      setCurrentTimeLabel((prev) => (prev === nextTime ? prev : nextTime));
+      const msUntilNextMinute = 60_000 - (now.getSeconds() * 1000 + now.getMilliseconds()) + 50;
+      timeoutId = setTimeout(syncClockAndGreeting, msUntilNextMinute);
     };
-    updateGreeting();
-    const interval = setInterval(updateGreeting, 60_000);
+    syncClockAndGreeting();
     const subscription = AppState.addEventListener("change", (nextState) => {
       if (nextState === "active") {
-        updateGreeting();
+        if (timeoutId) clearTimeout(timeoutId);
+        syncClockAndGreeting();
       }
     });
     return () => {
-      clearInterval(interval);
+      if (timeoutId) clearTimeout(timeoutId);
       subscription.remove();
     };
   }, []);
@@ -596,31 +615,73 @@ export const HomeScreen: React.FC = () => {
             />
           )}
 
-          {/* 1. Top-Left Profile Avatar + Time-of-Day Greeting + Cat Hero */}
+          {/* 1. Top Bar (Profile Avatar + Current Clock Time) + Time-of-Day Greeting + Cat Hero */}
           <View style={{ paddingTop: 0, paddingBottom: 6 }}>
-            <SpringPressable
-              haptic="tick"
-              scaleTo={0.93}
-              onPress={() => setCurrentScreen("profile")}
-              accessibilityRole="button"
-              accessibilityLabel="Open profile"
-              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            <View
               style={{
-                alignSelf: "flex-start",
-                borderRadius: 22,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
                 marginBottom: 10,
               }}
             >
-              <UserAvatar
-                size={44}
-                avatarId={settings.avatarId}
-                userGender={settings.userGender}
-                customAvatarUri={settings.customAvatarUri}
-                colorTheme={colorTheme}
-                isDark={isDark}
-                tokens={tokens}
-              />
-            </SpringPressable>
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.93}
+                onPress={() => setCurrentScreen("profile")}
+                accessibilityRole="button"
+                accessibilityLabel="Open profile"
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                style={{
+                  alignSelf: "flex-start",
+                  borderRadius: 22,
+                }}
+              >
+                <UserAvatar
+                  size={44}
+                  avatarId={settings.avatarId}
+                  userGender={settings.userGender}
+                  customAvatarUri={settings.customAvatarUri}
+                  colorTheme={colorTheme}
+                  isDark={isDark}
+                  tokens={tokens}
+                />
+              </SpringPressable>
+
+              <View
+                accessible
+                accessibilityLabel={`Current time ${currentTimeLabel}`}
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 6,
+                  backgroundColor: surfaceBg,
+                  borderColor: dividerColor,
+                  borderWidth: 1,
+                  borderRadius: 10,
+                  paddingHorizontal: 10,
+                  paddingVertical: 6,
+                  flexShrink: 1,
+                }}
+              >
+                <ClockIcon size={14} color={accentInk} weight="bold" />
+                <Text
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={1.3}
+                  style={{
+                    color: titleColor,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 13,
+                    lineHeight: 17,
+                    fontVariant: ["tabular-nums"],
+                    includeFontPadding: false,
+                  }}
+                >
+                  {currentTimeLabel}
+                </Text>
+              </View>
+            </View>
 
             <View
               style={{
