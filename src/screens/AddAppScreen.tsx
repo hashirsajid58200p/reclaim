@@ -722,7 +722,7 @@ export const AddAppScreen: React.FC = () => {
         </ScrollView>
 
         {/* Section Header: Installed Apps Count + Sort Control */}
-        <View className="flex-row items-center justify-between gap-2 mt-1 pt-0.5">
+        <View className="flex-row items-center justify-between gap-2 mt-1 pt-0.5 mb-1">
           <View className="flex-row items-center gap-1.5 flex-1 pr-2">
             <Text
               numberOfLines={1}
