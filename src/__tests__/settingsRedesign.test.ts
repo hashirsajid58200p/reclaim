@@ -122,7 +122,7 @@ describe("Settings Redesign Verification", () => {
 
       expect(settingsSrc).not.toContain("Test vibration");
       expect(settingsSrc).not.toContain("handleTestVibration");
-      expect(settingsSrc).toContain("Foreground Shield notification");
+      expect(settingsSrc).toContain("Background status notification");
       expect(settingsSrc).toContain("openChannelNotificationSettings(RECLAIM_STATUS_CHANNEL_ID)");
       expect(settingsSrc).not.toContain('handleToggleNotification("statusBarNotification"');
     });
