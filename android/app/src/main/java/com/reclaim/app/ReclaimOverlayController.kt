@@ -49,12 +49,236 @@ class ReclaimOverlayController(
         CATEGORY_LIMIT
     }
 
+    data class BlockScreenRefs(
+        val root: FrameLayout,
+        val catImage: ImageView,
+        val headline: TextView,
+        val meta: TextView,
+        val closeBtn: Button
+    )
+
+    companion object {
+        @Volatile private var sharedClosingTargetPackage: String? = null
+        @Volatile private var sharedClosingUntilMs: Long = 0L
+
+        fun suppressPackageBriefly(packageName: String, untilElapsedMs: Long) {
+            sharedClosingTargetPackage = packageName
+            sharedClosingUntilMs = untilElapsedMs
+        }
+
+        fun applySystemBarAppearance(view: View, dark: Boolean) {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    view.windowInsetsController?.let { controller ->
+                        val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                        controller.setSystemBarsAppearance(if (!dark) mask else 0, mask)
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    var flags = view.systemUiVisibility
+                    @Suppress("DEPRECATION")
+                    if (!dark) {
+                        flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+                        }
+                    } else {
+                        flags = flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            flags = flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
+                        }
+                    }
+                    @Suppress("DEPRECATION")
+                    view.systemUiVisibility = flags
+                }
+            } catch (_: Exception) {}
+        }
+
+        fun createBlockScreenView(
+            context: Context,
+            fromAccessibilityService: Boolean = false,
+            onCloseClick: () -> Unit
+        ): BlockScreenRefs {
+            val density = context.resources.displayMetrics.density
+            val root = FrameLayout(context).apply {
+                isClickable = true
+                isFocusable = false
+                setOnTouchListener { _, _ -> true }
+            }
+
+            val centerContainer = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                val padH = (28 * density).toInt()
+                val padV = (36 * density).toInt()
+                setPadding(padH, padV, padH, padV)
+            }
+
+            val catImg = ImageView(context).apply {
+                setImageResource(ReclaimAccessibilityService.getNativeOverlayCatDrawable(context))
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                val widthPx = (220 * density).toInt()
+                val heightPx = (168 * density).toInt()
+                layoutParams = LinearLayout.LayoutParams(widthPx, heightPx).apply {
+                    bottomMargin = (22 * density).toInt()
+                }
+            }
+            centerContainer.addView(catImg)
+
+            val headlineTv = TextView(context).apply {
+                typeface = ReclaimAccessibilityService.nativeFont(context, "Bold")
+                letterSpacing = -0.02f
+                includeFontPadding = false
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = (8 * density).toInt()
+                }
+            }
+            centerContainer.addView(headlineTv)
+
+            val metaTv = TextView(context).apply {
+                typeface = ReclaimAccessibilityService.nativeFont(context, "Medium")
+                fontFeatureSettings = "tnum"
+                includeFontPadding = false
+                setLineSpacing(0f, 1.25f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    bottomMargin = (30 * density).toInt()
+                }
+            }
+            centerContainer.addView(metaTv)
+
+            val btnHeight = (48 * density).toInt()
+            val btnHPad = (32 * density).toInt()
+            val btnMinW = (200 * density).toInt()
+            val btn = Button(context).apply {
+                text = "Close app"
+                isAllCaps = false
+                stateListAnimator = null
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                typeface = ReclaimAccessibilityService.nativeFont(context, "SemiBold")
+                includeFontPadding = false
+                gravity = Gravity.CENTER
+                setPadding(btnHPad, 0, btnHPad, 0)
+                minWidth = btnMinW
+                minimumWidth = btnMinW
+                minHeight = btnHeight
+                minimumHeight = btnHeight
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    btnHeight
+                )
+                setOnClickListener {
+                    SecurityHelper.performHaptic(context, "tick", fromAccessibilityService = fromAccessibilityService)
+                    onCloseClick()
+                }
+            }
+            centerContainer.addView(btn)
+
+            val scrollView = ScrollView(context).apply {
+                isFillViewport = true
+                isVerticalScrollBarEnabled = false
+                overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+                setOnTouchListener { _, _ -> false }
+            }
+            val scrollContent = FrameLayout(context)
+            scrollContent.addView(
+                centerContainer,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.CENTER
+                )
+            )
+            scrollView.addView(
+                scrollContent,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.WRAP_CONTENT
+                )
+            )
+
+            root.setOnApplyWindowInsetsListener { _, insets ->
+                val (left, top, right, bottom) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    val sysBars = insets.getInsets(WindowInsets.Type.systemBars())
+                    intArrayOf(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
+                } else {
+                    @Suppress("DEPRECATION")
+                    intArrayOf(
+                        insets.systemWindowInsetLeft,
+                        insets.systemWindowInsetTop,
+                        insets.systemWindowInsetRight,
+                        insets.systemWindowInsetBottom
+                    )
+                }
+                scrollView.setPadding(left, top, right, bottom)
+                insets
+            }
+
+            root.addView(
+                scrollView,
+                FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
+            )
+
+            return BlockScreenRefs(
+                root = root,
+                catImage = catImg,
+                headline = headlineTv,
+                meta = metaTv,
+                closeBtn = btn
+            )
+        }
+
+        fun applyBlockScreenTheme(
+            context: Context,
+            refs: BlockScreenRefs,
+            dark: Boolean = ReclaimAccessibilityService.isNativeDark(context),
+            surfaces: ReclaimAccessibilityService.Companion.NativeSurfaceSet =
+                ReclaimAccessibilityService.getNativeSurfaces(context, dark)
+        ) {
+            val density = context.resources.displayMetrics.density
+            val themeColors = ReclaimAccessibilityService.getNativeThemeColors(context)
+
+            refs.root.setBackgroundColor(surfaces.canvas)
+            applySystemBarAppearance(refs.root, dark)
+            refs.catImage.setImageResource(ReclaimAccessibilityService.getNativeOverlayCatDrawable(context))
+            refs.headline.setTextColor(surfaces.primary)
+            refs.meta.setTextColor(surfaces.secondary)
+            refs.closeBtn.apply {
+                val onFillColor = Color.parseColor(themeColors.onFill)
+                setTextColor(onFillColor)
+                val bgDrawable = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 14f * density
+                    setColor(Color.parseColor(themeColors.fill))
+                }
+                val rippleColor = ColorUtils.setAlphaComponent(onFillColor, 46)
+                background = RippleDrawable(ColorStateList.valueOf(rippleColor), bgDrawable, null)
+            }
+        }
+    }
+
     private val windowManager: WindowManager? =
         context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
 
     private var lastBlockedPackage: String? = null
     private var lastBlockedMode: BlockMode? = null
     private var lastBlockLaunchedAt: Long = 0L
+    private var lastActivityLaunchPkg: String? = null
+    private var lastActivityLaunchAt: Long = 0L
 
     // Monotonic 10-Second Countdown Overlay State
     private var countdownOverlayView: View? = null
@@ -68,6 +292,7 @@ class ReclaimOverlayController(
     private var countdownToneGen: ToneGenerator? = null
 
     // On-demand Block Screen State (detached via removeViewImmediate when hidden)
+    private var blockOverlayRefs: BlockScreenRefs? = null
     private var blockOverlayView: FrameLayout? = null
     private var blockOverlayAttached: Boolean = false
     internal var blockOverlayCatImage: ImageView? = null
@@ -217,200 +442,21 @@ class ReclaimOverlayController(
 
     private fun ensureBlockOverlayView(): FrameLayout {
         blockOverlayView?.let { return it }
-
-        val density = context.resources.displayMetrics.density
-        val root = FrameLayout(context).apply {
-            isClickable = true
-            isFocusable = false
-            setOnTouchListener { _, _ -> true }
+        val refs = createBlockScreenView(context, fromAccessibilityService) {
+            handleCloseOverlayClicked()
         }
-
-        val centerContainer = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            val padH = (28 * density).toInt()
-            val padV = (36 * density).toInt()
-            setPadding(padH, padV, padH, padV)
-        }
-
-        val catImg = ImageView(context).apply {
-            setImageResource(ReclaimAccessibilityService.getNativeOverlayCatDrawable(context))
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            val widthPx = (220 * density).toInt()
-            val heightPx = (168 * density).toInt()
-            layoutParams = LinearLayout.LayoutParams(widthPx, heightPx).apply {
-                bottomMargin = (22 * density).toInt()
-            }
-        }
-        blockOverlayCatImage = catImg
-        centerContainer.addView(catImg)
-
-        val headlineTv = TextView(context).apply {
-            typeface = ReclaimAccessibilityService.nativeFont(context, "Bold")
-            letterSpacing = -0.02f
-            includeFontPadding = false
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = (8 * density).toInt()
-            }
-        }
-        blockOverlayHeadline = headlineTv
-        centerContainer.addView(headlineTv)
-
-        val metaTv = TextView(context).apply {
-            typeface = ReclaimAccessibilityService.nativeFont(context, "Medium")
-            fontFeatureSettings = "tnum"
-            includeFontPadding = false
-            setLineSpacing(0f, 1.25f)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            gravity = Gravity.CENTER
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                bottomMargin = (30 * density).toInt()
-            }
-        }
-        blockOverlayMeta = metaTv
-        centerContainer.addView(metaTv)
-
-        val btnHeight = (48 * density).toInt()
-        val btnHPad = (32 * density).toInt()
-        val btnMinW = (200 * density).toInt()
-        val btn = Button(context).apply {
-            text = "Close app"
-            isAllCaps = false
-            stateListAnimator = null
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
-            typeface = ReclaimAccessibilityService.nativeFont(context, "SemiBold")
-            includeFontPadding = false
-            gravity = Gravity.CENTER
-            setPadding(btnHPad, 0, btnHPad, 0)
-            minWidth = btnMinW
-            minimumWidth = btnMinW
-            minHeight = btnHeight
-            minimumHeight = btnHeight
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                btnHeight
-            )
-            setOnClickListener {
-                SecurityHelper.performHaptic(context, "tick", fromAccessibilityService = fromAccessibilityService)
-                handleCloseOverlayClicked()
-            }
-        }
-        blockOverlayCloseBtn = btn
-        centerContainer.addView(btn)
-
-        val scrollView = ScrollView(context).apply {
-            isFillViewport = true
-            isVerticalScrollBarEnabled = false
-            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
-            setOnTouchListener { _, _ -> false }
-        }
-        val scrollContent = FrameLayout(context)
-        scrollContent.addView(
-            centerContainer,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.CENTER
-            )
-        )
-        scrollView.addView(
-            scrollContent,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT
-            )
-        )
-
-        root.setOnApplyWindowInsetsListener { _, insets ->
-            val (left, top, right, bottom) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                val sysBars = insets.getInsets(WindowInsets.Type.systemBars())
-                intArrayOf(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
-            } else {
-                @Suppress("DEPRECATION")
-                intArrayOf(
-                    insets.systemWindowInsetLeft,
-                    insets.systemWindowInsetTop,
-                    insets.systemWindowInsetRight,
-                    insets.systemWindowInsetBottom
-                )
-            }
-            scrollView.setPadding(left, top, right, bottom)
-            insets
-        }
-
-        root.addView(
-            scrollView,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
-            )
-        )
-        blockOverlayView = root
-        return root
-    }
-
-    private fun applyOverlaySystemBarAppearance(view: FrameLayout, dark: Boolean) {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                view.windowInsetsController?.let { controller ->
-                    val mask = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
-                        WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
-                    controller.setSystemBarsAppearance(if (!dark) mask else 0, mask)
-                }
-            } else {
-                @Suppress("DEPRECATION")
-                var flags = view.systemUiVisibility
-                @Suppress("DEPRECATION")
-                if (!dark) {
-                    flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        flags = flags or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-                    }
-                } else {
-                    flags = flags and View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR.inv()
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        flags = flags and View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR.inv()
-                    }
-                }
-                @Suppress("DEPRECATION")
-                view.systemUiVisibility = flags
-            }
-        } catch (_: Exception) {}
+        blockOverlayRefs = refs
+        blockOverlayCatImage = refs.catImage
+        blockOverlayHeadline = refs.headline
+        blockOverlayMeta = refs.meta
+        blockOverlayCloseBtn = refs.closeBtn
+        blockOverlayView = refs.root
+        return refs.root
     }
 
     private fun applyBlockOverlayTheme() {
-        val density = context.resources.displayMetrics.density
-        val dark = ReclaimAccessibilityService.isNativeDark(context)
-        val surfaces = ReclaimAccessibilityService.getNativeSurfaces(context, dark)
-        val themeColors = ReclaimAccessibilityService.getNativeThemeColors(context)
-
-        blockOverlayView?.let { view ->
-            view.setBackgroundColor(surfaces.canvas)
-            applyOverlaySystemBarAppearance(view, dark)
-        }
-        blockOverlayCatImage?.setImageResource(ReclaimAccessibilityService.getNativeOverlayCatDrawable(context))
-        blockOverlayHeadline?.setTextColor(surfaces.primary)
-        blockOverlayMeta?.setTextColor(surfaces.secondary)
-        blockOverlayCloseBtn?.apply {
-            val onFillColor = Color.parseColor(themeColors.onFill)
-            setTextColor(onFillColor)
-            val bgDrawable = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadius = 14f * density
-                setColor(Color.parseColor(themeColors.fill))
-            }
-            val rippleColor = ColorUtils.setAlphaComponent(onFillColor, 46)
-            background = RippleDrawable(ColorStateList.valueOf(rippleColor), bgDrawable, null)
-        }
+        val refs = blockOverlayRefs ?: return
+        applyBlockScreenTheme(context, refs)
     }
 
     fun showBlockOverlay(packageName: String, mode: BlockMode, headline: String, meta: String) {
@@ -444,13 +490,14 @@ class ReclaimOverlayController(
                     windowManager?.updateViewLayout(view, params)
                 }
                 val dark = ReclaimAccessibilityService.isNativeDark(context)
-                view.post { applyOverlaySystemBarAppearance(view, dark) }
+                view.post { applySystemBarAppearance(view, dark) }
                 activeOverlayPackage = packageName
                 activeOverlayMode = mode
                 onOverlayStateChanged?.invoke(true)
             } catch (e: Exception) {
                 Log.e(tag, "Failed to display overlay block screen, falling back to home", e)
                 blockOverlayAttached = false
+                blockOverlayRefs = null
                 blockOverlayView = null
                 blockOverlayCatImage = null
                 blockOverlayHeadline = null
@@ -488,6 +535,7 @@ class ReclaimOverlayController(
                 Log.w(tag, "Error removing block overlay", e)
             } finally {
                 blockOverlayAttached = false
+                blockOverlayRefs = null
                 blockOverlayCatImage?.setImageDrawable(null)
                 blockOverlayCatImage = null
                 blockOverlayHeadline = null
@@ -528,13 +576,21 @@ class ReclaimOverlayController(
 
     fun enforceBlock(packageName: String, mode: BlockMode = BlockMode.DAILY_LIMIT, extraInfo: String = "") {
         val now = SystemClock.elapsedRealtime()
-        if (closingTargetPackage == packageName && now < closingFromHomeUntilMs) {
+        if ((closingTargetPackage == packageName && now < closingFromHomeUntilMs) ||
+            (sharedClosingTargetPackage == packageName && now < sharedClosingUntilMs)
+        ) {
             return
         }
-        val alreadyVisibleForSame = activeOverlayPackage == packageName &&
-            activeOverlayMode == mode &&
-            blockOverlayAttached &&
-            blockOverlayView?.visibility == View.VISIBLE
+        val alreadyActiveInActivity =
+            BlockOverlayActivity.isVisible &&
+                BlockOverlayActivity.activePackage == packageName &&
+                BlockOverlayActivity.activeMode == mode
+        val alreadyVisibleForSame =
+            alreadyActiveInActivity ||
+                (activeOverlayPackage == packageName &&
+                    activeOverlayMode == mode &&
+                    blockOverlayAttached &&
+                    blockOverlayView?.visibility == View.VISIBLE)
         if (alreadyVisibleForSame) return
 
         lastBlockedPackage = packageName
@@ -558,7 +614,17 @@ class ReclaimOverlayController(
             ReclaimNotificationManager.sendCategoryLockoutNotification(context, extraInfo, targetAppName)
         }
 
+        // Cover the blocked app instantaneously with the WindowManager shield, then launch
+        // BlockOverlayActivity to force the blocked app out of foreground (pausing feed & audio).
         showBlockOverlay(packageName, mode, headline, meta)
+        val launchCooldown = lastActivityLaunchPkg == packageName && (now - lastActivityLaunchAt) < 350L
+        if (!launchCooldown) {
+            lastActivityLaunchPkg = packageName
+            lastActivityLaunchAt = now
+            BlockOverlayActivity.launch(context, packageName, mode, headline, meta) {
+                hideBlockOverlay()
+            }
+        }
     }
 
     private fun resolveAppName(packageName: String): String {
@@ -943,6 +1009,10 @@ class ReclaimOverlayController(
 
     fun handleBankingExclusionsUpdated() {
         mainHandler.post {
+            val actPkg = BlockOverlayActivity.activePackage
+            if (actPkg != null && SecurityHelper.isPackageExcludedFromEnforcement(context, actPkg)) {
+                BlockOverlayActivity.dismissIfPackageExcluded(actPkg)
+            }
             val fg = currentForegroundPackage
             if (fg != null && SecurityHelper.isPackageExcludedFromEnforcement(context, fg)) {
                 removeCountdownOverlay()
@@ -955,6 +1025,7 @@ class ReclaimOverlayController(
 
     fun handleFocusSessionEnded() {
         mainHandler.post {
+            BlockOverlayActivity.dismissIfFocusEnded()
             if (activeOverlayMode == BlockMode.FOCUS_SESSION) {
                 val task = Runnable {
                     val fg = SecurityHelper.getLatestActiveForegroundPackageIncremental(context) ?: currentForegroundPackage

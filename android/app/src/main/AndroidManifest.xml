@@ -90,6 +90,17 @@
         <action android:name="android.service.quicksettings.action.QS_TILE"/>
       </intent-filter>
     </service>
+    <activity
+        android:name=".BlockOverlayActivity"
+        android:taskAffinity=".block"
+        android:launchMode="singleInstance"
+        android:excludeFromRecents="true"
+        android:noHistory="true"
+        android:finishOnTaskLaunch="true"
+        android:autoRemoveFromRecents="true"
+        android:exported="false"
+        android:screenOrientation="portrait"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar" />
     <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true" android:enabled="true" android:screenOrientation="portrait">
       <intent-filter>
         <action android:name="android.intent.action.VIEW"/>

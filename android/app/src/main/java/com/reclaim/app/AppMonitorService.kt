@@ -113,7 +113,7 @@ class AppMonitorService : Service() {
         override fun run() {
             val ctrl = overlayController ?: return
             var shouldReschedule = false
-            var nextDelayMs = 500L
+            var nextDelayMs = 150L
             try {
                 if (!shouldRun(this@AppMonitorService)) {
                     ctrl.hideBlockOverlay()
@@ -148,7 +148,7 @@ class AppMonitorService : Service() {
 
                 val latestPkg = SecurityHelper.getLatestActiveForegroundPackageIncremental(this@AppMonitorService)
                 ctrl.evaluatePolledForegroundPackage(latestPkg)
-                nextDelayMs = if (ctrl.isOverlayOrCountdownActive()) 400L else 500L
+                nextDelayMs = if (ctrl.isOverlayOrCountdownActive() || BlockOverlayActivity.isVisible) 350L else 150L
             } catch (e: Exception) {
                 ReclaimLogger.e(this@AppMonitorService, TAG, "Monitor loop error", e)
                 nextDelayMs = 1000L
