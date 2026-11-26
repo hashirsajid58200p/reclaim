@@ -150,6 +150,7 @@ export const HomeScreen: React.FC = () => {
     startFocusSession,
     stopFocusSession,
     refreshFocusSession,
+    enforcementMode,
   } = useApp();
 
   const [editingApp, setEditingApp] = useState<TrackedApp | null>(null);
@@ -471,7 +472,9 @@ export const HomeScreen: React.FC = () => {
 
   const missingRequiredPermissions =
     isInitialized &&
-    (!permissions.usageStats || !permissions.overlay || !permissions.accessibility);
+    (!permissions.usageStats ||
+      !permissions.overlay ||
+      (enforcementMode === "instant_accessibility" && !permissions.accessibility));
 
   const topSafeAreaPadding =
     (Platform.OS === "android"
@@ -501,49 +504,86 @@ export const HomeScreen: React.FC = () => {
         }}
       >
         <View style={{ width: "100%", maxWidth: maxContentWidth }}>
-          {/* Permission Required Banner */}
+          {/* Permission Setup Card */}
           {missingRequiredPermissions && (
             <SpringPressable
               haptic="tick"
               scaleTo={0.985}
               onPress={() => setCurrentScreen("permissions")}
               accessibilityRole="button"
-              accessibilityLabel="Permissions required. Tap to grant permissions."
+              accessibilityLabel="Permissions needed. Tap to allow required access."
               style={{
-                borderColor: `${tokens.warning}44`,
-                backgroundColor: tokens.warningContainer,
+                backgroundColor: surfaceBg,
+                borderColor: dividerColor,
                 borderWidth: 1,
-                paddingHorizontal: 16,
+                borderRadius: 16,
+                paddingHorizontal: 13,
                 paddingVertical: 12,
                 marginBottom: 14,
-                borderRadius: 12,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: 11,
               }}
             >
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 }}>
-                <ShieldWarningIcon size={15} color={tokens.warning} weight="fill" />
-                <Text
-                  style={{
-                    flex: 1,
-                    color: tokens.warning,
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 13,
-                    lineHeight: 18,
-                  }}
-                >
-                  Permissions required
-                </Text>
-              </View>
-              <Text
+              <View
                 style={{
-                  color: tokens.warning,
-                  opacity: 0.9,
-                  fontFamily: "Inter-Regular",
-                  fontSize: 11.5,
-                  lineHeight: 16,
+                  width: 36,
+                  height: 36,
+                  borderRadius: 11,
+                  backgroundColor: tokens.warningContainer,
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
-                Tap to grant permissions so Reclaim can track and enforce daily limits
-              </Text>
+                <ShieldWarningIcon size={17} color={tokens.warning} weight="fill" />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: titleColor,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 13.5,
+                    lineHeight: 18,
+                    includeFontPadding: false,
+                  }}
+                >
+                  Permissions needed
+                </Text>
+                <Text
+                  numberOfLines={2}
+                  style={{
+                    marginTop: 2,
+                    color: subtitleColor,
+                    fontFamily: "Inter-Regular",
+                    fontSize: 12,
+                    lineHeight: 16,
+                    includeFontPadding: false,
+                  }}
+                >
+                  Allow Screen Time and Block Screen so limits work
+                </Text>
+              </View>
+              <View
+                style={{
+                  paddingHorizontal: 11,
+                  paddingVertical: 6,
+                  borderRadius: 10,
+                  backgroundColor: tokens.accent,
+                }}
+              >
+                <Text
+                  style={{
+                    color: tokens.onAccent,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 12,
+                    lineHeight: 16,
+                    includeFontPadding: false,
+                  }}
+                >
+                  Allow
+                </Text>
+              </View>
             </SpringPressable>
           )}
 
