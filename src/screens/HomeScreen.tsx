@@ -23,16 +23,16 @@ import { UserAvatar } from "../components/ui/UserAvatar";
 import { OrbitalUsageChart } from "../components/charts/OrbitalUsageChart";
 import { sortCopy } from "../utils/sort";
 import {
-  BookOpen,
-  Briefcase,
-  Coffee,
-  Plus,
-  Lock,
-  ShieldAlert,
-  ChevronDown,
-  ChevronUp,
-  LucideIcon,
-} from "lucide-react-native";
+  BookOpenTextIcon,
+  BriefcaseIcon,
+  CaretDownIcon,
+  CaretUpIcon,
+  CoffeeIcon,
+  LockKeyIcon,
+  PlusIcon,
+  ShieldWarningIcon,
+  type Icon,
+} from "phosphor-react-native";
 import { TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
 import {
@@ -54,13 +54,13 @@ interface FocusPreset {
   label: string;
   durationMinutes: number;
   durationLabel: string;
-  icon: LucideIcon;
+  icon: Icon;
 }
 
 const FOCUS_PRESETS: FocusPreset[] = [
-  { id: "me", label: "Me Time", durationMinutes: 30, durationLabel: "30 min", icon: Coffee },
-  { id: "study", label: "Deep Study", durationMinutes: 60, durationLabel: "1 hr", icon: BookOpen },
-  { id: "work", label: "Work Time", durationMinutes: 120, durationLabel: "2 hr", icon: Briefcase },
+  { id: "me", label: "Me Time", durationMinutes: 30, durationLabel: "30 min", icon: CoffeeIcon },
+  { id: "study", label: "Deep Study", durationMinutes: 60, durationLabel: "1 hr", icon: BookOpenTextIcon },
+  { id: "work", label: "Work Time", durationMinutes: 120, durationLabel: "2 hr", icon: BriefcaseIcon },
 ];
 
 const CAT_ASPECT_RATIOS: Record<GreetingPeriod, number> = {
@@ -520,7 +520,7 @@ export const HomeScreen: React.FC = () => {
               }}
             >
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 2 }}>
-                <ShieldAlert size={15} color={tokens.warning} strokeWidth={1.8} />
+                <ShieldWarningIcon size={15} color={tokens.warning} weight="fill" />
                 <Text
                   style={{
                     flex: 1,
@@ -672,7 +672,7 @@ export const HomeScreen: React.FC = () => {
             >
               {focusSession?.active && focusRemainingSeconds > 0 ? (
                 (() => {
-                  const ActiveIcon = activeFocusPreset?.icon ?? Coffee;
+                  const ActiveIcon = activeFocusPreset?.icon ?? CoffeeIcon;
                   return (
                     <View
                       style={{
@@ -693,7 +693,7 @@ export const HomeScreen: React.FC = () => {
                             justifyContent: "center",
                           }}
                         >
-                          <ActiveIcon size={20} color={tokens.onAccent} strokeWidth={2} />
+                          <ActiveIcon size={20} color={tokens.onAccent} weight="fill" />
                         </View>
                         <View style={{ flex: 1 }}>
                           <Text
@@ -834,7 +834,7 @@ export const HomeScreen: React.FC = () => {
                               <IconComponent
                                 size={22}
                                 color={tokens.onAccent}
-                                strokeWidth={1.9}
+                                weight="fill"
                               />
                             </View>
                             <Text
@@ -1009,7 +1009,7 @@ export const HomeScreen: React.FC = () => {
                             {isOver ? (
                               <StatusPill
                                 isLocked
-                                icon={<Lock size={10} color={tokens.onAccent} strokeWidth={2.2} />}
+                                icon={<LockKeyIcon size={10} color={tokens.onAccent} weight="fill" />}
                               />
                             ) : !isActiveToday ? (
                               <View
@@ -1126,9 +1126,9 @@ export const HomeScreen: React.FC = () => {
                         : "Show more"}
                     </Text>
                     {showAllLimits ? (
-                      <ChevronUp size={14} color={accentInk} strokeWidth={2} />
+                      <CaretUpIcon size={14} color={accentInk} weight="bold" />
                     ) : (
-                      <ChevronDown size={14} color={accentInk} strokeWidth={2} />
+                      <CaretDownIcon size={14} color={accentInk} weight="bold" />
                     )}
                   </SpringPressable>
                 )}
@@ -1163,7 +1163,7 @@ export const HomeScreen: React.FC = () => {
           elevation: 6,
         }}
       >
-        <Plus size={24} color={tokens.onAccent} strokeWidth={2.4} />
+        <PlusIcon size={24} color={tokens.onAccent} weight="bold" />
       </SpringPressable>
 
       {/* EDIT ALLOWANCE MODAL */}

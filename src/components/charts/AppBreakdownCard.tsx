@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
-import { ChevronDown, ChevronUp, Layers } from "lucide-react-native";
+import { CaretDownIcon, CaretUpIcon, StackIcon } from "phosphor-react-native";
 import { ThemeColors } from "../../theme/tokens";
 import { MIN_DISPLAYED_APP_USAGE_MS } from "../../services/storage";
 import { sortCopy } from "../../utils/sort";
@@ -245,7 +245,7 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
                 marginRight: 12,
               }}
             >
-              <Layers size={16} color={tokens.textSecondary} strokeWidth={1.65} />
+              <StackIcon size={16} color={tokens.textSecondary} weight="fill" />
             </View>
 
             <View style={{ flex: 1, marginRight: 12 }}>
@@ -324,9 +324,9 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
               {expanded ? "Show fewer apps" : "Show remaining apps"}
             </Text>
             {expanded ? (
-              <ChevronUp size={14} color={tokens.accentInk} strokeWidth={1.65} />
+              <CaretUpIcon size={14} color={tokens.accentInk} weight="bold" />
             ) : (
-              <ChevronDown size={14} color={tokens.accentInk} strokeWidth={1.65} />
+              <CaretDownIcon size={14} color={tokens.accentInk} weight="bold" />
             )}
           </SpringPressable>
         ) : null}

@@ -12,16 +12,16 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
-  AlarmClock,
-  BarChart3,
-  BatteryCharging,
-  Bell,
-  ChevronLeft,
-  Layers,
-  LucideIcon,
-  Shield,
-  ShieldCheck,
-} from "lucide-react-native";
+  AlarmIcon,
+  BatteryChargingIcon,
+  BellIcon,
+  CaretLeftIcon,
+  ChartBarIcon,
+  ShieldCheckIcon,
+  ShieldIcon,
+  StackIcon,
+  type Icon,
+} from "phosphor-react-native";
 import { useApp } from "../context/AppContext";
 import { NativeBridge } from "../services/nativeBridge";
 import { StorageService } from "../services/storage";
@@ -48,14 +48,14 @@ type PermissionGlyphName =
   | "notifications"
   | "deviceAdmin";
 
-const PERMISSION_ICONS: Record<PermissionGlyphName, LucideIcon> = {
-  usageStats: BarChart3,
-  overlay: Layers,
-  accessibility: ShieldCheck,
-  batteryOptimization: BatteryCharging,
-  exactAlarms: AlarmClock,
-  notifications: Bell,
-  deviceAdmin: Shield,
+const PERMISSION_ICONS: Record<PermissionGlyphName, Icon> = {
+  usageStats: ChartBarIcon,
+  overlay: StackIcon,
+  accessibility: ShieldCheckIcon,
+  batteryOptimization: BatteryChargingIcon,
+  exactAlarms: AlarmIcon,
+  notifications: BellIcon,
+  deviceAdmin: ShieldIcon,
 };
 
 interface PermissionItem {
@@ -396,7 +396,7 @@ export const PermissionsScreen: React.FC = () => {
                     justifyContent: "center",
                   }}
                 >
-                  <IconComponent size={17} color={tokens.onAccent} strokeWidth={2} />
+                  <IconComponent size={17} color={tokens.onAccent} weight="fill" />
                 </View>
 
                 <View style={{ flex: 1 }}>
@@ -492,7 +492,7 @@ export const PermissionsScreen: React.FC = () => {
                 justifyContent: "center",
               }}
             >
-              <ChevronLeft size={19} color={tokens.onAccent} strokeWidth={2.2} />
+              <CaretLeftIcon size={19} color={tokens.onAccent} weight="bold" />
             </SpringPressable>
           </View>
         )}

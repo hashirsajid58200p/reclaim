@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
-import { ChevronRight } from "lucide-react-native";
+import { CaretRightIcon } from "phosphor-react-native";
 import { DeviceAppUsage } from "../../context/AppContext";
 import { HapticsService } from "../../services/haptics";
 import { MIN_DISPLAYED_APP_USAGE_MS } from "../../services/storage";
@@ -653,7 +653,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                   >
                     View full stats
                   </Text>
-                  <ChevronRight size={12.5} color={accentInk} strokeWidth={2.1} />
+                  <CaretRightIcon size={12.5} color={accentInk} weight="bold" />
                 </View>
               </Pressable>
             )}

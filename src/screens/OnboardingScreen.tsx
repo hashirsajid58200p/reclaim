@@ -12,7 +12,7 @@ import {
   ImageSourcePropType,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronLeft, Timer, Target, BellOff, LucideIcon } from "lucide-react-native";
+import { BellSlashIcon, CaretLeftIcon, TargetIcon, TimerIcon, type Icon } from "phosphor-react-native";
 import { useApp } from "../context/AppContext";
 import { StorageService } from "../services/storage";
 import { InlineNotice } from "../components/ui/InlineNotice";
@@ -40,13 +40,13 @@ const ONBOARDING_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
 interface FeatureHighlight {
   key: string;
   label: string;
-  Icon: LucideIcon;
+  Icon: Icon;
 }
 
 const FEATURE_HIGHLIGHTS: FeatureHighlight[] = [
-  { key: "limits", label: "Daily\nApp Limits", Icon: Timer },
-  { key: "focus", label: "Instant\nFocus Lock", Icon: Target },
-  { key: "distractions", label: "Zero\nDistractions", Icon: BellOff },
+  { key: "limits", label: "Daily\nApp Limits", Icon: TimerIcon },
+  { key: "focus", label: "Instant\nFocus Lock", Icon: TargetIcon },
+  { key: "distractions", label: "Zero\nDistractions", Icon: BellSlashIcon },
 ];
 
 /**
@@ -170,7 +170,7 @@ export const OnboardingScreen: React.FC = () => {
               justifyContent: "center",
             }}
           >
-            <ChevronLeft size={19} color={tokens.onAccent} strokeWidth={2.2} />
+            <CaretLeftIcon size={19} color={tokens.onAccent} weight="bold" />
           </SpringPressable>
         </View>
 
@@ -270,7 +270,7 @@ export const OnboardingScreen: React.FC = () => {
                     gap: 8,
                   }}
                 >
-                  <Icon size={22} strokeWidth={1.85} color={tokens.accentInk} accessible={false} />
+                  <Icon size={22} weight="fill" color={tokens.accentInk} />
                   <Text
                     style={{
                       textAlign: "center",

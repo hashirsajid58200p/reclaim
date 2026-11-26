@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Minus, Plus, X } from "lucide-react-native";
+import { MinusIcon, PlusIcon, XIcon } from "phosphor-react-native";
 import { useApp } from "../../context/AppContext";
 import { getThemeSurfaces, resolveColorTheme } from "../../theme/tokens";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
@@ -253,7 +253,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                 backgroundColor: surfaces.canvas,
               }}
             >
-              <X size={16} color={surfaces.textSecondary} strokeWidth={2} />
+              <XIcon size={16} color={surfaces.textSecondary} weight="bold" />
             </SpringPressable>
           </View>
 
@@ -312,7 +312,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       opacity: canDecHours ? 1 : 0.35,
                     }}
                   >
-                    <Minus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
+                    <MinusIcon size={15} color={surfaces.textPrimary} weight="bold" />
                   </SpringPressable>
 
                   <Animated.View
@@ -363,7 +363,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       opacity: canIncHours ? 1 : 0.35,
                     }}
                   >
-                    <Plus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
+                    <PlusIcon size={15} color={surfaces.textPrimary} weight="bold" />
                   </SpringPressable>
                 </View>
 
@@ -427,7 +427,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       opacity: canDecMinutes ? 1 : 0.35,
                     }}
                   >
-                    <Minus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
+                    <MinusIcon size={15} color={surfaces.textPrimary} weight="bold" />
                   </SpringPressable>
 
                   <Animated.View
@@ -478,7 +478,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       opacity: canIncMinutes ? 1 : 0.35,
                     }}
                   >
-                    <Plus size={15} color={surfaces.textPrimary} strokeWidth={2.2} />
+                    <PlusIcon size={15} color={surfaces.textPrimary} weight="bold" />
                   </SpringPressable>
                 </View>
 

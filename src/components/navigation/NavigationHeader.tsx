@@ -1,7 +1,7 @@
 import React from "react";
 import { Platform, StatusBar, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ChevronLeft } from "lucide-react-native";
+import { CaretLeftIcon } from "phosphor-react-native";
 import { useApp } from "../../context/AppContext";
 import { getThemeSurfaces, resolveColorTheme } from "../../theme/tokens";
 import { SpringPressable } from "../ui/AnimatedPrimitives";
@@ -72,7 +72,7 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
                 marginRight: 10,
               }}
             >
-              <ChevronLeft size={19} color={tokens.onAccent} strokeWidth={2.2} />
+              <CaretLeftIcon size={19} color={tokens.onAccent} weight="bold" />
             </SpringPressable>
           )}
 

@@ -23,14 +23,14 @@ import { sortCopy } from "../utils/sort";
 import { STATS_CALENDAR_ASSETS, STATS_HERO_ASSETS } from "../constants/assets";
 import { getDonutSegmentColors, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import {
-  ChevronLeft,
-  ChevronRight,
-  X,
-  Calendar as CalendarIcon,
-  Download,
-  Share2,
-  Check,
-} from "lucide-react-native";
+  CalendarDotsIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
+  CheckIcon,
+  DownloadSimpleIcon,
+  ShareNetworkIcon,
+  XIcon,
+} from "phosphor-react-native";
 import {
   ExportService,
   formatDuration,
@@ -758,7 +758,7 @@ export const StatsScreen: React.FC = () => {
               gap: 6,
             }}
           >
-            <Download size={14} color={tokens.onAccent} strokeWidth={2.1} />
+            <DownloadSimpleIcon size={14} color={tokens.onAccent} weight="fill" />
             <Text
               style={{
                 fontFamily: "Inter-SemiBold",
@@ -856,7 +856,7 @@ export const StatsScreen: React.FC = () => {
                         opacity: selectedDayOffset <= -6 ? 0.35 : 1,
                       }}
                     >
-                      <ChevronLeft size={14} color={tokens.onAccent} strokeWidth={2.2} />
+                      <CaretLeftIcon size={14} color={tokens.onAccent} weight="bold" />
                     </SpringPressable>
 
                     <Text
@@ -890,7 +890,7 @@ export const StatsScreen: React.FC = () => {
                         opacity: selectedDayOffset >= 0 ? 0.35 : 1,
                       }}
                     >
-                      <ChevronRight size={14} color={tokens.onAccent} strokeWidth={2.2} />
+                      <CaretRightIcon size={14} color={tokens.onAccent} weight="bold" />
                     </SpringPressable>
                   </View>
 
@@ -1578,7 +1578,7 @@ export const StatsScreen: React.FC = () => {
                   backgroundColor: surfaces.canvas,
                 }}
               >
-                <X size={16} color={surfaces.textSecondary} strokeWidth={2} />
+                <XIcon size={16} color={surfaces.textSecondary} weight="bold" />
               </SpringPressable>
             </View>
 
@@ -1647,7 +1647,7 @@ export const StatsScreen: React.FC = () => {
                   From
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                  <CalendarIcon size={14} color={surfaces.textSecondary} strokeWidth={1.65} />
+                  <CalendarDotsIcon size={14} color={surfaces.textSecondary} weight="fill" />
                   <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: surfaces.textPrimary }}>
                     {exportFrom.getDate()} {MONTH_NAMES_SHORT[exportFrom.getMonth()]} {exportFrom.getFullYear()}
                   </Text>
@@ -1674,7 +1674,7 @@ export const StatsScreen: React.FC = () => {
                   To
                 </Text>
                 <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                  <CalendarIcon size={14} color={surfaces.textSecondary} strokeWidth={1.65} />
+                  <CalendarDotsIcon size={14} color={surfaces.textSecondary} weight="fill" />
                   <Text style={{ fontFamily: "Inter-SemiBold", fontSize: 12, lineHeight: 16, fontVariant: ["tabular-nums"], color: surfaces.textPrimary }}>
                     {exportTo.getDate()} {MONTH_NAMES_SHORT[exportTo.getMonth()]} {exportTo.getFullYear()}
                   </Text>
@@ -1707,7 +1707,7 @@ export const StatsScreen: React.FC = () => {
                     justifyContent: "center",
                   }}
                 >
-                  <Check size={13} color={tokens.accentInk} strokeWidth={2.3} />
+                  <CheckIcon size={13} color={tokens.accentInk} weight="bold" />
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text
@@ -1765,7 +1765,7 @@ export const StatsScreen: React.FC = () => {
                   <ActivityIndicator size="small" color={surfaces.textPrimary} />
                 ) : (
                   <>
-                    <Download size={16} color={surfaces.textPrimary} strokeWidth={1.75} />
+                    <DownloadSimpleIcon size={16} color={surfaces.textPrimary} weight="fill" />
                     <Text
                       style={{
                         fontFamily: "Inter-SemiBold",
@@ -1804,7 +1804,7 @@ export const StatsScreen: React.FC = () => {
                   <ActivityIndicator size="small" color={tokens.onAccent} />
                 ) : (
                   <>
-                    <Share2 size={16} color={tokens.onAccent} strokeWidth={1.75} />
+                    <ShareNetworkIcon size={16} color={tokens.onAccent} weight="fill" />
                     <Text
                       style={{
                         fontFamily: "Inter-SemiBold",
@@ -1872,7 +1872,7 @@ export const StatsScreen: React.FC = () => {
                     backgroundColor: surfaces.canvas,
                   }}
                 >
-                  <X size={16} color={surfaces.textSecondary} strokeWidth={2} />
+                  <XIcon size={16} color={surfaces.textSecondary} weight="bold" />
                 </SpringPressable>
               </View>
 

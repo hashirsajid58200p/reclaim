@@ -265,7 +265,7 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     expect(navHeaderSrc).toContain("borderRadius: 11");
     expect(navHeaderSrc).toContain("backgroundColor: tokens.accent");
     expect(navHeaderSrc).toContain("size={19}");
-    expect(navHeaderSrc).toContain("strokeWidth={2.2}");
+    expect(navHeaderSrc).toContain('weight="bold"');
     expect(navHeaderSrc).toContain("fontSize: 20");
     expect(navHeaderSrc).toContain("lineHeight: 26");
   });
@@ -523,8 +523,8 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(uploadCropSrc).toContain("Photo Gallery");
     expect(uploadCropSrc).toContain("Files");
     expect(uploadCropSrc).toContain("1:1");
-    expect(uploadCropSrc).toContain("ZoomIn");
-    expect(uploadCropSrc).toContain("ZoomOut");
+    expect(uploadCropSrc).toContain("MagnifyingGlassPlusIcon");
+    expect(uploadCropSrc).toContain("MagnifyingGlassMinusIcon");
     expect(uploadCropSrc).toContain("cropAndStoreCustomAvatar");
 
     // 1:1 Crop Math & Multi-Source Picker Verification

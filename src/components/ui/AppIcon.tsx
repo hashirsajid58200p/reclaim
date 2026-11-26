@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Image, View, StyleProp, ViewStyle } from "react-native";
-import { AppWindow } from "lucide-react-native";
+import { AppWindowIcon } from "phosphor-react-native";
 import { useApp } from "../../context/AppContext";
 
 interface AppIconProps {
@@ -40,7 +40,7 @@ export const AppIcon: React.FC<AppIconProps> = ({ iconUri, iconBase64, size = 28
             justifyContent: "center",
           }}
         >
-          <AppWindow size={size * 0.56} color={tokens.textSecondary} strokeWidth={1.65} />
+          <AppWindowIcon size={size * 0.56} color={tokens.textSecondary} weight="fill" />
         </View>
       )}
     </View>

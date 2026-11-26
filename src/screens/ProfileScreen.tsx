@@ -11,7 +11,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Camera, Check, CircleAlert, X } from "lucide-react-native";
+import { CameraIcon, CheckIcon, WarningCircleIcon, XIcon } from "phosphor-react-native";
 import { useApp } from "../context/AppContext";
 import { NavigationHeader } from "../components/navigation/NavigationHeader";
 import { FlushSegmentedGroup, SpringPressable } from "../components/ui/AnimatedPrimitives";
@@ -280,7 +280,7 @@ export const ProfileScreen: React.FC = () => {
                   justifyContent: "center",
                 }}
               >
-                <Camera size={15} color={screenBg} strokeWidth={2.2} />
+                <CameraIcon size={15} color={screenBg} weight="fill" />
               </SpringPressable>
             </View>
 
@@ -349,7 +349,7 @@ export const ProfileScreen: React.FC = () => {
                     backgroundColor: inputBg,
                   }}
                 >
-                  <X size={11} color={subtitleColor} strokeWidth={2.2} />
+                  <XIcon size={11} color={subtitleColor} weight="bold" />
                   <Text
                     style={{
                       fontFamily: "Inter-Medium",
@@ -430,7 +430,7 @@ export const ProfileScreen: React.FC = () => {
                           justifyContent: "center",
                         }}
                       >
-                        <Check size={11} color={surfaceBg} strokeWidth={3} />
+                        <CheckIcon size={11} color={surfaceBg} weight="bold" />
                       </View>
                     )}
                   </SpringPressable>
@@ -454,7 +454,7 @@ export const ProfileScreen: React.FC = () => {
                   gap: 8,
                 }}
               >
-                <CircleAlert size={16} color={tokens.danger} strokeWidth={2} />
+                <WarningCircleIcon size={16} color={tokens.danger} weight="fill" />
                 <Text
                   accessibilityLiveRegion="polite"
                   style={{
@@ -592,7 +592,7 @@ export const ProfileScreen: React.FC = () => {
                 gap: 8,
               }}
             >
-              <CircleAlert size={16} color={tokens.danger} strokeWidth={2} />
+              <WarningCircleIcon size={16} color={tokens.danger} weight="fill" />
               <Text
                 accessibilityLiveRegion="polite"
                 style={{

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Animated, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BarChart2, LayoutGrid, LucideIcon, Settings as SettingsIcon } from "lucide-react-native";
+import { ChartBarIcon, GearSixIcon, HouseIcon, type Icon } from "phosphor-react-native";
 import { useApp } from "../../context/AppContext";
 import { getThemeSurfaces } from "../../theme/tokens";
 import { HapticsService } from "../../services/haptics";
@@ -9,7 +9,7 @@ import { useReducedMotion } from "../../hooks/useReducedMotion";
 
 interface NavItem {
   id: "home" | "stats" | "settings";
-  icon: LucideIcon;
+  icon: Icon;
   label: string;
 }
 
@@ -69,7 +69,7 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
           transform: [{ scale: scaleAnim }],
         }}
       >
-        <IconComponent size={16} color={color} strokeWidth={1.7} />
+        <IconComponent size={18} color={color} weight="fill" />
         <Text
           numberOfLines={1}
           style={{
@@ -89,9 +89,9 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
 };
 
 const NAV_ITEMS: NavItem[] = [
-  { id: "home", icon: LayoutGrid, label: "Home" },
-  { id: "stats", icon: BarChart2, label: "Stats" },
-  { id: "settings", icon: SettingsIcon, label: "Settings" },
+  { id: "home", icon: HouseIcon, label: "Home" },
+  { id: "stats", icon: ChartBarIcon, label: "Stats" },
+  { id: "settings", icon: GearSixIcon, label: "Settings" },
 ];
 
 export const BottomNavBar: React.FC = () => {

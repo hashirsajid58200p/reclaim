@@ -12,16 +12,16 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path, Rect } from "react-native-svg";
 import {
-  Camera,
-  Check,
-  FolderOpen,
-  Images,
-  RefreshCw,
-  Trash2,
-  X,
-  ZoomIn,
-  ZoomOut,
-} from "lucide-react-native";
+  ArrowsClockwiseIcon,
+  CameraIcon,
+  CheckIcon,
+  FolderOpenIcon,
+  ImagesIcon,
+  MagnifyingGlassMinusIcon,
+  MagnifyingGlassPlusIcon,
+  TrashIcon,
+  XIcon,
+} from "phosphor-react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import { ColorTheme } from "../../types";
 import { getThemeSurfaces, resolveColorTheme, ThemeColors } from "../../theme/tokens";
@@ -445,7 +445,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   justifyContent: "center",
                 }}
               >
-                <X size={16} color={subtitleColor} strokeWidth={2} />
+                <XIcon size={16} color={subtitleColor} weight="bold" />
               </SpringPressable>
             </View>
 
@@ -482,7 +482,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     justifyContent: "center",
                   }}
                 >
-                  <Camera size={22} color={tokens.onAccent} strokeWidth={1.9} />
+                  <CameraIcon size={22} color={tokens.onAccent} weight="fill" />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -522,7 +522,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     justifyContent: "center",
                   }}
                 >
-                  <Images size={22} color={tokens.onAccent} strokeWidth={1.9} />
+                  <ImagesIcon size={22} color={tokens.onAccent} weight="fill" />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -562,7 +562,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     justifyContent: "center",
                   }}
                 >
-                  <FolderOpen size={22} color={tokens.onAccent} strokeWidth={1.9} />
+                  <FolderOpenIcon size={22} color={tokens.onAccent} weight="fill" />
                 </View>
                 <Text
                   numberOfLines={1}
@@ -604,7 +604,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   gap: 8,
                 }}
               >
-                <Trash2 size={16} color={tokens.danger} strokeWidth={1.85} />
+                <TrashIcon size={16} color={tokens.danger} weight="fill" />
                 <Text
                   style={{
                     fontFamily: "Inter-Medium",
@@ -728,7 +728,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   justifyContent: "center",
                 }}
               >
-                <X size={16} color={subtitleColor} strokeWidth={2} />
+                <XIcon size={16} color={subtitleColor} weight="bold" />
               </SpringPressable>
             </View>
 
@@ -869,7 +869,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     opacity: zoom <= MIN_CROP_ZOOM ? 0.45 : 1,
                   }}
                 >
-                  <ZoomOut size={16} color={titleColor} strokeWidth={2} />
+                  <MagnifyingGlassMinusIcon size={16} color={titleColor} weight="fill" />
                 </SpringPressable>
 
                 <View
@@ -937,7 +937,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                     opacity: zoom >= MAX_CROP_ZOOM ? 0.45 : 1,
                   }}
                 >
-                  <ZoomIn size={16} color={titleColor} strokeWidth={2} />
+                  <MagnifyingGlassPlusIcon size={16} color={titleColor} weight="fill" />
                 </SpringPressable>
               </View>
             </View>
@@ -971,7 +971,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   gap: 6,
                 }}
               >
-                <RefreshCw size={14} color={subtitleColor} strokeWidth={2} />
+                <ArrowsClockwiseIcon size={14} color={subtitleColor} weight="bold" />
                 <Text
                   style={{
                     fontFamily: "Inter-SemiBold",
@@ -1007,7 +1007,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   <ActivityIndicator size="small" color={tokens.onAccent} />
                 ) : (
                   <>
-                    <Check size={16} color={tokens.onAccent} strokeWidth={2.5} />
+                    <CheckIcon size={16} color={tokens.onAccent} weight="bold" />
                     <Text
                       style={{
                         fontFamily: "Inter-SemiBold",

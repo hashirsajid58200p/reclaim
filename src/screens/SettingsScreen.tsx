@@ -27,26 +27,26 @@ import { NativeBridge, RECLAIM_STATUS_CHANNEL_ID } from "../services/nativeBridg
 import { inferAppCategory } from "../services/storage";
 import { sortCopy } from "../utils/sort";
 import {
-  ChevronRight,
-  X,
-  MessageCircle,
-  Gamepad2,
-  Film,
-  Globe,
-  Timer,
-  BellRing,
-  RotateCcw,
-  Activity,
-  Vibrate,
-  KeyRound,
-  Landmark,
-  Search,
-  ShieldCheck,
-  BatteryCharging,
-  AlarmClock,
-  Sparkles,
-  LucideIcon,
-} from "lucide-react-native";
+  AlarmIcon,
+  BankIcon,
+  BatteryChargingIcon,
+  BellRingingIcon,
+  CaretRightIcon,
+  ChatCircleDotsIcon,
+  ClockCountdownIcon,
+  FilmStripIcon,
+  GameControllerIcon,
+  GlobeIcon,
+  HeartbeatIcon,
+  KeyIcon,
+  MagnifyingGlassIcon,
+  ShieldCheckIcon,
+  SparkleIcon,
+  TimerIcon,
+  VibrateIcon,
+  XIcon,
+  type Icon,
+} from "phosphor-react-native";
 import {
   AccessibilityServiceStatus,
   ColorTheme,
@@ -69,29 +69,29 @@ try {
 interface CategoryDef {
   key: string;
   label: string;
-  icon: LucideIcon;
+  icon: Icon;
 }
 
 const CATEGORIES: CategoryDef[] = [
   {
     key: "SOCIAL",
     label: "Social media",
-    icon: MessageCircle,
+    icon: ChatCircleDotsIcon,
   },
   {
     key: "GAMES",
     label: "Gaming",
-    icon: Gamepad2,
+    icon: GameControllerIcon,
   },
   {
     key: "MEDIA",
     label: "Entertainment",
-    icon: Film,
+    icon: FilmStripIcon,
   },
   {
     key: "BROWSERS",
     label: "Web browsers",
-    icon: Globe,
+    icon: GlobeIcon,
   },
 ];
 
@@ -156,7 +156,7 @@ export const SettingsScreen: React.FC = () => {
   const surfaces = getThemeSurfaces(resolvedTheme, isDark);
   const accentInk = isDark ? tokens.accent : tokens.accentInk;
 
-  const renderIconBadge = (IconComp: LucideIcon) => (
+  const renderIconBadge = (IconComp: Icon) => (
     <View
       style={{
         width: 36,
@@ -167,7 +167,7 @@ export const SettingsScreen: React.FC = () => {
         justifyContent: "center",
       }}
     >
-      <IconComp size={17} color={tokens.onAccent} strokeWidth={2} />
+      <IconComp size={17} color={tokens.onAccent} weight="fill" />
     </View>
   );
 
@@ -564,7 +564,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                {renderIconBadge(Sparkles)}
+                {renderIconBadge(SparkleIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -704,7 +704,7 @@ export const SettingsScreen: React.FC = () => {
                         {formatCategoryQuota(currentMs)}
                       </Text>
                     )}
-                    <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
+                    <CaretRightIcon size={15} color={surfaces.textTertiary} weight="bold" />
                   </View>
                 </SpringPressable>
               );
@@ -750,7 +750,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                {renderIconBadge(Timer)}
+                {renderIconBadge(TimerIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -798,7 +798,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                {renderIconBadge(BellRing)}
+                {renderIconBadge(BellRingingIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -846,7 +846,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                {renderIconBadge(RotateCcw)}
+                {renderIconBadge(ClockCountdownIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -889,7 +889,7 @@ export const SettingsScreen: React.FC = () => {
               className="flex-row items-center justify-between py-3 px-3.5 gap-3"
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                {renderIconBadge(Activity)}
+                {renderIconBadge(HeartbeatIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -926,7 +926,7 @@ export const SettingsScreen: React.FC = () => {
                 >
                   Channel
                 </Text>
-                <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
+                <CaretRightIcon size={15} color={surfaces.textTertiary} weight="bold" />
               </View>
             </SpringPressable>
           </View>
@@ -971,7 +971,7 @@ export const SettingsScreen: React.FC = () => {
           >
             <View className="flex-row items-center justify-between gap-3">
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                {renderIconBadge(Vibrate)}
+                {renderIconBadge(VibrateIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -1039,7 +1039,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3">
-                {renderIconBadge(ShieldCheck)}
+                {renderIconBadge(ShieldCheckIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -1101,7 +1101,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-2">
-                {renderIconBadge(KeyRound)}
+                {renderIconBadge(KeyIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -1141,7 +1141,7 @@ export const SettingsScreen: React.FC = () => {
                 >
                   {requiredGrantedCount} of {requiredTotalCount} active
                 </Text>
-                <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
+                <CaretRightIcon size={15} color={surfaces.textTertiary} weight="bold" />
               </View>
             </SpringPressable>
 
@@ -1159,7 +1159,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-2">
-                {renderIconBadge(BatteryCharging)}
+                {renderIconBadge(BatteryChargingIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -1198,7 +1198,7 @@ export const SettingsScreen: React.FC = () => {
                 >
                   {permissions.batteryOptimization ? "Unrestricted" : "Action needed"}
                 </Text>
-                <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
+                <CaretRightIcon size={15} color={surfaces.textTertiary} weight="bold" />
               </View>
             </SpringPressable>
 
@@ -1216,7 +1216,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-2">
-                {renderIconBadge(AlarmClock)}
+                {renderIconBadge(AlarmIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -1255,7 +1255,7 @@ export const SettingsScreen: React.FC = () => {
                 >
                   {permissions.exactAlarms ? "Active" : "Enable"}
                 </Text>
-                <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
+                <CaretRightIcon size={15} color={surfaces.textTertiary} weight="bold" />
               </View>
             </SpringPressable>
 
@@ -1269,7 +1269,7 @@ export const SettingsScreen: React.FC = () => {
               className="flex-row items-center justify-between py-3 px-3.5"
             >
               <View className="flex-row items-center gap-3 flex-1 pr-2">
-                {renderIconBadge(Landmark)}
+                {renderIconBadge(BankIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -1309,7 +1309,7 @@ export const SettingsScreen: React.FC = () => {
                 >
                   {bankingExclusions.length > 0 ? `${bankingExclusions.length} excluded` : "None"}
                 </Text>
-                <ChevronRight size={15} color={surfaces.textTertiary} strokeWidth={1.8} />
+                <CaretRightIcon size={15} color={surfaces.textTertiary} weight="bold" />
               </View>
             </SpringPressable>
           </View>
@@ -1496,7 +1496,7 @@ export const SettingsScreen: React.FC = () => {
                       backgroundColor: surfaces.canvas,
                     }}
                   >
-                    <X size={16} color={surfaces.textSecondary} strokeWidth={2} />
+                    <XIcon size={16} color={surfaces.textSecondary} weight="bold" />
                   </SpringPressable>
                 </View>
 
@@ -1684,7 +1684,7 @@ export const SettingsScreen: React.FC = () => {
                   backgroundColor: surfaces.canvas,
                 }}
               >
-                <X size={16} color={surfaces.textSecondary} strokeWidth={2} />
+                <XIcon size={16} color={surfaces.textSecondary} weight="bold" />
               </SpringPressable>
             </View>
 
@@ -1699,7 +1699,7 @@ export const SettingsScreen: React.FC = () => {
                 borderWidth: 1,
               }}
             >
-              <Search size={16} color={surfaces.textSecondary} strokeWidth={1.75} />
+              <MagnifyingGlassIcon size={16} color={surfaces.textSecondary} weight="bold" />
               <TextInput
                 value={bankingSearch}
                 onChangeText={setBankingSearch}
@@ -1724,7 +1724,7 @@ export const SettingsScreen: React.FC = () => {
                   accessibilityRole="button"
                   accessibilityLabel="Clear search"
                 >
-                  <X size={16} color={surfaces.textSecondary} strokeWidth={1.75} />
+                  <XIcon size={16} color={surfaces.textSecondary} weight="bold" />
                 </SpringPressable>
               )}
             </View>

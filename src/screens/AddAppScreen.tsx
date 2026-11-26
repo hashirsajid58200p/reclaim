@@ -29,7 +29,7 @@ import {
   getTodayDateString,
   isTrackedAppLockedToday,
 } from "../services/storage";
-import { Search, X } from "lucide-react-native";
+import { MagnifyingGlassIcon, XIcon } from "phosphor-react-native";
 import { InstalledAppInfo, TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
 import { suggestDailyLimit } from "../utils/limitSuggestion";
@@ -596,7 +596,7 @@ export const AddAppScreen: React.FC = () => {
             borderWidth: 1,
           }}
         >
-          <Search size={16} color={iconColor} strokeWidth={1.75} />
+          <MagnifyingGlassIcon size={16} color={iconColor} weight="bold" />
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -622,7 +622,7 @@ export const AddAppScreen: React.FC = () => {
               accessibilityRole="button"
               accessibilityLabel="Clear search"
             >
-              <X size={16} color={subtitleColor} strokeWidth={1.75} />
+              <XIcon size={16} color={subtitleColor} weight="bold" />
             </SpringPressable>
           )}
         </View>

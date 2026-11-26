@@ -1,6 +1,6 @@
 import React from "react";
 import { View, Text, Pressable } from "react-native";
-import { CircleAlert, RotateCcw } from "lucide-react-native";
+import { ArrowCounterClockwiseIcon, WarningCircleIcon } from "phosphor-react-native";
 import { useApp } from "../../context/AppContext";
 
 export interface InlineNoticeProps {
@@ -32,11 +32,10 @@ export const InlineNotice: React.FC<InlineNoticeProps> = ({
       }}
       className="p-3"
     >
-      <CircleAlert
+      <WarningCircleIcon
         size={16}
         color={isDanger ? tokens.danger : tokens.warning}
-        strokeWidth={1.65}
-        accessible={false}
+        weight="fill"
       />
       <Text
         accessibilityLiveRegion="polite"
@@ -64,7 +63,7 @@ export const InlineNotice: React.FC<InlineNoticeProps> = ({
             opacity: pressed ? 0.6 : 1,
           })}
         >
-          <RotateCcw size={16} color={tokens.accentInk} strokeWidth={1.65} />
+          <ArrowCounterClockwiseIcon size={16} color={tokens.accentInk} weight="bold" />
         </Pressable>
       )}
     </View>
