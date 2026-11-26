@@ -81,62 +81,57 @@ const normalizeAngle = (rad: number): number => {
   return ((rad % twoPi) + twoPi) % twoPi;
 };
 
-const shortestSignedAngleDiff = (from: number, to: number): number => {
-  const twoPi = 2 * Math.PI;
-  let diff = normalizeAngle(to - from);
-  if (diff > Math.PI) diff -= twoPi;
-  return diff;
-};
-
 /**
- * Allocate segment fractions so every slice keeps at least `minFraction` of the ring
- * (preventing rounded stroke caps from colliding on short-usage slices) while summing to 1.
+ * Allocate segment fractions so every slice keeps at least `minFractions[i]` of the ring
+ * (fitting each badge centered over its own arc without neighbor overlap) while summing to 1.
  */
-const allocateRingFractions = (values: number[], minFraction: number): number[] => {
+const allocateRingFractions = (values: number[], minFractions: number[]): number[] => {
   const count = values.length;
   if (count === 0) return [];
   if (count === 1) return [1];
 
+  const minSum = minFractions.reduce((sum, f) => sum + f, 0);
+  const floors = minSum > 0.88 ? minFractions.map((f) => (f / minSum) * 0.88) : minFractions;
+
   const total = values.reduce((sum, v) => sum + v, 0);
   if (total <= 0) return values.map(() => 1 / count);
 
-  const floor = Math.min(minFraction, 1 / count);
   const raw = values.map((v) => v / total);
   const locked = new Array<boolean>(count).fill(false);
 
   let changed = true;
   while (changed) {
     changed = false;
-    let lockedCount = 0;
+    let lockedSum = 0;
     let unlockedRawSum = 0;
     for (let i = 0; i < count; i++) {
       if (locked[i]) {
-        lockedCount += 1;
+        lockedSum += floors[i];
       } else {
         unlockedRawSum += raw[i];
       }
     }
-    const remainingBudget = Math.max(0, 1 - lockedCount * floor);
+    const remainingBudget = Math.max(0, 1 - lockedSum);
     if (unlockedRawSum <= 0) break;
 
     for (let i = 0; i < count; i++) {
-      if (!locked[i] && (raw[i] / unlockedRawSum) * remainingBudget < floor) {
+      if (!locked[i] && (raw[i] / unlockedRawSum) * remainingBudget < floors[i]) {
         locked[i] = true;
         changed = true;
       }
     }
   }
 
-  let lockedCount = 0;
+  let lockedSum = 0;
   let unlockedRawSum = 0;
   for (let i = 0; i < count; i++) {
-    if (locked[i]) lockedCount += 1;
+    if (locked[i]) lockedSum += floors[i];
     else unlockedRawSum += raw[i];
   }
-  const remainingBudget = Math.max(0, 1 - lockedCount * floor);
+  const remainingBudget = Math.max(0, 1 - lockedSum);
 
   return raw.map((r, i) =>
-    locked[i] ? floor : unlockedRawSum > 0 ? (r / unlockedRawSum) * remainingBudget : remainingBudget / Math.max(1, count - lockedCount)
+    locked[i] ? floors[i] : unlockedRawSum > 0 ? (r / unlockedRawSum) * remainingBudget : remainingBudget / Math.max(1, count - locked.filter(Boolean).length)
   );
 };
 
@@ -217,7 +212,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       app,
     }));
 
-    if (rawSegments.length === 0 && hasOtherSegment) {
+    if (hasOtherSegment) {
       rawSegments.push({
         key: "__other__",
         label: "Other apps",
@@ -226,14 +221,31 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       });
     }
 
-    const segmentColors = getDonutSegmentColors(colorTheme, Math.max(1, rawSegments.length), isDark);
+    const maxAppMs = topApps[0]?.usedMs ?? remainingMs;
+    const badgeScaleFactor = scale < 1 ? Math.max(0.85, scale) : 1;
+
+    // Precompute proportional badge sizes + orbits so each slice gets exact angular room for its icon.
+    const segmentMetrics = rawSegments.map((seg) => {
+      const ratio = maxAppMs > 0 ? Math.max(0, Math.min(1, seg.valueMs / maxAppMs)) : 0;
+      const maxForBadge = seg.app ? MAX_BADGE_SIZE : MAX_OTHER_BADGE_SIZE;
+      const rawSize = MIN_BADGE_SIZE + (maxForBadge - MIN_BADGE_SIZE) * Math.pow(ratio, 0.85);
+      const clampedSize = Math.max(MIN_BADGE_SIZE, Math.min(maxForBadge, Math.round(rawSize)));
+      const badgeSize = Math.round(clampedSize * badgeScaleFactor);
+      const orbitRadius = ringRadius + strokeWidth / 2 + 16 * scale + (badgeSize / 2) * 0.45;
+      return { badgeSize, orbitRadius };
+    });
+
+    const appColorCount = topApps.length > 0 ? topApps.length : 1;
+    const segmentColors = getDonutSegmentColors(colorTheme, appColorCount, isDark);
     const visualGap = 5 * scale;
     const capAllowance = 0;
-    const minArcLen = Math.max(visualGap + 12, 26 * scale);
-    const minFraction = rawSegments.length > 1 ? minArcLen / circumference : 1;
+    const minFractions = segmentMetrics.map(({ badgeSize, orbitRadius }) => {
+      const minArcLen = Math.max(visualGap + 12, (badgeSize + 8 * scale) * (ringRadius / orbitRadius));
+      return minArcLen / circumference;
+    });
     const fractions = allocateRingFractions(
       rawSegments.map((s) => s.valueMs),
-      minFraction
+      minFractions
     );
 
     let cumulativeArc = 0;
@@ -253,7 +265,9 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       return {
         ...seg,
         color:
-          idx < segmentColors.length
+          seg.key === "__other__"
+            ? tokens.accent
+            : idx < segmentColors.length
             ? segmentColors[idx]
             : surfaces.inactiveDot,
         dashLength,
@@ -264,106 +278,25 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       };
     });
 
-    const maxAppMs = topApps[0]?.usedMs ?? remainingMs;
-    const badgeScaleFactor = scale < 1 ? Math.max(0.85, scale) : 1;
-
-    const appSegments = computedSegments.filter((seg) => seg.app !== null);
-
-    // Pick the widest open angular gap between the 7 app arcs so "Other apps" never shoves any app icon off its bar.
-    let otherMidAngle = normalizeAngle(-0.22);
-    if (appSegments.length >= 2) {
-      let bestGap = -1;
-      for (let i = 0; i < appSegments.length; i++) {
-        const curr = appSegments[i].midAngle;
-        const next = appSegments[(i + 1) % appSegments.length].midAngle;
-        const gap = normalizeAngle(next - curr) || 2 * Math.PI;
-        if (gap > bestGap) {
-          bestGap = gap;
-          otherMidAngle = normalizeAngle(curr + gap / 2);
-        }
-      }
-    } else if (appSegments.length === 1) {
-      otherMidAngle = normalizeAngle(appSegments[0].midAngle + Math.PI);
-    }
-
-    const otherSegment: ComputedSegment | null = hasOtherSegment
-      ? computedSegments.find((seg) => seg.key === "__other__") ?? {
-          key: "__other__",
-          label: "Other apps",
-          valueMs: remainingMs,
-          app: null,
-          color: surfaces.textSecondary,
-          dashLength: 0,
-          dashOffset: 0,
-          startAngle: 0,
-          endAngle: 0,
-          midAngle: otherMidAngle,
-        }
-      : null;
-
-    const badgeSources = otherSegment ? [...appSegments, otherSegment] : appSegments;
-
-    const badgeDrafts = badgeSources.map((seg) => {
-      const ratio = maxAppMs > 0 ? Math.max(0, Math.min(1, seg.valueMs / maxAppMs)) : 0;
-      const maxForBadge = seg.app ? MAX_BADGE_SIZE : MAX_OTHER_BADGE_SIZE;
-      const rawSize = MIN_BADGE_SIZE + (maxForBadge - MIN_BADGE_SIZE) * Math.pow(ratio, 0.85);
-      const clampedSize = Math.max(MIN_BADGE_SIZE, Math.min(maxForBadge, Math.round(rawSize)));
-      const badgeSize = Math.round(clampedSize * badgeScaleFactor);
-      const orbitRadius = ringRadius + strokeWidth / 2 + 16 * scale + (badgeSize / 2) * 0.45;
-
-      return {
-        ...seg,
-        badgeSize,
-        orbitRadius,
-        angle: seg.midAngle,
-      };
-    });
-
-    // Separate only if adjacent badges physically touch, keeping each app icon anchored inside its own arc.
-    if (badgeDrafts.length > 1) {
-      for (let pass = 0; pass < 12; pass++) {
-        for (let i = 0; i < badgeDrafts.length; i++) {
-          for (let j = i + 1; j < badgeDrafts.length; j++) {
-            const a = badgeDrafts[i];
-            const b = badgeDrafts[j];
-            const avgOrbit = (a.orbitRadius + b.orbitRadius) / 2;
-            const minCenterDist = (a.badgeSize + b.badgeSize) / 2 + 4 * scale;
-            const minAngle = minCenterDist / avgOrbit;
-            const diff = shortestSignedAngleDiff(a.angle, b.angle);
-            const absDiff = Math.abs(diff);
-
-            if (absDiff < minAngle) {
-              const overlap = minAngle - absDiff;
-              const dir = diff >= 0 ? 1 : -1;
-              if (a.app === null && b.app !== null) {
-                a.angle = normalizeAngle(a.angle - dir * overlap);
-              } else if (b.app === null && a.app !== null) {
-                b.angle = normalizeAngle(b.angle + dir * overlap);
-              } else {
-                a.angle = normalizeAngle(a.angle - dir * (overlap / 2));
-                b.angle = normalizeAngle(b.angle + dir * (overlap / 2));
-              }
-            }
-          }
-        }
-      }
-    }
-
-    const positionedBadges: FloatingBadge[] = badgeDrafts.map((draft) => {
-      const rawCx = stageCenterX + draft.orbitRadius * Math.sin(draft.angle);
-      const rawCy = stageCenterY - draft.orbitRadius * Math.cos(draft.angle);
+    const positionedBadges: FloatingBadge[] = computedSegments.map((seg, idx) => {
+      const { badgeSize, orbitRadius } = segmentMetrics[idx];
+      const angle = seg.midAngle;
+      const rawCx = stageCenterX + orbitRadius * Math.sin(angle);
+      const rawCy = stageCenterY - orbitRadius * Math.cos(angle);
       const left = Math.max(
         STAGE_EDGE_PADDING,
-        Math.min(stageWidth - draft.badgeSize - STAGE_EDGE_PADDING, rawCx - draft.badgeSize / 2)
+        Math.min(stageWidth - badgeSize - STAGE_EDGE_PADDING, rawCx - badgeSize / 2)
       );
       const top = Math.max(
         STAGE_EDGE_PADDING,
-        Math.min(stageHeight - draft.badgeSize - STAGE_EDGE_PADDING, rawCy - draft.badgeSize / 2)
+        Math.min(stageHeight - badgeSize - STAGE_EDGE_PADDING, rawCy - badgeSize / 2)
       );
       return {
-        ...draft,
-        cx: left + draft.badgeSize / 2,
-        cy: top + draft.badgeSize / 2,
+        ...seg,
+        badgeSize,
+        angle,
+        cx: left + badgeSize / 2,
+        cy: top + badgeSize / 2,
         left,
         top,
       };
@@ -371,8 +304,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
 
     const matchedSelectedSegment =
       selectedKey
-        ? computedSegments.find((seg) => seg.key === selectedKey) ??
-          (otherSegment && otherSegment.key === selectedKey ? otherSegment : null)
+        ? computedSegments.find((seg) => seg.key === selectedKey) ?? null
         : null;
 
     return {
@@ -397,6 +329,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
     stageCenterX,
     stageCenterY,
     surfaces.inactiveDot,
+    tokens.accent,
   ]);
 
   const innerDiameter = Math.max(108, ringSize - strokeWidth * 2 - 24);
@@ -748,7 +681,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                   width: badge.badgeSize,
                   height: badge.badgeSize,
                   borderRadius: badge.badgeSize / 2,
-                  backgroundColor: badgeSurfaceBg,
+                  backgroundColor: badge.app ? badgeSurfaceBg : tokens.accent,
                   borderWidth: isSelected ? 2.25 : 1.5,
                   borderColor: badgeBorderColor,
                   alignItems: "center",
@@ -781,7 +714,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                   ) : (
                     <SquaresFourIcon
                       size={Math.round(iconSize * 0.72)}
-                      color={surfaces.textSecondary}
+                      color={tokens.onAccent}
                       weight="fill"
                     />
                   )}
