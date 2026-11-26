@@ -33,8 +33,9 @@ const BASE_STAGE_HEIGHT = 316;
 const BASE_RING_SIZE = 196;
 const BASE_STROKE_WIDTH = 12;
 const MAX_FLOATING_APPS = 7;
-const MIN_BADGE_SIZE = 24;
-const MAX_BADGE_SIZE = 40;
+const MIN_BADGE_SIZE = 20;
+const MAX_BADGE_SIZE = 44;
+const MAX_OTHER_BADGE_SIZE = 30;
 const STAGE_EDGE_PADDING = 6;
 
 interface SegmentDatum {
@@ -228,7 +229,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
     const segmentColors = getDonutSegmentColors(colorTheme, Math.max(1, rawSegments.length), isDark);
     const visualGap = 5 * scale;
     const capAllowance = 0;
-    const minArcLen = visualGap + 6;
+    const minArcLen = Math.max(visualGap + 12, 26 * scale);
     const minFraction = rawSegments.length > 1 ? minArcLen / circumference : 1;
     const fractions = allocateRingFractions(
       rawSegments.map((s) => s.valueMs),
@@ -267,6 +268,24 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
     const badgeScaleFactor = scale < 1 ? Math.max(0.85, scale) : 1;
 
     const appSegments = computedSegments.filter((seg) => seg.app !== null);
+
+    // Pick the widest open angular gap between the 7 app arcs so "Other apps" never shoves any app icon off its bar.
+    let otherMidAngle = normalizeAngle(-0.22);
+    if (appSegments.length >= 2) {
+      let bestGap = -1;
+      for (let i = 0; i < appSegments.length; i++) {
+        const curr = appSegments[i].midAngle;
+        const next = appSegments[(i + 1) % appSegments.length].midAngle;
+        const gap = normalizeAngle(next - curr) || 2 * Math.PI;
+        if (gap > bestGap) {
+          bestGap = gap;
+          otherMidAngle = normalizeAngle(curr + gap / 2);
+        }
+      }
+    } else if (appSegments.length === 1) {
+      otherMidAngle = normalizeAngle(appSegments[0].midAngle + Math.PI);
+    }
+
     const otherSegment: ComputedSegment | null = hasOtherSegment
       ? computedSegments.find((seg) => seg.key === "__other__") ?? {
           key: "__other__",
@@ -278,7 +297,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
           dashOffset: 0,
           startAngle: 0,
           endAngle: 0,
-          midAngle: normalizeAngle(-0.22),
+          midAngle: otherMidAngle,
         }
       : null;
 
@@ -286,10 +305,11 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
 
     const badgeDrafts = badgeSources.map((seg) => {
       const ratio = maxAppMs > 0 ? Math.max(0, Math.min(1, seg.valueMs / maxAppMs)) : 0;
-      const rawSize = MIN_BADGE_SIZE + (MAX_BADGE_SIZE - MIN_BADGE_SIZE) * Math.sqrt(ratio);
-      const clampedSize = Math.max(MIN_BADGE_SIZE, Math.min(MAX_BADGE_SIZE, Math.round(rawSize)));
+      const maxForBadge = seg.app ? MAX_BADGE_SIZE : MAX_OTHER_BADGE_SIZE;
+      const rawSize = MIN_BADGE_SIZE + (maxForBadge - MIN_BADGE_SIZE) * Math.pow(ratio, 0.85);
+      const clampedSize = Math.max(MIN_BADGE_SIZE, Math.min(maxForBadge, Math.round(rawSize)));
       const badgeSize = Math.round(clampedSize * badgeScaleFactor);
-      const orbitRadius = ringRadius + strokeWidth / 2 + 18 * scale + (badgeSize / 2) * 0.45;
+      const orbitRadius = ringRadius + strokeWidth / 2 + 16 * scale + (badgeSize / 2) * 0.45;
 
       return {
         ...seg,
@@ -299,24 +319,30 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       };
     });
 
-    // Gently separate neighboring badges if two small arcs sit close together
+    // Separate only if adjacent badges physically touch, keeping each app icon anchored inside its own arc.
     if (badgeDrafts.length > 1) {
-      for (let pass = 0; pass < 18; pass++) {
+      for (let pass = 0; pass < 12; pass++) {
         for (let i = 0; i < badgeDrafts.length; i++) {
           for (let j = i + 1; j < badgeDrafts.length; j++) {
             const a = badgeDrafts[i];
             const b = badgeDrafts[j];
             const avgOrbit = (a.orbitRadius + b.orbitRadius) / 2;
-            const minCenterDist = (a.badgeSize + b.badgeSize) / 2 + 6 * scale;
+            const minCenterDist = (a.badgeSize + b.badgeSize) / 2 + 4 * scale;
             const minAngle = minCenterDist / avgOrbit;
             const diff = shortestSignedAngleDiff(a.angle, b.angle);
             const absDiff = Math.abs(diff);
 
             if (absDiff < minAngle) {
-              const push = (minAngle - absDiff) / 2;
+              const overlap = minAngle - absDiff;
               const dir = diff >= 0 ? 1 : -1;
-              a.angle = normalizeAngle(a.angle - dir * push);
-              b.angle = normalizeAngle(b.angle + dir * push);
+              if (a.app === null && b.app !== null) {
+                a.angle = normalizeAngle(a.angle - dir * overlap);
+              } else if (b.app === null && a.app !== null) {
+                b.angle = normalizeAngle(b.angle + dir * overlap);
+              } else {
+                a.angle = normalizeAngle(a.angle - dir * (overlap / 2));
+                b.angle = normalizeAngle(b.angle + dir * (overlap / 2));
+              }
             }
           }
         }
