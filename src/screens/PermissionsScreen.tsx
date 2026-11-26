@@ -15,7 +15,9 @@ import {
   AlarmIcon,
   BatteryChargingIcon,
   BellIcon,
+  CaretDownIcon,
   CaretLeftIcon,
+  CaretUpIcon,
   ChartBarIcon,
   ShieldCheckIcon,
   ShieldIcon,
@@ -26,7 +28,7 @@ import { useApp } from "../context/AppContext";
 import { NativeBridge } from "../services/nativeBridge";
 import { StorageService } from "../services/storage";
 import { Switch } from "../components/ui/Switch";
-import { SpringPressable, SlidingSegmentedControl } from "../components/ui/AnimatedPrimitives";
+import { SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { AccessibilityServiceStatus, ColorTheme } from "../types";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
@@ -89,6 +91,7 @@ export const PermissionsScreen: React.FC = () => {
   const [canGoBack, setCanGoBack] = useState(openedFromApp);
   const [accessibilityStatus, setAccessibilityStatus] = useState<AccessibilityServiceStatus | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
+  const [showOptional, setShowOptional] = useState<boolean>(openedFromApp);
 
   const resolvedTheme = resolveColorTheme(colorTheme);
   const isDark = effectiveTheme === "dark";
@@ -217,16 +220,16 @@ export const PermissionsScreen: React.FC = () => {
   };
 
   const showOnboardingDots = setupCompleted === false;
-  const needsMissingCorePermission =
-    !isUsageStatsGranted ||
-    !isOverlayGranted ||
-    (isInstantMode && !isAccessibilityGranted);
+  const needsMissingCorePermission = !isUsageStatsGranted || !isOverlayGranted;
   const showFinishSetupButton = setupCompleted === false && !needsMissingCorePermission;
   const showPrimaryAction = needsMissingCorePermission || showFinishSetupButton;
 
   let buttonLabel = "Finish Setup";
   let buttonAction: () => void | Promise<void> = async () => {
     try {
+      if (isInstantMode && !isAccessibilityGranted) {
+        await updateEnforcementMode("banking_safe");
+      }
       await StorageService.setSetupCompleted(true);
     } catch {
       // Proceed even if persistence fails transiently
@@ -235,103 +238,81 @@ export const PermissionsScreen: React.FC = () => {
   };
 
   if (!isUsageStatsGranted) {
-    buttonLabel = "Enable Usage Access";
+    buttonLabel = "Allow Screen Time";
     buttonAction = handleGrantUsageStats;
   } else if (!isOverlayGranted) {
-    buttonLabel = "Enable Overlay Access";
+    buttonLabel = "Allow Block Screen";
     buttonAction = handleGrantOverlay;
-  } else if (isInstantMode && !isAccessibilityGranted) {
-    buttonLabel =
-      accessibilityStatus?.state === "NEEDS_REBIND"
-        ? "Refresh Accessibility"
-        : "Enable Accessibility";
-    buttonAction = handleGrantAccessibility;
   }
 
   const accessibilityDescription = (() => {
     if (accessibilityStatus?.state === "NEEDS_REBIND") {
-      return "Needs refresh — toggle Accessibility off and back on";
+      return "Needs refresh — turn Accessibility off and back on";
     }
     if (!isAccessibilityGranted && accessibilityStatus?.restrictedSettingsLikely) {
-      return "If toggle is greyed out, allow Restricted Settings in App Info";
+      return "If blocked, allow Restricted Settings in App Info";
     }
-    if (isInstantMode) {
-      return "Detect and block limited apps instantly";
-    }
-    return "Optional sub-100ms blocking; keep off for strict banking apps";
+    return "Faster blocking (turn off if a banking app warns)";
   })();
 
   const requiredItems: PermissionItem[] = [
     {
       id: "usageStats",
-      title: "Usage Access",
-      description: "See daily screen time per app",
+      title: "Screen Time Access",
+      description: "See daily time spent in each app",
       isGranted: isUsageStatsGranted,
       onGrant: handleGrantUsageStats,
     },
     {
       id: "overlay",
-      title: "Appear on Top",
-      description: "Show lock screens over blocked apps",
+      title: "Show Block Screen",
+      description: "Display a lock screen when a limit ends",
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
     },
-    ...(isInstantMode
-      ? [
-          {
-            id: "accessibility" as const,
-            title: "Accessibility Service",
-            description: accessibilityDescription,
-            isGranted: isAccessibilityGranted,
-            onGrant: handleGrantAccessibility,
-          },
-        ]
-      : []),
   ];
 
   const recommendedItems: PermissionItem[] = [
-    ...(!isInstantMode
-      ? [
-          {
-            id: "accessibility" as const,
-            title: "Instant Shield (Optional)",
-            description: accessibilityDescription,
-            isGranted: isAccessibilityGranted,
-            onGrant: handleGrantAccessibility,
-          },
-        ]
-      : []),
     {
       id: "batteryOptimization",
-      title: "Background & OEM Access",
+      title: "Run in Background",
       description: isBatteryOptimizationGranted
-        ? "Battery unrestricted — tap for OEM auto-start settings"
-        : "Keep limits active without system stops",
+        ? "Active — tap for phone battery settings"
+        : "Stops Android from closing Reclaim",
       isGranted: isBatteryOptimizationGranted,
       onGrant: handleGrantBatteryOptimization,
     },
     {
-      id: "exactAlarms",
-      title: "Exact Midnight Alarms",
-      description: "Reset daily limits at 12:00 AM sharp",
-      isGranted: isExactAlarmsGranted,
-      onGrant: handleGrantExactAlarms,
-    },
-    {
       id: "notifications",
-      title: "Notifications",
-      description: "Alert you 5 minutes before a limit",
+      title: "Limit Reminders",
+      description: "Warns 5 min before a limit runs out",
       isGranted: isNotificationsGranted,
       onGrant: handleGrantNotifications,
     },
     {
+      id: "exactAlarms",
+      title: "Midnight Reset",
+      description: "Unlocks daily limits at 12:00 AM",
+      isGranted: isExactAlarmsGranted,
+      onGrant: handleGrantExactAlarms,
+    },
+    {
       id: "deviceAdmin",
-      title: "Uninstall Protection",
-      description: "Stop uninstall while any app is locked",
+      title: "Prevent Uninstall",
+      description: "Blocks removing app while a limit is active",
       isGranted: isDeviceAdminGranted,
       onGrant: handleToggleDeviceAdmin,
     },
+    {
+      id: "accessibility",
+      title: "Fast Blocking (Optional)",
+      description: accessibilityDescription,
+      isGranted: isAccessibilityGranted,
+      onGrant: handleGrantAccessibility,
+    },
   ];
+
+  const optionalGrantedCount = recommendedItems.filter((item) => item.isGranted).length;
 
   const renderPermissionGroup = (
     groupTitle: string,
@@ -339,19 +320,21 @@ export const PermissionsScreen: React.FC = () => {
     marginTop = 0
   ) => (
     <View style={{ width: "100%", marginTop }}>
-      <Text
-        style={{
-          fontFamily: "Inter-SemiBold",
-          fontSize: 13.5,
-          lineHeight: 18,
-          includeFontPadding: false,
-          color: subtitleColor,
-          marginBottom: 8,
-          paddingHorizontal: 2,
-        }}
-      >
-        {groupTitle}
-      </Text>
+      {groupTitle ? (
+        <Text
+          style={{
+            fontFamily: "Inter-SemiBold",
+            fontSize: 13.5,
+            lineHeight: 18,
+            includeFontPadding: false,
+            color: subtitleColor,
+            marginBottom: 8,
+            paddingHorizontal: 2,
+          }}
+        >
+          {groupTitle}
+        </Text>
+      ) : null}
       <View
         style={{
           width: "100%",
@@ -534,7 +517,7 @@ export const PermissionsScreen: React.FC = () => {
               color: titleColor,
             }}
           >
-            {"Required "}
+            {"App "}
             <Text style={{ color: tokens.accentInk }}>Permissions</Text>
           </Text>
 
@@ -543,58 +526,69 @@ export const PermissionsScreen: React.FC = () => {
               textAlign: "center",
               maxWidth: 300,
               marginTop: 4,
-              marginBottom: isCompactHeight ? 10 : 12,
+              marginBottom: isCompactHeight ? 12 : 14,
               fontFamily: "Inter-Regular",
-              fontSize: 12,
+              fontSize: 12.5,
               lineHeight: 17,
               includeFontPadding: false,
               color: subtitleColor,
             }}
           >
-            Completely offline. No data leaves your device.
+            Everything stays private on your phone.
           </Text>
 
-          <View style={{ width: "100%", marginBottom: isCompactHeight ? 10 : 12 }}>
-            <SlidingSegmentedControl
-              options={[
-                { label: "Banking Safe", value: "banking_safe" as const },
-                { label: "Instant Shield", value: "instant_accessibility" as const },
-              ]}
-              value={enforcementMode}
-              onChange={(mode) => {
-                setStatusNotice(null);
-                updateEnforcementMode(mode);
-              }}
-              containerStyle={{
-                backgroundColor: cardBg,
-                borderColor: cardBorder,
-              }}
-              activeColor={tokens.accent}
-              activeTextColor={tokens.onAccent}
-              inactiveTextColor={subtitleColor}
-              height={36}
-              borderRadius={10}
-              fontSize={12.5}
-            />
-            <Text
+          {renderPermissionGroup("Required", requiredItems)}
+
+          <View style={{ width: "100%", marginTop: isCompactHeight ? 12 : 14 }}>
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.99}
+              onPress={() => setShowOptional((prev) => !prev)}
+              accessibilityRole="button"
+              accessibilityLabel={`Optional settings, ${optionalGrantedCount} of ${recommendedItems.length} enabled`}
+              accessibilityState={{ expanded: showOptional }}
               style={{
-                textAlign: "center",
-                marginTop: 5,
-                fontFamily: "Inter-Regular",
-                fontSize: 11.5,
-                lineHeight: 15,
-                includeFontPadding: false,
-                color: subtitleColor,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+                paddingHorizontal: 2,
+                paddingVertical: 6,
+                minHeight: 36,
               }}
             >
-              {isInstantMode
-                ? "Instant Accessibility blocks apps immediately (some banking apps may flag Accessibility)."
-                : "Banking Safe works without Accessibility enabled so banking apps run undisturbed."}
-            </Text>
-          </View>
+              <Text
+                style={{
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 13.5,
+                  lineHeight: 18,
+                  includeFontPadding: false,
+                  color: subtitleColor,
+                }}
+              >
+                {`Optional extras (${optionalGrantedCount}/${recommendedItems.length})`}
+              </Text>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
+                <Text
+                  style={{
+                    fontFamily: "Inter-Medium",
+                    fontSize: 12,
+                    lineHeight: 16,
+                    includeFontPadding: false,
+                    color: tokens.accentInk,
+                  }}
+                >
+                  {showOptional ? "Hide" : "Show"}
+                </Text>
+                {showOptional ? (
+                  <CaretUpIcon size={13} color={tokens.accentInk} weight="bold" />
+                ) : (
+                  <CaretDownIcon size={13} color={tokens.accentInk} weight="bold" />
+                )}
+              </View>
+            </SpringPressable>
 
-          {renderPermissionGroup("Required", requiredItems)}
-          {renderPermissionGroup("Recommended", recommendedItems, isCompactHeight ? 12 : 14)}
+            {showOptional && renderPermissionGroup("", recommendedItems, 4)}
+          </View>
 
           {statusNotice && (
             <View style={{ width: "100%", marginTop: 10 }}>
