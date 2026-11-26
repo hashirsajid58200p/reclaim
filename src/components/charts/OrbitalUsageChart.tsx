@@ -235,8 +235,8 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       return { badgeSize, orbitRadius };
     });
 
-    const appColorCount = topApps.length > 0 ? topApps.length : 1;
-    const segmentColors = getDonutSegmentColors(colorTheme, appColorCount, isDark);
+    const segmentColorCount = rawSegments.length > 0 ? rawSegments.length : 1;
+    const segmentColors = getDonutSegmentColors(colorTheme, segmentColorCount, isDark);
     const visualGap = 5 * scale;
     const capAllowance = 0;
     const minFractions = segmentMetrics.map(({ badgeSize, orbitRadius }) => {
@@ -264,12 +264,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
 
       return {
         ...seg,
-        color:
-          seg.key === "__other__"
-            ? tokens.accent
-            : idx < segmentColors.length
-            ? segmentColors[idx]
-            : surfaces.inactiveDot,
+        color: idx < segmentColors.length ? segmentColors[idx] : surfaces.inactiveDot,
         dashLength,
         dashOffset,
         startAngle,
