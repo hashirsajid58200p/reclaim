@@ -91,6 +91,13 @@ export const StatsScreen: React.FC = () => {
     () => getDonutSegmentColors(resolvedTheme, 10, isDark),
     [resolvedTheme, isDark]
   );
+  const calendarHeatmapColors = useMemo(
+    () =>
+      isDark
+        ? [donutColors[8], donutColors[5], donutColors[2], donutColors[0]]
+        : [donutColors[9], donutColors[7], donutColors[5], donutColors[3]],
+    [donutColors, isDark]
+  );
   const didMountRefreshRef = useRef(false);
 
   const [localDay, setLocalDay] = useState(getTodayDateString);
@@ -1357,19 +1364,9 @@ export const StatsScreen: React.FC = () => {
                       let cellText = surfaces.textSecondary;
 
                       if ((cell.totalUsageMs || 0) > 0) {
-                        if (ratio < 0.25) {
-                          cellBg = tokens.accentContainer;
-                          cellText = surfaces.textPrimary;
-                        } else if (ratio < 0.5) {
-                          cellBg = isDark ? tokens.accent + "66" : tokens.accent + "88";
-                          cellText = surfaces.textPrimary;
-                        } else if (ratio < 0.75) {
-                          cellBg = isDark ? tokens.accent + "B3" : tokens.accent + "CC";
-                          cellText = tokens.onAccent;
-                        } else {
-                          cellBg = tokens.accent;
-                          cellText = tokens.onAccent;
-                        }
+                        const levelIdx = ratio < 0.25 ? 0 : ratio < 0.5 ? 1 : ratio < 0.75 ? 2 : 3;
+                        cellBg = calendarHeatmapColors[levelIdx];
+                        cellText = tokens.onAccent;
                       }
 
                       return (
@@ -1432,10 +1429,9 @@ export const StatsScreen: React.FC = () => {
                 </Text>
                 <View style={{ flexDirection: "row", gap: 4, alignItems: "center" }}>
                   <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: surfaces.canvas, borderWidth: 1, borderColor: surfaces.border }} />
-                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: tokens.accentContainer }} />
-                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: isDark ? tokens.accent + "66" : tokens.accent + "88" }} />
-                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: isDark ? tokens.accent + "B3" : tokens.accent + "CC" }} />
-                  <View style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: tokens.accent }} />
+                  {calendarHeatmapColors.map((shade, idx) => (
+                    <View key={`legend-${idx}`} style={{ width: 10, height: 10, borderRadius: 2.5, backgroundColor: shade }} />
+                  ))}
                 </View>
                 <Text style={{ fontFamily: "Inter-Regular", fontSize: 10.5, lineHeight: 14, color: surfaces.textSecondary }}>
                   More
