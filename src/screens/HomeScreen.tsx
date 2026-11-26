@@ -437,7 +437,7 @@ export const HomeScreen: React.FC = () => {
 
   useEffect(() => {
     if (!selectedSliceKey) return;
-    const topApps = validDeviceApps.slice(0, 10);
+    const topApps = validDeviceApps.slice(0, 7);
     if (selectedSliceKey === "__other__") {
       const topAppsSum = topApps.reduce((sum, app) => sum + app.usedMs, 0);
       if (totalUsedTodayMs - topAppsSum <= MIN_DISPLAYED_APP_USAGE_MS) {
