@@ -458,6 +458,7 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
       expectedAliasThemes.forEach((styleName) => {
         expect(manifestXml).toContain(`android:theme="@style/${styleName}"`);
       });
+      expect(manifestXml).not.toContain("<activity-alias");
 
       expect(moduleKt).toContain('putString("pref_desired_launcher_component", desiredComponent)');
       expect(moduleKt).toContain("MainActivity.applyThemedTaskDescription(activity, sanitized, iconMode)");

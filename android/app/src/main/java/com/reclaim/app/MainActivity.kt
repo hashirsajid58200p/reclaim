@@ -5,6 +5,7 @@ import android.app.Activity
 import android.app.ActivityManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.graphics.BitmapFactory
@@ -23,6 +24,13 @@ import expo.modules.ReactActivityDelegateWrapper
 
 open class MainActivity : ReactActivity() {
   companion object {
+    @Volatile
+    private var skipNextStopReconcile: Boolean = false
+
+    fun suppressNextStopReconcile() {
+      skipNextStopReconcile = true
+    }
+
     private val VALID_THEMES = setOf("glacier", "coral", "ocean", "mint", "apricot")
     private const val PREF_DESIRED_LAUNCHER = "pref_desired_launcher_component"
     private const val DEFAULT_LAUNCHER = "MainActivityLight"
@@ -259,16 +267,37 @@ open class MainActivity : ReactActivity() {
 
   override fun onResume() {
     super.onResume()
+    skipNextStopReconcile = false
     try {
       AppMonitorService.ensureRunningIfNeeded(this)
     } catch (_: Exception) {}
   }
 
+  override fun startActivity(intent: Intent) {
+    skipNextStopReconcile = true
+    super.startActivity(intent)
+  }
+
+  override fun startActivity(intent: Intent, options: Bundle?) {
+    skipNextStopReconcile = true
+    super.startActivity(intent, options)
+  }
+
+  @Suppress("DEPRECATION")
+  override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+    skipNextStopReconcile = true
+    super.startActivityForResult(intent, requestCode, options)
+  }
+
   override fun onStop() {
     super.onStop()
     if (!isChangingConfigurations) {
-      // Disable any deferred previous launcher alias once backgrounded so only one app icon exists.
-      reconcileLauncherComponents(this, runningClassName = null)
+      if (skipNextStopReconcile) {
+        skipNextStopReconcile = false
+      } else {
+        // Disable any deferred previous launcher activity once backgrounded home so only one app icon exists.
+        reconcileLauncherComponents(this, runningClassName = null)
+      }
     }
   }
 
@@ -323,3 +352,14 @@ open class MainActivity : ReactActivity() {
           ?.emit("onSystemThemeChanged", params)
   }
 }
+
+class MainActivityLight : MainActivity()
+class MainActivityDark : MainActivity()
+class MainActivityCoralLight : MainActivity()
+class MainActivityCoralDark : MainActivity()
+class MainActivityOceanLight : MainActivity()
+class MainActivityOceanDark : MainActivity()
+class MainActivityMintLight : MainActivity()
+class MainActivityMintDark : MainActivity()
+class MainActivityApricotLight : MainActivity()
+class MainActivityApricotDark : MainActivity()

@@ -68,13 +68,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                     putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
                     putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Prevents uninstalling Reclaim while an app limit is active.")
                 }
-                val activity = reactApplicationContext.currentActivity
-                if (activity != null) {
-                    activity.startActivity(intent)
-                } else {
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    reactApplicationContext.startActivity(intent)
-                }
+                launchExternalSettingsIntent(intent)
             }
             promise.resolve(true)
         } catch (e: Exception) {
@@ -120,13 +114,21 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         }
     }
 
+    private fun launchExternalSettingsIntent(intent: Intent) {
+        MainActivity.suppressNextStopReconcile()
+        val activity = reactApplicationContext.currentActivity
+        if (activity != null) {
+            activity.startActivity(intent)
+        } else {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            reactApplicationContext.startActivity(intent)
+        }
+    }
+
     @ReactMethod
     fun openUsageStatsSettings() {
         try {
-            val intent = Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            reactApplicationContext.startActivity(intent)
+            launchExternalSettingsIntent(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS))
         } catch (e: Exception) {
             Log.e(TAG, "openUsageStatsSettings error", e)
         }
@@ -147,10 +149,9 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     fun openOverlaySettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             try {
-                val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + reactApplicationContext.packageName)).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                reactApplicationContext.startActivity(intent)
+                launchExternalSettingsIntent(
+                    Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + reactApplicationContext.packageName))
+                )
             } catch (e: Exception) {
                 Log.e(TAG, "openOverlaySettings error", e)
             }
@@ -196,18 +197,14 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                 putString(":settings:fragment_args_key", componentName)
             }
             val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 putExtra(":settings:fragment_args_key", componentName)
                 putExtra(":settings:show_fragment_args", bundle)
             }
-            reactApplicationContext.startActivity(intent)
+            launchExternalSettingsIntent(intent)
         } catch (e: Exception) {
             Log.w(TAG, "Deep-linked openAccessibilitySettings failed, falling back", e)
             try {
-                val fallback = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                reactApplicationContext.startActivity(fallback)
+                launchExternalSettingsIntent(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             } catch (e2: Exception) {
                 Log.e(TAG, "openAccessibilitySettings fallback error", e2)
             }
@@ -257,10 +254,8 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                 val intent = Intent(
                     Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM,
                     Uri.parse("package:${reactApplicationContext.packageName}")
-                ).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                }
-                reactApplicationContext.startActivity(intent)
+                )
+                launchExternalSettingsIntent(intent)
                 return
             }
         } catch (e: Exception) {
@@ -270,10 +265,8 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             val fallback = Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:${reactApplicationContext.packageName}")
-            ).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            reactApplicationContext.startActivity(fallback)
+            )
+            launchExternalSettingsIntent(fallback)
         } catch (e: Exception) {
             Log.e(TAG, "openExactAlarmSettings fallback error", e)
         }
@@ -311,9 +304,8 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         for (candidate in candidates) {
             if (candidate == null) continue
             try {
-                candidate.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 if (pm.resolveActivity(candidate, PackageManager.MATCH_DEFAULT_ONLY) != null) {
-                    reactApplicationContext.startActivity(candidate)
+                    launchExternalSettingsIntent(candidate)
                     return
                 }
             } catch (_: Exception) {}
@@ -323,10 +315,8 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             val fallback = Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                 Uri.parse("package:${reactApplicationContext.packageName}")
-            ).apply {
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            reactApplicationContext.startActivity(fallback)
+            )
+            launchExternalSettingsIntent(fallback)
         } catch (e: Exception) {
             Log.e(TAG, "openOemBackgroundSettings fallback error", e)
         }
@@ -376,9 +366,8 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                 val intent = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).apply {
                     putExtra(Settings.EXTRA_APP_PACKAGE, reactApplicationContext.packageName)
                     putExtra(Settings.EXTRA_CHANNEL_ID, targetChannel)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                reactApplicationContext.startActivity(intent)
+                launchExternalSettingsIntent(intent)
                 return
             }
         } catch (e: Exception) {
@@ -760,15 +749,13 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                     putExtra(Settings.EXTRA_APP_PACKAGE, reactApplicationContext.packageName)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             } else {
                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                     data = Uri.parse("package:${reactApplicationContext.packageName}")
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
             }
-            reactApplicationContext.startActivity(intent)
+            launchExternalSettingsIntent(intent)
         } catch (e: Exception) {
             Log.e(TAG, "openNotificationSettings error", e)
         }
@@ -793,9 +780,8 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                 if (pm != null && !pm.isIgnoringBatteryOptimizations(reactApplicationContext.packageName)) {
                     val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
                         data = Uri.parse("package:${reactApplicationContext.packageName}")
-                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
                     }
-                    reactApplicationContext.startActivity(intent)
+                    launchExternalSettingsIntent(intent)
                 }
             }
             promise.resolve(true)
