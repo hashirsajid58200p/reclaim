@@ -27,7 +27,6 @@ import {
   BriefcaseIcon,
   CaretDownIcon,
   CaretUpIcon,
-  ClockIcon,
   CoffeeIcon,
   LockIcon,
   PlusIcon,
@@ -658,35 +657,26 @@ export const HomeScreen: React.FC = () => {
                   justifyContent: "flex-end",
                 }}
               >
-                <View
+                <Text
                   accessible
                   accessibilityLabel={`Current time ${currentTimeLabel}`}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  maxFontSizeMultiplier={1.3}
                   style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: 6,
+                    color: titleColor,
+                    fontFamily: "Inter-Bold",
+                    fontSize: 22,
+                    lineHeight: 26,
+                    letterSpacing: -0.4,
                     marginBottom: 4,
+                    fontVariant: ["tabular-nums"],
+                    includeFontPadding: false,
                   }}
                 >
-                  <ClockIcon size={17} color={accentInk} weight="bold" />
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.8}
-                    maxFontSizeMultiplier={1.3}
-                    style={{
-                      color: titleColor,
-                      fontFamily: "Inter-Bold",
-                      fontSize: 22,
-                      lineHeight: 26,
-                      letterSpacing: -0.4,
-                      fontVariant: ["tabular-nums"],
-                      includeFontPadding: false,
-                    }}
-                  >
-                    {currentTimeLabel}
-                  </Text>
-                </View>
+                  {currentTimeLabel}
+                </Text>
 
                 <Text
                   numberOfLines={1}
