@@ -69,7 +69,12 @@ open class MainActivity : ReactActivity() {
 
     fun resolveDesiredLauncherComponent(context: Context): String {
       val pkgName = context.packageName
-      val saved = SecurityHelper.getAppPrefs(context).getString(PREF_DESIRED_LAUNCHER, null)
+      val prefs = SecurityHelper.getAppPrefs(context)
+      if (prefs.contains("pref_color_theme") || prefs.contains("pref_appearance_mode")) {
+        val (themeKey, iconMode) = resolveActiveIconPair(context)
+        return "$pkgName.${launcherSimpleNameForKey("${themeKey}_${iconMode}")}"
+      }
+      val saved = prefs.getString(PREF_DESIRED_LAUNCHER, null)
       val savedSimple = saved?.substringAfterLast(".")
       if (saved != null && savedSimple in LAUNCHER_CLASSES) {
         return "$pkgName.$savedSimple"

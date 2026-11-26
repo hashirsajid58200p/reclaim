@@ -404,9 +404,9 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             val runningName = activity?.componentName?.className
             if (!saved) {
                 MainActivity.reconcileLauncherComponents(reactApplicationContext, runningName)
-                val (_, iconMode) = MainActivity.resolveActiveIconPair(reactApplicationContext)
+                val (resolvedTheme, iconMode) = MainActivity.resolveActiveIconPair(reactApplicationContext)
                 activity?.runOnUiThread {
-                    MainActivity.applyThemedTaskDescription(activity, "glacier", iconMode)
+                    MainActivity.applyThemedTaskDescription(activity, resolvedTheme, iconMode)
                 }
             } else {
                 val (themeKey, iconMode) = MainActivity.resolveActiveIconPair(reactApplicationContext)
@@ -1119,16 +1119,21 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         try {
             val validThemes = listOf("coral", "ocean", "glacier", "mint", "apricot")
             val sanitized = if (validThemes.contains(colorTheme.lowercase())) colorTheme.lowercase() else "glacier"
+            val iconMode = if (isDark) "light" else "dark"
+            val pkgName = reactApplicationContext.packageName
+            val desiredComponent = "$pkgName.${MainActivity.launcherSimpleNameForKey("${sanitized}_${iconMode}")}"
             val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
             prefs.edit()
                 .putString("pref_color_theme", sanitized)
                 .putString("pref_appearance_mode", appearanceMode)
                 .putBoolean("pref_is_dark", isDark)
+                .putString("pref_desired_launcher_component", desiredComponent)
                 .apply()
             ReclaimWidgetProvider.updateAllWidgets(reactApplicationContext)
             reactApplicationContext.currentActivity?.let { activity ->
                 activity.runOnUiThread {
                     MainActivity.applySystemBarsTheme(activity, sanitized, isDark)
+                    MainActivity.applyThemedTaskDescription(activity, sanitized, iconMode)
                 }
             }
         } catch (e: Exception) {

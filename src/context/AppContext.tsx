@@ -333,7 +333,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (lastSyncedIconKeyRef.current === iconKey) return;
         lastSyncedIconKeyRef.current = iconKey;
         NativeBridge.setAppIcon?.(iconKey).catch(() => {});
-      }, 300);
+      }, 80);
     },
     []
   );
@@ -409,8 +409,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   );
 
   useEffect(() => {
+    if (!isInitialized) return;
     NativeBridge.syncTheme(colorTheme, settings.themeMode, effectiveTheme === "dark");
-  }, [colorTheme, settings.themeMode, effectiveTheme]);
+    scheduleAppIconSync(colorTheme, effectiveTheme);
+  }, [isInitialized, colorTheme, settings.themeMode, effectiveTheme, scheduleAppIconSync]);
 
 
   // ── Real-time system theme change handling ──────────────────────────────────

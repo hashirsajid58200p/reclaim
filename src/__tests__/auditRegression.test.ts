@@ -436,5 +436,33 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
       expect(settingsSrc).toContain(androidKavBehavior);
       expect(addAppSrc).toContain(androidKavBehavior);
     });
+
+    it("syncs launcher alias splash themes, task description, and system theme flips across cold boot", () => {
+      const rootDir = path.resolve(__dirname, "../..");
+      const manifestXml = fs.readFileSync(path.join(rootDir, "android/app/src/main/AndroidManifest.xml"), "utf8");
+      const moduleKt = fs.readFileSync(path.join(rootDir, "android/app/src/main/java/com/reclaim/app/ReclaimModule.kt"), "utf8");
+      const appCtxSrc = fs.readFileSync(path.join(rootDir, "src/context/AppContext.tsx"), "utf8");
+
+      const expectedAliasThemes = [
+        "Theme.App.SplashScreen.Glacier.Light",
+        "Theme.App.SplashScreen.Glacier.Dark",
+        "Theme.App.SplashScreen.Coral.Light",
+        "Theme.App.SplashScreen.Coral.Dark",
+        "Theme.App.SplashScreen.Ocean.Light",
+        "Theme.App.SplashScreen.Ocean.Dark",
+        "Theme.App.SplashScreen.Mint.Light",
+        "Theme.App.SplashScreen.Mint.Dark",
+        "Theme.App.SplashScreen.Apricot.Light",
+        "Theme.App.SplashScreen.Apricot.Dark",
+      ];
+      expectedAliasThemes.forEach((styleName) => {
+        expect(manifestXml).toContain(`android:theme="@style/${styleName}"`);
+      });
+
+      expect(moduleKt).toContain('putString("pref_desired_launcher_component", desiredComponent)');
+      expect(moduleKt).toContain("MainActivity.applyThemedTaskDescription(activity, sanitized, iconMode)");
+      expect(appCtxSrc).toContain("if (!isInitialized) return;\n    NativeBridge.syncTheme(");
+      expect(appCtxSrc).toContain("scheduleAppIconSync(colorTheme, effectiveTheme);");
+    });
   });
 });
