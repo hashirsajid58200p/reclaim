@@ -319,7 +319,6 @@ export const StorageService = {
       themeMode: "system",
       colorTheme: "glacier",
       logoVersion: "light",
-      dynamicIconEnabled: false,
       enforcementMode: "banking_safe",
       hapticFeedback: true,
       statusBarNotification: true,
@@ -369,7 +368,6 @@ export const StorageService = {
           avatarId: sanitizeOptionalString(parsed.avatarId),
           customAvatarUri: sanitizeOptionalString(parsed.customAvatarUri),
           enforcementMode: sanitizedMode,
-          dynamicIconEnabled: Boolean(parsed.dynamicIconEnabled),
           bankingExclusions: resolvedExclusions,
           bankingExclusionsSeeded: isSeeded,
           enforcementPaused: false,
@@ -420,7 +418,6 @@ export const StorageService = {
       avatarId: sanitizeOptionalString(settings.avatarId),
       customAvatarUri: sanitizeOptionalString(settings.customAvatarUri),
       enforcementMode: sanitizedMode,
-      dynamicIconEnabled: Boolean(settings.dynamicIconEnabled),
       bankingExclusionsSeeded:
         settings.bankingExclusionsSeeded ??
         Boolean(settings.bankingExclusions && settings.bankingExclusions.length > 0),

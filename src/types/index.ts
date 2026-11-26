@@ -60,7 +60,6 @@ export interface Settings {
   themeMode: AppearanceMode; // default: "system"
   colorTheme?: ColorTheme; // default: "glacier"
   logoVersion?: "light" | "dark"; // default: "light"
-  dynamicIconEnabled?: boolean; // default: false (opt-in to avoid launcher-switch kills)
   enforcementMode?: EnforcementMode; // default: "banking_safe"
   autoCleanUninstalled?: boolean; // default: true
   warningNotifications?: boolean; // default: true (5m remaining alert)

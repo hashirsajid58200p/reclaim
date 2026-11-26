@@ -930,17 +930,11 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             val targetName = "$pkgName.${MainActivity.launcherSimpleNameForKey(normalized)}"
             val activity = reactApplicationContext.currentActivity
             val runningName = activity?.componentName?.className
-            val dynamicEnabled = SecurityHelper.isDynamicIconEnabled(reactApplicationContext)
-            val changed = if (dynamicEnabled) {
-                MainActivity.updateLauncherComponents(
-                    reactApplicationContext,
-                    targetName,
-                    runningName
-                )
-            } else {
-                MainActivity.reconcileLauncherComponents(reactApplicationContext, runningName)
-                false
-            }
+            val changed = MainActivity.updateLauncherComponents(
+                reactApplicationContext,
+                targetName,
+                runningName
+            )
 
             val resolvedPair = when (normalized) {
                 "dark" -> Pair("glacier", "dark")

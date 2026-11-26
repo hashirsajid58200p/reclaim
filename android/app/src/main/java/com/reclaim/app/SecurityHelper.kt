@@ -1916,14 +1916,9 @@ object SecurityHelper {
         return sanitized
     }
 
-    fun isDynamicIconEnabled(context: Context): Boolean {
-        return getAppPrefs(context).getBoolean(PREF_DYNAMIC_ICON_ENABLED, false)
-    }
+    fun isDynamicIconEnabled(context: Context): Boolean = true
 
-    fun setDynamicIconEnabled(context: Context, enabled: Boolean): Boolean {
-        getAppPrefs(context).edit().putBoolean(PREF_DYNAMIC_ICON_ENABLED, enabled).apply()
-        return enabled
-    }
+    fun setDynamicIconEnabled(context: Context, enabled: Boolean): Boolean = true
 
     fun hasAnyActiveEnforcement(context: Context): Boolean {
         return try {

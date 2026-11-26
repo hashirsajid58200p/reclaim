@@ -41,7 +41,6 @@ import {
   KeyIcon,
   MagnifyingGlassIcon,
   ShieldCheckIcon,
-  SparkleIcon,
   TimerIcon,
   VibrateIcon,
   XIcon,
@@ -146,8 +145,6 @@ export const SettingsScreen: React.FC = () => {
     trackedApps,
     enforcementMode,
     updateEnforcementMode,
-    dynamicIconEnabled,
-    updateDynamicIconEnabled,
   } = useApp();
 
   const insets = useSafeAreaInsets();
@@ -553,48 +550,6 @@ export const SettingsScreen: React.FC = () => {
                   );
                 })}
               </View>
-            </View>
-
-            {/* Opt-in Dynamic App Icon */}
-            <View
-              className="flex-row items-center justify-between pt-3 gap-3"
-              style={{
-                borderTopWidth: 1,
-                borderTopColor: surfaces.border,
-              }}
-            >
-              <View className="flex-row items-center gap-3 flex-1 pr-1">
-                {renderIconBadge(SparkleIcon)}
-                <View className="flex-1">
-                  <Text
-                    style={{
-                      fontFamily: "Inter-Medium",
-                      fontSize: 14,
-                      lineHeight: 19,
-                      color: surfaces.textPrimary,
-                    }}
-                  >
-                    Dynamic app icon
-                  </Text>
-                  <Text
-                    className="mt-0.5"
-                    style={{
-                      fontFamily: "Inter-Regular",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      color: surfaces.textSecondary,
-                    }}
-                  >
-                    Match launcher icon to theme (may restart launcher on some phones)
-                  </Text>
-                </View>
-              </View>
-
-              <Switch
-                value={dynamicIconEnabled}
-                onValueChange={updateDynamicIconEnabled}
-                accessibilityLabel="Toggle dynamic app icon"
-              />
             </View>
           </View>
         </View>

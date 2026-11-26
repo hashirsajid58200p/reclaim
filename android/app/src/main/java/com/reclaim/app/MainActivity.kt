@@ -69,9 +69,6 @@ open class MainActivity : ReactActivity() {
 
     fun resolveDesiredLauncherComponent(context: Context): String {
       val pkgName = context.packageName
-      if (!SecurityHelper.isDynamicIconEnabled(context)) {
-        return "$pkgName.$DEFAULT_LAUNCHER"
-      }
       val saved = SecurityHelper.getAppPrefs(context).getString(PREF_DESIRED_LAUNCHER, null)
       val savedSimple = saved?.substringAfterLast(".")
       if (saved != null && savedSimple in LAUNCHER_CLASSES) {

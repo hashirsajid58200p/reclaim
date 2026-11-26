@@ -608,32 +608,6 @@ export const NativeBridge = {
     };
   },
 
-  async isDynamicIconEnabled(): Promise<boolean> {
-    if (Platform.OS === "android") {
-      if (!NativeReclaim?.isDynamicIconEnabled) return false;
-      try {
-        return Boolean(await NativeReclaim.isDynamicIconEnabled());
-      } catch (e) {
-        console.warn("isDynamicIconEnabled failed", e);
-        return false;
-      }
-    }
-    return false;
-  },
-
-  async setDynamicIconEnabled(enabled: boolean): Promise<boolean> {
-    if (Platform.OS === "android") {
-      if (!NativeReclaim?.setDynamicIconEnabled) return false;
-      try {
-        return Boolean(await NativeReclaim.setDynamicIconEnabled(enabled));
-      } catch (e) {
-        console.warn("setDynamicIconEnabled failed", e);
-        return false;
-      }
-    }
-    return enabled;
-  },
-
   async setAppIcon(iconKey: string): Promise<boolean> {
     if (Platform.OS === "android") {
       if (!NativeReclaim?.setAppIcon) return false;
