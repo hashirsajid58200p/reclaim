@@ -417,8 +417,16 @@ export const AddAppScreen: React.FC = () => {
     return `${m}m / day`;
   };
 
+  const activeLimitsCount = trackedApps.length;
+  const lockedTodayCount = useMemo(
+    () => trackedApps.filter((app) => isTrackedAppLockedToday(app)).length,
+    [trackedApps, localDay]
+  );
+
   const renderAppItem = useCallback(
-    ({ item }: { item: InstalledAppInfo }) => {
+    ({ item, index }: { item: InstalledAppInfo; index: number }) => {
+      const isFirst = index === 0;
+      const isLast = index === filteredApps.length - 1;
       const tracked = trackedMap.get(item.packageName);
       const isAlreadyTracked = Boolean(tracked);
       const isLocked = tracked ? isTrackedAppLockedToday(tracked) : false;
@@ -437,89 +445,115 @@ export const AddAppScreen: React.FC = () => {
       };
 
       return (
-        <SpringPressable
-          haptic="none"
-          scaleTo={0.985}
-          accessibilityRole="button"
-          accessibilityLabel={`${item.appName}, ${formatUsage()}${isAlreadyTracked && configuredLimitMs > 0 ? `, limit ${formatAllowance(configuredLimitMs)}` : ""}${isLocked ? ", locked" : ""}`}
-          onPress={() =>
-            tracked ? openEditLimitModal(item, tracked) : openAddLimitModal(item)
-          }
+        <View
           style={{
             width: "100%",
             maxWidth: 520,
             alignSelf: "center",
-            flexDirection: "row",
-            alignItems: "center",
-            justifyContent: "space-between",
             backgroundColor: surfaceBg,
             borderColor,
-            borderWidth: 1,
-            borderRadius: 16,
-            paddingHorizontal: 16,
-            paddingVertical: 13,
-            marginBottom: 8,
+            borderLeftWidth: 1,
+            borderRightWidth: 1,
+            borderTopWidth: isFirst ? 1 : 0,
+            borderBottomWidth: isLast ? 1 : 0,
+            borderTopLeftRadius: isFirst ? 16 : 0,
+            borderTopRightRadius: isFirst ? 16 : 0,
+            borderBottomLeftRadius: isLast ? 16 : 0,
+            borderBottomRightRadius: isLast ? 16 : 0,
+            overflow: "hidden",
           }}
         >
-          {/* Left: 34dp Icon + Names */}
-          <View className="flex-row items-center gap-3 flex-1 pr-2" style={{ minWidth: 110 }}>
-            <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={34} />
-            <View className="flex-1">
-              <Text
-                numberOfLines={1}
-                style={{
-                  color: titleColor,
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 14,
-                  lineHeight: 19,
-                  includeFontPadding: false,
-                }}
-              >
-                {item.appName}
-              </Text>
-              <Text
-                style={{
-                  color: subtitleColor,
-                  fontFamily: "Inter-Regular",
-                  fontSize: 12,
-                  lineHeight: 16,
-                  marginTop: 2,
-                  fontVariant: ["tabular-nums"],
-                  includeFontPadding: false,
-                }}
-              >
-                {formatUsage()}
-              </Text>
+          <SpringPressable
+            haptic="none"
+            scaleTo={0.99}
+            accessibilityRole="button"
+            accessibilityLabel={`${item.appName}, ${formatUsage()}${isAlreadyTracked && configuredLimitMs > 0 ? `, limit ${formatAllowance(configuredLimitMs)}` : ""}${isLocked ? ", locked" : ""}`}
+            onPress={() =>
+              tracked ? openEditLimitModal(item, tracked) : openAddLimitModal(item)
+            }
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+              minHeight: 60,
+            }}
+          >
+            {/* Left: 36dp Icon + Aligned Title & Usage Column */}
+            <View className="flex-row items-center gap-3 flex-1 pr-2" style={{ minWidth: 110 }}>
+              <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={36} />
+              <View className="flex-1" style={{ gap: 2 }}>
+                <Text
+                  numberOfLines={1}
+                  style={{
+                    color: titleColor,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 14.5,
+                    lineHeight: 20,
+                    includeFontPadding: false,
+                  }}
+                >
+                  {item.appName}
+                </Text>
+                <Text
+                  style={{
+                    color: subtitleColor,
+                    fontFamily: "Inter-Regular",
+                    fontSize: 12,
+                    lineHeight: 16,
+                    fontVariant: ["tabular-nums"],
+                    includeFontPadding: false,
+                  }}
+                >
+                  {formatUsage()}
+                </Text>
+              </View>
             </View>
-          </View>
 
-          {/* Right: Allowance + Toggle */}
-          <View className="flex-row items-center gap-2" style={{ flexShrink: 0 }}>
-            {isAlreadyTracked && isLocked && <StatusPill isLocked={true} />}
-            {isAlreadyTracked && configuredLimitMs > 0 && (
-              <Text
-                maxFontSizeMultiplier={1.3}
-                style={{
-                  color: subtitleColor,
-                  fontFamily: "Inter-Medium",
-                  fontSize: 12,
-                  lineHeight: 16,
-                  fontVariant: ["tabular-nums"],
-                }}
-              >
-                {formatAllowance(configuredLimitMs)}
-              </Text>
-            )}
-            <Switch
-              value={isAlreadyTracked}
-              onValueChange={(next) => handleToggleApp(item, next)}
-              accessibilityLabel={`Toggle daily limit for ${item.appName}`}
+            {/* Right: Active Limit Meta + Toggle */}
+            <View className="flex-row items-center gap-2.5" style={{ flexShrink: 0 }}>
+              {isAlreadyTracked && isLocked ? (
+                <StatusPill isLocked={true} />
+              ) : (
+                isAlreadyTracked &&
+                configuredLimitMs > 0 && (
+                  <Text
+                    maxFontSizeMultiplier={1.3}
+                    style={{
+                      color: accentInk,
+                      fontFamily: "Inter-SemiBold",
+                      fontSize: 12,
+                      lineHeight: 16,
+                      fontVariant: ["tabular-nums"],
+                    }}
+                  >
+                    {formatAllowance(configuredLimitMs)}
+                  </Text>
+                )
+              )}
+              <Switch
+                value={isAlreadyTracked}
+                onValueChange={(next) => handleToggleApp(item, next)}
+                accessibilityLabel={`Toggle daily limit for ${item.appName}`}
+              />
+            </View>
+          </SpringPressable>
+
+          {!isLast && (
+            <View
+              style={{
+                height: 1,
+                marginLeft: 64,
+                backgroundColor: borderColor,
+              }}
             />
-          </View>
-        </SpringPressable>
+          )}
+        </View>
       );
     },
     [
+      filteredApps.length,
       openAddLimitModal,
       openEditLimitModal,
       handleToggleApp,
@@ -528,54 +562,66 @@ export const AddAppScreen: React.FC = () => {
       borderColor,
       titleColor,
       subtitleColor,
+      accentInk,
     ]
   );
 
   const listHeader = useMemo(() => {
+    const heroHeadline =
+      activeLimitsCount === 0
+        ? "No limits active"
+        : `${activeLimitsCount} ${activeLimitsCount === 1 ? "app" : "apps"} limited`;
+    const heroSubline =
+      activeLimitsCount === 0
+        ? "Pick an app below to set a daily cap"
+        : lockedTodayCount > 0
+        ? `${lockedTodayCount} locked until 12:00 AM`
+        : "Tap any row to adjust or remove its limit";
+
     return (
       <View
-        className="flex-col gap-3 pt-3 pb-2"
+        className="flex-col gap-3 pt-2 pb-2"
         style={{ width: "100%", maxWidth: 520, alignSelf: "center" }}
       >
-        {/* Cat Hero Banner */}
+        {/* Quiet Canvas Summary + Cat Companion (no redundant banner box) */}
         <View
           style={{
-            backgroundColor: surfaceBg,
-            borderColor,
-            borderWidth: 1,
-            borderRadius: 16,
-            paddingHorizontal: 18,
-            paddingVertical: 14,
+            paddingHorizontal: 2,
+            paddingTop: 2,
+            paddingBottom: 2,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             gap: 12,
           }}
         >
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
               style={{
                 color: titleColor,
-                fontFamily: "Inter-Bold",
-                fontSize: 16,
-                lineHeight: 21,
+                fontFamily: "Inter-SemiBold",
+                fontSize: 18,
+                lineHeight: 23,
                 letterSpacing: -0.25,
+                fontVariant: ["tabular-nums"],
                 includeFontPadding: false,
               }}
             >
-              {"Set daily "}
-              <Text style={{ color: tokens.accentInk }}>app limits</Text>
+              {heroHeadline}
             </Text>
             <Text
               style={{
                 color: subtitleColor,
                 fontFamily: "Inter-Regular",
-                fontSize: 12,
+                fontSize: 12.5,
                 lineHeight: 17,
-                marginTop: 4,
+                fontVariant: ["tabular-nums"],
               }}
             >
-              Choose an app below to stay in control of your screen time.
+              {heroSubline}
             </Text>
           </View>
 
@@ -584,15 +630,15 @@ export const AddAppScreen: React.FC = () => {
             resizeMode="contain"
             accessible
             accessibilityLabel="Cat setting an app timer limit"
-            style={{ width: 102, height: 76 }}
+            style={{ width: 88, height: 66 }}
           />
         </View>
 
-        {/* Search Bar */}
+        {/* Search Field */}
         <View
           className="flex-row items-center px-3"
           style={{
-            minHeight: 42,
+            minHeight: 44,
             borderRadius: 12,
             backgroundColor: surfaceBg,
             borderColor: isSearchFocused ? tokens.accentInk : borderColor,
@@ -630,12 +676,12 @@ export const AddAppScreen: React.FC = () => {
           )}
         </View>
 
-        {/* Horizontal Category Chips (Single Clean Row) */}
+        {/* Quiet Borderless Category Tabs (Horizontal Scroll) */}
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: 8, paddingRight: 4 }}
+          contentContainerStyle={{ gap: 4, paddingRight: 4 }}
         >
           {CATEGORIES.map((cat) => {
             const isSelected = selectedCategory === cat;
@@ -643,22 +689,20 @@ export const AddAppScreen: React.FC = () => {
               <SpringPressable
                 key={cat}
                 haptic="tick"
-                scaleTo={0.95}
+                scaleTo={0.96}
                 onPress={() => setSelectedCategory(cat)}
                 accessibilityRole="button"
                 accessibilityLabel={`${cat} category`}
                 accessibilityState={{ selected: isSelected }}
                 hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }}
                 style={{
-                  minHeight: 34,
+                  minHeight: 32,
                   paddingVertical: 6,
-                  paddingHorizontal: 13,
+                  paddingHorizontal: 12,
                   borderRadius: 10,
                   alignItems: "center",
                   justifyContent: "center",
-                  backgroundColor: isSelected ? tokens.accent : surfaceBg,
-                  borderColor: isSelected ? tokens.accent : borderColor,
-                  borderWidth: 1,
+                  backgroundColor: isSelected ? tokens.accent : "transparent",
                 }}
               >
                 <Text
@@ -677,22 +721,35 @@ export const AddAppScreen: React.FC = () => {
           })}
         </ScrollView>
 
-        {/* Section Header: Installed apps + inline A–Z | Most used sort */}
-        <View className="flex-row items-center justify-between gap-2 mt-1 pt-0.5 pb-0.5">
-          <Text
-            style={{
-              flex: 1,
-              flexShrink: 1,
-              color: subtitleColor,
-              fontFamily: "Inter-SemiBold",
-              fontSize: 13,
-              lineHeight: 18,
-            }}
-          >
-            Installed apps
-          </Text>
+        {/* Section Header: Installed Apps Count + Sort Control */}
+        <View className="flex-row items-center justify-between gap-2 mt-1 pt-0.5">
+          <View className="flex-row items-center gap-1.5 flex-1 pr-2">
+            <Text
+              numberOfLines={1}
+              style={{
+                flexShrink: 1,
+                color: subtitleColor,
+                fontFamily: "Inter-SemiBold",
+                fontSize: 13,
+                lineHeight: 18,
+              }}
+            >
+              Installed apps
+            </Text>
+            <Text
+              style={{
+                color: surfaces.textTertiary,
+                fontFamily: "Inter-Medium",
+                fontSize: 12,
+                lineHeight: 16,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {filteredApps.length}
+            </Text>
+          </View>
 
-          <View style={{ minWidth: 146, maxWidth: 176 }}>
+          <View style={{ minWidth: 146, maxWidth: 172 }}>
             <SlidingSegmentedControl<SortMode>
               value={sortMode}
               onChange={setSortMode}
@@ -700,7 +757,7 @@ export const AddAppScreen: React.FC = () => {
                 { label: "A–Z", value: "alpha" },
                 { label: "Most used", value: "usage" },
               ]}
-              height={36}
+              height={34}
               borderRadius={10}
               fontSize={12}
               activeColor={tokens.accent}
@@ -716,9 +773,13 @@ export const AddAppScreen: React.FC = () => {
       </View>
     );
   }, [
+    activeLimitsCount,
+    lockedTodayCount,
+    filteredApps.length,
     tokens,
     resolvedTheme,
     surfaces.placeholder,
+    surfaces.textTertiary,
     surfaceBg,
     borderColor,
     titleColor,
