@@ -27,6 +27,7 @@ jest.mock("../services/nativeBridge", () => ({
     hasNotificationPermission: jest.fn().mockResolvedValue(true),
     isBatteryOptimizationIgnored: jest.fn().mockResolvedValue(true),
     getTodayUsageStats: jest.fn().mockResolvedValue(0),
+    unlockPackage: jest.fn().mockResolvedValue(true),
   },
 }));
 
@@ -358,6 +359,82 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
       expect(settingsSrc).toContain("sortedBankingApps");
       expect(settingsSrc).toContain("extraData={bankingExclusions}");
       expect(settingsSrc).not.toContain("{item.packageName}");
+    });
+  });
+
+  describe("Multi-Device Responsiveness, State Recovery & Compatibility Guards", () => {
+    it("recovers safely when streak record or tracked_apps JSON is corrupted", async () => {
+      (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce("null");
+      const streak = await StorageService.getFocusStreakRecord();
+      expect(streak.currentStreak).toBe(1);
+      expect(streak.highestMilestoneCelebrated).toBe(0);
+      expect(streak.lastActiveDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(typeof streak.lastUpdatedTimestamp).toBe("number");
+
+      const fallbackApp: TrackedApp = {
+        packageName: "com.example.fallback",
+        appName: "Fallback",
+        dailyLimitMs: 15 * 60_000,
+        weekendLimitMs: 0,
+        usedTodayMs: 0,
+        isLocked: false,
+        lockDate: "2026-11-26",
+        category: "OTHER",
+      };
+      const { NativeBridge } = require("../services/nativeBridge");
+      (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce("{corrupted");
+      (NativeBridge.getLockedApps as jest.Mock).mockResolvedValueOnce([fallbackApp]);
+      const recovered = await StorageService.getTrackedApps();
+      expect(recovered).toHaveLength(1);
+      expect(recovered[0].packageName).toBe("com.example.fallback");
+    });
+
+    it("catches native failures cleanly in unlockTrackedApp without throwing", async () => {
+      const today = new Date();
+      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      const stored: TrackedApp[] = [
+        {
+          packageName: "com.unlocked.fail",
+          appName: "Test",
+          dailyLimitMs: 30 * 60_000,
+          weekendLimitMs: 0,
+          usedTodayMs: 0,
+          isLocked: false,
+          lockDate: todayStr,
+          category: "OTHER",
+        },
+      ];
+      const { NativeBridge } = require("../services/nativeBridge");
+      (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify(stored));
+      (NativeBridge.unlockPackage as jest.Mock).mockRejectedValueOnce(new Error("Bridge down"));
+
+      const result = await StorageService.unlockTrackedApp("com.unlocked.fail");
+      expect(result.success).toBe(false);
+      expect(result.error).toContain("Bridge down");
+    });
+
+    it("enforces tablet maxWidth, Android KeyboardAvoidingView, and minHeight safeguards across screens", () => {
+      const readSrc = (relPath: string) =>
+        fs.readFileSync(path.resolve(__dirname, "..", relPath), "utf8");
+
+      const statsSrc = readSrc("screens/StatsScreen.tsx");
+      const settingsSrc = readSrc("screens/SettingsScreen.tsx");
+      const addAppSrc = readSrc("screens/AddAppScreen.tsx");
+      const welcomeSrc = readSrc("screens/WelcomeScreen.tsx");
+      const profileSrc = readSrc("screens/ProfileScreen.tsx");
+      const bottomNavSrc = readSrc("components/navigation/BottomNavBar.tsx");
+      const modalSrc = readSrc("components/modals/Modal.tsx");
+
+      expect(statsSrc).toContain("maxWidth: 540");
+      expect(settingsSrc).toContain("maxWidth: 540");
+      expect(bottomNavSrc).toContain("maxWidth: 540");
+      expect(modalSrc).toContain("<ScrollView");
+
+      const androidKavBehavior = 'Platform.OS === "ios" ? "padding" : "height"';
+      expect(welcomeSrc).toContain(androidKavBehavior);
+      expect(profileSrc).toContain(androidKavBehavior);
+      expect(settingsSrc).toContain(androidKavBehavior);
+      expect(addAppSrc).toContain(androidKavBehavior);
     });
   });
 });

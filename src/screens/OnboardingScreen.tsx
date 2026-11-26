@@ -206,7 +206,7 @@ export const OnboardingScreen: React.FC = () => {
 
           <Text
             accessibilityRole="header"
-            numberOfLines={1}
+            numberOfLines={2}
             adjustsFontSizeToFit
             minimumFontScale={0.78}
             style={{
@@ -331,10 +331,11 @@ export const OnboardingScreen: React.FC = () => {
             accessibilityLabel={step === 0 ? "Continue" : "Get Started"}
             accessibilityState={{ disabled: saving, busy: saving }}
             style={{
-              height: 50,
+              minHeight: 50,
               borderRadius: 14,
               alignSelf: "center",
-              paddingHorizontal: 46,
+              paddingHorizontal: 36,
+              paddingVertical: 12,
               backgroundColor: tokens.accent,
               alignItems: "center",
               justifyContent: "center",

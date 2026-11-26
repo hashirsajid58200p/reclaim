@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Animated, Easing, Image, ImageSourcePropType, Modal as RNModal, Text, TouchableWithoutFeedback, View } from "react-native";
+import { Animated, Easing, Image, ImageSourcePropType, Modal as RNModal, ScrollView, Text, TouchableWithoutFeedback, View } from "react-native";
 import { Button } from "../ui/Button";
 import { useApp } from "../../context/AppContext";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
@@ -117,6 +117,7 @@ export const Modal: React.FC<ModalProps> = ({
                 borderColor: tokens.borderSubtle,
                 borderWidth: 1,
                 borderRadius: 20,
+                maxHeight: "86%",
                 paddingHorizontal: hasHeroImage ? 22 : 16,
                 paddingTop: hasHeroImage ? 22 : 16,
                 paddingBottom: hasHeroImage ? 20 : 16,
@@ -124,71 +125,77 @@ export const Modal: React.FC<ModalProps> = ({
               }}
               className="w-full max-w-[340px] flex-col gap-2.5"
             >
-              {heroImage ? (
-                <View style={{ alignItems: "center", marginBottom: 4 }}>
-                  <Image
-                    source={heroImage}
-                    resizeMode="contain"
-                    accessible={Boolean(heroImageLabel)}
-                    accessibilityLabel={heroImageLabel}
-                    style={{ width: 132, height: 132 }}
-                  />
-                </View>
-              ) : null}
-
-              <View className="flex-row items-center gap-2">
-                {icon ? <View className="shrink-0">{icon}</View> : null}
-                <Text
-                  numberOfLines={2}
-                  style={{
-                    color: tokens.textPrimary,
-                    fontFamily: hasHeroImage ? "Inter-Bold" : "Inter-SemiBold",
-                    fontSize: hasHeroImage ? 17 : 16,
-                    lineHeight: hasHeroImage ? 23 : 22,
-                    textAlign: hasHeroImage ? "center" : "left",
-                  }}
-                  className="flex-1"
-                >
-                  {title}
-                </Text>
-              </View>
-
-              <Text
-                style={{
-                  color: tokens.textSecondary,
-                  fontFamily: "Inter-Regular",
-                  fontSize: hasHeroImage ? 13.5 : 13,
-                  lineHeight: hasHeroImage ? 20 : 19,
-                  textAlign: hasHeroImage ? "center" : "left",
-                }}
+              <ScrollView
+                style={{ flexShrink: 1 }}
+                contentContainerStyle={{ gap: 10 }}
+                showsVerticalScrollIndicator={false}
+                bounces={false}
               >
-                {description}
-              </Text>
+                {heroImage ? (
+                  <View style={{ alignItems: "center", marginBottom: 4 }}>
+                    <Image
+                      source={heroImage}
+                      resizeMode="contain"
+                      accessible={Boolean(heroImageLabel)}
+                      accessibilityLabel={heroImageLabel}
+                      style={{ width: 132, height: 132 }}
+                    />
+                  </View>
+                ) : null}
 
-              {calloutText ? (
+                <View className="flex-row items-center gap-2">
+                  {icon ? <View className="shrink-0">{icon}</View> : null}
+                  <Text
+                    style={{
+                      color: tokens.textPrimary,
+                      fontFamily: hasHeroImage ? "Inter-Bold" : "Inter-SemiBold",
+                      fontSize: hasHeroImage ? 17 : 16,
+                      lineHeight: hasHeroImage ? 23 : 22,
+                      textAlign: hasHeroImage ? "center" : "left",
+                    }}
+                    className="flex-1"
+                  >
+                    {title}
+                  </Text>
+                </View>
+
                 <Text
                   style={{
-                    color:
-                      calloutVariant === "info"
-                        ? tokens.accentInk
-                        : calloutVariant === "warning"
-                        ? tokens.warning
-                        : tokens.danger,
-                    fontFamily: "Inter-Medium",
-                    fontSize: 12,
-                    lineHeight: 17,
+                    color: tokens.textSecondary,
+                    fontFamily: "Inter-Regular",
+                    fontSize: hasHeroImage ? 13.5 : 13,
+                    lineHeight: hasHeroImage ? 20 : 19,
                     textAlign: hasHeroImage ? "center" : "left",
                   }}
                 >
-                  {calloutText}
+                  {description}
                 </Text>
-              ) : null}
+
+                {calloutText ? (
+                  <Text
+                    style={{
+                      color:
+                        calloutVariant === "info"
+                          ? tokens.accentInk
+                          : calloutVariant === "warning"
+                          ? tokens.warning
+                          : tokens.danger,
+                      fontFamily: "Inter-Medium",
+                      fontSize: 12,
+                      lineHeight: 17,
+                      textAlign: hasHeroImage ? "center" : "left",
+                    }}
+                  >
+                    {calloutText}
+                  </Text>
+                ) : null}
+              </ScrollView>
 
               <View
                 className={
                   hasHeroImage && singleButton
                     ? "pt-2"
-                    : "flex-row justify-end items-center gap-2 pt-1.5"
+                    : "flex-row flex-wrap justify-end items-center gap-2 pt-1.5"
                 }
               >
                 {singleButton ? (

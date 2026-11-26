@@ -72,6 +72,9 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
         <IconComponent size={18} color={color} weight="fill" />
         <Text
           numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          maxFontSizeMultiplier={1.35}
           style={{
             color,
             fontFamily: isActive ? "Inter-SemiBold" : "Inter-Medium",
@@ -112,7 +115,7 @@ export const BottomNavBar: React.FC = () => {
     NAV_ITEMS.findIndex((item) => item.id === currentScreen)
   );
   const tabWidth = barWidth > 0 ? barWidth / NAV_ITEMS.length : 0;
-  const pillWidth = tabWidth > 0 ? Math.min(92, Math.max(68, tabWidth - 20)) : 0;
+  const pillWidth = tabWidth > 0 ? Math.min(116, Math.max(68, tabWidth - 12)) : 0;
 
   useEffect(() => {
     if (tabWidth <= 0) return;
@@ -149,6 +152,7 @@ export const BottomNavBar: React.FC = () => {
     >
       <View
         onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+        style={{ maxWidth: 540, width: "100%", alignSelf: "center" }}
         className="flex-row justify-around items-center relative"
       >
         {pillWidth > 0 && (

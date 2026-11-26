@@ -499,6 +499,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
             >
               <Text
                 numberOfLines={1}
+                maxFontSizeMultiplier={1.25}
                 style={{
                   fontSize: 10.5,
                   lineHeight: 13,
@@ -517,6 +518,9 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                 <>
                   <Text
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    maxFontSizeMultiplier={1.25}
                     ellipsizeMode="tail"
                     style={{
                       fontSize: 12,
@@ -533,6 +537,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
+                    maxFontSizeMultiplier={1.25}
                     style={{
                       fontSize: 24,
                       lineHeight: 28,
@@ -548,6 +553,9 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                   </Text>
                   <Text
                     numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.78}
+                    maxFontSizeMultiplier={1.25}
                     style={{
                       fontSize: 11,
                       lineHeight: 14,
@@ -566,6 +574,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
+                  maxFontSizeMultiplier={1.25}
                   style={{
                     fontSize: 28,
                     lineHeight: 32,
@@ -610,7 +619,8 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    minimumFontScale={0.85}
+                    minimumFontScale={0.78}
+                    maxFontSizeMultiplier={1.25}
                     style={{
                       flexShrink: 1,
                       fontSize: 11.5,

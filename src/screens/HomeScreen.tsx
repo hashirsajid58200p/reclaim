@@ -633,6 +633,7 @@ export const HomeScreen: React.FC = () => {
               <View
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   paddingRight: 4,
                   paddingBottom: 2,
                   justifyContent: "flex-end",
@@ -640,6 +641,9 @@ export const HomeScreen: React.FC = () => {
               >
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
+                  maxFontSizeMultiplier={1.3}
                   style={{
                     color: accentInk,
                     fontFamily: "Inter-SemiBold",
@@ -655,6 +659,7 @@ export const HomeScreen: React.FC = () => {
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   minimumFontScale={0.7}
+                  maxFontSizeMultiplier={1.3}
                   style={{
                     color: titleColor,
                     fontFamily: "Inter-Bold",
@@ -782,7 +787,8 @@ export const HomeScreen: React.FC = () => {
                           borderColor: dividerColor,
                           borderRadius: 12,
                           paddingHorizontal: 16,
-                          height: 36,
+                          paddingVertical: 8,
+                          minHeight: 36,
                           alignItems: "center",
                           justifyContent: "center",
                           opacity: isUpdatingFocus ? 0.6 : 1,
@@ -1188,7 +1194,7 @@ export const HomeScreen: React.FC = () => {
         style={{
           position: "absolute",
           right: Math.max(20, (width - maxContentWidth) / 2 + 20),
-          bottom: 72 + Math.max(insets.bottom, 6),
+          bottom: 78 + Math.max(insets.bottom, 6),
           width: 52,
           height: 52,
           borderRadius: 16,

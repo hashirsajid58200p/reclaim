@@ -7,7 +7,11 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -140,10 +144,21 @@ object ReclaimNotificationManager {
         SecurityHelper.getAppPrefs(context).edit().putString(deliveryKey(kind, packageName), today).apply()
     }
 
+    private fun canPostNotifications(context: Context): Boolean {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        }
+        return true
+    }
+
     @Synchronized
     fun sendWarningNotification(context: Context, packageName: String, appName: String, remainingMins: Int) {
         try {
-            if (!getPrefBoolean(context, KEY_NOTIF_WARNINGS, true)) {
+            if (!getPrefBoolean(context, KEY_NOTIF_WARNINGS, true) || !canPostNotifications(context)) {
                 return
             }
 
@@ -184,7 +199,7 @@ object ReclaimNotificationManager {
     @Synchronized
     fun sendLockoutNotification(context: Context, packageName: String, appName: String) {
         try {
-            if (!getPrefBoolean(context, KEY_NOTIF_LOCKS, true)) {
+            if (!getPrefBoolean(context, KEY_NOTIF_LOCKS, true) || !canPostNotifications(context)) {
                 return
             }
 
@@ -224,7 +239,7 @@ object ReclaimNotificationManager {
     @Synchronized
     fun sendCategoryLockoutNotification(context: Context, category: String, appName: String) {
         try {
-            if (!getPrefBoolean(context, KEY_NOTIF_LOCKS, true)) {
+            if (!getPrefBoolean(context, KEY_NOTIF_LOCKS, true) || !canPostNotifications(context)) {
                 return
             }
             val normalizedCat = category.trim().uppercase(Locale.US)
@@ -277,7 +292,7 @@ object ReclaimNotificationManager {
                 managerForCleanup?.cancel("cat_$cat", 1003)
             }
 
-            if (!getPrefBoolean(context, KEY_NOTIF_RESET, true) || unlockedCount <= 0 || deliveredToday(context, "reset", "daily")) {
+            if (!getPrefBoolean(context, KEY_NOTIF_RESET, true) || unlockedCount <= 0 || deliveredToday(context, "reset", "daily") || !canPostNotifications(context)) {
                 return
             }
 
@@ -437,7 +452,7 @@ object ReclaimNotificationManager {
 
     fun sendWeeklySummary(context: Context, totalUsageHours: Double, diffPercent: Double) {
         try {
-            if (!getPrefBoolean(context, KEY_NOTIF_RESET, true) || deliveredToday(context, "weekly", "summary")) return
+            if (!getPrefBoolean(context, KEY_NOTIF_RESET, true) || deliveredToday(context, "weekly", "summary") || !canPostNotifications(context)) return
             initChannels(context)
             val pendingIntent = getLaunchPendingIntent(context)
             val hoursStr = String.format(Locale.US, "%.1f", totalUsageHours)

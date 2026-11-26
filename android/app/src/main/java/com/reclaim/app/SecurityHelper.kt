@@ -434,17 +434,20 @@ object SecurityHelper {
             val appPrefs = getAppPrefs(context)
             val lastResetDate = appPrefs.getString(KEY_LAST_RESET_DATE, null)
 
-            var needsReset = lastResetDate != null && lastResetDate != todayStr
+            var needsReset = lastResetDate != null && todayStr > lastResetDate
             if (!needsReset) {
                 val jsonStr = appPrefs.getString("locked_apps_json", null)
                     ?: getPreferences(context).getString(KEY_LOCKED_APPS_JSON, null)
                 if (jsonStr != null) {
                     val arr = JSONArray(jsonStr)
+                    val dateNotRolledBack = lastResetDate == null || todayStr >= lastResetDate
                     for (i in 0 until arr.length()) {
                         val item = arr.optJSONObject(i) ?: continue
                         val itemDate = item.optString("lockDate", "")
                         val itemExp = item.optLong("lockExpirationTimestamp", 0L)
-                        if ((itemDate.isNotEmpty() && itemDate != todayStr) || (itemExp in 1..now)) {
+                        if ((dateNotRolledBack && itemDate.isNotEmpty() && todayStr > itemDate) ||
+                            (dateNotRolledBack && itemExp in 1..now)
+                        ) {
                             needsReset = true
                             break
                         }
@@ -618,7 +621,11 @@ object SecurityHelper {
             if (isPersistedDailyLockActive(item)) return true
             if (!isScheduleActiveToday(item.optString("scheduleType", "everyday"))) return false
             val limit = getEffectiveDailyLimitMs(item.optDouble("dailyLimitMs", 0.0), item.optDouble("weekendLimitMs", 0.0))
-            val liveUsage = getTodayPackageUsage(context, packageName).toDouble()
+            val liveUsage = try {
+                getTodayPackageUsage(context, packageName).toDouble()
+            } catch (_: Exception) {
+                0.0
+            }
             val rawInitial = item.optDouble("initialUsageMs", 0.0)
             val effectiveInitial = if (liveUsage >= rawInitial) rawInitial else 0.0
             val elapsed = Math.max(0.0, liveUsage - effectiveInitial)
@@ -1370,6 +1377,10 @@ object SecurityHelper {
             val imePackages = getImePackages(context)
 
             synchronized(foregroundLock) {
+                if (sharedForegroundCursor.lastEventTimestamp > now + 5000L) {
+                    sharedForegroundCursor.lastEventTimestamp = 0L
+                    sharedForegroundCursor.activeOrder.clear()
+                }
                 val queryStart = if (sharedForegroundCursor.lastEventTimestamp > 0L) {
                     Math.max(0L, sharedForegroundCursor.lastEventTimestamp - 1000L)
                 } else {
@@ -1546,10 +1557,15 @@ object SecurityHelper {
 
             if (targetItem != null) {
                 val isLocked = targetItem.optBoolean("isLocked", false)
-                val dailyLimitMs = targetItem.optDouble("dailyLimitMs", 0.0)
+                val scheduleType = targetItem.optString("scheduleType", "everyday")
+                val effectiveLimitMs = getEffectiveDailyLimitMs(
+                    targetItem.optDouble("dailyLimitMs", 0.0),
+                    targetItem.optDouble("weekendLimitMs", 0.0)
+                )
                 val usedTodayMs = targetItem.optDouble("usedTodayMs", 0.0)
                 val currentElapsed = Math.max(0.0, usedTodayMs)
-                val currentlyLocked = isLocked || (dailyLimitMs > 0 && currentElapsed >= dailyLimitMs)
+                val currentlyLocked = isLocked ||
+                    (isScheduleActiveToday(scheduleType) && effectiveLimitMs > 0 && currentElapsed >= effectiveLimitMs)
 
                 if (currentlyLocked) {
                     val appExpiration = targetItem.optLong("lockExpirationTimestamp", 0L)

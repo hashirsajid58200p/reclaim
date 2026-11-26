@@ -705,6 +705,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                         1011,
                         object : com.facebook.react.modules.core.PermissionListener {
                             override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray): Boolean {
+                                if (requestCode != 1011) return false
                                 val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
                                 val areEnabled = NotificationManagerCompat.from(reactApplicationContext).areNotificationsEnabled()
                                 promise.resolve(granted && areEnabled)
@@ -1166,17 +1167,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             val chooser = Intent.createChooser(sendIntent, dialogTitle).apply {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            val resInfoList = reactApplicationContext.packageManager.queryIntentActivities(
-                chooser,
-                PackageManager.MATCH_DEFAULT_ONLY
-            )
-            for (resolveInfo in resInfoList) {
-                reactApplicationContext.grantUriPermission(
-                    resolveInfo.activityInfo.packageName,
-                    contentUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            }
             val activity = reactApplicationContext.currentActivity
             if (activity != null) {
                 activity.startActivity(chooser)
@@ -1263,8 +1253,67 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                     resolver.delete(itemUri, null, null)
                     throw writeErr
                 }
-                promise.resolve("Downloads/$safeName")
+                var actualDisplayName = safeName
+                try {
+                    resolver.query(
+                        itemUri,
+                        arrayOf(MediaStore.Downloads.DISPLAY_NAME),
+                        null,
+                        null,
+                        null
+                    )?.use { cursor ->
+                        if (cursor.moveToFirst()) {
+                            val idx = cursor.getColumnIndex(MediaStore.Downloads.DISPLAY_NAME)
+                            if (idx >= 0) {
+                                cursor.getString(idx)?.takeIf { it.isNotBlank() }?.let { actualDisplayName = it }
+                            }
+                        }
+                    }
+                } catch (_: Exception) {}
+                promise.resolve("Downloads/$actualDisplayName")
             } else {
+                val writeGranted = ContextCompat.checkSelfPermission(
+                    reactApplicationContext,
+                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                ) == PackageManager.PERMISSION_GRANTED
+                if (!writeGranted) {
+                    val permissionAware = reactApplicationContext.currentActivity
+                        as? com.facebook.react.modules.core.PermissionAwareActivity
+                    if (permissionAware != null) {
+                        permissionAware.requestPermissions(
+                            arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE),
+                            1012,
+                            object : com.facebook.react.modules.core.PermissionListener {
+                                override fun onRequestPermissionsResult(
+                                    requestCode: Int,
+                                    permissions: Array<String>,
+                                    grantResults: IntArray
+                                ): Boolean {
+                                    if (requestCode != 1012) return false
+                                    val ok = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
+                                    if (!ok) {
+                                        promise.reject("DOWNLOAD_PERMISSION_DENIED", "Allow storage permission to save PDFs to Downloads.")
+                                        return true
+                                    }
+                                    try {
+                                        @Suppress("DEPRECATION")
+                                        val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                                        if (!downloadsDir.exists()) downloadsDir.mkdirs()
+                                        val destFile = File(downloadsDir, safeName)
+                                        canonicalFile.copyTo(destFile, overwrite = true)
+                                        promise.resolve("Downloads/$safeName")
+                                    } catch (e: Exception) {
+                                        promise.reject("DOWNLOAD_PDF_ERROR", e.message ?: "Could not save PDF to Downloads.")
+                                    }
+                                    return true
+                                }
+                            }
+                        )
+                        return
+                    }
+                    promise.reject("DOWNLOAD_PERMISSION_DENIED", "Allow storage permission to save PDFs to Downloads.")
+                    return
+                }
                 @Suppress("DEPRECATION")
                 val downloadsDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
                 if (!downloadsDir.exists()) {

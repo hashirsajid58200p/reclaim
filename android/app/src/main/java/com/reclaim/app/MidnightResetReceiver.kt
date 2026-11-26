@@ -92,7 +92,12 @@ class MidnightResetReceiver : BroadcastReceiver() {
                     prefs.edit().putString(KEY_LAST_RESET_DATE, todayStr).apply()
                     ReclaimNotificationManager.sendMidnightResetNotification(context, resetCount)
                 } else {
-                    Log.d(TAG, "Midnight reset already executed for date $todayStr. Skipping duplicate reset.")
+                    val pendingCount = SecurityHelper.consumePendingMidnightResetCount(context)
+                    if (pendingCount > 0) {
+                        ReclaimNotificationManager.sendMidnightResetNotification(context, pendingCount)
+                    } else {
+                        Log.d(TAG, "Midnight reset already executed for date $todayStr. Skipping duplicate reset.")
+                    }
                 }
                 SecurityHelper.scheduleMidnightReset(context)
                 AppMonitorService.ensureRunningIfNeeded(context)

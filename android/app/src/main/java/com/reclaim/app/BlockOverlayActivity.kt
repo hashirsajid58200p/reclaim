@@ -143,6 +143,11 @@ class BlockOverlayActivity : Activity() {
 
         val dark = ReclaimAccessibilityService.isNativeDark(this)
         val surfaces = ReclaimAccessibilityService.getNativeSurfaces(this, dark)
+        refs.root.post {
+            if (!isFinishing && !isDestroyed) {
+                ReclaimOverlayController.applyBlockScreenTheme(this, refs, dark, surfaces)
+            }
+        }
         ReclaimOverlayController.applyBlockScreenTheme(this, refs, dark, surfaces)
         try {
             window.statusBarColor = surfaces.canvas
@@ -153,6 +158,14 @@ class BlockOverlayActivity : Activity() {
         } catch (_: Exception) {
             window.statusBarColor = Color.TRANSPARENT
         }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        val refs = uiRefs ?: return
+        val dark = ReclaimAccessibilityService.isNativeDark(this)
+        val surfaces = ReclaimAccessibilityService.getNativeSurfaces(this, dark)
+        ReclaimOverlayController.applyBlockScreenTheme(this, refs, dark, surfaces)
     }
 
     override fun onResume() {
@@ -169,20 +182,26 @@ class BlockOverlayActivity : Activity() {
     }
 
     override fun onPause() {
-        isVisible = false
+        val stayVisibleInSplitScreen = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode && !isFinishing
+        if (!stayVisibleInSplitScreen) {
+            isVisible = false
+        }
         super.onPause()
     }
 
     override fun onStop() {
         super.onStop()
+        isVisible = false
         if (!closingToHome && !isChangingConfigurations && !isFinishing) {
             finishSafelyNoAnim()
         }
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
         if (instanceRef === this) {
             instanceRef = null
+            activeControllerHideHook = null
         }
         isVisible = false
         activePackage = null

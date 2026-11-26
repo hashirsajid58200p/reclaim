@@ -7,6 +7,8 @@ import {
   TextInput,
   ActivityIndicator,
   FlatList,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   AppState,
 } from "react-native";
@@ -460,7 +462,7 @@ export const AddAppScreen: React.FC = () => {
           }}
         >
           {/* Left: 34dp Icon + Names */}
-          <View className="flex-row items-center gap-3 flex-1 pr-3">
+          <View className="flex-row items-center gap-3 flex-1 pr-2" style={{ minWidth: 110 }}>
             <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={34} />
             <View className="flex-1">
               <Text
@@ -492,10 +494,11 @@ export const AddAppScreen: React.FC = () => {
           </View>
 
           {/* Right: Allowance + Toggle */}
-          <View className="flex-row items-center gap-2.5">
+          <View className="flex-row items-center gap-2" style={{ flexShrink: 0 }}>
             {isAlreadyTracked && isLocked && <StatusPill isLocked={true} />}
             {isAlreadyTracked && configuredLimitMs > 0 && (
               <Text
+                maxFontSizeMultiplier={1.3}
                 style={{
                   color: subtitleColor,
                   fontFamily: "Inter-Medium",
@@ -589,7 +592,7 @@ export const AddAppScreen: React.FC = () => {
         <View
           className="flex-row items-center px-3"
           style={{
-            height: 42,
+            minHeight: 42,
             borderRadius: 12,
             backgroundColor: surfaceBg,
             borderColor: isSearchFocused ? tokens.accentInk : borderColor,
@@ -647,7 +650,8 @@ export const AddAppScreen: React.FC = () => {
                 accessibilityState={{ selected: isSelected }}
                 hitSlop={{ top: 5, bottom: 5, left: 4, right: 4 }}
                 style={{
-                  height: 34,
+                  minHeight: 34,
+                  paddingVertical: 6,
                   paddingHorizontal: 13,
                   borderRadius: 10,
                   alignItems: "center",
@@ -674,9 +678,11 @@ export const AddAppScreen: React.FC = () => {
         </ScrollView>
 
         {/* Section Header: Installed apps + inline A–Z | Most used sort */}
-        <View className="flex-row items-center justify-between mt-1 pt-0.5 pb-0.5">
+        <View className="flex-row items-center justify-between gap-2 mt-1 pt-0.5 pb-0.5">
           <Text
             style={{
+              flex: 1,
+              flexShrink: 1,
               color: subtitleColor,
               fontFamily: "Inter-SemiBold",
               fontSize: 13,
@@ -686,7 +692,7 @@ export const AddAppScreen: React.FC = () => {
             Installed apps
           </Text>
 
-          <View style={{ width: 164 }}>
+          <View style={{ minWidth: 146, maxWidth: 176 }}>
             <SlidingSegmentedControl<SortMode>
               value={sortMode}
               onChange={setSortMode}
@@ -725,7 +731,11 @@ export const AddAppScreen: React.FC = () => {
   ]);
 
   return (
-    <View className="flex-1" style={{ backgroundColor: screenBg }}>
+    <KeyboardAvoidingView
+      className="flex-1"
+      style={{ backgroundColor: screenBg }}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <NavigationHeader
         title="Add app limit"
         showBack
@@ -845,6 +855,6 @@ export const AddAppScreen: React.FC = () => {
           onCancel={dialogConfig.onCancel}
         />
       )}
-    </View>
+    </KeyboardAvoidingView>
   );
 };

@@ -4,6 +4,7 @@ import {
   Image,
   Modal,
   PanResponder,
+  ScrollView,
   Text,
   TouchableWithoutFeedback,
   useWindowDimensions,
@@ -70,7 +71,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   onError,
   onRemoveCustomAvatar,
 }) => {
-  const { width: windowWidth } = useWindowDimensions();
+  const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [isPickingSource, setIsPickingSource] = useState(false);
   const [isSavingCrop, setIsSavingCrop] = useState(false);
@@ -80,7 +81,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const [sliderWidth, setSliderWidth] = useState(200);
 
-  const cropSize = Math.min(276, Math.max(200, Math.round(windowWidth - 76)));
+  const cropSize = Math.min(276, Math.max(180, Math.min(Math.round(windowWidth - 76), Math.round(windowHeight * 0.36))));
   const surfaces = getThemeSurfaces(resolveColorTheme(colorTheme), isDark);
   const accentInk = isDark ? tokens.accent : tokens.accentInk;
   const titleColor = surfaces.textPrimary;
@@ -383,7 +384,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
           <View
             style={{
               width: "100%",
-              maxWidth: 480,
+              maxWidth: 520,
+              maxHeight: "88%",
               alignSelf: "center",
               backgroundColor: sheetBg,
               borderTopLeftRadius: 22,
@@ -408,6 +410,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 marginBottom: 14,
               }}
             />
+            <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false} bounces={false}>
 
             <View
               style={{
@@ -486,6 +489,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 </View>
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
                   style={{
                     fontFamily: "Inter-Medium",
                     fontSize: 13,
@@ -526,6 +531,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 </View>
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
                   style={{
                     fontFamily: "Inter-Medium",
                     fontSize: 13,
@@ -566,6 +573,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 </View>
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
                   style={{
                     fontFamily: "Inter-Medium",
                     fontSize: 13,
@@ -596,7 +605,9 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
-                  height: 44,
+                  minHeight: 44,
+                  paddingVertical: 10,
+                  paddingHorizontal: 14,
                   borderRadius: 12,
                   borderWidth: 1,
                   borderColor: `${tokens.danger}55`,
@@ -641,6 +652,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 </Text>
               </View>
             ) : null}
+            </ScrollView>
           </View>
         </View>
       ) : (
@@ -657,7 +669,8 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
           <View
             style={{
               width: "100%",
-              maxWidth: 380,
+              maxWidth: 440,
+              maxHeight: "90%",
               backgroundColor: sheetBg,
               borderRadius: 22,
               borderWidth: 1,
@@ -665,6 +678,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
               padding: 18,
             }}
           >
+            <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false} bounces={false}>
             {/* Header with pre-selected 1:1 aspect badge */}
             <View
               style={{
@@ -960,7 +974,9 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 accessibilityLabel={onRequestReplace ? "Replace photo source" : "Cancel photo edit"}
                 style={{
                   flex: 1,
-                  height: 48,
+                  minHeight: 48,
+                  paddingVertical: 10,
+                  paddingHorizontal: 10,
                   borderRadius: 14,
                   borderWidth: 1,
                   borderColor,
@@ -973,7 +989,11 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
               >
                 <ArrowsClockwiseIcon size={14} color={subtitleColor} weight="bold" />
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
                   style={{
+                    flexShrink: 1,
                     fontFamily: "Inter-SemiBold",
                     fontSize: 13.5,
                     lineHeight: 18,
@@ -994,7 +1014,9 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 accessibilityLabel="Save 1:1 cropped avatar"
                 style={{
                   flex: 1.3,
-                  height: 48,
+                  minHeight: 48,
+                  paddingVertical: 10,
+                  paddingHorizontal: 10,
                   borderRadius: 14,
                   backgroundColor: tokens.accent,
                   flexDirection: "row",
@@ -1009,7 +1031,11 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   <>
                     <CheckIcon size={16} color={tokens.onAccent} weight="bold" />
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.8}
                       style={{
+                        flexShrink: 1,
                         fontFamily: "Inter-SemiBold",
                         fontSize: 14,
                         lineHeight: 18,
@@ -1023,6 +1049,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 )}
               </SpringPressable>
             </View>
+            </ScrollView>
           </View>
         </View>
       )}

@@ -503,7 +503,7 @@ export const PermissionsScreen: React.FC = () => {
 
           <Text
             accessibilityRole="header"
-            numberOfLines={1}
+            numberOfLines={2}
             adjustsFontSizeToFit
             minimumFontScale={0.82}
             style={{
@@ -558,6 +558,9 @@ export const PermissionsScreen: React.FC = () => {
             >
               <Text
                 style={{
+                  flex: 1,
+                  flexShrink: 1,
+                  paddingRight: 8,
                   fontFamily: "Inter-SemiBold",
                   fontSize: 13.5,
                   lineHeight: 18,
@@ -642,10 +645,11 @@ export const PermissionsScreen: React.FC = () => {
                 accessibilityRole="button"
                 accessibilityLabel={buttonLabel}
                 style={{
-                  height: 50,
+                  minHeight: 50,
                   borderRadius: 14,
                   alignSelf: "center",
-                  paddingHorizontal: 40,
+                  paddingHorizontal: 28,
+                  paddingVertical: 12,
                   backgroundColor: tokens.accent,
                   alignItems: "center",
                   justifyContent: "center",

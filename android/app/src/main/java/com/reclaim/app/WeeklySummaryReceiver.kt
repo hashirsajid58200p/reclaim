@@ -41,21 +41,31 @@ class WeeklySummaryReceiver : BroadcastReceiver() {
             val homePackages = SecurityHelper.getHomePackages(context)
             val imePackages = SecurityHelper.getImePackages(context)
 
-            // Query daily usage stats
+            // Query daily usage stats & deduplicate overlapping buckets per package/day
             val thisWeekStats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, thisWeekStart, now)
             val priorWeekStats = usm.queryUsageStats(UsageStatsManager.INTERVAL_DAILY, priorWeekStart, thisWeekStart)
 
-            var thisWeekTotalMs = 0L
-            for (stat in thisWeekStats) {
-                if (SecurityHelper.isExcludedFromUsageTotal(context, stat.packageName, homePackages, imePackages)) continue
-                thisWeekTotalMs += stat.totalTimeInForeground
+            fun sumWindowMs(
+                stats: List<android.app.usage.UsageStats>?,
+                windowStart: Long,
+                windowEnd: Long
+            ): Long {
+                if (stats == null) return 0L
+                val bucketMap = HashMap<Pair<String, Long>, Long>()
+                for (stat in stats) {
+                    if (stat.lastTimeStamp <= windowStart || stat.firstTimeStamp >= windowEnd) continue
+                    if (SecurityHelper.isExcludedFromUsageTotal(context, stat.packageName, homePackages, imePackages)) continue
+                    val key = Pair(stat.packageName, stat.firstTimeStamp)
+                    val prev = bucketMap[key] ?: 0L
+                    if (stat.totalTimeInForeground > prev) {
+                        bucketMap[key] = stat.totalTimeInForeground
+                    }
+                }
+                return bucketMap.values.sum()
             }
 
-            var priorWeekTotalMs = 0L
-            for (stat in priorWeekStats) {
-                if (SecurityHelper.isExcludedFromUsageTotal(context, stat.packageName, homePackages, imePackages)) continue
-                priorWeekTotalMs += stat.totalTimeInForeground
-            }
+            val thisWeekTotalMs = sumWindowMs(thisWeekStats, thisWeekStart, now)
+            val priorWeekTotalMs = sumWindowMs(priorWeekStats, priorWeekStart, thisWeekStart)
 
             val totalHours = thisWeekTotalMs / 3600000.0
             val diffPercent = if (priorWeekTotalMs > 0) {

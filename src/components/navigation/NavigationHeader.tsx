@@ -79,6 +79,8 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
           <View className="flex-1 min-w-0 justify-center">
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               ellipsizeMode="tail"
               style={{
                 color: surfaces.textPrimary,

@@ -204,6 +204,7 @@ export const SettingsScreen: React.FC = () => {
   const categoryUsageMap = useMemo(() => {
     const trackedCategoryByPkg = new Map<string, string | undefined>();
     trackedApps.forEach((app) => trackedCategoryByPkg.set(app.packageName, app.category));
+    const excludedSet = new Set(bankingExclusions);
     const totals: Record<string, number> = {
       SOCIAL: 0,
       GAMES: 0,
@@ -211,6 +212,7 @@ export const SettingsScreen: React.FC = () => {
       BROWSERS: 0,
     };
     todayDeviceUsage.forEach((app) => {
+      if (excludedSet.has(app.packageName)) return;
       const cat = inferAppCategory(
         app.packageName,
         trackedCategoryByPkg.get(app.packageName) || app.category
@@ -220,7 +222,7 @@ export const SettingsScreen: React.FC = () => {
       }
     });
     return totals;
-  }, [todayDeviceUsage, trackedApps]);
+  }, [todayDeviceUsage, trackedApps, bankingExclusions]);
 
   const closeBankingModal = () => {
     bankingReqIdRef.current += 1;
@@ -399,6 +401,9 @@ export const SettingsScreen: React.FC = () => {
       >
         <Text
           style={{
+            width: "100%",
+            maxWidth: 540,
+            alignSelf: "center",
             fontFamily: "Inter-Bold",
             fontSize: 22,
             lineHeight: 28,
@@ -413,7 +418,12 @@ export const SettingsScreen: React.FC = () => {
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 108 + Math.max(insets.bottom, 12) }}
+        contentContainerStyle={{
+          width: "100%",
+          maxWidth: 540,
+          alignSelf: "center",
+          paddingBottom: 108 + Math.max(insets.bottom, 12),
+        }}
         className="px-5 pt-2 flex-1"
       >
         {/* ── 1. Appearance ────────────────────────────────────────────────────── */}
@@ -512,7 +522,8 @@ export const SettingsScreen: React.FC = () => {
                       <Text
                         numberOfLines={1}
                         adjustsFontSizeToFit
-                        minimumFontScale={0.8}
+                        minimumFontScale={0.78}
+                        maxFontSizeMultiplier={1.25}
                         style={{
                           color: isSelected ? themeDef.onAccentText : surfaces.textSecondary,
                           fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
@@ -1018,9 +1029,13 @@ export const SettingsScreen: React.FC = () => {
                 </View>
               </View>
 
-              <View className="flex-row items-center gap-1.5">
+              <View className="flex-row items-center gap-1.5" style={{ flexShrink: 0, maxWidth: "44%" }}>
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                   style={{
+                    flexShrink: 1,
                     fontFamily: "Inter-SemiBold",
                     fontSize: 12.5,
                     lineHeight: 16,
@@ -1076,9 +1091,13 @@ export const SettingsScreen: React.FC = () => {
                 </View>
               </View>
 
-              <View className="flex-row items-center gap-1.5">
+              <View className="flex-row items-center gap-1.5" style={{ flexShrink: 0, maxWidth: "44%" }}>
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                   style={{
+                    flexShrink: 1,
                     fontFamily: "Inter-SemiBold",
                     fontSize: 12.5,
                     lineHeight: 16,
@@ -1133,9 +1152,13 @@ export const SettingsScreen: React.FC = () => {
                 </View>
               </View>
 
-              <View className="flex-row items-center gap-1.5">
+              <View className="flex-row items-center gap-1.5" style={{ flexShrink: 0, maxWidth: "44%" }}>
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                   style={{
+                    flexShrink: 1,
                     fontFamily: "Inter-SemiBold",
                     fontSize: 12.5,
                     lineHeight: 16,
@@ -1186,9 +1209,13 @@ export const SettingsScreen: React.FC = () => {
                 </View>
               </View>
 
-              <View className="flex-row items-center gap-1.5">
+              <View className="flex-row items-center gap-1.5" style={{ flexShrink: 0, maxWidth: "44%" }}>
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                   style={{
+                    flexShrink: 1,
                     fontFamily: bankingExclusions.length > 0 ? "Inter-SemiBold" : "Inter-Regular",
                     fontSize: 12.5,
                     lineHeight: 16,
@@ -1300,6 +1327,9 @@ export const SettingsScreen: React.FC = () => {
           <View
             style={{
               width: "100%",
+              maxWidth: 520,
+              maxHeight: "88%",
+              alignSelf: "center",
               backgroundColor: surfaces.surface,
               borderColor: surfaces.border,
               borderTopWidth: 1,
@@ -1324,6 +1354,13 @@ export const SettingsScreen: React.FC = () => {
                     }}
                   />
                 </View>
+
+                <ScrollView
+                  style={{ flexShrink: 1 }}
+                  contentContainerStyle={{ gap: 14 }}
+                  showsVerticalScrollIndicator={false}
+                  bounces={false}
+                >
 
                 {/* Header */}
                 <View className="flex-row items-center justify-between">
@@ -1452,7 +1489,9 @@ export const SettingsScreen: React.FC = () => {
                   accessibilityLabel="Save limit"
                   style={{
                     backgroundColor: tokens.accent,
-                    height: 48,
+                    minHeight: 48,
+                    paddingVertical: 12,
+                    paddingHorizontal: 16,
                     borderRadius: 14,
                     alignItems: "center",
                     justifyContent: "center",
@@ -1469,6 +1508,7 @@ export const SettingsScreen: React.FC = () => {
                     Save limit
                   </Text>
                 </SpringPressable>
+                </ScrollView>
           </View>
         </View>
       </RNModal>
@@ -1483,7 +1523,7 @@ export const SettingsScreen: React.FC = () => {
         onRequestClose={closeBankingModal}
       >
         <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
           style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(0,0,0,0.55)" }}
         >
           <TouchableWithoutFeedback onPress={closeBankingModal} accessible={false}>
@@ -1492,6 +1532,9 @@ export const SettingsScreen: React.FC = () => {
           <View
             className="flex-col gap-3 max-h-[85%]"
             style={{
+              width: "100%",
+              maxWidth: 520,
+              alignSelf: "center",
               backgroundColor: surfaces.surface,
               borderColor: surfaces.border,
               borderTopWidth: 1,
@@ -1579,7 +1622,7 @@ export const SettingsScreen: React.FC = () => {
             <View
               className="flex-row items-center px-3"
               style={{
-                height: 42,
+                minHeight: 42,
                 borderRadius: 12,
                 backgroundColor: surfaces.canvas,
                 borderColor: isBankingSearchFocused ? accentInk : surfaces.border,
@@ -1715,7 +1758,9 @@ export const SettingsScreen: React.FC = () => {
               accessibilityRole="button"
               accessibilityLabel="Done"
               style={{
-                height: 48,
+                minHeight: 48,
+                paddingVertical: 12,
+                paddingHorizontal: 16,
                 borderRadius: 14,
                 backgroundColor: tokens.accent,
                 alignItems: "center",

@@ -183,7 +183,7 @@ export function SlidingSegmentedControl<T extends string | number>({
         containerStyle,
         {
           width: "100%",
-          height,
+          minHeight: height,
           borderRadius,
           backgroundColor: flattenedContainer.backgroundColor ?? "transparent",
           borderWidth: 1,
@@ -194,7 +194,7 @@ export function SlidingSegmentedControl<T extends string | number>({
           gap: 0,
           overflow: "hidden",
           flexDirection: "row",
-          alignItems: "center",
+          alignItems: "stretch",
         },
       ]}
     >
@@ -207,8 +207,9 @@ export function SlidingSegmentedControl<T extends string | number>({
         }}
         style={{
           flex: 1,
-          height: "100%",
+          minHeight: Math.max(0, height - 2),
           flexDirection: "row",
+          alignItems: "stretch",
           position: "relative",
           borderRadius: innerRadius,
           overflow: "hidden",
@@ -266,12 +267,12 @@ export function SlidingSegmentedControl<T extends string | number>({
                 }}
                 style={{
                   flex: 1,
-                  height: "100%",
                   borderRadius: 0,
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",
                   paddingHorizontal: 6,
+                  paddingVertical: 6,
                   gap: 4,
                   zIndex: 1,
                 }}
@@ -288,7 +289,10 @@ export function SlidingSegmentedControl<T extends string | number>({
                 ) : null}
                 <Text
                   numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.78}
                   style={{
+                    flexShrink: 1,
                     color: isActive
                       ? resolvedActiveTextColor
                       : resolvedInactiveTextColor,
@@ -363,7 +367,7 @@ export function FlushSegmentedGroup<T extends string | number>({
       accessibilityRole={accessibilityRole}
       style={{
         width: "100%",
-        height,
+        minHeight: height,
         borderRadius,
         borderWidth: 1,
         borderColor: resolvedBorderColor,
@@ -387,7 +391,7 @@ export function FlushSegmentedGroup<T extends string | number>({
                 pointerEvents="none"
                 style={{
                   width: 1,
-                  height: "100%",
+                  alignSelf: "stretch",
                   backgroundColor: resolvedBorderColor,
                 }}
               />
@@ -405,7 +409,6 @@ export function FlushSegmentedGroup<T extends string | number>({
               accessibilityLabel={opt.accessibilityLabel ?? opt.label}
               style={{
                 flex: 1,
-                height: "100%",
                 borderRadius: 0,
                 borderTopLeftRadius: isFirst ? innerRadius : 0,
                 borderBottomLeftRadius: isFirst ? innerRadius : 0,
@@ -416,13 +419,17 @@ export function FlushSegmentedGroup<T extends string | number>({
                 alignItems: "center",
                 justifyContent: "center",
                 paddingHorizontal: 8,
+                paddingVertical: 6,
                 gap: gapBetweenIconAndText,
               }}
             >
               {opt.icon ?? null}
               <Text
                 numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.78}
                 style={{
+                  flexShrink: 1,
                   fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
                   fontSize,
                   lineHeight: Math.round(fontSize * 1.3),

@@ -232,6 +232,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     setCurrentScreenState(nextScreen);
   }, []);
+  const setInitialScreen = useCallback((initialScreen: ScreenType) => {
+    setPreviousScreen(null);
+    currentScreenRef.current = initialScreen;
+    setCurrentScreenState(initialScreen);
+  }, []);
   const [trackedApps, setTrackedApps] = useState<TrackedApp[]>([]);
   const trackedAppsRef = useRef(trackedApps);
   trackedAppsRef.current = trackedApps;
@@ -252,7 +257,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Synchronized real device screen time state (consumed by HomeScreen & StatsScreen)
   const [usageError, setUsageError] = useState<string | null>(null);
-  const usageRequestRef = useRef<Promise<DeviceAppUsage[] | null> | null>(null);
+  const usageRequestRef = useRef<{ day: string; promise: Promise<DeviceAppUsage[] | null> } | null>(null);
   const weeklyRefreshAtRef = useRef(0);
   const weeklyRefreshDayRef = useRef("");
   const [todayDeviceUsage, setTodayDeviceUsage] = useState<DeviceAppUsage[]>([]);
@@ -502,17 +507,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // ── Synchronized usage stats query (UsageStatsManager) ───────────────────────
   const refreshUsageStats = useCallback((): Promise<DeviceAppUsage[] | null> => {
-    if (usageRequestRef.current) return usageRequestRef.current;
+    const requestDay = getTodayDateString();
+    if (usageRequestRef.current && usageRequestRef.current.day === requestDay) {
+      return usageRequestRef.current.promise;
+    }
     const request = (async () => {
       try {
         if (!(await NativeBridge.checkUsageStatsPermission())) {
           throw new Error("Enable usage access to load screen time.");
         }
-        const refreshWeek = weeklyRefreshDayRef.current !== getTodayDateString() || Date.now() - weeklyRefreshAtRef.current > 60000;
+        const refreshWeek = weeklyRefreshDayRef.current !== requestDay || Date.now() - weeklyRefreshAtRef.current > 60000;
         const [dayStats, weekly] = await Promise.all([
           NativeBridge.getDayUsageStats(0),
           refreshWeek ? NativeBridge.getWeeklyUsageStats() : Promise.resolve(null),
         ]);
+        // Discard stale Day D snapshot if local midnight rolled over mid-query
+        if (getTodayDateString() !== requestDay) {
+          return null;
+        }
         const total = dayStats.reduce((sum, app) => sum + app.usedMs, 0);
         setTodayDeviceUsage((previous) =>
           areDeviceUsagesEqual(previous, dayStats) ? previous : dayStats
@@ -527,7 +539,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
         if (weekly) {
           weeklyRefreshAtRef.current = Date.now();
-          weeklyRefreshDayRef.current = getTodayDateString();
+          weeklyRefreshDayRef.current = requestDay;
         }
         setUsageError(null);
         return dayStats;
@@ -536,8 +548,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return null;
       }
     })();
-    usageRequestRef.current = request;
-    request.finally(() => { usageRequestRef.current = null; });
+    const entry = { day: requestDay, promise: request };
+    usageRequestRef.current = entry;
+    request.finally(() => {
+      if (usageRequestRef.current === entry) {
+        usageRequestRef.current = null;
+      }
+    });
     return request;
   }, []);
 
@@ -568,12 +585,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       loadedSettings.statusBarNotification !== false
     );
 
+    const snapshotDay = getTodayDateString();
     const [, , dayStats, installedResult] = await Promise.all([
       refreshPermissions(),
       refreshFocusSession(),
       refreshUsageStats(),
       NativeBridge.getInstalledAppsResult(),
     ]);
+    const usableDayStats = snapshotDay === getTodayDateString() ? dayStats : null;
 
     let loadedApps = await StorageService.getTrackedApps();
     const initialCount = loadedApps.length;
@@ -591,7 +610,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     }
 
-    const usageMap = new Map((dayStats || []).map((a) => [a.packageName, a.usedMs]));
+    const usageMap = new Map((usableDayStats || []).map((a) => [a.packageName, a.usedMs]));
     const now = Date.now();
     let appsModified = loadedApps.length !== initialCount;
 
@@ -606,7 +625,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       let nextLockedAt = app.lockedAtTimestamp;
       let nextExpiration = app.lockExpirationTimestamp;
 
-      if (!app.packageName.startsWith("custom.") && dayStats) {
+      if (!app.packageName.startsWith("custom.") && usableDayStats) {
         const live = usageMap.get(app.packageName) || 0;
         const rawInitial = app.initialUsageMs || 0;
         const effectiveInitial = live >= rawInitial ? rawInitial : 0;
@@ -676,12 +695,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!isMounted) return;
 
         if (!onboardingCompleted) {
-          setCurrentScreen("welcome");
+          setInitialScreen("welcome");
         } else if (!allPerms) {
-          setCurrentScreen("permissions");
+          setInitialScreen("permissions");
         } else {
           StorageService.setSetupCompleted(true).catch(() => {});
-          setCurrentScreen("home");
+          setInitialScreen("home");
         }
 
         // 3. Load remaining application state and usage stats

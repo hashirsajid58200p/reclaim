@@ -304,6 +304,10 @@ class AppMonitorService : Service() {
     }
 
     private fun stopForegroundAndSelf() {
+        isRunning = false
+        if (instance === this) {
+            instance = null
+        }
         monitorHandler?.removeCallbacks(monitorRunnable)
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {

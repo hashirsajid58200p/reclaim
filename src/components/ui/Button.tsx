@@ -138,7 +138,10 @@ export const Button: React.FC<ButtonProps> = ({
             {icon && <View className="mr-1.5">{icon}</View>}
             <Text
               numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.8}
               style={{
+                flexShrink: 1,
                 color: textColor,
                 textAlign: "center",
                 fontFamily: "Inter-SemiBold",

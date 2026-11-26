@@ -3,8 +3,10 @@ import {
   ActivityIndicator,
   Animated,
   Modal as RNModal,
+  ScrollView,
   Text,
   TouchableWithoutFeedback,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -62,6 +64,12 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
   onRemove,
 }) => {
   const { tokens, colorTheme, effectiveTheme } = useApp();
+  const { width: windowWidth } = useWindowDimensions();
+  const compactStepper = windowWidth < 360;
+  const stepperBtnSize = compactStepper ? 30 : 34;
+  const stepperInnerGap = compactStepper ? 5 : 10;
+  const stepperDigitMinWidth = compactStepper ? 34 : 42;
+  const stepperDigitFontSize = compactStepper ? 24 : 28;
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const isDark = effectiveTheme === "dark";
@@ -162,6 +170,9 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
         <View
           style={{
             width: "100%",
+            maxWidth: 520,
+            maxHeight: "88%",
+            alignSelf: "center",
             backgroundColor: surfaces.surface,
             borderColor: surfaces.border,
             borderTopWidth: 1,
@@ -169,10 +180,10 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
             borderRightWidth: 1,
             borderTopLeftRadius: 22,
             borderTopRightRadius: 22,
-            paddingHorizontal: 20,
+            paddingHorizontal: compactStepper ? 16 : 20,
             paddingTop: 10,
             paddingBottom: Math.max(insets.bottom, 20),
-            gap: 16,
+            gap: 14,
           }}
         >
           {/* Sheet Grabber */}
@@ -185,6 +196,13 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               alignSelf: "center",
             }}
           />
+
+          <ScrollView
+            style={{ flexShrink: 1 }}
+            contentContainerStyle={{ gap: 16 }}
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+          >
 
           {/* Header: App Identity + Quiet Close */}
           <View
@@ -284,7 +302,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: 10,
+                    gap: stepperInnerGap,
                   }}
                 >
                   <SpringPressable
@@ -301,9 +319,9 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     accessibilityLabel="Decrease hours"
                     accessibilityState={{ disabled: !canDecHours }}
                     style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
+                      width: stepperBtnSize,
+                      height: stepperBtnSize,
+                      borderRadius: stepperBtnSize / 2,
                       backgroundColor: surfaces.surface,
                       borderWidth: 1,
                       borderColor: surfaces.border,
@@ -312,23 +330,24 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       opacity: canDecHours ? 1 : 0.35,
                     }}
                   >
-                    <MinusIcon size={15} color={surfaces.textPrimary} weight="bold" />
+                    <MinusIcon size={compactStepper ? 13 : 15} color={surfaces.textPrimary} weight="bold" />
                   </SpringPressable>
 
                   <Animated.View
                     style={{
                       transform: [{ scale: hoursBumpAnim }],
-                      minWidth: 42,
+                      minWidth: stepperDigitMinWidth,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
                     <Text
+                      maxFontSizeMultiplier={1.4}
                       style={{
                         color: surfaces.textPrimary,
                         fontFamily: "Inter-Bold",
-                        fontSize: 28,
-                        lineHeight: 34,
+                        fontSize: stepperDigitFontSize,
+                        lineHeight: stepperDigitFontSize + 6,
                         fontVariant: ["tabular-nums"],
                         textAlign: "center",
                         includeFontPadding: false,
@@ -352,9 +371,9 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     accessibilityLabel="Increase hours"
                     accessibilityState={{ disabled: !canIncHours }}
                     style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
+                      width: stepperBtnSize,
+                      height: stepperBtnSize,
+                      borderRadius: stepperBtnSize / 2,
                       backgroundColor: surfaces.surface,
                       borderWidth: 1,
                       borderColor: surfaces.border,
@@ -363,7 +382,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       opacity: canIncHours ? 1 : 0.35,
                     }}
                   >
-                    <PlusIcon size={15} color={surfaces.textPrimary} weight="bold" />
+                    <PlusIcon size={compactStepper ? 13 : 15} color={surfaces.textPrimary} weight="bold" />
                   </SpringPressable>
                 </View>
 
@@ -399,7 +418,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     flexDirection: "row",
                     alignItems: "center",
                     justifyContent: "center",
-                    gap: 10,
+                    gap: stepperInnerGap,
                   }}
                 >
                   <SpringPressable
@@ -416,9 +435,9 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     accessibilityLabel="Decrease minutes"
                     accessibilityState={{ disabled: !canDecMinutes }}
                     style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
+                      width: stepperBtnSize,
+                      height: stepperBtnSize,
+                      borderRadius: stepperBtnSize / 2,
                       backgroundColor: surfaces.surface,
                       borderWidth: 1,
                       borderColor: surfaces.border,
@@ -427,23 +446,24 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       opacity: canDecMinutes ? 1 : 0.35,
                     }}
                   >
-                    <MinusIcon size={15} color={surfaces.textPrimary} weight="bold" />
+                    <MinusIcon size={compactStepper ? 13 : 15} color={surfaces.textPrimary} weight="bold" />
                   </SpringPressable>
 
                   <Animated.View
                     style={{
                       transform: [{ scale: minutesBumpAnim }],
-                      minWidth: 42,
+                      minWidth: stepperDigitMinWidth,
                       alignItems: "center",
                       justifyContent: "center",
                     }}
                   >
                     <Text
+                      maxFontSizeMultiplier={1.4}
                       style={{
                         color: surfaces.textPrimary,
                         fontFamily: "Inter-Bold",
-                        fontSize: 28,
-                        lineHeight: 34,
+                        fontSize: stepperDigitFontSize,
+                        lineHeight: stepperDigitFontSize + 6,
                         fontVariant: ["tabular-nums"],
                         textAlign: "center",
                         includeFontPadding: false,
@@ -467,9 +487,9 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     accessibilityLabel="Increase minutes"
                     accessibilityState={{ disabled: !canIncMinutes }}
                     style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 17,
+                      width: stepperBtnSize,
+                      height: stepperBtnSize,
+                      borderRadius: stepperBtnSize / 2,
                       backgroundColor: surfaces.surface,
                       borderWidth: 1,
                       borderColor: surfaces.border,
@@ -478,7 +498,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       opacity: canIncMinutes ? 1 : 0.35,
                     }}
                   >
-                    <PlusIcon size={15} color={surfaces.textPrimary} weight="bold" />
+                    <PlusIcon size={compactStepper ? 13 : 15} color={surfaces.textPrimary} weight="bold" />
                   </SpringPressable>
                 </View>
 
@@ -571,7 +591,9 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               accessibilityLabel={saveLabel}
               accessibilityState={{ disabled: saving || !hasValidLimit, busy: saving }}
               style={{
-                height: 48,
+                minHeight: 48,
+                paddingVertical: 12,
+                paddingHorizontal: 16,
                 borderRadius: 14,
                 backgroundColor: tokens.accent,
                 opacity: saving || !hasValidLimit ? 0.45 : 1,
@@ -606,8 +628,10 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                 accessibilityLabel="Remove limit"
                 style={{
                   alignSelf: "center",
-                  paddingVertical: 4,
-                  paddingHorizontal: 12,
+                  minHeight: 44,
+                  justifyContent: "center",
+                  paddingVertical: 10,
+                  paddingHorizontal: 14,
                 }}
               >
                 <Text
@@ -623,6 +647,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               </SpringPressable>
             ) : null}
           </View>
+          </ScrollView>
         </View>
       </View>
     </RNModal>

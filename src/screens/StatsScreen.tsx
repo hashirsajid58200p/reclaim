@@ -178,7 +178,7 @@ export const StatsScreen: React.FC = () => {
       if (active) setMonthlyError("Could not load activity history.");
     });
     return () => { active = false; };
-  }, [localDay, dataRetry]);
+  }, [localDay, dataRetry, usageError]);
 
   useEffect(() => {
     if (didMountRefreshRef.current) return;
@@ -229,7 +229,7 @@ export const StatsScreen: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [selectedDayOffset, localDay, dataRetry]);
+  }, [selectedDayOffset, localDay, dataRetry, usageError]);
 
   // Reset expanded state only when selected calendar day changes (Finding 24)
   useEffect(() => {
@@ -274,7 +274,7 @@ export const StatsScreen: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [selectedCalendarIndex, monthlyStats.length, localDay, dataRetry]);
+  }, [selectedCalendarIndex, monthlyStats.length, localDay, dataRetry, usageError]);
 
   const resolvedCalendarApps: DayAppUsage[] = useMemo(() => {
     const offset = selectedCalendarIndex - (monthlyStats.length - 1);
@@ -729,6 +729,7 @@ export const StatsScreen: React.FC = () => {
           backgroundColor: surfaces.canvas,
         }}
       >
+        <View style={{ width: "100%", maxWidth: 540, alignSelf: "center" }}>
         <View
           style={{
             flexDirection: "row",
@@ -738,6 +739,9 @@ export const StatsScreen: React.FC = () => {
         >
           <Text
             style={{
+              flex: 1,
+              flexShrink: 1,
+              paddingRight: 8,
               color: surfaces.textPrimary,
               fontFamily: "Inter-Bold",
               fontSize: 22,
@@ -758,7 +762,8 @@ export const StatsScreen: React.FC = () => {
             style={{
               flexDirection: "row",
               alignItems: "center",
-              height: 34,
+              minHeight: 34,
+              paddingVertical: 6,
               paddingHorizontal: 13,
               borderRadius: 11,
               backgroundColor: tokens.accent,
@@ -805,13 +810,21 @@ export const StatsScreen: React.FC = () => {
           height={36}
           borderRadius={10}
         />
+        </View>
       </View>
 
       {/* Main Content Area */}
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 108 + Math.max(insets.bottom, 12), paddingHorizontal: 20, paddingTop: 6 }}
+        contentContainerStyle={{
+          width: "100%",
+          maxWidth: 540,
+          alignSelf: "center",
+          paddingBottom: 108 + Math.max(insets.bottom, 12),
+          paddingHorizontal: 20,
+          paddingTop: 6,
+        }}
         className="flex-1"
       >
         {activeTab === "overview" ? (
@@ -868,7 +881,10 @@ export const StatsScreen: React.FC = () => {
 
                     <Text
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
                       style={{
+                        flexShrink: 1,
                         fontFamily: "Inter-SemiBold",
                         fontSize: 12.5,
                         lineHeight: 16,
@@ -1072,14 +1088,15 @@ export const StatsScreen: React.FC = () => {
                                   numberOfLines={1}
                                   adjustsFontSizeToFit
                                   minimumFontScale={0.7}
+                                  maxFontSizeMultiplier={1.2}
                                   style={{
                                     fontSize: 9.5,
                                     fontFamily: "Inter-SemiBold",
                                     color: tokens.onAccent,
                                     position: "absolute",
                                     width: barHeightPx - 8,
-                                    height: 12,
-                                    lineHeight: 12,
+                                    height: 16,
+                                    lineHeight: 15,
                                     includeFontPadding: false,
                                     textAlign: "center",
                                     textAlignVertical: "center",
@@ -1104,11 +1121,13 @@ export const StatsScreen: React.FC = () => {
                               backgroundColor: isSelected ? surfaces.canvas : "transparent",
                               borderWidth: isSelected ? 1 : 0,
                               borderColor: isSelected ? tokens.accentInk : "transparent",
-                              minWidth: 36,
+                              width: "100%",
+                              minWidth: 0,
                             }}
                           >
                             <Text
                               numberOfLines={1}
+                              maxFontSizeMultiplier={1.3}
                               style={{
                                 fontFamily: isSelected ? "Inter-Bold" : "Inter-SemiBold",
                                 fontSize: 11.5,
@@ -1124,6 +1143,7 @@ export const StatsScreen: React.FC = () => {
                               numberOfLines={1}
                               adjustsFontSizeToFit
                               minimumFontScale={0.8}
+                              maxFontSizeMultiplier={1.3}
                               style={{
                                 fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
                                 fontSize: 10,
@@ -1144,7 +1164,7 @@ export const StatsScreen: React.FC = () => {
                   {/* Right Y-Axis Labels */}
                   <View
                     style={{
-                      width: 28,
+                      minWidth: 34,
                       height: 112,
                       justifyContent: "space-between",
                       alignItems: "flex-end",
@@ -1153,6 +1173,7 @@ export const StatsScreen: React.FC = () => {
                   >
                     <Text
                       numberOfLines={1}
+                      maxFontSizeMultiplier={1.25}
                       style={{
                         fontFamily: "Inter-Medium",
                         fontSize: 10,
@@ -1165,6 +1186,7 @@ export const StatsScreen: React.FC = () => {
                     </Text>
                     <Text
                       numberOfLines={1}
+                      maxFontSizeMultiplier={1.25}
                       style={{
                         fontFamily: "Inter-Medium",
                         fontSize: 10,
@@ -1177,6 +1199,7 @@ export const StatsScreen: React.FC = () => {
                     </Text>
                     <Text
                       numberOfLines={1}
+                      maxFontSizeMultiplier={1.25}
                       style={{
                         fontFamily: "Inter-Medium",
                         fontSize: 10,
@@ -1351,7 +1374,7 @@ export const StatsScreen: React.FC = () => {
                             key={`empty-${weekIdx}-${colIdx}`}
                             style={{
                               flex: 1,
-                              height: 34,
+                              minHeight: 34,
                             }}
                           />
                         );
@@ -1385,7 +1408,8 @@ export const StatsScreen: React.FC = () => {
                           }}
                           style={{
                             flex: 1,
-                            height: 34,
+                            minHeight: 34,
+                            paddingVertical: 4,
                             borderRadius: 6,
                             backgroundColor: cellBg,
                             borderWidth: isSelected ? 1.5 : 1,
@@ -1395,6 +1419,7 @@ export const StatsScreen: React.FC = () => {
                           }}
                         >
                           <Text
+                            maxFontSizeMultiplier={1.3}
                             style={{
                               fontFamily: isSelected ? "Inter-Bold" : "Inter-Medium",
                               fontSize: 12,
@@ -1514,6 +1539,9 @@ export const StatsScreen: React.FC = () => {
           </TouchableWithoutFeedback>
           <View
             style={{
+              width: "100%",
+              maxWidth: 520,
+              alignSelf: "center",
               backgroundColor: surfaces.surface,
               borderTopLeftRadius: 22,
               borderTopRightRadius: 22,
@@ -1578,6 +1606,7 @@ export const StatsScreen: React.FC = () => {
               </SpringPressable>
             </View>
 
+            <ScrollView style={{ flexShrink: 1 }} showsVerticalScrollIndicator={false} bounces={false}>
             {exportError && (
               <View
                 style={{
@@ -1751,7 +1780,8 @@ export const StatsScreen: React.FC = () => {
                   borderWidth: 1,
                   borderColor: surfaces.border,
                   borderRadius: 14,
-                  height: 48,
+                  minHeight: 48,
+                  paddingVertical: 10,
                   paddingHorizontal: 14,
                   gap: 7,
                   opacity: isGeneratingPdf ? 0.7 : 1,
@@ -1790,7 +1820,8 @@ export const StatsScreen: React.FC = () => {
                   justifyContent: "center",
                   backgroundColor: tokens.accent,
                   borderRadius: 14,
-                  height: 48,
+                  minHeight: 48,
+                  paddingVertical: 10,
                   paddingHorizontal: 14,
                   gap: 7,
                   opacity: isGeneratingPdf ? 0.7 : 1,
@@ -1815,6 +1846,7 @@ export const StatsScreen: React.FC = () => {
                 )}
               </SpringPressable>
             </View>
+            </ScrollView>
           </View>
         </View>
 
@@ -1840,7 +1872,8 @@ export const StatsScreen: React.FC = () => {
             <View
               style={{
                 width: "100%",
-                maxHeight: 380,
+                maxWidth: 420,
+                maxHeight: "80%",
                 backgroundColor: surfaces.surface,
                 borderRadius: 20,
                 borderWidth: 1,

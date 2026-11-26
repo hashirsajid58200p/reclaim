@@ -219,7 +219,7 @@ export const ProfileScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: screenBg }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <NavigationHeader
         title="Profile"
@@ -320,6 +320,9 @@ export const ProfileScreen: React.FC = () => {
             >
               <Text
                 style={{
+                  flex: 1,
+                  flexShrink: 1,
+                  paddingRight: 8,
                   fontFamily: "Inter-SemiBold",
                   fontSize: 13.5,
                   lineHeight: 18,
@@ -512,7 +515,8 @@ export const ProfileScreen: React.FC = () => {
               accessibilityLabel="Display Name"
               style={{
                 width: "100%",
-                height: 48,
+                minHeight: 48,
+                paddingVertical: 10,
                 borderRadius: 12,
                 borderWidth: 1,
                 borderColor: isNameFocused ? tokens.accentInk : borderColor,
@@ -618,7 +622,9 @@ export const ProfileScreen: React.FC = () => {
             accessibilityState={{ disabled: isSavingProfile, busy: isSavingProfile }}
             style={{
               width: "100%",
-              height: 50,
+              minHeight: 50,
+              paddingVertical: 12,
+              paddingHorizontal: 16,
               borderRadius: 14,
               backgroundColor: tokens.accent,
               alignItems: "center",

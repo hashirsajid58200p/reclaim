@@ -222,7 +222,7 @@ export const WelcomeScreen: React.FC = () => {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: screenBg }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
       <ScrollView
         bounces={false}
@@ -566,7 +566,8 @@ export const WelcomeScreen: React.FC = () => {
               accessibilityLabel="Full name"
               style={{
                 width: "100%",
-                height: isCompactHeight ? 42 : 46,
+                minHeight: isCompactHeight ? 42 : 46,
+                paddingVertical: 10,
                 borderRadius: 12,
                 borderWidth: 1,
                 borderColor: isFocused ? tokens.accentInk : borderColor,
@@ -665,6 +666,8 @@ export const WelcomeScreen: React.FC = () => {
                     </View>
                     <Text
                       numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
                       style={{
                         fontFamily: isSelected ? "Inter-SemiBold" : "Inter-Medium",
                         fontSize: 11.5,
@@ -721,10 +724,11 @@ export const WelcomeScreen: React.FC = () => {
             accessibilityLabel="Continue"
             accessibilityState={{ disabled: isSubmitting || !isFormComplete, busy: isSubmitting }}
             style={{
-              height: 50,
+              minHeight: 50,
               borderRadius: 14,
               alignSelf: "center",
-              paddingHorizontal: 44,
+              paddingHorizontal: 36,
+              paddingVertical: 12,
               backgroundColor: tokens.accent,
               alignItems: "center",
               justifyContent: "center",

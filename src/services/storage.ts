@@ -448,7 +448,10 @@ export const StorageService = {
     try {
       const data = await AsyncStorage.getItem(FOCUS_STREAK_KEY);
       if (data) {
-        return JSON.parse(data);
+        const parsed = JSON.parse(data);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          return parsed;
+        }
       }
     } catch (e) {
       console.error("Error reading focus streak record", e);
@@ -470,7 +473,22 @@ export const StorageService = {
       const data = await AsyncStorage.getItem(TRACKED_APPS_KEY);
       const nativeApps = (await NativeBridge.getLockedApps?.()) || [];
       if (data) {
-        const apps: TrackedApp[] = JSON.parse(data);
+        let parsedApps: unknown = null;
+        try {
+          parsedApps = JSON.parse(data);
+        } catch (parseErr) {
+          console.warn("Corrupted tracked_apps JSON; recovering from native locks", parseErr);
+        }
+        if (!Array.isArray(parsedApps)) {
+          const recovered = nativeApps.map((app) => ({
+            ...app,
+            category: inferAppCategory(app.packageName, app.category),
+          }));
+          const cleanRecovered = await StorageService.applyMidnightResetIfNeeded(recovered);
+          await StorageService.saveTrackedApps(cleanRecovered);
+          return cleanRecovered;
+        }
+        const apps: TrackedApp[] = parsedApps;
         const today = getTodayDateString();
         const now = Date.now();
         let mergedChanged = false;
@@ -714,26 +732,26 @@ export const StorageService = {
   },
 
   async unlockTrackedApp(packageName: string): Promise<{ success: boolean; error?: string }> {
-    const apps = await StorageService.getTrackedApps();
-    const target = apps.find((a) => a.packageName === packageName);
-    if (!target) {
-      return { success: false, error: "App not found." };
-    }
-
-    const today = getTodayDateString();
-    const now = Date.now();
-    const isToday = target.lockDate === today;
-
-    // Strict Rule: If locked today and lock expiration has NOT elapsed, refuse unlock
-    if (target.isLocked && isToday && target.lockExpirationTimestamp && now < target.lockExpirationTimestamp) {
-      return {
-        success: false,
-        error: "This app is already locked for today and can't be changed until 12:00 AM.",
-      };
-    }
-
-    // Call native unlock to verify against native source of truth
     try {
+      const apps = await StorageService.getTrackedApps();
+      const target = apps.find((a) => a.packageName === packageName);
+      if (!target) {
+        return { success: false, error: "App not found." };
+      }
+
+      const today = getTodayDateString();
+      const now = Date.now();
+      const isToday = target.lockDate === today;
+
+      // Strict Rule: If locked today and lock expiration has NOT elapsed, refuse unlock
+      if (target.isLocked && isToday && target.lockExpirationTimestamp && now < target.lockExpirationTimestamp) {
+        return {
+          success: false,
+          error: "This app is already locked for today and can't be changed until 12:00 AM.",
+        };
+      }
+
+      // Call native unlock to verify against native source of truth
       const nativeOk = await NativeBridge.unlockPackage(packageName);
       if (!nativeOk) {
         return {
@@ -741,19 +759,19 @@ export const StorageService = {
           error: "Locked apps can't be unlocked until 12:00 AM.",
         };
       }
-    } catch (e: any) {
+
+      // Remove from tracked_apps and sync across systems
+      const updated = apps.filter((a) => a.packageName !== packageName);
+      await StorageService.saveTrackedApps(updated);
+      NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
+
+      return { success: true };
+    } catch (e: unknown) {
       return {
         success: false,
-        error: e?.message || "Locked apps can't be unlocked until 12:00 AM.",
+        error: e instanceof Error ? e.message : "Locked apps can't be unlocked until 12:00 AM.",
       };
     }
-
-    // Remove from tracked_apps and sync across systems
-    const updated = apps.filter((a) => a.packageName !== packageName);
-    await StorageService.saveTrackedApps(updated);
-    NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
-
-    return { success: true };
   },
 
   async updateTrackedAppAllowance(

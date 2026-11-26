@@ -210,7 +210,9 @@ class ReclaimOverlayController(
 
             root.setOnApplyWindowInsetsListener { _, insets ->
                 val (left, top, right, bottom) = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                    val sysBars = insets.getInsets(WindowInsets.Type.systemBars())
+                    val sysBars = insets.getInsets(
+                        WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+                    )
                     intArrayOf(sysBars.left, sysBars.top, sysBars.right, sysBars.bottom)
                 } else {
                     @Suppress("DEPRECATION")
@@ -279,6 +281,8 @@ class ReclaimOverlayController(
     private var lastBlockLaunchedAt: Long = 0L
     private var lastActivityLaunchPkg: String? = null
     private var lastActivityLaunchAt: Long = 0L
+    private val blockOverlayGen = java.util.concurrent.atomic.AtomicLong(0L)
+    private val countdownGen = java.util.concurrent.atomic.AtomicLong(0L)
 
     // Monotonic 10-Second Countdown Overlay State
     private var countdownOverlayView: View? = null
@@ -460,7 +464,9 @@ class ReclaimOverlayController(
     }
 
     fun showBlockOverlay(packageName: String, mode: BlockMode, headline: String, meta: String) {
+        val gen = blockOverlayGen.incrementAndGet()
         val action = Runnable {
+            if (blockOverlayGen.get() != gen) return@Runnable
             try {
                 if (isScreenLockedOrOff() ||
                     isLauncherOrHome(packageName) ||
@@ -517,6 +523,7 @@ class ReclaimOverlayController(
     }
 
     fun hideBlockOverlay() {
+        blockOverlayGen.incrementAndGet()
         val hadActive = activeOverlayPackage != null ||
             activeOverlayMode != null ||
             blockOverlayAttached ||
@@ -789,7 +796,9 @@ class ReclaimOverlayController(
             return
         }
 
+        val gen = countdownGen.incrementAndGet()
         val action = Runnable {
+            if (countdownGen.get() != gen) return@Runnable
             try {
                 mainHandler.removeCallbacks(countdownRunnable)
                 val prev = countdownOverlayView
@@ -863,7 +872,11 @@ class ReclaimOverlayController(
                         WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
                     PixelFormat.TRANSLUCENT
                 ).apply {
-                    alpha = 1.0f
+                    // Android 12+ drops touches below TYPE_APPLICATION_OVERLAY if opacity > 0.8f
+                    alpha = if (
+                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                        windowType == WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                    ) 0.78f else 1.0f
                     gravity = Gravity.TOP or Gravity.START
                     x = (12 * density).toInt()
                     val statusBarId = context.resources.getIdentifier("status_bar_height", "dimen", "android")
@@ -894,6 +907,7 @@ class ReclaimOverlayController(
     }
 
     fun removeCountdownOverlay() {
+        countdownGen.incrementAndGet()
         val hadCountdown = isCountdownShowing || countdownPackage != null || countdownOverlayView != null
         mainHandler.removeCallbacks(countdownRunnable)
         isCountdownShowing = false

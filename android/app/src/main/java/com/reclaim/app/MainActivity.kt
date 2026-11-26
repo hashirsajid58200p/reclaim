@@ -117,10 +117,16 @@ open class MainActivity : ReactActivity() {
           changed = true
         }
 
+        val activeAliasBeforeSwitch = if (runningClassName != null && runningClassName.endsWith(".MainActivity")) {
+          LAUNCHER_CLASSES.firstOrNull { isAliasEffectivelyEnabled(pm, pkgName, it) }?.let { "$pkgName.$it" }
+        } else {
+          runningClassName
+        }
+
         for (simpleName in LAUNCHER_CLASSES) {
           if (simpleName == targetSimple) continue
           val fullName = "$pkgName.$simpleName"
-          if (fullName == runningClassName) continue
+          if (fullName == activeAliasBeforeSwitch) continue
           if (!isAliasEffectivelyEnabled(pm, pkgName, simpleName)) continue
           val comp = ComponentName(pkgName, fullName)
           val disableState = if (simpleName == DEFAULT_LAUNCHER) {

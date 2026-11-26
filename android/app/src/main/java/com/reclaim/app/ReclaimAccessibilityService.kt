@@ -526,18 +526,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 return
             }
 
-            if (SecurityHelper.isPackageExcludedFromEnforcement(this, eventPkg)) {
-                ctrl.hideBlockOverlay()
-                if (ctrl.isCountdownShowing) {
-                    ctrl.removeCountdownOverlay()
-                }
-                ctrl.currentForegroundPackage = eventPkg
-                ctrl.currentSessionStartTime = System.currentTimeMillis()
-                currentForegroundPackage = eventPkg
-                currentSessionStartTime = ctrl.currentSessionStartTime
-                return
-            }
-
             if (eventPkg == packageName || eventPkg == "com.reclaim.app" || eventPkg.startsWith("com.reclaim")) {
                 val isSelfOverlayWindow =
                     eventCls == android.widget.FrameLayout::class.java.name ||
@@ -585,25 +573,36 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
             // Offload UsageStats checks onto monitorHandler if not already evaluated
             monitorHandler?.post {
-                if (instance !== this@ReclaimAccessibilityService) return@post
-                if (SecurityHelper.isFocusSessionActive(this@ReclaimAccessibilityService)) {
-                    if (!ctrl.isIgnoredPackage(eventPkg) && !ctrl.isLauncherOrHome(eventPkg) && !ctrl.isDialerOrEmergency(eventPkg)) {
-                        ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.FOCUS_SESSION)
+                try {
+                    if (instance !== this@ReclaimAccessibilityService) return@post
+                    if (SecurityHelper.isPackageExcludedFromEnforcement(this@ReclaimAccessibilityService, eventPkg)) {
+                        ctrl.hideBlockOverlay()
+                        if (ctrl.isCountdownShowing) {
+                            ctrl.removeCountdownOverlay()
+                        }
                         return@post
                     }
-                }
+                    if (SecurityHelper.isFocusSessionActive(this@ReclaimAccessibilityService)) {
+                        if (!ctrl.isIgnoredPackage(eventPkg) && !ctrl.isLauncherOrHome(eventPkg) && !ctrl.isDialerOrEmergency(eventPkg)) {
+                            ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.FOCUS_SESSION)
+                            return@post
+                        }
+                    }
 
-                val appCategory = SecurityHelper.getPackageCategory(this@ReclaimAccessibilityService, eventPkg)
-                if (appCategory.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(this@ReclaimAccessibilityService, appCategory)) {
-                    ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.CATEGORY_LIMIT, appCategory)
-                    return@post
-                }
+                    val appCategory = SecurityHelper.getPackageCategory(this@ReclaimAccessibilityService, eventPkg)
+                    if (appCategory.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(this@ReclaimAccessibilityService, appCategory)) {
+                        ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.CATEGORY_LIMIT, appCategory)
+                        return@post
+                    }
 
-                if (ctrl.isAppBlocked(eventPkg)) {
-                    ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.DAILY_LIMIT)
-                } else {
-                    ctrl.hideBlockOverlay()
-                    ctrl.checkCountdownIfAboutToBlock(eventPkg)
+                    if (ctrl.isAppBlocked(eventPkg)) {
+                        ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.DAILY_LIMIT)
+                    } else {
+                        ctrl.hideBlockOverlay()
+                        ctrl.checkCountdownIfAboutToBlock(eventPkg)
+                    }
+                } catch (bgErr: Exception) {
+                    ReclaimLogger.w(this@ReclaimAccessibilityService, TAG, "Monitor thread event error", bgErr)
                 }
             }
             scheduleSafetyNetIfEligible()
