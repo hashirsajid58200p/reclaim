@@ -681,6 +681,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(orbitalSrc).not.toContain("ORBIT_DECOR_CIRCLES");
     expect(orbitalSrc).not.toContain("decorCircles");
     expect(orbitalSrc).toContain("const MAX_FLOATING_APPS = 7;");
+    expect(orbitalSrc).toContain("SquaresFourIcon");
     expect(homeSrc).toContain("validDeviceApps.slice(0, 7)");
     expect(homeSrc).not.toContain('dividerColor, marginBottom: 4');
     expect(homeSrc).not.toContain('dividerColor, marginBottom: 10');

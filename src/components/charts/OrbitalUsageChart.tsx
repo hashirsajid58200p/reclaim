@@ -8,7 +8,7 @@ import {
   View,
 } from "react-native";
 import Svg, { Circle, G } from "react-native-svg";
-import { CaretRightIcon } from "phosphor-react-native";
+import { CaretRightIcon, SquaresFourIcon } from "phosphor-react-native";
 import { DeviceAppUsage } from "../../context/AppContext";
 import { HapticsService } from "../../services/haptics";
 import { MIN_DISPLAYED_APP_USAGE_MS } from "../../services/storage";
@@ -54,7 +54,7 @@ interface ComputedSegment extends SegmentDatum {
 }
 
 interface FloatingBadge extends ComputedSegment {
-  app: DeviceAppUsage;
+  app: DeviceAppUsage | null;
   badgeSize: number;
   angle: number;
   cx: number;
@@ -216,10 +216,10 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       app,
     }));
 
-    if (hasOtherSegment) {
+    if (rawSegments.length === 0 && hasOtherSegment) {
       rawSegments.push({
         key: "__other__",
-        label: "Other",
+        label: "Other apps",
         valueMs: remainingMs,
         app: null,
       });
@@ -263,15 +263,29 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       };
     });
 
-    const maxAppMs = topApps[0]?.usedMs ?? 0;
+    const maxAppMs = topApps[0]?.usedMs ?? remainingMs;
     const badgeScaleFactor = scale < 1 ? Math.max(0.85, scale) : 1;
 
-    const appSegments = computedSegments.filter(
-      (seg): seg is ComputedSegment & { app: DeviceAppUsage } => seg.app !== null
-    );
+    const appSegments = computedSegments.filter((seg) => seg.app !== null);
+    const otherSegment: ComputedSegment | null = hasOtherSegment
+      ? computedSegments.find((seg) => seg.key === "__other__") ?? {
+          key: "__other__",
+          label: "Other apps",
+          valueMs: remainingMs,
+          app: null,
+          color: surfaces.textSecondary,
+          dashLength: 0,
+          dashOffset: 0,
+          startAngle: 0,
+          endAngle: 0,
+          midAngle: normalizeAngle(-0.22),
+        }
+      : null;
 
-    const badgeDrafts = appSegments.map((seg) => {
-      const ratio = maxAppMs > 0 ? Math.max(0, Math.min(1, seg.app.usedMs / maxAppMs)) : 0;
+    const badgeSources = otherSegment ? [...appSegments, otherSegment] : appSegments;
+
+    const badgeDrafts = badgeSources.map((seg) => {
+      const ratio = maxAppMs > 0 ? Math.max(0, Math.min(1, seg.valueMs / maxAppMs)) : 0;
       const rawSize = MIN_BADGE_SIZE + (MAX_BADGE_SIZE - MIN_BADGE_SIZE) * Math.sqrt(ratio);
       const clampedSize = Math.max(MIN_BADGE_SIZE, Math.min(MAX_BADGE_SIZE, Math.round(rawSize)));
       const badgeSize = Math.round(clampedSize * badgeScaleFactor);
@@ -331,7 +345,8 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
 
     const matchedSelectedSegment =
       selectedKey
-        ? computedSegments.find((seg) => seg.key === selectedKey) ?? null
+        ? computedSegments.find((seg) => seg.key === selectedKey) ??
+          (otherSegment && otherSegment.key === selectedKey ? otherSegment : null)
         : null;
 
     return {
@@ -662,7 +677,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
 
         {/* Floating Proportional App Icons Around Outer Orbit */}
         {floatingBadges.map((badge) => {
-          const isSelected = Boolean(selectedSegment && badge.app.packageName === selectedSegment.key);
+          const isSelected = Boolean(selectedSegment && badge.key === selectedSegment.key);
           const isDimmed = Boolean(selectedSegment && !isSelected);
           const iconSize = Math.max(16, badge.badgeSize - 6);
           const hitPad = badge.badgeSize < 44 ? Math.ceil((44 - badge.badgeSize) / 2) : 0;
@@ -670,7 +685,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
 
           return (
             <View
-              key={badge.app.packageName}
+              key={badge.key}
               style={{
                 position: "absolute",
                 left: badge.left,
@@ -697,11 +712,11 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
               <Pressable
                 onPress={() => {
                   HapticsService.tick();
-                  onSelectApp?.(isSelected ? null : badge.app.packageName);
+                  onSelectApp?.(isSelected ? null : badge.key);
                 }}
                 hitSlop={hitPad > 0 ? hitPad : undefined}
                 accessibilityRole="button"
-                accessibilityLabel={`${badge.app.appName}, ${formatUsage(badge.app.usedMs)}${isSelected ? ", selected" : ""}`}
+                accessibilityLabel={`${badge.label}, ${formatUsage(badge.valueMs)}${isSelected ? ", selected" : ""}`}
                 accessibilityState={{ selected: isSelected }}
                 style={{
                   width: badge.badgeSize,
@@ -731,11 +746,19 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
                     justifyContent: "center",
                   }}
                 >
-                  <AppIcon
-                    iconUri={badge.app.iconUri}
-                    iconBase64={badge.app.iconBase64}
-                    size={iconSize}
-                  />
+                  {badge.app ? (
+                    <AppIcon
+                      iconUri={badge.app.iconUri}
+                      iconBase64={badge.app.iconBase64}
+                      size={iconSize}
+                    />
+                  ) : (
+                    <SquaresFourIcon
+                      size={Math.round(iconSize * 0.72)}
+                      color={surfaces.textSecondary}
+                      weight="fill"
+                    />
+                  )}
                 </View>
               </Pressable>
             </View>
