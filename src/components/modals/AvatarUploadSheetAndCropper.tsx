@@ -442,7 +442,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 style={{
                   width: 34,
                   height: 34,
-                  borderRadius: 17,
+                  borderRadius: 10,
                   backgroundColor: cardBg,
                   alignItems: "center",
                   justifyContent: "center",
@@ -452,7 +452,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
               </SpringPressable>
             </View>
 
-            {/* 3-Column Circular Source Options */}
+            {/* 3-Column Rounded-Square Source Options */}
             <View
               style={{
                 flexDirection: "row",
@@ -479,7 +479,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   style={{
                     width: 56,
                     height: 56,
-                    borderRadius: 28,
+                    borderRadius: 14,
                     backgroundColor: tokens.accent,
                     alignItems: "center",
                     justifyContent: "center",
@@ -521,7 +521,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   style={{
                     width: 56,
                     height: 56,
-                    borderRadius: 28,
+                    borderRadius: 14,
                     backgroundColor: tokens.accent,
                     alignItems: "center",
                     justifyContent: "center",
@@ -563,7 +563,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   style={{
                     width: 56,
                     height: 56,
-                    borderRadius: 28,
+                    borderRadius: 14,
                     backgroundColor: tokens.accent,
                     alignItems: "center",
                     justifyContent: "center",
@@ -736,7 +736,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                 style={{
                   width: 34,
                   height: 34,
-                  borderRadius: 17,
+                  borderRadius: 10,
                   backgroundColor: cardBg,
                   alignItems: "center",
                   justifyContent: "center",
