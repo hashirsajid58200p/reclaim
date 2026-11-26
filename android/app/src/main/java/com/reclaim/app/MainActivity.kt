@@ -39,6 +39,21 @@ open class MainActivity : ReactActivity() {
       "MainActivityApricotDark"
     )
 
+    internal fun launcherSimpleNameForKey(iconKey: String): String {
+      return when (iconKey.trim().lowercase()) {
+        "dark", "glacier_dark" -> "MainActivityDark"
+        "coral_light" -> "MainActivityCoralLight"
+        "coral_dark" -> "MainActivityCoralDark"
+        "ocean_light" -> "MainActivityOceanLight"
+        "ocean_dark" -> "MainActivityOceanDark"
+        "mint_light" -> "MainActivityMintLight"
+        "mint_dark" -> "MainActivityMintDark"
+        "apricot_light" -> "MainActivityApricotLight"
+        "apricot_dark" -> "MainActivityApricotDark"
+        else -> DEFAULT_LAUNCHER
+      }
+    }
+
     internal fun isAliasStateEffectivelyEnabled(state: Int, simpleName: String): Boolean {
       return when (state) {
         PackageManager.COMPONENT_ENABLED_STATE_ENABLED -> true
@@ -50,6 +65,25 @@ open class MainActivity : ReactActivity() {
     fun isAliasEffectivelyEnabled(pm: PackageManager, pkgName: String, simpleName: String): Boolean {
       val state = pm.getComponentEnabledSetting(ComponentName(pkgName, "$pkgName.$simpleName"))
       return isAliasStateEffectivelyEnabled(state, simpleName)
+    }
+
+    fun resolveDesiredLauncherComponent(context: Context): String {
+      val pkgName = context.packageName
+      if (!SecurityHelper.isDynamicIconEnabled(context)) {
+        return "$pkgName.$DEFAULT_LAUNCHER"
+      }
+      val saved = SecurityHelper.getAppPrefs(context).getString(PREF_DESIRED_LAUNCHER, null)
+      val savedSimple = saved?.substringAfterLast(".")
+      if (saved != null && savedSimple in LAUNCHER_CLASSES) {
+        return "$pkgName.$savedSimple"
+      }
+      val (themeKey, iconMode) = resolveActiveIconPair(context)
+      return "$pkgName.${launcherSimpleNameForKey("${themeKey}_${iconMode}")}"
+    }
+
+    fun reconcileLauncherComponents(context: Context, runningClassName: String? = null): Boolean {
+      val targetClassName = resolveDesiredLauncherComponent(context)
+      return updateLauncherComponents(context, targetClassName, runningClassName)
     }
 
     fun updateLauncherComponents(
@@ -220,6 +254,14 @@ open class MainActivity : ReactActivity() {
     try {
       AppMonitorService.ensureRunningIfNeeded(this)
     } catch (_: Exception) {}
+  }
+
+  override fun onStop() {
+    super.onStop()
+    if (!isChangingConfigurations) {
+      // Disable any deferred previous launcher alias once backgrounded so only one app icon exists.
+      reconcileLauncherComponents(this, runningClassName = null)
+    }
   }
 
   /**

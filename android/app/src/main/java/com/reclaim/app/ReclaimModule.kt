@@ -400,6 +400,22 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     fun setDynamicIconEnabled(enabled: Boolean, promise: Promise) {
         try {
             val saved = SecurityHelper.setDynamicIconEnabled(reactApplicationContext, enabled)
+            val activity = reactApplicationContext.currentActivity
+            val runningName = activity?.componentName?.className
+            if (!saved) {
+                MainActivity.reconcileLauncherComponents(reactApplicationContext, runningName)
+                val (_, iconMode) = MainActivity.resolveActiveIconPair(reactApplicationContext)
+                activity?.runOnUiThread {
+                    MainActivity.applyThemedTaskDescription(activity, "glacier", iconMode)
+                }
+            } else {
+                val (themeKey, iconMode) = MainActivity.resolveActiveIconPair(reactApplicationContext)
+                val targetName = "${reactApplicationContext.packageName}.${MainActivity.launcherSimpleNameForKey("${themeKey}_${iconMode}")}"
+                MainActivity.updateLauncherComponents(reactApplicationContext, targetName, runningName)
+                activity?.runOnUiThread {
+                    MainActivity.applyThemedTaskDescription(activity, themeKey, iconMode)
+                }
+            }
             promise.resolve(saved)
         } catch (e: Exception) {
             Log.e(TAG, "setDynamicIconEnabled error", e)
@@ -911,22 +927,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         try {
             val pkgName = reactApplicationContext.packageName
             val normalized = iconKey.trim().lowercase()
-
-            val aliasMap = mapOf(
-                "light" to "$pkgName.MainActivityLight",
-                "dark" to "$pkgName.MainActivityDark",
-                "glacier_light" to "$pkgName.MainActivityLight",
-                "glacier_dark" to "$pkgName.MainActivityDark",
-                "coral_light" to "$pkgName.MainActivityCoralLight",
-                "coral_dark" to "$pkgName.MainActivityCoralDark",
-                "ocean_light" to "$pkgName.MainActivityOceanLight",
-                "ocean_dark" to "$pkgName.MainActivityOceanDark",
-                "mint_light" to "$pkgName.MainActivityMintLight",
-                "mint_dark" to "$pkgName.MainActivityMintDark",
-                "apricot_light" to "$pkgName.MainActivityApricotLight",
-                "apricot_dark" to "$pkgName.MainActivityApricotDark"
-            )
-            val targetName = aliasMap[normalized] ?: "$pkgName.MainActivityLight"
+            val targetName = "$pkgName.${MainActivity.launcherSimpleNameForKey(normalized)}"
             val activity = reactApplicationContext.currentActivity
             val runningName = activity?.componentName?.className
             val dynamicEnabled = SecurityHelper.isDynamicIconEnabled(reactApplicationContext)
@@ -937,6 +938,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                     runningName
                 )
             } else {
+                MainActivity.reconcileLauncherComponents(reactApplicationContext, runningName)
                 false
             }
 

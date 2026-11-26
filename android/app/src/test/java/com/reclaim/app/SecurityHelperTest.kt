@@ -669,4 +669,22 @@ class SecurityHelperTest {
         assertEquals("banking_safe", SecurityHelper.MODE_BANKING_SAFE)
         assertEquals("instant_accessibility", SecurityHelper.MODE_INSTANT_ACCESSIBILITY)
     }
+
+    @Test
+    fun testLauncherAliasResolution_mapsThemesAndDefaultOnlyEnabledState() {
+        assertEquals("MainActivityLight", MainActivity.launcherSimpleNameForKey("light"))
+        assertEquals("MainActivityLight", MainActivity.launcherSimpleNameForKey("glacier_light"))
+        assertEquals("MainActivityDark", MainActivity.launcherSimpleNameForKey("dark"))
+        assertEquals("MainActivityDark", MainActivity.launcherSimpleNameForKey("glacier_dark"))
+        assertEquals("MainActivityCoralLight", MainActivity.launcherSimpleNameForKey("coral_light"))
+        assertEquals("MainActivityOceanDark", MainActivity.launcherSimpleNameForKey("ocean_dark"))
+        assertEquals("MainActivityMintLight", MainActivity.launcherSimpleNameForKey("mint_light"))
+        assertEquals("MainActivityApricotDark", MainActivity.launcherSimpleNameForKey("apricot_dark"))
+        assertEquals("MainActivityLight", MainActivity.launcherSimpleNameForKey("unknown_key"))
+
+        assertTrue(MainActivity.isAliasStateEffectivelyEnabled(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, "MainActivityLight"))
+        assertFalse(MainActivity.isAliasStateEffectivelyEnabled(PackageManager.COMPONENT_ENABLED_STATE_DEFAULT, "MainActivityOceanLight"))
+        assertTrue(MainActivity.isAliasStateEffectivelyEnabled(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, "MainActivityOceanLight"))
+        assertFalse(MainActivity.isAliasStateEffectivelyEnabled(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, "MainActivityLight"))
+    }
 }

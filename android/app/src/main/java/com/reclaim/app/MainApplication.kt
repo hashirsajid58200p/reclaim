@@ -53,6 +53,7 @@ class MainApplication : Application(), ReactApplication {
     SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(this)
     AccessibilityWatchdogWorker.schedule(this)
     WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(this)
+    MainActivity.reconcileLauncherComponents(this, runningClassName = null)
     ReclaimWidgetProvider.updateAllWidgets(this)
     AppMonitorService.ensureRunningIfNeeded(this)
   }
