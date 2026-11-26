@@ -615,73 +615,31 @@ export const HomeScreen: React.FC = () => {
             />
           )}
 
-          {/* 1. Top Bar (Profile Avatar + Current Clock Time) + Time-of-Day Greeting + Cat Hero */}
+          {/* 1. Top-Left Profile Avatar + Time & Greeting Hero + Cat Hero */}
           <View style={{ paddingTop: 0, paddingBottom: 6 }}>
-            <View
+            <SpringPressable
+              haptic="tick"
+              scaleTo={0.93}
+              onPress={() => setCurrentScreen("profile")}
+              accessibilityRole="button"
+              accessibilityLabel="Open profile"
+              hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
               style={{
-                flexDirection: "row",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-                marginBottom: 10,
+                alignSelf: "flex-start",
+                borderRadius: 22,
+                marginBottom: 8,
               }}
             >
-              <SpringPressable
-                haptic="tick"
-                scaleTo={0.93}
-                onPress={() => setCurrentScreen("profile")}
-                accessibilityRole="button"
-                accessibilityLabel="Open profile"
-                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
-                style={{
-                  alignSelf: "flex-start",
-                  borderRadius: 22,
-                }}
-              >
-                <UserAvatar
-                  size={44}
-                  avatarId={settings.avatarId}
-                  userGender={settings.userGender}
-                  customAvatarUri={settings.customAvatarUri}
-                  colorTheme={colorTheme}
-                  isDark={isDark}
-                  tokens={tokens}
-                />
-              </SpringPressable>
-
-              <View
-                accessible
-                accessibilityLabel={`Current time ${currentTimeLabel}`}
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                  backgroundColor: surfaceBg,
-                  borderColor: dividerColor,
-                  borderWidth: 1,
-                  borderRadius: 10,
-                  paddingHorizontal: 10,
-                  paddingVertical: 6,
-                  flexShrink: 1,
-                }}
-              >
-                <ClockIcon size={14} color={accentInk} weight="bold" />
-                <Text
-                  numberOfLines={1}
-                  maxFontSizeMultiplier={1.3}
-                  style={{
-                    color: titleColor,
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 13,
-                    lineHeight: 17,
-                    fontVariant: ["tabular-nums"],
-                    includeFontPadding: false,
-                  }}
-                >
-                  {currentTimeLabel}
-                </Text>
-              </View>
-            </View>
+              <UserAvatar
+                size={44}
+                avatarId={settings.avatarId}
+                userGender={settings.userGender}
+                customAvatarUri={settings.customAvatarUri}
+                colorTheme={colorTheme}
+                isDark={isDark}
+                tokens={tokens}
+              />
+            </SpringPressable>
 
             <View
               style={{
@@ -700,6 +658,36 @@ export const HomeScreen: React.FC = () => {
                   justifyContent: "flex-end",
                 }}
               >
+                <View
+                  accessible
+                  accessibilityLabel={`Current time ${currentTimeLabel}`}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 6,
+                    marginBottom: 4,
+                  }}
+                >
+                  <ClockIcon size={17} color={accentInk} weight="bold" />
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.8}
+                    maxFontSizeMultiplier={1.3}
+                    style={{
+                      color: titleColor,
+                      fontFamily: "Inter-Bold",
+                      fontSize: 22,
+                      lineHeight: 26,
+                      letterSpacing: -0.4,
+                      fontVariant: ["tabular-nums"],
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {currentTimeLabel}
+                  </Text>
+                </View>
+
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
