@@ -10,7 +10,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { MinusIcon, PlusIcon, XIcon } from "phosphor-react-native";
+import { MinusIcon, PlusIcon, TrashIcon, XIcon } from "phosphor-react-native";
 import { useApp } from "../../context/AppContext";
 import { getThemeSurfaces, resolveColorTheme } from "../../theme/tokens";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
@@ -66,10 +66,10 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
   const { tokens, colorTheme, effectiveTheme } = useApp();
   const { width: windowWidth } = useWindowDimensions();
   const compactStepper = windowWidth < 360;
-  const stepperBtnSize = compactStepper ? 30 : 34;
-  const stepperInnerGap = compactStepper ? 5 : 10;
-  const stepperDigitMinWidth = compactStepper ? 34 : 42;
-  const stepperDigitFontSize = compactStepper ? 24 : 28;
+  const stepperBtnSize = compactStepper ? 34 : 38;
+  const stepperInnerGap = compactStepper ? 6 : 12;
+  const stepperDigitMinWidth = compactStepper ? 36 : 44;
+  const stepperDigitFontSize = compactStepper ? 26 : 30;
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const isDark = effectiveTheme === "dark";
@@ -221,16 +221,16 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                 paddingRight: 10,
               }}
             >
-              <AppIcon iconUri={app?.iconUri} iconBase64={app?.iconBase64} size={38} />
+              <AppIcon iconUri={app?.iconUri} iconBase64={app?.iconBase64} size={40} />
               <View style={{ flex: 1 }}>
                 <Text
                   numberOfLines={1}
                   style={{
                     color: surfaces.textPrimary,
-                    fontFamily: "Inter-Bold",
+                    fontFamily: "Inter-SemiBold",
                     fontSize: 17,
                     lineHeight: 22,
-                    letterSpacing: -0.25,
+                    letterSpacing: -0.2,
                     includeFontPadding: false,
                   }}
                 >
@@ -239,18 +239,14 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                 <Text
                   style={{
                     color: surfaces.textSecondary,
-                    fontFamily: "Inter-Medium",
+                    fontFamily: "Inter-Regular",
                     fontSize: 12.5,
                     lineHeight: 17,
                     marginTop: 2,
                     fontVariant: ["tabular-nums"],
                   }}
                 >
-                  {mode === "add" ? "Daily limit" : "Edit daily limit"}
-                  {" · "}
-                  <Text style={{ color: accentInk, fontFamily: "Inter-SemiBold" }}>
-                    {formattedLimit} / day
-                  </Text>
+                  {mode === "add" ? "Set daily time limit" : "Adjust daily time limit"}
                 </Text>
               </View>
             </View>
@@ -265,7 +261,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               style={{
                 width: 34,
                 height: 34,
-                borderRadius: 17,
+                borderRadius: 10,
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: surfaces.canvas,
@@ -275,15 +271,15 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
             </SpringPressable>
           </View>
 
-          {/* Unified Time Selector Card */}
+          {/* Clean Time Dial Container (calm canvas step, no extra divider chrome) */}
           <View
             style={{
               borderRadius: 16,
               backgroundColor: surfaces.canvas,
               borderColor: surfaces.border,
               borderWidth: 1,
-              padding: 14,
-              gap: 14,
+              paddingVertical: 16,
+              paddingHorizontal: 14,
             }}
           >
             {/* Hours : Minutes Steppers */}
@@ -321,7 +317,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     style={{
                       width: stepperBtnSize,
                       height: stepperBtnSize,
-                      borderRadius: stepperBtnSize / 2,
+                      borderRadius: 10,
                       backgroundColor: surfaces.surface,
                       borderWidth: 1,
                       borderColor: surfaces.border,
@@ -345,7 +341,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       maxFontSizeMultiplier={1.4}
                       style={{
                         color: surfaces.textPrimary,
-                        fontFamily: "Inter-Bold",
+                        fontFamily: "Inter-SemiBold",
                         fontSize: stepperDigitFontSize,
                         lineHeight: stepperDigitFontSize + 6,
                         fontVariant: ["tabular-nums"],
@@ -373,7 +369,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     style={{
                       width: stepperBtnSize,
                       height: stepperBtnSize,
-                      borderRadius: stepperBtnSize / 2,
+                      borderRadius: 10,
                       backgroundColor: surfaces.surface,
                       borderWidth: 1,
                       borderColor: surfaces.border,
@@ -388,24 +384,24 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
 
                 <Text
                   style={{
-                    color: surfaces.textTertiary,
+                    color: surfaces.textSecondary,
                     fontFamily: "Inter-Medium",
-                    fontSize: 11.5,
-                    lineHeight: 15,
-                    marginTop: 4,
+                    fontSize: 12,
+                    lineHeight: 16,
+                    marginTop: 6,
                   }}
                 >
-                  hours
+                  Hours
                 </Text>
               </View>
 
               <Text
                 style={{
-                  fontFamily: "Inter-Bold",
+                  fontFamily: "Inter-SemiBold",
                   fontSize: 24,
                   lineHeight: 30,
                   color: surfaces.textTertiary,
-                  marginBottom: 16,
+                  marginBottom: 18,
                 }}
               >
                 :
@@ -437,7 +433,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     style={{
                       width: stepperBtnSize,
                       height: stepperBtnSize,
-                      borderRadius: stepperBtnSize / 2,
+                      borderRadius: 10,
                       backgroundColor: surfaces.surface,
                       borderWidth: 1,
                       borderColor: surfaces.border,
@@ -461,7 +457,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                       maxFontSizeMultiplier={1.4}
                       style={{
                         color: surfaces.textPrimary,
-                        fontFamily: "Inter-Bold",
+                        fontFamily: "Inter-SemiBold",
                         fontSize: stepperDigitFontSize,
                         lineHeight: stepperDigitFontSize + 6,
                         fontVariant: ["tabular-nums"],
@@ -489,7 +485,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                     style={{
                       width: stepperBtnSize,
                       height: stepperBtnSize,
-                      borderRadius: stepperBtnSize / 2,
+                      borderRadius: 10,
                       backgroundColor: surfaces.surface,
                       borderWidth: 1,
                       borderColor: surfaces.border,
@@ -504,50 +500,47 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
 
                 <Text
                   style={{
-                    color: surfaces.textTertiary,
+                    color: surfaces.textSecondary,
                     fontFamily: "Inter-Medium",
-                    fontSize: 11.5,
-                    lineHeight: 15,
-                    marginTop: 4,
+                    fontSize: 12,
+                    lineHeight: 16,
+                    marginTop: 6,
                   }}
                 >
-                  minutes
+                  Minutes
                 </Text>
               </View>
             </View>
-
-            {/* Hairline Divider */}
-            <View style={{ height: 1, backgroundColor: surfaces.border }} />
-
-            {/* Quick Duration Presets */}
-            <FlushSegmentedGroup
-              options={PRESETS.map((preset) => ({
-                label: preset.label,
-                value: preset.label,
-                accessibilityLabel: `Preset ${preset.label}`,
-              }))}
-              value={PRESETS.find((p) => hours === p.h && minutes === p.m)?.label ?? null}
-              onChange={(label) => {
-                const matched = PRESETS.find((p) => p.label === label);
-                if (!matched) return;
-                bumpAnim(hoursBumpAnim);
-                bumpAnim(minutesBumpAnim);
-                setHours(matched.h);
-                setMinutes(matched.m);
-              }}
-              accessibilityRole="radiogroup"
-              itemAccessibilityRole="button"
-              height={34}
-              borderRadius={10}
-              borderColor={surfaces.border}
-              activeBackgroundColor={tokens.accent}
-              inactiveBackgroundColor={surfaces.surface}
-              activeTextColor={tokens.onAccent}
-              inactiveTextColor={surfaces.textSecondary}
-              fontSize={12.5}
-              haptic="tick"
-            />
           </View>
+
+          {/* Quick Duration Presets (quiet standalone row on sheet surface) */}
+          <FlushSegmentedGroup
+            options={PRESETS.map((preset) => ({
+              label: preset.label,
+              value: preset.label,
+              accessibilityLabel: `Preset ${preset.label}`,
+            }))}
+            value={PRESETS.find((p) => hours === p.h && minutes === p.m)?.label ?? null}
+            onChange={(label) => {
+              const matched = PRESETS.find((p) => p.label === label);
+              if (!matched) return;
+              bumpAnim(hoursBumpAnim);
+              bumpAnim(minutesBumpAnim);
+              setHours(matched.h);
+              setMinutes(matched.m);
+            }}
+            accessibilityRole="radiogroup"
+            itemAccessibilityRole="button"
+            height={36}
+            borderRadius={10}
+            borderColor={surfaces.border}
+            activeBackgroundColor={tokens.accent}
+            inactiveBackgroundColor={surfaces.canvas}
+            activeTextColor={tokens.onAccent}
+            inactiveTextColor={surfaces.textSecondary}
+            fontSize={12.5}
+            haptic="tick"
+          />
 
           {/* Active Days */}
           <SlidingSegmentedControl
@@ -566,7 +559,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
             fontSize={12.5}
           />
 
-          {/* Primary Action & Optional Remove Link */}
+          {/* Primary Action & Optional Remove Button */}
           <View style={{ gap: 10 }}>
             {!hasValidLimit ? (
               <Text
@@ -621,25 +614,32 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
             {mode === "edit" && onRemove ? (
               <SpringPressable
                 haptic="stamp"
-                scaleTo={0.96}
+                scaleTo={0.98}
                 onPress={onRemove}
                 disabled={saving}
                 accessibilityRole="button"
                 accessibilityLabel="Remove limit"
                 style={{
-                  alignSelf: "center",
+                  width: "100%",
                   minHeight: 44,
+                  borderRadius: 14,
+                  backgroundColor: isDark ? "#D94854" : tokens.danger,
+                  flexDirection: "row",
+                  alignItems: "center",
                   justifyContent: "center",
                   paddingVertical: 10,
-                  paddingHorizontal: 14,
+                  paddingHorizontal: 16,
+                  gap: 6,
                 }}
               >
+                <TrashIcon size={15} color="#FFFFFF" weight="bold" />
                 <Text
                   style={{
-                    color: tokens.danger,
+                    color: "#FFFFFF",
                     fontFamily: "Inter-SemiBold",
-                    fontSize: 13,
+                    fontSize: 13.5,
                     lineHeight: 18,
+                    includeFontPadding: false,
                   }}
                 >
                   Remove limit

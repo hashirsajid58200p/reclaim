@@ -28,7 +28,7 @@ import {
   CaretRightIcon,
   CheckIcon,
   DownloadSimpleIcon,
-  ShareNetworkIcon,
+  ExportIcon,
   XIcon,
 } from "phosphor-react-native";
 import {
@@ -1831,7 +1831,7 @@ export const StatsScreen: React.FC = () => {
                   <ActivityIndicator size="small" color={tokens.onAccent} />
                 ) : (
                   <>
-                    <ShareNetworkIcon size={16} color={tokens.onAccent} weight="fill" />
+                    <ExportIcon size={16} color={tokens.onAccent} weight="bold" />
                     <Text
                       style={{
                         fontFamily: "Inter-SemiBold",

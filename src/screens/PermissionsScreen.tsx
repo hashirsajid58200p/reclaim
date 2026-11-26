@@ -19,8 +19,8 @@ import {
   CaretLeftIcon,
   CaretUpIcon,
   ChartBarIcon,
+  LockIcon,
   ShieldCheckIcon,
-  ShieldIcon,
   StackIcon,
   type Icon,
 } from "phosphor-react-native";
@@ -57,7 +57,7 @@ const PERMISSION_ICONS: Record<PermissionGlyphName, Icon> = {
   batteryOptimization: BatteryChargingIcon,
   exactAlarms: AlarmIcon,
   notifications: BellIcon,
-  deviceAdmin: ShieldIcon,
+  deviceAdmin: LockIcon,
 };
 
 interface PermissionItem {

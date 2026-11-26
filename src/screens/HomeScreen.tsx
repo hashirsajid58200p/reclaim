@@ -28,7 +28,7 @@ import {
   CaretDownIcon,
   CaretUpIcon,
   CoffeeIcon,
-  LockKeyIcon,
+  LockIcon,
   PlusIcon,
   ShieldWarningIcon,
   type Icon,
@@ -1055,7 +1055,7 @@ export const HomeScreen: React.FC = () => {
                             {isOver ? (
                               <StatusPill
                                 isLocked
-                                icon={<LockKeyIcon size={10} color={tokens.onAccent} weight="fill" />}
+                                icon={<LockIcon size={10} color={tokens.onAccent} weight="fill" />}
                               />
                             ) : !isActiveToday ? (
                               <View

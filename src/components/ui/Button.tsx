@@ -29,7 +29,8 @@ export const Button: React.FC<ButtonProps> = ({
   hapticFeedback,
   testID,
 }) => {
-  const { tokens } = useApp();
+  const { tokens, effectiveTheme } = useApp();
+  const isDark = effectiveTheme === "dark";
   const reduceMotion = useReducedMotion();
   const scaleAnim = useRef(new Animated.Value(1)).current;
 
@@ -86,10 +87,10 @@ export const Button: React.FC<ButtonProps> = ({
       break;
 
     case "danger":
-      backgroundColor = tokens.dangerContainer;
-      borderColor = tokens.danger;
-      borderWidth = 1;
-      textColor = tokens.danger;
+      backgroundColor = isDark ? "#D94854" : tokens.danger;
+      borderColor = "transparent";
+      borderWidth = 0;
+      textColor = "#FFFFFF";
       break;
 
     case "ghost":
@@ -102,7 +103,7 @@ export const Button: React.FC<ButtonProps> = ({
     variant === "primary"
       ? tokens.onAccent
       : variant === "danger"
-      ? tokens.danger
+      ? "#FFFFFF"
       : tokens.textPrimary;
 
   return (

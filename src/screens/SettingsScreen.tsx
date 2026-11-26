@@ -30,17 +30,17 @@ import {
   AlarmIcon,
   BankIcon,
   BatteryChargingIcon,
+  BellIcon,
   BellRingingIcon,
   CaretRightIcon,
   ChatCircleDotsIcon,
-  ClockCountdownIcon,
+  ClockClockwiseIcon,
   FilmStripIcon,
   GameControllerIcon,
   GlobeIcon,
-  HeartbeatIcon,
-  KeyIcon,
+  HourglassMediumIcon,
   MagnifyingGlassIcon,
-  TimerIcon,
+  ShieldCheckIcon,
   VibrateIcon,
   XIcon,
   type Icon,
@@ -710,7 +710,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                {renderIconBadge(TimerIcon)}
+                {renderIconBadge(HourglassMediumIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -806,7 +806,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                {renderIconBadge(ClockCountdownIcon)}
+                {renderIconBadge(ClockClockwiseIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -849,7 +849,7 @@ export const SettingsScreen: React.FC = () => {
               className="flex-row items-center justify-between py-3 px-3.5 gap-3"
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
-                {renderIconBadge(HeartbeatIcon)}
+                {renderIconBadge(BellIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
@@ -1003,7 +1003,7 @@ export const SettingsScreen: React.FC = () => {
               }}
             >
               <View className="flex-row items-center gap-3 flex-1 pr-2">
-                {renderIconBadge(KeyIcon)}
+                {renderIconBadge(ShieldCheckIcon)}
                 <View className="flex-1">
                   <Text
                     style={{
