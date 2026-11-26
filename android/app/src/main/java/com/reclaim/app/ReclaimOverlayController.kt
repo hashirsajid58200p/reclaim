@@ -283,7 +283,7 @@ class ReclaimOverlayController(
         val btnHPad = (32 * density).toInt()
         val btnMinW = (200 * density).toInt()
         val btn = Button(context).apply {
-            text = "Close"
+            text = "Close app"
             isAllCaps = false
             stateListAnimator = null
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
@@ -580,12 +580,12 @@ class ReclaimOverlayController(
         extraInfo: String
     ): Pair<String, String> {
         return when (mode) {
-            BlockMode.FOCUS_SESSION -> "Focus session active" to "$targetAppName is paused until focus ends"
+            BlockMode.FOCUS_SESSION -> "Focus session active" to "$targetAppName is blocked until your focus session ends"
             BlockMode.CATEGORY_LIMIT -> {
                 val catLabel = extraInfo.trim().lowercase(Locale.US).replaceFirstChar { it.uppercase() }.ifEmpty { "Category" }
                 "$targetAppName is locked" to "$catLabel limit reached. Unlocks at 12:00 AM."
             }
-            BlockMode.DOWNTIME -> "$targetAppName is locked" to "Unlocks when quiet hours end"
+            BlockMode.DOWNTIME -> "$targetAppName is locked" to "Unlocks when downtime ends"
             BlockMode.DAILY_LIMIT -> {
                 "$targetAppName is locked" to "Daily limit reached. Unlocks at 12:00 AM."
             }

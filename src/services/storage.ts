@@ -554,7 +554,7 @@ export const StorageService = {
       return await StorageService.applyMidnightResetIfNeeded(backfilledNative);
     } catch (e) {
       console.error("Error reading tracked apps", e);
-      throw new Error("Saved app limits could not be loaded. Your existing native locks remain active.");
+      throw new Error("Could not load saved app limits. Existing locks are still active.");
     }
   },
 
@@ -655,7 +655,7 @@ export const StorageService = {
         return {
           success: false,
           code: "LOCKED",
-          error: "This app already has a lock set for today and cannot be modified.",
+          error: "This app is already locked for today and can't be changed until 12:00 AM.",
         };
       }
 
@@ -728,7 +728,7 @@ export const StorageService = {
     if (target.isLocked && isToday && target.lockExpirationTimestamp && now < target.lockExpirationTimestamp) {
       return {
         success: false,
-        error: "This application is locked and cannot be unlocked until midnight in accordance with Reclaim rules.",
+        error: "This app is already locked for today and can't be changed until 12:00 AM.",
       };
     }
 
@@ -738,13 +738,13 @@ export const StorageService = {
       if (!nativeOk) {
         return {
           success: false,
-          error: "Native security policy prevented unlocking before expiration.",
+          error: "Locked apps can't be unlocked until 12:00 AM.",
         };
       }
     } catch (e: any) {
       return {
         success: false,
-        error: e?.message || "Cannot unlock before lock period completes.",
+        error: e?.message || "Locked apps can't be unlocked until 12:00 AM.",
       };
     }
 
@@ -791,7 +791,7 @@ export const StorageService = {
         return {
           success: false,
           code: "LOCKED",
-          error: "Locked apps cannot be modified until 12:00 AM.",
+          error: "Locked apps can't be changed until 12:00 AM.",
         };
       }
       const nextSchedule = scheduleType ?? app.scheduleType ?? "everyday";
@@ -815,7 +815,7 @@ export const StorageService = {
       return {
         success: false,
         code: "STORAGE_ERROR",
-        error: e instanceof Error ? e.message : "Failed to update allowance",
+        error: e instanceof Error ? e.message : "Could not update app limit.",
       };
     }
   },
@@ -858,7 +858,7 @@ export const StorageService = {
         return {
           success: false,
           code: "LOCKED",
-          error: "This application is locked and cannot be removed until midnight in accordance with Reclaim rules.",
+          error: "This app is locked and can't be removed until 12:00 AM.",
         };
       }
 
@@ -871,7 +871,7 @@ export const StorageService = {
       return {
         success: false,
         code: "STORAGE_ERROR",
-        error: e instanceof Error ? e.message : "Failed to remove tracked app.",
+        error: e instanceof Error ? e.message : "Could not remove app limit.",
       };
     }
   },

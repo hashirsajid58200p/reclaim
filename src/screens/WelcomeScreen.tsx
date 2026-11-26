@@ -557,7 +557,7 @@ export const WelcomeScreen: React.FC = () => {
               }}
               onFocus={() => setIsFocused(true)}
               onBlur={() => setIsFocused(false)}
-              placeholder="e.g. John Doe"
+              placeholder="Your name"
               placeholderTextColor={placeholderColor}
               maxLength={40}
               autoCapitalize="words"

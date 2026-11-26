@@ -140,14 +140,14 @@ export const AddAppScreen: React.FC = () => {
       .then((res) => {
         if (!isMountedRef.current || reqId !== loadReqIdRef.current) return;
         if (res.status !== "success") {
-          setLoadError(res.errorMessage || "Installed apps could not be loaded");
+          setLoadError(res.errorMessage || "Could not load installed apps.");
         }
         setAppsList(res.apps);
         setLoading(false);
       })
       .catch(() => {
         if (!isMountedRef.current || reqId !== loadReqIdRef.current) return;
-        setLoadError("Installed apps could not be loaded");
+        setLoadError("Could not load installed apps.");
         setLoading(false);
       });
   }, []);
@@ -222,7 +222,7 @@ export const AddAppScreen: React.FC = () => {
           setDialogConfig({
             visible: true,
             title: `${appName} is locked`,
-            description: "Locked apps can't be removed until 12:00 AM",
+            description: "Locked apps can't be removed until 12:00 AM.",
             heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.glacier,
             heroImageLabel: "Cat guarding a padlock saying no",
             variant: "info",
@@ -279,7 +279,7 @@ export const AddAppScreen: React.FC = () => {
       setDialogConfig({
         visible: true,
         title: "Remove app limit?",
-        description: `Stop tracking ${app.appName}? Today's usage stays in your history.`,
+        description: `Remove the daily limit for ${app.appName}? Today's usage stays in your history.`,
         variant: "danger",
         confirmLabel: "Remove limit",
         cancelLabel: "Cancel",
@@ -316,7 +316,7 @@ export const AddAppScreen: React.FC = () => {
       setDialogConfig({
         visible: true,
         title: "Minimum limit required",
-        description: "Daily limits must be at least 1 minute",
+        description: "Daily limits must be at least 1 minute.",
         variant: "warning",
         singleButton: true,
         confirmLabel: "OK",
@@ -366,8 +366,8 @@ export const AddAppScreen: React.FC = () => {
     if (!res.success) {
       setDialogConfig({
         visible: true,
-        title: "Error",
-        description: res.error || "Could not set limit",
+        title: "Could not set limit",
+        description: res.error || "Please check permissions and try again.",
         variant: "danger",
         singleButton: true,
         confirmLabel: "OK",
@@ -753,7 +753,7 @@ export const AddAppScreen: React.FC = () => {
               lineHeight: 16,
             }}
           >
-            Loading apps
+            Loading apps...
           </Text>
         </View>
       ) : (

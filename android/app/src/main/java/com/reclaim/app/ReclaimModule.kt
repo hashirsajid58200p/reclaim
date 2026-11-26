@@ -66,7 +66,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             if (!dpm.isAdminActive(adminComponent)) {
                 val intent = Intent(DevicePolicyManager.ACTION_ADD_DEVICE_ADMIN).apply {
                     putExtra(DevicePolicyManager.EXTRA_DEVICE_ADMIN, adminComponent)
-                    putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Reclaim requires Device Administrator privileges to prevent unauthorized uninstallation while app limits are active.")
+                    putExtra(DevicePolicyManager.EXTRA_ADD_EXPLANATION, "Prevents uninstalling Reclaim while an app limit is active.")
                 }
                 val activity = reactApplicationContext.currentActivity
                 if (activity != null) {
@@ -87,7 +87,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     fun removeDeviceAdmin(promise: Promise) {
         try {
             if (SecurityHelper.hasActiveLocks(reactApplicationContext)) {
-                promise.reject("ACTIVE_LOCKS_ERROR", "Active app limits are currently enforced today.")
+                promise.reject("ACTIVE_LOCKS_ERROR", "App limits are currently active until 12:00 AM.")
                 return
             }
             val dpm = reactApplicationContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
@@ -443,7 +443,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             SecurityHelper.ensureDailyResetIfNeeded(reactApplicationContext)
             promise.resolve(SecurityHelper.getAppPrefs(reactApplicationContext).getString("locked_apps_json", "[]") ?: "[]")
         } catch (error: Exception) {
-            promise.reject("LOCKS_UNAVAILABLE", "Saved daily locks could not be loaded", error)
+            promise.reject("LOCKS_UNAVAILABLE", "Could not load saved app limits", error)
         }
     }
 

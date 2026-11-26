@@ -14,19 +14,19 @@ class ReclaimDeviceAdminReceiver : DeviceAdminReceiver() {
     override fun onEnabled(context: Context, intent: Intent) {
         super.onEnabled(context, intent)
         Log.d(TAG, "Reclaim protection enabled")
-        Toast.makeText(context, "Reclaim protection enabled", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Uninstall protection enabled", Toast.LENGTH_SHORT).show()
     }
 
     override fun onDisabled(context: Context, intent: Intent) {
         super.onDisabled(context, intent)
         Log.d(TAG, "Reclaim protection disabled")
-        Toast.makeText(context, "Reclaim protection disabled", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, "Uninstall protection disabled", Toast.LENGTH_SHORT).show()
     }
 
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence? {
         Log.d(TAG, "Reclaim Protection disable requested")
         return if (SecurityHelper.hasActiveLocks(context)) {
-            "Active app limits are currently enforced by Reclaim."
+            "App limits are currently active until 12:00 AM."
         } else {
             null
         }

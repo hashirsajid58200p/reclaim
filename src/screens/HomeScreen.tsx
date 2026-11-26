@@ -312,7 +312,7 @@ export const HomeScreen: React.FC = () => {
     setDialogConfig({
       visible: true,
       title: "Daily limit reached",
-      description: "Editable again tomorrow at 12:00 AM.",
+      description: "You can change it tomorrow at 12:00 AM.",
       heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.glacier,
       heroImageLabel: "Cat guarding a padlock saying no",
       variant: "info",
@@ -347,7 +347,7 @@ export const HomeScreen: React.FC = () => {
       setDialogConfig({
         visible: true,
         title: "Minimum limit required",
-        description: "Daily limits must be at least 1 minute",
+        description: "Daily limits must be at least 1 minute.",
         variant: "warning",
         singleButton: true,
         confirmLabel: "OK",
@@ -385,7 +385,7 @@ export const HomeScreen: React.FC = () => {
     setDialogConfig({
       visible: true,
       title: "Remove app limit?",
-      description: `Stop tracking ${app.appName}? Today's usage stays in your history.`,
+      description: `Remove the daily limit for ${app.appName}? Today's usage stays in your history.`,
       variant: "danger",
       confirmLabel: "Remove limit",
       cancelLabel: "Cancel",
@@ -561,7 +561,7 @@ export const HomeScreen: React.FC = () => {
                     includeFontPadding: false,
                   }}
                 >
-                  Allow Screen Time and Block Screen so limits work
+                  Allow Usage access and Display over other apps so limits work
                 </Text>
               </View>
               <View
@@ -825,7 +825,7 @@ export const HomeScreen: React.FC = () => {
                       marginTop: 3,
                     }}
                   >
-                    Avoid distractions from your phone and keep your life in focus.
+                    Reduce distractions and stay focused on what matters.
                   </Text>
 
                   <View
@@ -975,7 +975,7 @@ export const HomeScreen: React.FC = () => {
                       marginTop: 3,
                     }}
                   >
-                    Tap + below to cap distracting apps.
+                    Tap + below to set a daily limit for distracting apps.
                   </Text>
                 </View>
 

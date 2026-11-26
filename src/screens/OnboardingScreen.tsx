@@ -240,7 +240,7 @@ export const OnboardingScreen: React.FC = () => {
             }}
           >
             {step === 0
-              ? "Reclaim your focus, build healthier phone habits, and break free from phone addiction."
+              ? "Reclaim your focus, build healthier habits, and spend less time on distractions."
               : "Limit distracting apps, lock in deep focus, and get more time for what truly matters."}
           </Text>
 

@@ -168,7 +168,7 @@ export const StatsScreen: React.FC = () => {
       if (active && data.length) setMonthlyStats(data.map((item, index) =>
         index === data.length - 1 ? { ...item, totalUsageMs: todayUsageRef.current } : item));
     }).catch(() => {
-      if (active) setMonthlyError("Activity history could not be loaded");
+      if (active) setMonthlyError("Could not load activity history.");
     });
     return () => { active = false; };
   }, [localDay, dataRetry]);
@@ -214,7 +214,7 @@ export const StatsScreen: React.FC = () => {
       .catch(() => {
         if (isMounted) {
           setHistoricalDayApps([]);
-          setHistoricalError("Activity for this date could not be loaded");
+          setHistoricalError("Could not load activity for this date.");
           setIsLoadingHistorical(false);
         }
       });
@@ -259,7 +259,7 @@ export const StatsScreen: React.FC = () => {
       .catch(() => {
         if (isMounted) {
           setCalendarDayApps([]);
-          setCalendarError("Activity for this date could not be loaded");
+          setCalendarError("Could not load activity for this date.");
           setIsLoadingCalendarApps(false);
         }
       });
@@ -611,7 +611,7 @@ export const StatsScreen: React.FC = () => {
               return { offset: desc.offset, apps };
             } catch {
               throw new Error(
-                `Usage for ${desc.shortDateStr} could not be loaded. Restore usage access and retry.`
+                `Could not load activity for ${desc.shortDateStr}. Allow Usage access and try again.`
               );
             }
           })
@@ -679,7 +679,7 @@ export const StatsScreen: React.FC = () => {
         if (savedPath) {
           setExportNotice(savedPath.replace(/^Downloads\//, ""));
         } else {
-          setExportError("Could not save PDF to Downloads");
+          setExportError("Could not save PDF to Downloads.");
         }
       } else {
         const success = await ExportService.shareRangePdf(payload, tokens.accent);
@@ -687,7 +687,7 @@ export const StatsScreen: React.FC = () => {
         if (success) {
           closeExportSheet();
         } else {
-          setExportError("Could not share PDF report");
+          setExportError("Could not share PDF report.");
         }
       }
     } catch (err) {
@@ -696,7 +696,7 @@ export const StatsScreen: React.FC = () => {
       setExportError(
         err instanceof Error && err.message
           ? err.message
-          : "Could not export PDF report"
+          : "Could not export PDF report."
       );
     } finally {
       if (runId === exportRunIdRef.current) {
@@ -1307,7 +1307,7 @@ export const StatsScreen: React.FC = () => {
                     includeFontPadding: false,
                   }}
                 >
-                  Daily consistency
+                  Daily activity
                 </Text>
                 <Text
                   style={{

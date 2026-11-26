@@ -59,20 +59,20 @@ class AccessibilityWatchdogWorker(
                         )
                         ReclaimNotificationManager.sendWatchdogAlert(
                             applicationContext,
-                            "Reclaim needs a quick refresh",
-                            "Toggle Accessibility off and back on (fallback protection is active)"
+                            "Accessibility needs a refresh",
+                            "Turn Reclaim off and back on in Accessibility settings"
                         )
                     }
                     else -> {
                         ReclaimLogger.w(
                             applicationContext,
                             "Watchdog",
-                            "Accessibility service disabled in Settings while in Instant Shield mode. Fallback AppMonitorService active."
+                            "Accessibility service disabled in Settings while enabled. Fallback AppMonitorService active."
                         )
                         ReclaimNotificationManager.sendWatchdogAlert(
                             applicationContext,
-                            "Instant Shield paused",
-                            "Tap to re-enable Accessibility (Banking-Safe fallback active)"
+                            "Accessibility turned off",
+                            "Tap to turn Accessibility back on for faster blocking"
                         )
                     }
                 }

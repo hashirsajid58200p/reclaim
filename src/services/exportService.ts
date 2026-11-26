@@ -1037,7 +1037,7 @@ export const ExportService = {
       return targetUri;
     } catch (err) {
       console.error("ExportService.generateRangePdf copy error", err);
-      throw new Error("The activity report could not be saved with its filename. Please retry.");
+      throw new Error("Could not save the PDF report. Please try again.");
     } finally {
       if (uri) {
         await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});

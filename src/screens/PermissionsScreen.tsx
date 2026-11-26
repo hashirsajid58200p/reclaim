@@ -214,7 +214,7 @@ export const PermissionsScreen: React.FC = () => {
     await refreshPermissions();
     if (!removed) {
       setStatusNotice(
-        "Active app limits are currently enforced. Uninstall protection cannot be disabled until 12:00 AM."
+        "App limits are currently active. Uninstall protection can be turned off after 12:00 AM."
       );
     }
   };
@@ -238,35 +238,35 @@ export const PermissionsScreen: React.FC = () => {
   };
 
   if (!isUsageStatsGranted) {
-    buttonLabel = "Allow Screen Time";
+    buttonLabel = "Allow Usage access";
     buttonAction = handleGrantUsageStats;
   } else if (!isOverlayGranted) {
-    buttonLabel = "Allow Block Screen";
+    buttonLabel = "Allow Display over other apps";
     buttonAction = handleGrantOverlay;
   }
 
   const accessibilityDescription = (() => {
     if (accessibilityStatus?.state === "NEEDS_REBIND") {
-      return "Needs refresh — turn Accessibility off and back on";
+      return "Needs refresh — turn Reclaim off and back on in Accessibility";
     }
     if (!isAccessibilityGranted && accessibilityStatus?.restrictedSettingsLikely) {
-      return "If blocked, allow Restricted Settings in App Info";
+      return "If blocked, allow Restricted settings in App info";
     }
-    return "Faster blocking (turn off if a banking app warns)";
+    return "Optional instant blocking (turn off if a banking app warns)";
   })();
 
   const requiredItems: PermissionItem[] = [
     {
       id: "usageStats",
-      title: "Screen Time Access",
+      title: "Usage access",
       description: "See daily time spent in each app",
       isGranted: isUsageStatsGranted,
       onGrant: handleGrantUsageStats,
     },
     {
       id: "overlay",
-      title: "Show Block Screen",
-      description: "Display a lock screen when a limit ends",
+      title: "Display over other apps",
+      description: "Show a block screen when a limit is reached",
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
     },
@@ -275,37 +275,37 @@ export const PermissionsScreen: React.FC = () => {
   const recommendedItems: PermissionItem[] = [
     {
       id: "batteryOptimization",
-      title: "Run in Background",
+      title: "Allow background usage",
       description: isBatteryOptimizationGranted
-        ? "Active — tap for phone battery settings"
-        : "Stops Android from closing Reclaim",
+        ? "Unrestricted — tap for battery settings"
+        : "Keeps app limits active in the background",
       isGranted: isBatteryOptimizationGranted,
       onGrant: handleGrantBatteryOptimization,
     },
     {
       id: "notifications",
-      title: "Limit Reminders",
-      description: "Warns 5 min before a limit runs out",
+      title: "Notifications",
+      description: "Remind 5 min before a limit is reached",
       isGranted: isNotificationsGranted,
       onGrant: handleGrantNotifications,
     },
     {
       id: "exactAlarms",
-      title: "Midnight Reset",
-      description: "Unlocks daily limits at 12:00 AM",
+      title: "Alarms & reminders",
+      description: "Reset daily limits at 12:00 AM",
       isGranted: isExactAlarmsGranted,
       onGrant: handleGrantExactAlarms,
     },
     {
       id: "deviceAdmin",
-      title: "Prevent Uninstall",
-      description: "Blocks removing app while a limit is active",
+      title: "Uninstall protection",
+      description: "Prevent uninstalling Reclaim while a limit is active",
       isGranted: isDeviceAdminGranted,
       onGrant: handleToggleDeviceAdmin,
     },
     {
       id: "accessibility",
-      title: "Fast Blocking (Optional)",
+      title: "Accessibility",
       description: accessibilityDescription,
       isGranted: isAccessibilityGranted,
       onGrant: handleGrantAccessibility,
@@ -565,7 +565,7 @@ export const PermissionsScreen: React.FC = () => {
                   color: subtitleColor,
                 }}
               >
-                {`Optional extras (${optionalGrantedCount}/${recommendedItems.length})`}
+                {`Optional permissions (${optionalGrantedCount}/${recommendedItems.length})`}
               </Text>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 4 }}>
                 <Text

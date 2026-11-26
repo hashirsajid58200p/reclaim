@@ -243,7 +243,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
               onPress={onClose}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel="Close allowance editor"
+              accessibilityLabel="Close limit editor"
               style={{
                 width: 34,
                 height: 34,
@@ -558,7 +558,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                   textAlign: "center",
                 }}
               >
-                Select at least 1m
+                Select at least 1 minute
               </Text>
             ) : null}
 

@@ -304,23 +304,23 @@ export const NativeBridge = {
 
   async getTodayUsageStats(packageName: string): Promise<number> {
     if (Platform.OS !== "android") return 0;
-    if (!NativeReclaim?.getTodayUsage) throw new Error("Android usage tracking is unavailable.");
+    if (!NativeReclaim?.getTodayUsage) throw new Error("Usage access is unavailable.");
     return await NativeReclaim.getTodayUsage(packageName);
   },
 
   async getWeeklyUsageStats(): Promise<Array<{ day: string; dateStr: string; totalUsageMs: number }>> {
     if (Platform.OS !== "android") return [];
-    if (!NativeReclaim?.getWeeklyUsageStats) throw new Error("Android usage tracking is unavailable.");
+    if (!NativeReclaim?.getWeeklyUsageStats) throw new Error("Usage access is unavailable.");
     const stats = await NativeReclaim.getWeeklyUsageStats();
-    if (!Array.isArray(stats)) throw new Error("Weekly activity could not be loaded.");
+    if (!Array.isArray(stats)) throw new Error("Could not load weekly activity.");
     return stats;
   },
 
   async getDayUsageStats(dayOffset: number): Promise<Array<{ packageName: string; appName: string; usedMs: number; openCount?: number; category?: string; iconBase64?: string; iconUri?: string }>> {
     if (Platform.OS !== "android") return [];
-    if (!NativeReclaim?.getDayUsageStats) throw new Error("Android usage tracking is unavailable.");
+    if (!NativeReclaim?.getDayUsageStats) throw new Error("Usage access is unavailable.");
     const stats = await NativeReclaim.getDayUsageStats(dayOffset);
-    if (!Array.isArray(stats)) throw new Error("Daily activity could not be loaded.");
+    if (!Array.isArray(stats)) throw new Error("Could not load daily activity.");
     return stats;
   },
 
@@ -340,7 +340,7 @@ export const NativeBridge = {
   async getInstalledAppsResult(): Promise<InstalledAppsResult> {
     if (Platform.OS === "android") {
       if (!NativeReclaim?.getInstalledApps) {
-        return { status: "failure", apps: [], errorMessage: "NativeReclaim.getInstalledApps unavailable" };
+        return { status: "failure", apps: [], errorMessage: "Could not access installed apps." };
       }
       try {
         const apps = await NativeReclaim.getInstalledApps();
@@ -348,10 +348,10 @@ export const NativeBridge = {
           const sorted = sortCopy(apps, (a, b) => a.appName.localeCompare(b.appName));
           return { status: "success", apps: sorted };
         }
-        return { status: "failure", apps: [], errorMessage: "Invalid installed apps payload from native" };
+        return { status: "failure", apps: [], errorMessage: "Could not load installed apps." };
       } catch (error: any) {
         console.error("NativeBridge.getInstalledAppsResult error:", error);
-        return { status: "failure", apps: [], errorMessage: error?.message || "Installed apps query rejected" };
+        return { status: "failure", apps: [], errorMessage: error?.message || "Could not load installed apps." };
       }
     }
 
@@ -644,7 +644,7 @@ export const NativeBridge = {
   async startFocusSession(durationMinutes: number): Promise<number> {
     if (Platform.OS === "android") {
       if (!NativeReclaim?.startFocusSession) {
-        throw new Error("Focus session module is unavailable.");
+        throw new Error("Focus mode is currently unavailable.");
       }
       return await NativeReclaim.startFocusSession(durationMinutes);
     }
@@ -677,9 +677,9 @@ export const NativeBridge = {
 
   async getMonthlyUsageStats(): Promise<Array<{ day: string; dateStr: string; totalUsageMs: number; dayOfMonth?: number; month?: number; year?: number; timestamp?: number }>> {
     if (Platform.OS !== "android") return [];
-    if (!NativeReclaim?.getMonthlyUsageStats) throw new Error("Android usage tracking is unavailable.");
+    if (!NativeReclaim?.getMonthlyUsageStats) throw new Error("Usage access is unavailable.");
     const stats = await NativeReclaim.getMonthlyUsageStats();
-    if (!Array.isArray(stats)) throw new Error("Monthly activity could not be loaded.");
+    if (!Array.isArray(stats)) throw new Error("Could not load monthly activity.");
     return stats;
   },
 

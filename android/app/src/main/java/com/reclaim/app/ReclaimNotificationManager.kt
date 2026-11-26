@@ -76,7 +76,7 @@ object ReclaimNotificationManager {
                 "App limits",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Warnings before limits and lock alerts"
+                description = "Alerts before an app limit is reached"
                 enableVibration(true)
                 setShowBadge(true)
             }
@@ -98,10 +98,10 @@ object ReclaimNotificationManager {
             // Channel 3: Foreground Shield Status (Min Importance = zero status-bar icon clutter)
             val statusChannel = NotificationChannel(
                 CHANNEL_STATUS,
-                "Foreground shield",
+                "Persistent notification",
                 NotificationManager.IMPORTANCE_MIN
             ).apply {
-                description = "Keeps app limit protection alive in background"
+                description = "Keeps app limits active in the background"
                 enableVibration(false)
                 setSound(null, null)
                 setShowBadge(false)
@@ -161,7 +161,7 @@ object ReclaimNotificationManager {
                 .setSmallIcon(R.drawable.reclaim_notification)
                 .setColor(android.graphics.Color.parseColor(ReclaimWidgetProvider.getThemeAccentHex(context)))
                 .setContentTitle("$appName · ${remainingMins}m left")
-                .setContentText("Locks at limit until 12:00 AM")
+                .setContentText("Will block at limit until 12:00 AM")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)
                 .setAutoCancel(true)
@@ -243,7 +243,7 @@ object ReclaimNotificationManager {
                 .setSmallIcon(R.drawable.reclaim_notification)
                 .setColor(android.graphics.Color.parseColor(ReclaimWidgetProvider.getThemeAccentHex(context)))
                 .setContentTitle("$catLabel limit reached")
-                .setContentText("$appName and $catLabel apps unlock at 12:00 AM")
+                .setContentText("$catLabel category unlocks at 12:00 AM")
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setAutoCancel(true)
@@ -333,10 +333,10 @@ object ReclaimNotificationManager {
             if (activeCount > 0) {
                 "$activeCount limit${if (activeCount == 1) "" else "s"} active"
             } else {
-                "Monitoring app limits"
+                "App limits active"
             }
         } catch (_: Exception) {
-            "Monitoring app limits"
+            "App limits active"
         }
     }
 
@@ -349,7 +349,7 @@ object ReclaimNotificationManager {
             NotificationCompat.Builder(context, CHANNEL_STATUS)
                 .setSmallIcon(R.drawable.reclaim_notification)
                 .setColor(android.graphics.Color.parseColor(ReclaimWidgetProvider.getThemeAccentHex(context)))
-                .setContentTitle("Reclaim shield active")
+                .setContentTitle("Reclaim is active")
                 .setContentText(contentText)
                 .setPriority(NotificationCompat.PRIORITY_MIN)
                 .setOngoing(true)
@@ -403,8 +403,8 @@ object ReclaimNotificationManager {
 
     fun sendWatchdogAlert(
         context: Context,
-        title: String = "App blocking paused",
-        text: String = "Tap to re-enable Accessibility"
+        title: String = "Accessibility turned off",
+        text: String = "Tap to turn Accessibility back on"
     ) {
         try {
             initChannels(context)

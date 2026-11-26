@@ -287,7 +287,7 @@ export const SettingsScreen: React.FC = () => {
         const granted = await NativeBridge.requestNotificationPermission();
         await refreshPermissions();
         if (!granted) {
-          setNotificationNotice("Allow notifications in system settings to turn alerts on");
+          setNotificationNotice("Allow notifications in Settings to turn alerts on.");
           return;
         }
       }
@@ -342,7 +342,7 @@ export const SettingsScreen: React.FC = () => {
       if (isHapticEnabled) HapticsService.stamp();
       setLockedCategoryDialog({
         title: `${cat.label} is locked`,
-        description: "Daily category limit reached. Editable again tomorrow at 12:00 AM.",
+        description: "Daily limit reached. You can change it tomorrow at 12:00 AM.",
         isLocked: true,
       });
       return;
@@ -365,7 +365,7 @@ export const SettingsScreen: React.FC = () => {
         description:
           res.error ||
           (res.code === "LOCKED"
-            ? "Daily category limit reached. Editable again tomorrow at 12:00 AM."
+            ? "Daily limit reached. You can change it tomorrow at 12:00 AM."
             : "Please try again."),
         isLocked: res.code === "LOCKED",
       });
@@ -570,7 +570,7 @@ export const SettingsScreen: React.FC = () => {
                 color: surfaces.textTertiary,
               }}
             >
-              Set one shared daily cap for all apps in a category
+              Set one daily limit shared by all apps in a category.
             </Text>
           </View>
 
@@ -828,13 +828,13 @@ export const SettingsScreen: React.FC = () => {
               />
             </SpringPressable>
 
-            {/* Background status notification */}
+            {/* Persistent notification */}
             <SpringPressable
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.985}
               onPress={() => NativeBridge.openChannelNotificationSettings(RECLAIM_STATUS_CHANNEL_ID)}
               accessibilityRole="button"
-              accessibilityLabel="Manage background status notification"
+              accessibilityLabel="Manage persistent notification"
               className="flex-row items-center justify-between py-3 px-3.5 gap-3"
             >
               <View className="flex-row items-center gap-3 flex-1 pr-1">
@@ -848,7 +848,7 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textPrimary,
                     }}
                   >
-                    Background status notification
+                    Persistent notification
                   </Text>
                   <Text
                     className="mt-0.5"
@@ -859,7 +859,7 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textSecondary,
                     }}
                   >
-                    Helps stop your phone from closing Reclaim
+                    Keeps app limits working reliably in the background
                   </Text>
                 </View>
               </View>
@@ -930,7 +930,7 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textPrimary,
                     }}
                   >
-                    Vibration feedback
+                    Haptic feedback
                   </Text>
                   <Text
                     className="mt-0.5"
@@ -941,7 +941,7 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textSecondary,
                     }}
                   >
-                    Feel a light vibration when pressing buttons and limits
+                    Subtle vibration for taps and actions
                   </Text>
                 </View>
               </View>
@@ -949,7 +949,7 @@ export const SettingsScreen: React.FC = () => {
               <Switch
                 value={isHapticEnabled}
                 onValueChange={updateHapticSetting}
-                accessibilityLabel="Toggle vibration feedback"
+                accessibilityLabel="Toggle haptic feedback"
               />
             </View>
           </SpringPressable>
@@ -1013,7 +1013,7 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textSecondary,
                     }}
                   >
-                    Screen time, block screen & uninstall lock
+                    Usage access, display over other apps & uninstall protection
                   </Text>
                 </View>
               </View>
@@ -1034,13 +1034,13 @@ export const SettingsScreen: React.FC = () => {
               </View>
             </SpringPressable>
 
-            {/* Background Battery */}
+            {/* Allow background usage */}
             <SpringPressable
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.985}
               onPress={() => NativeBridge.openOemBackgroundSettings()}
               accessibilityRole="button"
-              accessibilityLabel={`Background battery, ${permissions.batteryOptimization ? "Unrestricted" : "Action needed"}`}
+              accessibilityLabel={`Allow background usage, ${permissions.batteryOptimization ? "Unrestricted" : "Action needed"}`}
               className="flex-row items-center justify-between py-3 px-3.5"
               style={{
                 borderBottomWidth: 1,
@@ -1058,7 +1058,7 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textPrimary,
                     }}
                   >
-                    Background battery
+                    Allow background usage
                   </Text>
                   <Text
                     className="mt-0.5"
@@ -1070,8 +1070,8 @@ export const SettingsScreen: React.FC = () => {
                     }}
                   >
                     {permissions.batteryOptimization
-                      ? "Allowed — tap for phone auto-start settings"
-                      : "Keep battery unrestricted so limits stay running"}
+                      ? "Unrestricted — keeps limits active in the background"
+                      : "Set battery usage to Unrestricted so limits work reliably"}
                   </Text>
                 </View>
               </View>
@@ -1085,19 +1085,19 @@ export const SettingsScreen: React.FC = () => {
                     color: permissions.batteryOptimization ? accentInk : tokens.warning,
                   }}
                 >
-                  {permissions.batteryOptimization ? "Unrestricted" : "Action needed"}
+                  {permissions.batteryOptimization ? "Unrestricted" : "Allow"}
                 </Text>
                 <CaretRightIcon size={15} color={surfaces.textTertiary} weight="bold" />
               </View>
             </SpringPressable>
 
-            {/* Midnight Unlock Timing */}
+            {/* Alarms & reminders */}
             <SpringPressable
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.985}
               onPress={() => NativeBridge.openExactAlarmSettings()}
               accessibilityRole="button"
-              accessibilityLabel={`Midnight unlock timing, ${permissions.exactAlarms ? "Active" : "Enable"}`}
+              accessibilityLabel={`Alarms and reminders, ${permissions.exactAlarms ? "Active" : "Allow"}`}
               className="flex-row items-center justify-between py-3 px-3.5"
               style={{
                 borderBottomWidth: 1,
@@ -1115,7 +1115,7 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textPrimary,
                     }}
                   >
-                    Midnight unlock timing
+                    Alarms & reminders
                   </Text>
                   <Text
                     className="mt-0.5"
@@ -1127,8 +1127,8 @@ export const SettingsScreen: React.FC = () => {
                     }}
                   >
                     {permissions.exactAlarms
-                      ? "Daily limits reset at 12:00 AM sharp"
-                      : "Allow exact timing so apps unlock at 12:00 AM"}
+                      ? "Daily limits reset at 12:00 AM"
+                      : "Allow scheduled resets so apps unlock at 12:00 AM"}
                   </Text>
                 </View>
               </View>
@@ -1142,19 +1142,19 @@ export const SettingsScreen: React.FC = () => {
                     color: permissions.exactAlarms ? accentInk : tokens.warning,
                   }}
                 >
-                  {permissions.exactAlarms ? "Active" : "Enable"}
+                  {permissions.exactAlarms ? "Active" : "Allow"}
                 </Text>
                 <CaretRightIcon size={15} color={surfaces.textTertiary} weight="bold" />
               </View>
             </SpringPressable>
 
-            {/* Always Allowed Apps */}
+            {/* Always allowed apps */}
             <SpringPressable
               haptic="none"
               scaleTo={0.985}
               onPress={handleOpenBankingModal}
               accessibilityRole="button"
-              accessibilityLabel={`Banking and sensitive apps, ${bankingExclusions.length > 0 ? `${bankingExclusions.length} allowed` : "None"}`}
+              accessibilityLabel={`Always allowed apps, ${bankingExclusions.length > 0 ? `${bankingExclusions.length} allowed` : "None"}`}
               className="flex-row items-center justify-between py-3 px-3.5"
             >
               <View className="flex-row items-center gap-3 flex-1 pr-2">
@@ -1168,7 +1168,7 @@ export const SettingsScreen: React.FC = () => {
                       color: surfaces.textPrimary,
                     }}
                   >
-                    Banking & important apps
+                    Always allowed
                   </Text>
                   <Text
                     className="mt-0.5"
@@ -1180,8 +1180,8 @@ export const SettingsScreen: React.FC = () => {
                     }}
                   >
                     {bankingExclusions.length > 0
-                      ? "Selected banking & wallet apps stay open during Focus"
-                      : "Choose apps that stay open during Focus"}
+                      ? "Banking and selected apps stay open during Focus"
+                      : "Keep selected apps open during Focus"}
                   </Text>
                 </View>
               </View>
@@ -1205,7 +1205,7 @@ export const SettingsScreen: React.FC = () => {
 
           {accessibilityStatus?.state === "NEEDS_REBIND" && (
             <InlineNotice
-              message="Faster blocking needs a refresh — turn Reclaim off and back on in Android settings."
+              message="Accessibility needs a refresh — turn Reclaim off and back on in Android Accessibility settings."
               onRetry={() => NativeBridge.openAccessibilitySettings()}
             />
           )}
@@ -1527,7 +1527,7 @@ export const SettingsScreen: React.FC = () => {
                     lineHeight: 22,
                   }}
                 >
-                  Banking & important apps
+                  Always allowed apps
                 </Text>
                 <Text
                   style={{
@@ -1538,7 +1538,7 @@ export const SettingsScreen: React.FC = () => {
                     marginTop: 4,
                   }}
                 >
-                  Selected banking, wallet, and important apps always stay open during Focus sessions.
+                  Banking and selected apps stay open and are never blocked during Focus sessions.
                 </Text>
                 {otherAccessibilityServices.length > 0 && (
                   <Text
@@ -1632,7 +1632,7 @@ export const SettingsScreen: React.FC = () => {
                     marginTop: 10,
                   }}
                 >
-                  Loading apps
+                  Loading apps...
                 </Text>
               </View>
             ) : (
@@ -1670,7 +1670,7 @@ export const SettingsScreen: React.FC = () => {
                       scaleTo={0.985}
                       onPress={() => void setBankingExclusion(item.packageName, !isExcluded)}
                       accessibilityRole="button"
-                      accessibilityLabel={`${item.appName}, ${isExcluded ? "excluded" : "not excluded"}`}
+                      accessibilityLabel={`${item.appName}, ${isExcluded ? "always allowed" : "not allowed"}`}
                       accessibilityState={{ checked: isExcluded }}
                       className="flex-row items-center justify-between py-2.5"
                       style={
@@ -1700,7 +1700,7 @@ export const SettingsScreen: React.FC = () => {
                         onValueChange={(next) => {
                           void setBankingExclusion(item.packageName, next);
                         }}
-                        accessibilityLabel={`Exclude ${item.appName}`}
+                        accessibilityLabel={`Always allow ${item.appName}`}
                       />
                     </SpringPressable>
                   );

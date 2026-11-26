@@ -117,7 +117,7 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
             color: tokens.textSecondary,
           }}
         >
-          No app usage recorded for this date
+          No app activity recorded for this day.
         </Text>
       </View>
     );
@@ -302,7 +302,7 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
             scaleTo={0.98}
             onPress={onToggleExpanded}
             accessibilityRole="button"
-            accessibilityLabel={expanded ? "Show fewer apps" : "Show remaining apps"}
+            accessibilityLabel={expanded ? "Show fewer apps" : "Show all apps"}
             style={{
               flexDirection: "row",
               alignItems: "center",
@@ -321,7 +321,7 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
                 color: tokens.accentInk,
               }}
             >
-              {expanded ? "Show fewer apps" : "Show remaining apps"}
+              {expanded ? "Show fewer apps" : "Show all apps"}
             </Text>
             {expanded ? (
               <CaretUpIcon size={14} color={tokens.accentInk} weight="bold" />
