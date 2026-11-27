@@ -36,7 +36,8 @@
     "test": "jest --watchAll=false",
     "brand:check": "python3 scripts/sync_logos.py --check",
     "android:test": "cd android && ./gradlew testDebugUnitTest --no-daemon",
-    "android:debug": "cd android && ./gradlew assembleDebug --no-daemon"
+    "android:debug": "cd android && ./gradlew assembleDebug --no-daemon",
+    "android:release": "cd android && ./gradlew bundleRelease --no-daemon"
   },
   "dependencies": {
     "@expo/metro-runtime": "~6.1.2",

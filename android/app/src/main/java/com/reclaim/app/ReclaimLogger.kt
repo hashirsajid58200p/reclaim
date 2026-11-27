@@ -20,7 +20,7 @@ object ReclaimLogger {
     }
 
     fun appendLog(context: Context?, level: String, tag: String, message: String, throwable: Throwable? = null) {
-        if (context == null) return
+        if (!BuildConfig.DEBUG || context == null) return
         val appCtx = context.applicationContext ?: context
         val trace = if (throwable != null) Log.getStackTraceString(throwable) else null
         logExecutor.execute {
@@ -59,13 +59,17 @@ object ReclaimLogger {
     }
 
     fun d(context: Context?, tag: String, message: String) {
-        Log.d(tag, message)
-        appendLog(context, "DEBUG", tag, message)
+        if (BuildConfig.DEBUG) {
+            Log.d(tag, message)
+            appendLog(context, "DEBUG", tag, message)
+        }
     }
 
     fun i(context: Context?, tag: String, message: String) {
-        Log.i(tag, message)
-        appendLog(context, "INFO", tag, message)
+        if (BuildConfig.DEBUG) {
+            Log.i(tag, message)
+            appendLog(context, "INFO", tag, message)
+        }
     }
 
     fun w(context: Context?, tag: String, message: String, throwable: Throwable? = null) {

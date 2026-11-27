@@ -50,12 +50,12 @@ Reclaim protects banking compatibility at three levels:
    - [`accessibility_service_config.xml`](../android/app/src/main/res/xml/accessibility_service_config.xml) explicitly sets:
      - `android:canRetrieveWindowContent="false"`
      - `android:accessibilityFlags="flagDefault"` (never `flagRetrieveInteractiveWindows`)
-     - `android:accessibilityEventTypes="typeWindowStateChanged"`
+     - `android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"`
    - Reclaim never reads `rootInActiveWindow`, never logs keystrokes, never captures screenshots, and never attempts to read or bypass `FLAG_SECURE` protected windows.
    - Overlays always use `WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE`.
-3. **Automatic & User-Managed Banking Exclusions:**
+3. **Automatic & User-Managed Always-Allowed Apps:**
    - `SecurityHelper.getDetectedBankingPackages()` scans installed launcher apps against known banking/fintech/wallet/2FA prefixes and keywords (e.g., Payoneer, PayPal, Binance, Google Wallet, Bitwarden, Authenticator, regional banks) and seeds `excluded_banking_packages`.
-   - Excluded apps are omitted from `ReclaimAccessibilityService`'s monitored `packageNames` and skipped during Focus Session / Downtime overlay checks (unless you explicitly placed a daily/category allowance on that package and it was reached).
-   - You can customize excluded apps anytime in **Settings -> Banking & Finance Exclusions**, or switch between `banking_safe` and `instant_accessibility` in **Settings / Permissions**.
+   - Selected apps stay open during Focus Mode (unless you explicitly placed a daily/category limit on them and it was reached).
+   - You can customize excluded apps anytime in **Settings -> Always allowed**, or switch between `banking_safe` and `instant_accessibility` in **Settings / Permissions**.
 
 > **Note:** Some strict RASP banking apps refuse to run if *any* Accessibility service (including unrelated third-party apps) is enabled in Android Accessibility settings, or if the app is running a `debuggable` build. Reclaim's Diagnostics panel surfaces `otherEnabledAccessibilityServices` to help you spot unrelated Accessibility services, and release APKs built with `assembleRelease` have `debuggable=false`.

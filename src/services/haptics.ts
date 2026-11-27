@@ -3,7 +3,7 @@ import { NativeBridge } from "./nativeBridge";
 let hapticsEnabled = true;
 
 const triggerNative = (
-  type: "tick" | "pulse" | "stamp" | "strike" | "heavy" | "success" | "test" | "selection"
+  type: "tick" | "pulse" | "stamp" | "selection"
 ): void => {
   if (!hapticsEnabled) return;
   try {

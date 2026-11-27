@@ -223,6 +223,8 @@ export const AddAppScreen: React.FC = () => {
     colorTheme,
     todayDeviceUsage,
     getInstalledAppsCached,
+    setCurrentScreen,
+    previousScreen,
   } = useApp();
   const resolvedTheme = resolveColorTheme(colorTheme);
   const isDark = effectiveTheme === "dark";
@@ -265,6 +267,8 @@ export const AddAppScreen: React.FC = () => {
 
   const isMountedRef = useRef(true);
   const loadReqIdRef = useRef(0);
+  const appsListLengthRef = useRef(0);
+  appsListLengthRef.current = appsList.length;
   const [localDay, setLocalDay] = useState(getTodayDateString);
 
   useEffect(() => {
@@ -291,12 +295,9 @@ export const AddAppScreen: React.FC = () => {
 
   const loadInstalledApps = useCallback((forceRefresh = false) => {
     const reqId = ++loadReqIdRef.current;
-    setAppsList((prev) => {
-      if (prev.length === 0 || forceRefresh) {
-        setLoading(true);
-      }
-      return prev;
-    });
+    if (appsListLengthRef.current === 0 || forceRefresh) {
+      setLoading(true);
+    }
     setLoadError(null);
     getInstalledAppsCached(forceRefresh)
       .then((res) => {
@@ -873,6 +874,7 @@ export const AddAppScreen: React.FC = () => {
       <NavigationHeader
         title="Add app limit"
         showBack
+        onBackPress={() => setCurrentScreen(previousScreen || "home")}
         backgroundColor={screenBg}
         borderColor={borderColor}
       />

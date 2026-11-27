@@ -76,6 +76,16 @@ class AppMonitorService : Service() {
         fun handleFocusSessionEnded() {
             instance?.overlayController?.handleFocusSessionEnded()
         }
+
+        fun handleMidnightReset() {
+            instance?.overlayController?.let { ctrl ->
+                instance?.mainHandler?.post {
+                    BlockOverlayActivity.dismissActive()
+                    ctrl.removeCountdownOverlay()
+                    ctrl.hideBlockOverlay()
+                }
+            }
+        }
     }
 
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -173,11 +183,11 @@ class AppMonitorService : Service() {
                     (activePkg == packageName || activePkg == "com.reclaim.app" || activePkg.startsWith("com.reclaim"))
                 nextDelayMs = when {
                     ctrl.isOverlayOrCountdownActive() || BlockOverlayActivity.isVisible -> 350L
-                    inSelfApp -> 500L
+                    inSelfApp -> 350L
                     activePkg != null &&
                         SecurityHelper.getParsedLockedApp(this@AppMonitorService, activePkg) == null &&
                         SecurityHelper.getCategoryLimits(this@AppMonitorService).isEmpty() &&
-                        !SecurityHelper.isFocusSessionActive(this@AppMonitorService) -> 500L
+                        !SecurityHelper.isFocusSessionActive(this@AppMonitorService) -> 200L
                     else -> 150L
                 }
             } catch (e: Exception) {

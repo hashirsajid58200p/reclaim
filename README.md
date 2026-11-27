@@ -20,12 +20,11 @@
 
 - **Daily App & Category Allowances:** Per-app daily time budgets with optional weekday/weekend schedules, category-level caps, and automatic midnight reset at `12:00 AM` local time.
 - **Focus Mode & Quick Settings Tile:** One-tap presets (**Me Time** 30 min, **Deep Study** 1 hr, **Work Time** 2 hr) accessible from Home or the Android Quick Settings Tile (`ReclaimTileService`).
-- **Scheduled Downtime ("Night Watch"):** Quiet hours across everyday, weekday, or weekend schedules.
 - **Dual-Engine Android Persistence:**
   - **`banking_safe` (Default):** Runs `AppMonitorService` (`specialUse` foreground service) with screen-state-aware `UsageEvents` polling and `TYPE_APPLICATION_OVERLAY` blocking—zero wakeups while the screen is off and zero active Accessibility inspection of sensitive apps.
   - **`instant_accessibility` (Optional):** Uses `ReclaimAccessibilityService` (`TYPE_ACCESSIBILITY_OVERLAY`) scoped dynamically to tracked apps while `AppMonitorService` acts as a foreground survival anchor with zero-gap fallback on unbind.
-- **Banking & 2FA App Compatibility:** Automatically detects common banking, mobile-wallet, fintech, and authenticator apps and excludes them from enforcement overlays; never reads window contents (`canRetrieveWindowContent="false"`) or inspects `FLAG_SECURE` banking screens.
-- **Usage Analytics & Offline Reports:** 7-day activity bar chart, 28/30-day usage heatmap, focus streak tracking, Home Screen Widget (`ReclaimWidgetProvider`), and offline HTML-to-PDF or plain-text report export.
+- **Banking & 2FA App Compatibility:** Automatically detects common banking, mobile-wallet, fintech, and authenticator apps and keeps them open during Focus Mode (unless individually/category limited); never reads window contents (`canRetrieveWindowContent="false"`) or inspects `FLAG_SECURE` banking screens.
+- **Usage Analytics & Offline Reports:** 7-day activity bar chart, 30-day usage heatmap, Home Screen Widget (`ReclaimWidgetProvider`), and offline HTML-to-PDF report export.
 - **Five-Theme Pastel Design System:** **Glacier** (`#9CBFF0`, default), Coral, Ocean, Mint, and Apricot across Light and OLED Dark modes with bundled Inter typography.
 
 ## Permissions & Privacy Transparency
@@ -95,14 +94,13 @@ reclaim/
     ├── components/           # charts/, modals/, navigation/, ui/
     ├── constants/            # Asset maps (assets.ts)
     ├── context/              # Global state & native sync (AppContext.tsx)
-    ├── data/                 # Offline motivation message templates
     ├── hooks/                # React hooks (useReducedMotion.ts)
     ├── screens/              # App screens (Home, Stats, AddApp, Settings, Profile, Permissions, Welcome, Onboarding)
-    ├── services/             # NativeBridge, storage, exportService, motivationEngine, profileAvatar, haptics
+    ├── services/             # NativeBridge, storage, exportService, profileAvatar, haptics
     ├── shims/                # Metro reanimated shim (reanimated-mock.js)
     ├── theme/                # Design tokens & five-theme palettes (tokens.ts)
     ├── types/                # Shared TypeScript interfaces
-    └── utils/                # Streak, sort, and limit suggestion helpers
+    └── utils/                # Sort and limit suggestion helpers
 ```
 
 ## Documentation

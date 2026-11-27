@@ -19,7 +19,8 @@ import java.util.Locale
 object ReclaimNotificationManager {
     private const val TAG = "ReclaimNotification"
 
-    const val CHANNEL_ALERTS = "reclaim_alerts_v2"
+    const val CHANNEL_ALERTS = "reclaim_alerts_v3"
+    private const val LEGACY_CHANNEL_ALERTS_V2 = "reclaim_alerts_v2"
     const val CHANNEL_DAILY = "reclaim_daily_v2"
     const val CHANNEL_STATUS = "reclaim_status_v3"
     private const val LEGACY_CHANNEL_STATUS_V2 = "reclaim_status_v2"
@@ -75,13 +76,14 @@ object ReclaimNotificationManager {
 
             // Remove deprecated duplicate legacy channels if present
             manager.deleteNotificationChannel("reclaim_channel")
+            manager.deleteNotificationChannel(LEGACY_CHANNEL_ALERTS_V2)
             manager.deleteNotificationChannel(LEGACY_CHANNEL_STATUS_V2)
 
-            // Channel 1: High Priority Heads-up Alerts (5m warnings & lockout events)
+            // Channel 1: High Priority Heads-up Alerts (5m warnings, lockout alerts & watchdog)
             val alertsChannel = NotificationChannel(
                 CHANNEL_ALERTS,
                 "App limits",
-                NotificationManager.IMPORTANCE_DEFAULT
+                NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Alerts before an app limit is reached"
                 enableVibration(true)
@@ -273,10 +275,13 @@ object ReclaimNotificationManager {
 
             val manager = context.getSystemService(NotificationManager::class.java)
             if (manager != null) {
+                manager.cancel(dedupeKey, 1001)
                 manager.notify(dedupeKey, 1003, builder.build())
                 lockedPackagesToday.add(dedupeKey)
                 recordDelivery(context, "lock", dedupeKey)
-                Log.d(TAG, "Sent category lockout notification for $catLabel ($dedupeKey:1003)")
+                if (BuildConfig.DEBUG) {
+                    Log.d(TAG, "Sent category lockout notification for $catLabel ($dedupeKey:1003)")
+                }
             }
         } catch (e: Exception) {
             Log.e(TAG, "Failed to send category lockout notification", e)
@@ -295,6 +300,7 @@ object ReclaimNotificationManager {
                 managerForCleanup?.cancel(pkg, 1002)
             }
             for (cat in listOf("SOCIAL", "GAMES", "MEDIA", "BROWSERS", "TOOLS")) {
+                managerForCleanup?.cancel("cat_$cat", 1001)
                 managerForCleanup?.cancel("cat_$cat", 1003)
             }
 

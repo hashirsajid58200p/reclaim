@@ -16,8 +16,6 @@ import android.os.Process
 import android.util.Log
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
-import android.widget.Button
-import android.widget.ImageView
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.util.concurrent.ConcurrentHashMap
@@ -491,8 +489,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
             // Keep own package & SystemUI monitored so returning to Reclaim or opening Recents/Shade dismisses overlays fast.
             targetPackages.add(packageName)
             targetPackages.add("com.android.systemui")
-            val exclusions = SecurityHelper.getBankingExclusionsSet(this)
-
             val trackedSet = mutableSetOf<String>()
             for (entry in SecurityHelper.getParsedLockedApps(this)) {
                 trackedSet.add(entry.packageName)
@@ -507,7 +503,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 for (ri in launchables) {
                     val pkg = ri.activityInfo?.packageName ?: continue
                     if (pkg == packageName || pkg.startsWith("com.reclaim")) continue
-                    if (exclusions.contains(pkg)) continue
                     val cat = SecurityHelper.inferAppCategory(this, pkg, null)
                     if (cat in catLimits) {
                         targetPackages.add(pkg)
@@ -515,7 +510,10 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 }
             }
 
-            targetPackages.removeAll { exclusions.contains(it) && !trackedSet.contains(it) }
+            if (SecurityHelper.hasActiveLocksFast(this)) {
+                targetPackages.add("com.android.settings")
+                targetPackages.addAll(SecurityHelper.getPackageInstallerPackages(this))
+            }
 
             info.packageNames = if (targetPackages.isEmpty()) emptyArray() else targetPackages.toTypedArray()
             setServiceInfo(info)
@@ -553,6 +551,19 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
             val eventPkg = event.packageName?.toString() ?: return
             val eventCls = event.className?.toString()
+            val eventText = buildString {
+                for (part in event.text) {
+                    if (!part.isNullOrBlank()) {
+                        if (isNotEmpty()) append(' ')
+                        append(part)
+                    }
+                }
+                val desc = event.contentDescription
+                if (!desc.isNullOrBlank()) {
+                    if (isNotEmpty()) append(' ')
+                    append(desc)
+                }
+            }
 
             if (ctrl.isRecentsEvent(eventPkg, eventCls)) {
                 ctrl.hideBlockOverlay()
@@ -575,7 +586,8 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 return
             }
 
-            if (ctrl.isIgnoredPackage(eventPkg)) return
+            val isTamperCandidate = SecurityHelper.isTamperCandidatePackage(this, eventPkg)
+            if (!isTamperCandidate && ctrl.isIgnoredPackage(eventPkg)) return
 
             if (ctrl.isCountdownShowing && ctrl.countdownPackage != eventPkg) {
                 ctrl.removeCountdownOverlay()
@@ -591,7 +603,9 @@ class ReclaimAccessibilityService : AccessibilityService() {
             ctrl.currentForegroundPackage = eventPkg
 
             if (ctrl.isLauncherOrHome(eventPkg)) {
-                Log.i(TAG, "Arrived at launcher: $eventPkg")
+                if (BuildConfig.DEBUG) {
+                    Log.i(TAG, "Arrived at launcher: $eventPkg")
+                }
                 ctrl.hideBlockOverlay()
                 ctrl.removeCountdownOverlay()
                 ctrl.closingTargetPackage = null
@@ -609,6 +623,21 @@ class ReclaimAccessibilityService : AccessibilityService() {
                     ) {
                         return@post
                     }
+                    if (isTamperCandidate) {
+                        val tamperReason = SecurityHelper.detectTamperReason(
+                            this@ReclaimAccessibilityService,
+                            eventPkg,
+                            eventCls,
+                            eventText
+                        )
+                        if (tamperReason != null) {
+                            ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.TAMPER_PROTECTION, tamperReason)
+                            return@post
+                        }
+                        if (ctrl.isIgnoredPackage(eventPkg)) {
+                            return@post
+                        }
+                    }
                     if (SecurityHelper.isPackageExcludedFromEnforcement(this@ReclaimAccessibilityService, eventPkg)) {
                         ctrl.hideBlockOverlay()
                         if (ctrl.isCountdownShowing) {
@@ -625,8 +654,20 @@ class ReclaimAccessibilityService : AccessibilityService() {
                         }
                     }
 
+                    // Instant fast-path for already-locked per-app entries before running UsageEvents scans
+                    val trackedEntry = SecurityHelper.getParsedLockedApp(this@ReclaimAccessibilityService, eventPkg)
+                    if (trackedEntry != null &&
+                        SecurityHelper.isScheduleActiveToday(trackedEntry.scheduleType) &&
+                        (trackedEntry.isLocked || lockedPackages.contains(eventPkg))
+                    ) {
+                        if (ctrl.currentForegroundPackage == eventPkg) {
+                            ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.DAILY_LIMIT)
+                        }
+                        return@post
+                    }
+
                     val appCategory = SecurityHelper.getPackageCategory(this@ReclaimAccessibilityService, eventPkg)
-                    val isExplicitlyTracked = SecurityHelper.getParsedLockedApp(this@ReclaimAccessibilityService, eventPkg) != null
+                    val isExplicitlyTracked = trackedEntry != null
                     if (appCategory.isNotEmpty() &&
                         (isExplicitlyTracked || !SecurityHelper.isSystemCriticalOrDialer(eventPkg)) &&
                         SecurityHelper.isCategoryLimitExceeded(this@ReclaimAccessibilityService, appCategory)

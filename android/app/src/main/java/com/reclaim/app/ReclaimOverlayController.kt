@@ -41,7 +41,8 @@ class ReclaimOverlayController(
     enum class BlockMode {
         DAILY_LIMIT,
         FOCUS_SESSION,
-        CATEGORY_LIMIT
+        CATEGORY_LIMIT,
+        TAMPER_PROTECTION
     }
 
     data class BlockScreenRefs(
@@ -307,6 +308,50 @@ class ReclaimOverlayController(
     @Volatile var closingFromHomeUntilMs: Long = 0L
     @Volatile var currentForegroundPackage: String? = null
 
+    private val audioManager: AudioManager? by lazy {
+        context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+    }
+    private val audioFocusListener = AudioManager.OnAudioFocusChangeListener {}
+    @Volatile private var activeAudioFocusRequest: Any? = null
+
+    private fun pauseBackgroundMediaAudio() {
+        val am = audioManager ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val attrs = android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_MUSIC)
+                    .build()
+                val req = android.media.AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                    .setAudioAttributes(attrs)
+                    .setAcceptsDelayedFocusGain(false)
+                    .setOnAudioFocusChangeListener(audioFocusListener, mainHandler)
+                    .build()
+                am.requestAudioFocus(req)
+                activeAudioFocusRequest = req
+            } else {
+                @Suppress("DEPRECATION")
+                am.requestAudioFocus(audioFocusListener, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN)
+            }
+            mainHandler.postDelayed({ releaseTransientAudioFocus() }, 400L)
+        } catch (_: Exception) {}
+    }
+
+    private fun releaseTransientAudioFocus() {
+        val am = audioManager ?: return
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                (activeAudioFocusRequest as? android.media.AudioFocusRequest)?.let {
+                    am.abandonAudioFocusRequest(it)
+                }
+                activeAudioFocusRequest = null
+            } else {
+                @Suppress("DEPRECATION")
+                am.abandonAudioFocus(audioFocusListener)
+            }
+        } catch (_: Exception) {}
+    }
+
     fun isOverlayOrCountdownActive(): Boolean {
         return activeOverlayPackage != null || isCountdownShowing
     }
@@ -568,7 +613,7 @@ class ReclaimOverlayController(
 
     fun enforceBlock(packageName: String, mode: BlockMode = BlockMode.DAILY_LIMIT, extraInfo: String = "") {
         if (released) return
-        if (SecurityHelper.isPackageExcludedFromEnforcement(context, packageName)) {
+        if (mode != BlockMode.TAMPER_PROTECTION && SecurityHelper.isPackageExcludedFromEnforcement(context, packageName)) {
             hideBlockOverlay()
             return
         }
@@ -590,8 +635,13 @@ class ReclaimOverlayController(
                     blockOverlayView?.visibility == View.VISIBLE)
         if (alreadyVisibleForSame) return
 
-        Log.i(tag, "enforceBlock triggered for package: $packageName (mode=$mode, extra=$extraInfo)")
+        if (BuildConfig.DEBUG) {
+            Log.i(tag, "enforceBlock triggered for package: $packageName (mode=$mode, extra=$extraInfo)")
+        }
         removeCountdownOverlay()
+        if (mode != BlockMode.TAMPER_PROTECTION) {
+            pauseBackgroundMediaAudio()
+        }
 
         if (mode == BlockMode.DAILY_LIMIT) {
             ReclaimAccessibilityService.lockedPackages.add(packageName)
@@ -649,6 +699,11 @@ class ReclaimOverlayController(
             }
             BlockMode.DAILY_LIMIT -> {
                 "$targetAppName is locked" to "Daily limit reached. Unlocks at 12:00 AM."
+            }
+            BlockMode.TAMPER_PROTECTION -> {
+                "Uninstall protection active" to extraInfo.ifEmpty {
+                    "Uninstall and protection controls stay locked until 12:00 AM."
+                }
             }
         }
     }
@@ -925,10 +980,6 @@ class ReclaimOverlayController(
         }
     }
 
-    fun evaluatePolledForegroundPackage(latestActivePkg: String?) {
-        evaluatePolledForegroundPackages(if (latestActivePkg != null) listOf(latestActivePkg) else emptyList())
-    }
-
     fun evaluatePolledForegroundPackages(latestActivePackages: List<String>) {
         if (released) return
         val latestActivePkg = latestActivePackages.firstOrNull()
@@ -936,6 +987,12 @@ class ReclaimOverlayController(
             hideBlockOverlay()
             if (isCountdownShowing) removeCountdownOverlay()
             return
+        }
+
+        if (BlockOverlayActivity.isVisible && BlockOverlayActivity.activeMode == BlockMode.FOCUS_SESSION) {
+            if (!SecurityHelper.isFocusSessionActive(context)) {
+                return
+            }
         }
 
         val effectiveCandidate = latestActivePkg ?: currentForegroundPackage
@@ -949,6 +1006,15 @@ class ReclaimOverlayController(
             hideBlockOverlay()
             if (isCountdownShowing) removeCountdownOverlay()
             return
+        }
+
+        if (latestActivePkg != null && SecurityHelper.isTamperCandidatePackage(context, latestActivePkg)) {
+            val activeCls = SecurityHelper.getActiveForegroundClassName(latestActivePkg)
+            val tamperReason = SecurityHelper.detectTamperReason(context, latestActivePkg, activeCls)
+            if (tamperReason != null) {
+                enforceBlock(latestActivePkg, BlockMode.TAMPER_PROTECTION, tamperReason)
+                return
+            }
         }
 
         if (latestActivePkg != null && isIgnoredPackage(latestActivePkg) && latestActivePackages.size <= 1) {
@@ -1085,6 +1151,7 @@ class ReclaimOverlayController(
 
     fun release() {
         released = true
+        releaseTransientAudioFocus()
         BlockOverlayActivity.clearHideHook()
         mainHandler.removeCallbacksAndMessages(null)
         removeCountdownOverlay()

@@ -219,6 +219,22 @@ export const NativeBridge = {
     return true;
   },
 
+  openAppInfoSettings(): void {
+    if (Platform.OS === "android") {
+      if (ReclaimModule?.openAppInfoSettings) {
+        try {
+          ReclaimModule.openAppInfoSettings();
+        } catch (e) {
+          console.warn("NativeBridge.openAppInfoSettings error:", e);
+        }
+      } else {
+        IntentLauncher.startActivityAsync("android.settings.APPLICATION_DETAILS_SETTINGS", {
+          data: "package:com.reclaim.app",
+        }).catch(() => {});
+      }
+    }
+  },
+
   openExactAlarmSettings(): void {
     if (Platform.OS === "android") {
       if (ReclaimModule?.openExactAlarmSettings) {
@@ -470,7 +486,7 @@ export const NativeBridge = {
     }
   },
 
-  triggerHaptic(type: "tick" | "pulse" | "stamp" | "strike" | "heavy" | "success" | "test" | "selection"): void {
+  triggerHaptic(type: "tick" | "pulse" | "stamp" | "selection"): void {
     if (Platform.OS === "android" && ReclaimModule?.triggerHaptic) {
       try {
         ReclaimModule.triggerHaptic(type);
@@ -511,6 +527,26 @@ export const NativeBridge = {
         console.warn("Failed syncCategoryLimits", e);
       }
     }
+  },
+
+  async getCanonicalCategoryLimits(): Promise<Record<string, number> | null> {
+    if (Platform.OS === "android" && ReclaimModule?.getCategoryLimits) {
+      try {
+        const res = await ReclaimModule.getCategoryLimits();
+        if (res && typeof res === "object") {
+          const normalized: Record<string, number> = {};
+          for (const [key, val] of Object.entries(res as Record<string, unknown>)) {
+            if (typeof val === "number" && Number.isFinite(val) && val >= 0) {
+              normalized[key.trim().toUpperCase()] = val;
+            }
+          }
+          return normalized;
+        }
+      } catch (e) {
+        console.warn("Failed getCanonicalCategoryLimits", e);
+      }
+    }
+    return null;
   },
 
   async startFocusSession(durationMinutes: number): Promise<number> {

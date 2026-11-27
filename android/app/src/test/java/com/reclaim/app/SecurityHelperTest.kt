@@ -3,6 +3,7 @@ package com.reclaim.app
 import android.content.pm.PackageManager
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -713,5 +714,74 @@ class SecurityHelperTest {
         assertTrue(SecurityHelper.isSystemCriticalOrDialer("com.android.server.telecom"))
         assertTrue(SecurityHelper.isSystemCriticalOrDialer("com.android.emergency"))
         assertFalse(SecurityHelper.isSystemCriticalOrDialer("com.instagram.android"))
+    }
+
+    @Test
+    fun testEvaluateTamperSignal_protectsReclaimOnlyWhenLocksAreActive() {
+        // Unlocked state: always allow Device Admin / Settings / Uninstall
+        assertNull(
+            SecurityHelper.evaluateTamperSignal(
+                hasActiveLocks = false,
+                adminActive = true,
+                packageName = "com.android.settings",
+                className = "com.android.settings.applications.specialaccess.deviceadmin.DeviceAdminAdd",
+                eventText = "Reclaim Protection"
+            )
+        )
+
+        // Locked state + active admin + DeviceAdminAdd -> blocked
+        assertNotNull(
+            SecurityHelper.evaluateTamperSignal(
+                hasActiveLocks = true,
+                adminActive = true,
+                packageName = "com.android.settings",
+                className = "com.android.settings.applications.specialaccess.deviceadmin.DeviceAdminAdd",
+                eventText = "Reclaim Protection Deactivate"
+            )
+        )
+
+        // Locked state + App Info for Reclaim -> blocked
+        assertNotNull(
+            SecurityHelper.evaluateTamperSignal(
+                hasActiveLocks = true,
+                adminActive = false,
+                packageName = "com.android.settings",
+                className = "com.android.settings.applications.InstalledAppDetailsTop",
+                eventText = "Reclaim Force stop Uninstall"
+            )
+        )
+
+        // Locked state + PackageInstaller uninstalling Reclaim -> blocked
+        assertNotNull(
+            SecurityHelper.evaluateTamperSignal(
+                hasActiveLocks = true,
+                adminActive = false,
+                packageName = "com.google.android.packageinstaller",
+                className = "com.android.packageinstaller.UninstallerActivity",
+                eventText = "Reclaim Do you want to uninstall this app?"
+            )
+        )
+
+        // Locked state + uninstalling unrelated app -> allowed
+        assertNull(
+            SecurityHelper.evaluateTamperSignal(
+                hasActiveLocks = true,
+                adminActive = false,
+                packageName = "com.google.android.packageinstaller",
+                className = "com.android.packageinstaller.UninstallerActivity",
+                eventText = "Instagram Do you want to uninstall this app?"
+            )
+        )
+
+        // Locked state + normal Settings (Wi-Fi) -> allowed
+        assertNull(
+            SecurityHelper.evaluateTamperSignal(
+                hasActiveLocks = true,
+                adminActive = true,
+                packageName = "com.android.settings",
+                className = "com.android.settings.Settings\$WifiSettingsActivity",
+                eventText = "Wi-Fi"
+            )
+        )
     }
 }

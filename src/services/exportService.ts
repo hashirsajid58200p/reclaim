@@ -945,7 +945,20 @@ export const ExportService = {
     });
 
     // Ensure target has exact filename required by spec: Screen Time (DATE_FROM-DATE_TO).pdf
-    const targetUri = `${FileSystem.cacheDirectory}${filename}`;
+    const cacheDir = FileSystem.cacheDirectory || "";
+    try {
+      const entries = cacheDir && FileSystem.readDirectoryAsync
+        ? await FileSystem.readDirectoryAsync(cacheDir).catch(() => [])
+        : [];
+      for (const name of entries) {
+        if (name.startsWith("Screen Time (") && name.endsWith(".pdf")) {
+          await FileSystem.deleteAsync(`${cacheDir}${name}`, { idempotent: true }).catch(() => {});
+        }
+      }
+    } catch {
+      // Ignore cleanup failure when directory listing is unavailable
+    }
+    const targetUri = `${cacheDir}${filename}`;
     try {
       const fileInfo = await FileSystem.getInfoAsync(targetUri);
       if (fileInfo.exists) {

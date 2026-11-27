@@ -2,7 +2,6 @@ package com.reclaim.app
 
 import android.Manifest
 import android.app.AlarmManager
-import android.app.AppOpsManager
 import android.app.admin.DevicePolicyManager
 import android.app.usage.UsageStatsManager
 import android.content.ClipData
@@ -18,7 +17,6 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.PowerManager
-import android.os.Process
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
@@ -444,12 +442,13 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     @ReactMethod
     fun getTodayUsage(packageName: String, promise: Promise) {
         try {
-            val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-            @Suppress("DEPRECATION")
-            val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
-            if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
+            if (!SecurityHelper.hasUsageStatsPermission(reactApplicationContext)) {
+                throw SecurityException("Usage access is not enabled")
+            }
             val totalTimeMs = SecurityHelper.getTodayPackageUsage(reactApplicationContext, packageName)
-            Log.d(TAG, "getTodayUsage for $packageName: $totalTimeMs ms")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "getTodayUsage for $packageName: $totalTimeMs ms")
+            }
             promise.resolve(totalTimeMs.toDouble())
         } catch (e: Exception) {
             Log.e(TAG, "getTodayUsage error for $packageName", e)
@@ -496,7 +495,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) continue
             fallbackMap[pkg] = Math.max(fallbackMap[pkg] ?: 0L, stat.totalTimeInForeground)
         }
-        return Pair(fallbackMap, emptyMap())
+        return Pair(fallbackMap, fallbackMap.keys.associateWith { 1 })
     }
 
     private fun computeDayTotalUsageMs(
@@ -566,10 +565,9 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     fun getWeeklyUsageStats(promise: Promise) {
         bgExecutor.execute {
             try {
-                val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-                @Suppress("DEPRECATION")
-                val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
-                if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
+                if (!SecurityHelper.hasUsageStatsPermission(reactApplicationContext)) {
+                    throw SecurityException("Usage access is not enabled")
+                }
                 val usageStatsManager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
                 val array = WritableNativeArray()
                 val dayNames = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
@@ -613,10 +611,9 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     fun getDayUsageStats(dayOffset: Int, promise: Promise) {
         bgExecutor.execute {
             try {
-                val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-                @Suppress("DEPRECATION")
-                val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
-                if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
+                if (!SecurityHelper.hasUsageStatsPermission(reactApplicationContext)) {
+                    throw SecurityException("Usage access is not enabled")
+                }
                 val pm = reactApplicationContext.packageManager
 
                 val calendar = Calendar.getInstance(TimeZone.getDefault()).apply {
@@ -731,7 +728,9 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         try {
             val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
             prefs.edit().putString("excluded_banking_packages", packagesJson).apply()
-            Log.d(TAG, "Synced banking exclusions: $packagesJson")
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "Synced banking exclusions: $packagesJson")
+            }
             ReclaimAccessibilityService.instance?.handleBankingExclusionsUpdated()
             AppMonitorService.handleBankingExclusionsUpdated()
         } catch (e: Exception) {
@@ -754,6 +753,18 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             launchExternalSettingsIntent(intent)
         } catch (e: Exception) {
             Log.e(TAG, "openNotificationSettings error", e)
+        }
+    }
+
+    @ReactMethod
+    fun openAppInfoSettings() {
+        try {
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:${reactApplicationContext.packageName}")
+            }
+            launchExternalSettingsIntent(intent)
+        } catch (e: Exception) {
+            Log.e(TAG, "openAppInfoSettings error", e)
         }
     }
 
@@ -869,6 +880,20 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         }
     }
 
+    @ReactMethod
+    fun getCategoryLimits(promise: Promise) {
+        try {
+            val limits = SecurityHelper.getCategoryLimits(reactApplicationContext)
+            val map = WritableNativeMap()
+            for ((cat, capMs) in limits) {
+                map.putDouble(cat, capMs.toDouble())
+            }
+            promise.resolve(map)
+        } catch (e: Exception) {
+            promise.reject("CATEGORY_LIMITS_ERROR", e.message, e)
+        }
+    }
+
     private fun refreshFocusSurfaces() {
         ReclaimWidgetProvider.updateAllWidgets(reactApplicationContext)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -926,10 +951,9 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     fun getMonthlyUsageStats(promise: Promise) {
         bgExecutor.execute {
             try {
-                val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-                @Suppress("DEPRECATION")
-                val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
-                if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
+                if (!SecurityHelper.hasUsageStatsPermission(reactApplicationContext)) {
+                    throw SecurityException("Usage access is not enabled")
+                }
                 val usageStatsManager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
                 if (usageStatsManager == null) {
                     promise.resolve(WritableNativeArray())

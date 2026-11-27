@@ -159,6 +159,7 @@ export const isCategoryLockedToday = (
   const normalizedCat = category.trim().toUpperCase();
   if (!normalizedCat) return false;
   const excludedSet = new Set(bankingExclusions);
+  const trackedSet = new Set(trackedApps.map((app) => app.packageName));
   const trackedCategoryByPkg = new Map<string, string>();
   trackedApps.forEach((app) => {
     if (app.category) {
@@ -167,7 +168,7 @@ export const isCategoryLockedToday = (
   });
   let totalCategoryMs = 0;
   for (const app of todayDeviceUsage) {
-    if (app.usedMs <= 0 || excludedSet.has(app.packageName)) continue;
+    if (app.usedMs <= 0 || (excludedSet.has(app.packageName) && !trackedSet.has(app.packageName))) continue;
     const resolved = inferAppCategory(
       app.packageName,
       trackedCategoryByPkg.get(app.packageName) || app.category
@@ -802,6 +803,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       running = true;
       try {
+        void refreshFocusSession();
         const snapshotDay = getTodayDateString();
         const snapshot = await refreshUsageStats();
         if (!snapshot) return;
@@ -885,7 +887,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     scheduleType?: "everyday" | "weekdays" | "weekends",
     weekendLimitMs?: number
   ) => {
-    return withMutationLock(async () => {
+    const res = await withMutationLock(async () => {
       const result = await StorageService.updateTrackedAppAllowance(
         packageName,
         newDailyLimitMs,
@@ -893,11 +895,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         weekendLimitMs
       );
       if (result.success) {
-        await refreshDataUnlocked();
+        const synced = await StorageService.getTrackedApps();
+        setTrackedApps((previous) =>
+          areTrackedAppsEqual(previous, synced) ? previous : synced
+        );
       }
       return result;
     });
-  }, [withMutationLock, refreshDataUnlocked]);
+    if (res.success) {
+      void refreshData().catch(() => {});
+    }
+    return res;
+  }, [withMutationLock, refreshData]);
 
   const addTrackedApp = useCallback(async (
     packageName: string,
@@ -909,7 +918,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     scheduleType?: "everyday" | "weekdays" | "weekends",
     weekendLimitMs?: number
   ) => {
-    return withMutationLock(async () => {
+    const res = await withMutationLock(async () => {
       const result = await StorageService.addTrackedApp(
         packageName,
         appName,
@@ -921,21 +930,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         weekendLimitMs
       );
       if (result.success) {
-        await refreshDataUnlocked();
+        const synced = await StorageService.getTrackedApps();
+        setTrackedApps((previous) =>
+          areTrackedAppsEqual(previous, synced) ? previous : synced
+        );
       }
       return result;
     });
-  }, [withMutationLock, refreshDataUnlocked]);
+    if (res.success) {
+      void refreshData().catch(() => {});
+    }
+    return res;
+  }, [withMutationLock, refreshData]);
 
   const removeTrackedApp = useCallback(async (packageName: string) => {
-    return withMutationLock(async () => {
+    const res = await withMutationLock(async () => {
       const result = await StorageService.removeTrackedApp(packageName);
       if (result.success) {
-        await refreshDataUnlocked();
+        const synced = await StorageService.getTrackedApps();
+        setTrackedApps((previous) =>
+          areTrackedAppsEqual(previous, synced) ? previous : synced
+        );
       }
       return result;
     });
-  }, [withMutationLock, refreshDataUnlocked]);
+    if (res.success) {
+      void refreshData().catch(() => {});
+    }
+    return res;
+  }, [withMutationLock, refreshData]);
 
   const startFocusSession = useCallback(async (durationMinutes: number): Promise<FocusSessionActionResult> => {
     try {
@@ -996,6 +1019,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         const newLimits = { ...prevLimits, [catKey]: normalizedLimit };
         const newSettings: Settings = { ...persisted, categoryLimits: newLimits };
         await StorageService.saveSettings(newSettings);
+        const canonical = await NativeBridge.getCanonicalCategoryLimits();
+        if (canonical && existingCap > 0 && canonical[catKey] === existingCap && normalizedLimit !== existingCap) {
+          await StorageService.saveSettings(persisted);
+          setSettings(persisted);
+          return {
+            success: false,
+            code: "LOCKED",
+            error: "Locked category limits cannot be modified until 12:00 AM.",
+          };
+        }
         setSettings(newSettings);
         return { success: true };
       } catch (error: unknown) {

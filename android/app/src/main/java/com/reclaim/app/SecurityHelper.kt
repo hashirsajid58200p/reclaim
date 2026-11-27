@@ -2,13 +2,18 @@ package com.reclaim.app
 
 import android.app.AlarmManager
 import android.app.PendingIntent
+import android.app.admin.DevicePolicyManager
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.SharedPreferences
+import android.net.Uri
 import android.os.Build
+import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
@@ -42,6 +47,8 @@ object SecurityHelper {
     @Volatile private var cachedHomePackagesAt: Long = 0L
     @Volatile private var cachedImePackages: Set<String>? = null
     @Volatile private var cachedImePackagesAt: Long = 0L
+    @Volatile private var cachedInstallerPackages: Set<String>? = null
+    @Volatile private var cachedInstallerPackagesAt: Long = 0L
     private val cachedAppCategories = ConcurrentHashMap<String, String>()
 
     internal data class ParsedLockedApp(
@@ -249,6 +256,8 @@ object SecurityHelper {
         cachedHomePackagesAt = 0L
         cachedImePackages = null
         cachedImePackagesAt = 0L
+        cachedInstallerPackages = null
+        cachedInstallerPackagesAt = 0L
         cachedAppCategories.clear()
     }
 
@@ -359,6 +368,27 @@ object SecurityHelper {
         cachedImePackages = resolved
         cachedImePackagesAt = now
         return resolved
+    }
+
+    fun getPackageInstallerPackages(context: Context): Set<String> {
+        val now = System.currentTimeMillis()
+        val cached = cachedInstallerPackages
+        if (cached != null && now >= cachedInstallerPackagesAt && (now - cachedInstallerPackagesAt) < PACKAGE_CACHE_TTL_MS) {
+            return cached
+        }
+        val result = mutableSetOf(
+            "com.android.packageinstaller",
+            "com.google.android.packageinstaller"
+        )
+        try {
+            val pm = context.packageManager
+            val deleteIntent = Intent(Intent.ACTION_DELETE, Uri.fromParts("package", context.packageName, null))
+            pm.queryIntentActivities(deleteIntent, 0).mapNotNullTo(result) { it.activityInfo?.packageName }
+        } catch (_: Exception) {}
+        val immutable = result.toSet()
+        cachedInstallerPackages = immutable
+        cachedInstallerPackagesAt = now
+        return immutable
     }
 
     fun isIgnoredSystemPackage(pkg: String, imePackages: Set<String> = emptySet()): Boolean {
@@ -929,10 +959,9 @@ object SecurityHelper {
 
             val bEditor = reclaimPrefs.edit()
             val allEntries = reclaimPrefs.all
-            val now = System.currentTimeMillis()
             for ((key, value) in allEntries) {
-                if (key.startsWith("realtime_usage_") || key.startsWith("category_locked_until_")) {
-                    if (key.startsWith("category_locked_until_") && (value as? Long ?: 0L) > now) {
+                if (key.startsWith("category_locked_until_")) {
+                    if ((value as? Long ?: 0L) > 0L) {
                         lockedBeforeResetCount++
                     }
                     bEditor.remove(key)
@@ -948,6 +977,7 @@ object SecurityHelper {
 
             ReclaimAccessibilityService.lockedPackages.clear()
             ReclaimAccessibilityService.instance?.resetDailyUsage()
+            AppMonitorService.handleMidnightReset()
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 BlockOverlayActivity.dismissActive()
             }
@@ -1065,7 +1095,10 @@ object SecurityHelper {
     private var cachedUsageDate = 0L
 
     @Synchronized
-    fun getTodayUsageEventsMap(context: Context): Pair<Map<String, Long>, Map<String, Int>> {
+    fun getTodayUsageEventsMap(
+        context: Context,
+        maxAgeMs: Long = 2500L
+    ): Pair<Map<String, Long>, Map<String, Int>> {
         val start = Calendar.getInstance(TimeZone.getDefault()).apply {
             set(Calendar.HOUR_OF_DAY, 0)
             set(Calendar.MINUTE, 0)
@@ -1074,7 +1107,7 @@ object SecurityHelper {
         }.timeInMillis
         val now = System.currentTimeMillis()
         val cached = cachedUsage
-        if (cached != null && cachedUsageDate == start && now >= cachedUsageAt && now - cachedUsageAt < 2500L) return cached
+        if (cached != null && cachedUsageDate == start && now >= cachedUsageAt && now - cachedUsageAt < maxAgeMs) return cached
         return getUsageEventsMap(context, start, now).also {
             cachedUsage = it
             cachedUsageAt = now
@@ -1366,8 +1399,8 @@ object SecurityHelper {
         }
     }
 
-    fun getTodayPackageUsage(context: Context, packageName: String): Long {
-        val (usageMap, _) = getTodayUsageEventsMap(context)
+    fun getTodayPackageUsage(context: Context, packageName: String, maxAgeMs: Long = 750L): Long {
+        val (usageMap, _) = getTodayUsageEventsMap(context, maxAgeMs)
         return usageMap[packageName] ?: 0L
     }
 
@@ -1375,6 +1408,7 @@ object SecurityHelper {
         val activeInstances = mutableMapOf<String, MutableSet<String>>()
         val legacyActiveCounts = mutableMapOf<String, MutableMap<String, Int>>()
         val activeOrder = linkedMapOf<String, Long>()
+        val activeClassNames = mutableMapOf<String, String>()
         var lastEventTimestamp: Long = 0L
         var lastSeenAtTimestamp = mutableSetOf<UsageEventRecord>()
 
@@ -1382,6 +1416,7 @@ object SecurityHelper {
             activeInstances.clear()
             legacyActiveCounts.clear()
             activeOrder.clear()
+            activeClassNames.clear()
             lastEventTimestamp = 0L
             lastSeenAtTimestamp.clear()
         }
@@ -1433,6 +1468,7 @@ object SecurityHelper {
                     state.activeInstances.clear()
                     state.legacyActiveCounts.clear()
                     state.activeOrder.clear()
+                    state.activeClassNames.clear()
                 }
 
                 EVENT_ACTIVITY_PAUSED,
@@ -1468,6 +1504,7 @@ object SecurityHelper {
                     }
                     if (!state.hasActive(pkg, useInstanceId)) {
                         state.activeOrder.remove(pkg)
+                        state.activeClassNames.remove(pkg)
                     }
                 }
 
@@ -1486,6 +1523,9 @@ object SecurityHelper {
                     }
                     state.activeOrder.remove(pkg)
                     state.activeOrder[pkg] = ev.timeStamp
+                    if (cls.isNotEmpty()) {
+                        state.activeClassNames[pkg] = cls
+                    }
                 }
             }
         }
@@ -1585,6 +1625,12 @@ object SecurityHelper {
         seedLookbackMs: Long = 4 * 3600_000L
     ): String? {
         return getActiveForegroundPackagesIncremental(context, seedLookbackMs).firstOrNull()
+    }
+
+    fun getActiveForegroundClassName(packageName: String): String? {
+        return synchronized(foregroundLock) {
+            sharedForegroundCursor.activeClassNames[packageName]
+        }
     }
 
     /**
@@ -1816,7 +1862,7 @@ object SecurityHelper {
         val targetCategory = category.trim().uppercase(Locale.US)
         if (targetCategory.isEmpty()) return 0L
         return try {
-            val (usageMap, _) = getTodayUsageEventsMap(context)
+            val (usageMap, _) = getTodayUsageEventsMap(context, 750L)
             val trackedOverrides = mutableMapOf<String, String>()
             for (entry in getParsedLockedApps(context)) {
                 val rawCat = entry.category.trim().uppercase(Locale.US)
@@ -1853,16 +1899,35 @@ object SecurityHelper {
     // --- Manual Focus Session ---
     private const val KEY_FOCUS_SESSION_ACTIVE = "focus_session_active"
     private const val KEY_FOCUS_SESSION_UNTIL = "focus_session_until"
+    private const val KEY_FOCUS_SESSION_ELAPSED_UNTIL = "focus_session_elapsed_until"
+    private const val KEY_FOCUS_SESSION_BOOT_COUNT = "focus_session_boot_count"
     private const val KEY_FOCUS_SESSION_DURATION = "focus_session_duration"
+
+    private fun currentBootCount(context: Context): Int {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+            } else {
+                -1
+            }
+        } catch (_: Exception) {
+            -1
+        }
+    }
 
     fun startFocusSession(context: Context, durationMinutes: Int): Long {
         if (isFocusSessionActive(context)) return getFocusSessionUntil(context)
         require(durationMinutes in 1..180) { "Choose a focus duration between 1 and 180 minutes" }
         val prefs = getAppPrefs(context)
-        val until = System.currentTimeMillis() + (durationMinutes * 60 * 1000L)
+        val durationMs = durationMinutes * 60 * 1000L
+        val until = System.currentTimeMillis() + durationMs
+        val elapsedUntil = SystemClock.elapsedRealtime() + durationMs
+        val bootCount = currentBootCount(context)
         prefs.edit()
             .putBoolean(KEY_FOCUS_SESSION_ACTIVE, true)
             .putLong(KEY_FOCUS_SESSION_UNTIL, until)
+            .putLong(KEY_FOCUS_SESSION_ELAPSED_UNTIL, elapsedUntil)
+            .putInt(KEY_FOCUS_SESSION_BOOT_COUNT, bootCount)
             .putInt(KEY_FOCUS_SESSION_DURATION, durationMinutes)
             .apply()
         scheduleFocusSessionExpirationRefresh(context, until)
@@ -1877,6 +1942,7 @@ object SecurityHelper {
         prefs.edit()
             .putBoolean(KEY_FOCUS_SESSION_ACTIVE, false)
             .putLong(KEY_FOCUS_SESSION_UNTIL, 0L)
+            .putLong(KEY_FOCUS_SESSION_ELAPSED_UNTIL, 0L)
             .apply()
         try {
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
@@ -1892,6 +1958,7 @@ object SecurityHelper {
             Log.w(TAG, "Failed cancelling focus expiration alarm", e)
         }
         ReclaimAccessibilityService.instance?.handleFocusSessionEnded()
+        AppMonitorService.handleFocusSessionEnded()
         ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
         AppMonitorService.ensureRunningIfNeeded(context)
         ReclaimLogger.i(context, TAG, "Stopped Focus Session manually")
@@ -1937,14 +2004,30 @@ object SecurityHelper {
         }
     }
 
+    private fun resolveFocusRemainingMs(context: Context, prefs: SharedPreferences): Long {
+        if (!prefs.getBoolean(KEY_FOCUS_SESSION_ACTIVE, false)) return 0L
+        val elapsedUntil = prefs.getLong(KEY_FOCUS_SESSION_ELAPSED_UNTIL, 0L)
+        val savedBootCount = prefs.getInt(KEY_FOCUS_SESSION_BOOT_COUNT, -1)
+        val nowBootCount = currentBootCount(context)
+        val sameBoot = savedBootCount < 0 || nowBootCount < 0 || savedBootCount == nowBootCount
+        if (elapsedUntil > 0L && sameBoot) {
+            return Math.max(0L, elapsedUntil - SystemClock.elapsedRealtime())
+        }
+        val until = prefs.getLong(KEY_FOCUS_SESSION_UNTIL, 0L)
+        return Math.max(0L, until - System.currentTimeMillis())
+    }
+
     fun isFocusSessionActive(context: Context): Boolean {
         val prefs = getAppPrefs(context)
-        val active = prefs.getBoolean(KEY_FOCUS_SESSION_ACTIVE, false)
-        if (!active) return false
-        val until = prefs.getLong(KEY_FOCUS_SESSION_UNTIL, 0L)
-        val now = System.currentTimeMillis()
-        if (now >= until) {
-            prefs.edit().putBoolean(KEY_FOCUS_SESSION_ACTIVE, false).apply()
+        if (!prefs.getBoolean(KEY_FOCUS_SESSION_ACTIVE, false)) return false
+        val remainingMs = resolveFocusRemainingMs(context, prefs)
+        if (remainingMs <= 0L) {
+            prefs.edit()
+                .putBoolean(KEY_FOCUS_SESSION_ACTIVE, false)
+                .putLong(KEY_FOCUS_SESSION_ELAPSED_UNTIL, 0L)
+                .apply()
+            ReclaimAccessibilityService.instance?.handleFocusSessionEnded()
+            AppMonitorService.handleFocusSessionEnded()
             return false
         }
         return true
@@ -1952,7 +2035,9 @@ object SecurityHelper {
 
     fun getFocusSessionUntil(context: Context): Long {
         val prefs = getAppPrefs(context)
-        return if (isFocusSessionActive(context)) prefs.getLong(KEY_FOCUS_SESSION_UNTIL, 0L) else 0L
+        if (!isFocusSessionActive(context)) return 0L
+        val remainingMs = resolveFocusRemainingMs(context, prefs)
+        return if (remainingMs > 0L) System.currentTimeMillis() + remainingMs else 0L
     }
 
     fun getFocusSessionDuration(context: Context): Int {
@@ -2263,22 +2348,97 @@ object SecurityHelper {
     }
 
     /**
-     * Checks if a package is explicitly excluded from blocking enforcement (e.g., sensitive banking apps).
+     * Checks if a package is explicitly excluded from blocking enforcement (e.g., banking exclusions during Focus).
+     * Active daily limits and reached category caps still enforce.
      */
     fun isPackageExcludedFromEnforcement(context: Context, packageName: String): Boolean {
         return try {
-            // Exclusions never override a reached daily allowance or an explicitly tracked/non-banking category cap.
             if (hasDailyLockForPackage(context, packageName)) return false
             val isExplicitlyTracked = getParsedLockedApp(context, packageName) != null
             if (!isExplicitlyTracked && isSystemCriticalOrDialer(packageName)) return true
-            val isBankingExcluded = getBankingExclusionsSet(context).contains(packageName)
-            if (isBankingExcluded && !isExplicitlyTracked) return true
             val appCat = getPackageCategory(context, packageName)
             if (appCat.isNotEmpty() && isCategoryLimitExceeded(context, appCat)) return false
-            isBankingExcluded
+            val isBankingExcluded = getBankingExclusionsSet(context).contains(packageName)
+            isBankingExcluded && !isExplicitlyTracked
         } catch (_: Exception) {
             false
         }
+    }
+
+    fun isTamperCandidatePackage(context: Context, packageName: String): Boolean {
+        val lower = packageName.lowercase(Locale.US)
+        return lower == "com.android.settings" ||
+            lower.contains("packageinstaller") ||
+            getPackageInstallerPackages(context).contains(packageName)
+    }
+
+    /**
+     * Pure tamper rule evaluator for active-lock uninstall / Device Admin / App Info protection.
+     */
+    internal fun evaluateTamperSignal(
+        hasActiveLocks: Boolean,
+        adminActive: Boolean,
+        packageName: String,
+        className: String?,
+        eventText: String?,
+        installerPackages: Set<String> = emptySet()
+    ): String? {
+        if (!hasActiveLocks) return null
+        val lowerPkg = packageName.lowercase(Locale.US)
+        val lowerCls = (className ?: "").lowercase(Locale.US)
+        val lowerText = (eventText ?: "").lowercase(Locale.US)
+
+        if (lowerPkg == "com.android.settings") {
+            if (adminActive && (lowerCls.contains("deviceadminadd") || (lowerCls.contains("deviceadmin") && lowerText.contains("reclaim")))) {
+                if (lowerText.isEmpty() || lowerText.contains("reclaim") || lowerText.contains("device admin") || lowerText.contains("deactivate")) {
+                    return "Uninstall protection stays locked while apps or Focus Mode are active."
+                }
+            }
+            val sensitiveSettingsScreen = lowerCls.contains("installedappdetails") ||
+                lowerCls.contains("appinfo") ||
+                lowerCls.contains("accessibility") ||
+                lowerCls.contains("subsettings")
+            if (sensitiveSettingsScreen && lowerText.contains("reclaim")) {
+                return "Reclaim settings and uninstall controls are locked until 12:00 AM."
+            }
+        }
+
+        val isInstaller = lowerPkg.contains("packageinstaller") || installerPackages.contains(packageName)
+        if (isInstaller && lowerText.contains("reclaim") &&
+            (lowerCls.contains("uninstall") || lowerText.contains("uninstall") || lowerText.contains("remove"))
+        ) {
+            return "Uninstall protection is active until locked apps reset at 12:00 AM."
+        }
+        return null
+    }
+
+    /**
+     * Detects uninstall / Force-Stop / Device-Admin deactivation attempts targeting Reclaim
+     * while at least one limit, category cap, or focus lock is active.
+     */
+    fun detectTamperReason(
+        context: Context,
+        packageName: String,
+        className: String?,
+        eventText: String? = null
+    ): String? {
+        val hasLocks = hasActiveLocksFast(context)
+        if (!hasLocks) return null
+        val dpm = context.getSystemService(Context.DEVICE_POLICY_SERVICE) as? DevicePolicyManager
+        val adminComp = ComponentName(context, ReclaimDeviceAdminReceiver::class.java)
+        val adminActive = try {
+            dpm?.isAdminActive(adminComp) == true
+        } catch (_: Exception) {
+            false
+        }
+        return evaluateTamperSignal(
+            hasActiveLocks = true,
+            adminActive = adminActive,
+            packageName = packageName,
+            className = className,
+            eventText = eventText,
+            installerPackages = getPackageInstallerPackages(context)
+        )
     }
 
     private fun createDefaultAmplitudeEffect(type: String): android.os.VibrationEffect {

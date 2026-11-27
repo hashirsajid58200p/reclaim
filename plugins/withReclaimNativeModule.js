@@ -13,7 +13,6 @@ const withReclaimNativeModule = (config) => {
     const permissionsToAdd = [
       "android.permission.PACKAGE_USAGE_STATS",
       "android.permission.SYSTEM_ALERT_WINDOW",
-      "android.permission.BIND_ACCESSIBILITY_SERVICE",
       "android.permission.QUERY_ALL_PACKAGES",
       "android.permission.SCHEDULE_EXACT_ALARM",
       "android.permission.RECEIVE_BOOT_COMPLETED",
@@ -233,12 +232,12 @@ const withReclaimNativeModule = (config) => {
 
       const xmlContent = `<?xml version="1.0" encoding="utf-8"?>
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagDefault"
     android:canRetrieveWindowContent="false"
     android:description="@string/accessibility_service_description"
-    android:notificationTimeout="0" />
+    android:notificationTimeout="50" />
 `;
       fs.writeFileSync(
         path.join(resXmlDir, "accessibility_service_config.xml"),

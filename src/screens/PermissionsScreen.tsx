@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   View,
   Text,
@@ -92,6 +92,7 @@ export const PermissionsScreen: React.FC = () => {
   const [accessibilityStatus, setAccessibilityStatus] = useState<AccessibilityServiceStatus | null>(null);
   const [statusNotice, setStatusNotice] = useState<string | null>(null);
   const [showOptional, setShowOptional] = useState<boolean>(openedFromApp);
+  const notifPromptDeniedRef = useRef(false);
 
   const resolvedTheme = resolveColorTheme(colorTheme);
   const isDark = effectiveTheme === "dark";
@@ -178,13 +179,19 @@ export const PermissionsScreen: React.FC = () => {
   const handleGrantNotifications = async () => {
     setStatusNotice(null);
     if (isNotificationsGranted) {
+      notifPromptDeniedRef.current = false;
+      NativeBridge.openNotificationSettings();
+      return;
+    }
+    if (notifPromptDeniedRef.current) {
       NativeBridge.openNotificationSettings();
       return;
     }
     const granted = await NativeBridge.requestNotificationPermission();
     await refreshPermissions();
     if (!granted) {
-      NativeBridge.openNotificationSettings();
+      notifPromptDeniedRef.current = true;
+      setStatusNotice("Notifications denied. Tap Notifications again to open system settings.");
     }
   };
 
@@ -212,7 +219,11 @@ export const PermissionsScreen: React.FC = () => {
     }
     const removed = await NativeBridge.removeDeviceAdmin();
     await refreshPermissions();
-    if (!removed) {
+    if (removed) {
+      setTimeout(() => {
+        void refreshPermissions();
+      }, 180);
+    } else {
       setStatusNotice(
         "App limits are currently active. Uninstall protection can be turned off after 12:00 AM."
       );
@@ -630,6 +641,57 @@ export const PermissionsScreen: React.FC = () => {
 
             {showOptional && renderPermissionGroup("", recommendedItems, 4)}
           </View>
+
+          {!isAccessibilityGranted &&
+            accessibilityStatus?.restrictedSettingsLikely &&
+            (isInstantMode || showOptional) && (
+              <View style={{ width: "100%", marginTop: 10 }}>
+                <SpringPressable
+                  haptic="tick"
+                  scaleTo={0.985}
+                  onPress={() => NativeBridge.openAppInfoSettings()}
+                  accessibilityRole="button"
+                  accessibilityLabel="Open App info to allow Restricted settings"
+                  style={{
+                    width: "100%",
+                    paddingHorizontal: 13,
+                    paddingVertical: 10,
+                    borderRadius: 12,
+                    backgroundColor: cardBg,
+                    borderWidth: 1,
+                    borderColor: cardBorder,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                  }}
+                >
+                  <Text
+                    style={{
+                      flex: 1,
+                      fontFamily: "Inter-Medium",
+                      fontSize: 12.5,
+                      lineHeight: 17,
+                      includeFontPadding: false,
+                      color: subtitleColor,
+                    }}
+                  >
+                    Accessibility blocked? Allow Restricted settings in App info
+                  </Text>
+                  <Text
+                    style={{
+                      marginLeft: 8,
+                      fontFamily: "Inter-SemiBold",
+                      fontSize: 12.5,
+                      lineHeight: 17,
+                      includeFontPadding: false,
+                      color: tokens.accentInk,
+                    }}
+                  >
+                    Open App info
+                  </Text>
+                </SpringPressable>
+              </View>
+            )}
 
           {statusNotice && (
             <View style={{ width: "100%", marginTop: 10 }}>

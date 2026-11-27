@@ -201,7 +201,7 @@ export const StatsScreen: React.FC = () => {
       if (active) setMonthlyError("Could not load activity history.");
     });
     return () => { active = false; };
-  }, [localDay, dataRetry, usageError]);
+  }, [localDay, dataRetry]);
 
   useEffect(() => {
     if (!isInitialized) return;
@@ -256,7 +256,7 @@ export const StatsScreen: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [selectedDayOffset, localDay, dataRetry, usageError]);
+  }, [selectedDayOffset, localDay, dataRetry]);
 
   // Reset expanded state only when selected calendar day changes (Finding 24)
   useEffect(() => {
@@ -301,7 +301,7 @@ export const StatsScreen: React.FC = () => {
     return () => {
       isMounted = false;
     };
-  }, [selectedCalendarIndex, monthlyStats.length, localDay, dataRetry, usageError]);
+  }, [selectedCalendarIndex, monthlyStats.length, localDay, dataRetry]);
 
   const resolvedCalendarApps: DayAppUsage[] = useMemo(() => {
     const offset = selectedCalendarIndex - (monthlyStats.length - 1);
