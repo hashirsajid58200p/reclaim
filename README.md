@@ -23,6 +23,14 @@ This is the official repository of **Reclaim** (*"Your attention, your choice."*
   <img src="docs/screenshots/06-settings-themes.png" alt="Themes and Category Limits" height="240" />
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/07-theme-glacier-light.png" alt="Glacier Light Theme" height="240" />
+  <img src="docs/screenshots/08-theme-coral-light.png" alt="Coral Light Theme" height="240" />
+  <img src="docs/screenshots/09-theme-ocean-light.png" alt="Ocean Light Theme" height="240" />
+  <img src="docs/screenshots/10-theme-mint-stats.png" alt="Mint Light Theme" height="240" />
+  <img src="docs/screenshots/11-theme-apricot-light.png" alt="Apricot Light Theme" height="240" />
+</p>
+
 ## Key Features
 
 - **Daily App & Category Allowances:** Per-app daily time budgets with optional weekday/weekend schedules, category-level caps, and automatic midnight reset at `12:00 AM` local time.
