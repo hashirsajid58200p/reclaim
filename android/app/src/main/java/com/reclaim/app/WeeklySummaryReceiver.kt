@@ -9,11 +9,24 @@ import android.content.Intent
 import android.os.Build
 import java.util.Calendar
 import java.util.TimeZone
+import java.util.concurrent.Executors
 
 class WeeklySummaryReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action
+        val appCtx = context.applicationContext ?: context
+        val pendingResult = goAsync()
+        summaryExecutor.execute {
+            try {
+                handleReceive(appCtx, action)
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    private fun handleReceive(context: Context, action: String?) {
         ReclaimLogger.i(context, TAG, "WeeklySummaryReceiver triggered (action=$action).")
 
         // Reschedule next Sunday
@@ -54,6 +67,7 @@ class WeeklySummaryReceiver : BroadcastReceiver() {
                 val bucketMap = HashMap<Pair<String, Long>, Long>()
                 for (stat in stats) {
                     if (stat.lastTimeStamp <= windowStart || stat.firstTimeStamp >= windowEnd) continue
+                    if (stat.firstTimeStamp < windowStart - 3600_000L) continue
                     if (SecurityHelper.isExcludedFromUsageTotal(context, stat.packageName, homePackages, imePackages)) continue
                     val key = Pair(stat.packageName, stat.firstTimeStamp)
                     val prev = bucketMap[key] ?: 0L
@@ -61,7 +75,7 @@ class WeeklySummaryReceiver : BroadcastReceiver() {
                         bucketMap[key] = stat.totalTimeInForeground
                     }
                 }
-                return bucketMap.values.sum()
+                return bucketMap.values.sum().coerceAtMost(windowEnd - windowStart)
             }
 
             val thisWeekTotalMs = sumWindowMs(thisWeekStats, thisWeekStart, now)
@@ -82,6 +96,9 @@ class WeeklySummaryReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "WeeklySummary"
+        private val summaryExecutor = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "ReclaimWeeklyBg").apply { isDaemon = true }
+        }
 
         fun scheduleWeeklySummaryAlarm(context: Context) {
             try {

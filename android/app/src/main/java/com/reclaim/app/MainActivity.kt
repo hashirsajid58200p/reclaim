@@ -34,6 +34,9 @@ open class MainActivity : ReactActivity() {
     private val VALID_THEMES = setOf("glacier", "coral", "ocean", "mint", "apricot")
     private const val PREF_DESIRED_LAUNCHER = "pref_desired_launcher_component"
     private const val DEFAULT_LAUNCHER = "MainActivityLight"
+    private val launcherExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+      Thread(r, "ReclaimLauncherSync").apply { isDaemon = true }
+    }
     private val LAUNCHER_CLASSES = listOf(
       "MainActivityLight",
       "MainActivityDark",
@@ -295,8 +298,11 @@ open class MainActivity : ReactActivity() {
       if (skipNextStopReconcile) {
         skipNextStopReconcile = false
       } else {
-        // Disable any deferred previous launcher activity once backgrounded home so only one app icon exists.
-        reconcileLauncherComponents(this, runningClassName = null)
+        // Disable any deferred previous launcher activity off Main Thread once backgrounded home.
+        val appCtx = applicationContext
+        launcherExecutor.execute {
+          reconcileLauncherComponents(appCtx, runningClassName = null)
+        }
       }
     }
   }

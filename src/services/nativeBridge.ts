@@ -4,7 +4,6 @@ import {
   AccessibilityServiceStatus,
   EnforcementMode,
   ExternalAccessibilityServiceInfo,
-  SystemDiagnostics,
   TrackedApp,
 } from "../types";
 import { sortCopy } from "../utils/sort";
@@ -276,12 +275,6 @@ export const NativeBridge = {
     return [];
   },
 
-  syncLockedPackages(packageNames: string[]): void {
-    if (Platform.OS === "android" && NativeReclaim?.setLockedPackages) {
-      NativeReclaim.setLockedPackages(packageNames);
-    }
-  },
-
   syncLockedAppsToNative(lockedAppsJson: string): void {
     if (Platform.OS === "android" && NativeReclaim?.syncLockedAppsToNative) {
       NativeReclaim.syncLockedAppsToNative(lockedAppsJson);
@@ -324,19 +317,6 @@ export const NativeBridge = {
     return stats;
   },
 
-  async unlockPackage(packageName: string): Promise<boolean> {
-    if (Platform.OS === "android") {
-      if (!NativeReclaim?.unlockPackage) return false;
-      try {
-        return Boolean(await NativeReclaim.unlockPackage(packageName));
-      } catch (error) {
-        console.error("NativeBridge.unlockPackage error:", error);
-        return false;
-      }
-    }
-    return true;
-  },
-
   async getInstalledAppsResult(): Promise<InstalledAppsResult> {
     if (Platform.OS === "android") {
       if (!NativeReclaim?.getInstalledApps) {
@@ -376,19 +356,6 @@ export const NativeBridge = {
         return true;
       } catch (e) {
         console.error("NativeBridge.syncBankingExclusions error:", e);
-        return false;
-      }
-    }
-    return true;
-  },
-
-  async pauseEnforcement(): Promise<boolean> {
-    if (Platform.OS === "android") {
-      if (!NativeReclaim?.pauseEnforcement) return false;
-      try {
-        return Boolean(await NativeReclaim.pauseEnforcement());
-      } catch (e) {
-        console.error("NativeBridge.pauseEnforcement error:", e);
         return false;
       }
     }
@@ -509,34 +476,6 @@ export const NativeBridge = {
     }
   },
 
-  syncDowntimeSettings(downtime?: {
-    enabled: boolean;
-    startHour: number;
-    startMinute: number;
-    endHour: number;
-    endMinute: number;
-    activeDays: string;
-  }): void {
-    if (Platform.OS === "android" && NativeReclaim?.syncDowntimeSettings) {
-      try {
-        if (!downtime) {
-          NativeReclaim.syncDowntimeSettings(false, 22, 0, 6, 0, "everyday");
-        } else {
-          NativeReclaim.syncDowntimeSettings(
-            downtime.enabled,
-            downtime.startHour,
-            downtime.startMinute,
-            downtime.endHour,
-            downtime.endMinute,
-            downtime.activeDays
-          );
-        }
-      } catch (e) {
-        console.warn("Failed to syncDowntimeSettings", e);
-      }
-    }
-  },
-
   syncHapticSetting(enabled: boolean): void {
     if (Platform.OS === "android" && NativeReclaim?.syncHapticSetting) {
       try {
@@ -555,57 +494,6 @@ export const NativeBridge = {
         console.warn("Failed to triggerHaptic", e);
       }
     }
-  },
-
-  async getDiagnostics(): Promise<SystemDiagnostics> {
-    if (Platform.OS === "android") {
-      if (NativeReclaim?.getDiagnostics) {
-        try {
-          const res = await NativeReclaim.getDiagnostics();
-          if (res && typeof res === "object") {
-            return {
-              isAccessibilityActive: Boolean(res.isAccessibilityActive),
-              accessibilityState: normalizeAccessibilityState(res.accessibilityState),
-              isMonitorServiceRunning: Boolean(res.isMonitorServiceRunning),
-              enforcementMode: normalizeEnforcementMode(res.enforcementMode),
-              canScheduleExactAlarms: Boolean(res.canScheduleExactAlarms),
-              isBatteryIgnored: Boolean(res.isBatteryIgnored),
-              isNotificationGranted: Boolean(res.isNotificationGranted),
-              isDeviceAdminActive: Boolean(res.isDeviceAdminActive),
-              nextMidnightTimestamp:
-                typeof res.nextMidnightTimestamp === "number" ? res.nextMidnightTimestamp : Date.now() + 3600000,
-              otherEnabledAccessibilityServices: normalizeExternalServices(res.otherEnabledAccessibilityServices),
-            };
-          }
-        } catch (e) {
-          console.warn("getDiagnostics failed", e);
-        }
-      }
-      return {
-        isAccessibilityActive: false,
-        accessibilityState: "DISABLED",
-        isMonitorServiceRunning: false,
-        enforcementMode: "banking_safe",
-        canScheduleExactAlarms: false,
-        isBatteryIgnored: false,
-        isNotificationGranted: false,
-        isDeviceAdminActive: false,
-        nextMidnightTimestamp: Date.now() + 3600000,
-        otherEnabledAccessibilityServices: [],
-      };
-    }
-    return {
-      isAccessibilityActive: true,
-      accessibilityState: "ACTIVE",
-      isMonitorServiceRunning: true,
-      enforcementMode: "banking_safe",
-      canScheduleExactAlarms: true,
-      isBatteryIgnored: true,
-      isNotificationGranted: true,
-      isDeviceAdminActive: true,
-      nextMidnightTimestamp: Date.now() + 3600000,
-      otherEnabledAccessibilityServices: [],
-    };
   },
 
   async setAppIcon(iconKey: string): Promise<boolean> {

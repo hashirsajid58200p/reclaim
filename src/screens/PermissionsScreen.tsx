@@ -34,11 +34,11 @@ import { AccessibilityServiceStatus, ColorTheme } from "../types";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 
 const PERMISSIONS_HERO_ASSETS: Record<ColorTheme, ImageSourcePropType> = {
-  coral: require("../../assets/illustrations/permissions/permissions-hero-coral.png"),
-  ocean: require("../../assets/illustrations/permissions/permissions-hero-ocean.png"),
-  glacier: require("../../assets/illustrations/permissions/permissions-hero-glacier.png"),
-  mint: require("../../assets/illustrations/permissions/permissions-hero-mint.png"),
-  apricot: require("../../assets/illustrations/permissions/permissions-hero-apricot.png"),
+  coral: require("../../assets/illustrations/permissions/permissions-hero-coral.webp"),
+  ocean: require("../../assets/illustrations/permissions/permissions-hero-ocean.webp"),
+  glacier: require("../../assets/illustrations/permissions/permissions-hero-glacier.webp"),
+  mint: require("../../assets/illustrations/permissions/permissions-hero-mint.webp"),
+  apricot: require("../../assets/illustrations/permissions/permissions-hero-apricot.webp"),
 };
 
 type PermissionGlyphName =

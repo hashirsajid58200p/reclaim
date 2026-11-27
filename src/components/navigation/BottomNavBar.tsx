@@ -151,7 +151,12 @@ export const BottomNavBar: React.FC = () => {
       className="absolute bottom-0 left-0 right-0 z-50"
     >
       <View
-        onLayout={(e) => setBarWidth(e.nativeEvent.layout.width)}
+        onLayout={(e) => {
+          const nextW = e.nativeEvent.layout.width;
+          if (nextW > 0 && Math.abs(nextW - barWidth) > 0.5) {
+            setBarWidth(nextW);
+          }
+        }}
         style={{ maxWidth: 540, width: "100%", alignSelf: "center" }}
         className="flex-row justify-around items-center relative"
       >

@@ -52,25 +52,25 @@ const AVATAR_IDS = [
 
 for (const period of GREETING_PERIODS) {
   for (const theme of THEME_NAMES) {
-    const token = `home-cat-${period}-${theme}.png`;
-    jest.doMock(`../../assets/illustrations/home/home-cat-${period}-${theme}.png`, () => token);
+    const token = `home-cat-${period}-${theme}.webp`;
+    jest.doMock(`../../assets/illustrations/home/home-cat-${period}-${theme}.webp`, () => token);
   }
 }
 
 for (const theme of THEME_NAMES) {
-  const token = `add-limit-hero-${theme}.png`;
-  jest.doMock(`../../assets/illustrations/limits/add-limit-hero-${theme}.png`, () => token);
-  jest.doMock(`../../assets/illustrations/stats/stats-hero-${theme}.png`, () => `stats-hero-${theme}.png`);
-  jest.doMock(`../../assets/illustrations/stats/stats-calendar-${theme}.png`, () => `stats-calendar-${theme}.png`);
-  jest.doMock(`../../assets/illustrations/limits/limit-locked-cat-${theme}.png`, () => `limit-locked-cat-${theme}.png`);
+  const token = `add-limit-hero-${theme}.webp`;
+  jest.doMock(`../../assets/illustrations/limits/add-limit-hero-${theme}.webp`, () => token);
+  jest.doMock(`../../assets/illustrations/stats/stats-hero-${theme}.webp`, () => `stats-hero-${theme}.webp`);
+  jest.doMock(`../../assets/illustrations/stats/stats-calendar-${theme}.webp`, () => `stats-calendar-${theme}.webp`);
+  jest.doMock(`../../assets/illustrations/limits/limit-locked-cat-${theme}.webp`, () => `limit-locked-cat-${theme}.webp`);
   jest.doMock(`../../assets/illustrations/pdf/pdf-report-cat-${theme}.png`, () => `pdf-report-cat-${theme}.png`);
 }
 
 for (const id of AVATAR_IDS) {
   for (const theme of THEME_NAMES) {
-    const token = `${id}-${theme}.png`;
+    const token = `${id}-${theme}.webp`;
     const genderDir = id.startsWith("female") ? "female" : "male";
-    jest.doMock(`../../assets/avatars/${genderDir}/${id}-${theme}.png`, () => token);
+    jest.doMock(`../../assets/avatars/${genderDir}/${id}-${theme}.webp`, () => token);
   }
 }
 
@@ -277,7 +277,8 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     const statsSrc = fs.readFileSync(path.join(srcRoot, "screens/StatsScreen.tsx"), "utf-8");
 
     expect(homeSrc).toContain("<OrbitalUsageChart");
-    expect(homeSrc).toContain('onPressViewStats={() => setCurrentScreen("stats")}');
+    expect(homeSrc).toContain("onPressViewStats={handlePressViewStats}");
+    expect(homeSrc).toContain('setCurrentScreen("stats")');
     expect(homeSrc).not.toContain("View full stats");
     expect(orbitalSrc).toContain("View full stats");
     expect(homeSrc).toContain("width: 52");
@@ -320,33 +321,34 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
 
   test("all 20 time-of-day cat assets and 50 theme-tinted avatar assets exist on disk and match assets manifest", () => {
     const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47]);
+    const WEBP_MAGIC = Buffer.from("RIFF");
 
     for (const period of GREETING_PERIODS) {
       for (const theme of THEME_NAMES) {
-        const catPath = path.join(ROOT_DIR, `assets/illustrations/home/home-cat-${period}-${theme}.png`);
+        const catPath = path.join(ROOT_DIR, `assets/illustrations/home/home-cat-${period}-${theme}.webp`);
         expect(fs.existsSync(catPath)).toBe(true);
         const stat = fs.statSync(catPath);
         expect(stat.size).toBeGreaterThan(0);
         const header = fs.readFileSync(catPath).subarray(0, 4);
-        expect(header.equals(PNG_MAGIC)).toBe(true);
-        expect(HOME_CAT_ASSETS[period][theme]).toBe(`home-cat-${period}-${theme}.png`);
+        expect(header.equals(WEBP_MAGIC)).toBe(true);
+        expect(HOME_CAT_ASSETS[period][theme]).toBe(`home-cat-${period}-${theme}.webp`);
       }
     }
 
     for (const theme of THEME_NAMES) {
-      const addLimitPath = path.join(ROOT_DIR, `assets/illustrations/limits/add-limit-hero-${theme}.png`);
+      const addLimitPath = path.join(ROOT_DIR, `assets/illustrations/limits/add-limit-hero-${theme}.webp`);
       expect(fs.existsSync(addLimitPath)).toBe(true);
       const stat = fs.statSync(addLimitPath);
       expect(stat.size).toBeGreaterThan(0);
       const header = fs.readFileSync(addLimitPath).subarray(0, 4);
-      expect(header.equals(PNG_MAGIC)).toBe(true);
-      expect(ADD_LIMIT_HERO_ASSETS[theme]).toBe(`add-limit-hero-${theme}.png`);
+      expect(header.equals(WEBP_MAGIC)).toBe(true);
+      expect(ADD_LIMIT_HERO_ASSETS[theme]).toBe(`add-limit-hero-${theme}.webp`);
 
-      const lockedCatPath = path.join(ROOT_DIR, `assets/illustrations/limits/limit-locked-cat-${theme}.png`);
+      const lockedCatPath = path.join(ROOT_DIR, `assets/illustrations/limits/limit-locked-cat-${theme}.webp`);
       expect(fs.existsSync(lockedCatPath)).toBe(true);
       expect(fs.statSync(lockedCatPath).size).toBeGreaterThan(0);
-      expect(fs.readFileSync(lockedCatPath).subarray(0, 4).equals(PNG_MAGIC)).toBe(true);
-      expect(LIMIT_LOCKED_CAT_ASSETS[theme]).toBe(`limit-locked-cat-${theme}.png`);
+      expect(fs.readFileSync(lockedCatPath).subarray(0, 4).equals(WEBP_MAGIC)).toBe(true);
+      expect(LIMIT_LOCKED_CAT_ASSETS[theme]).toBe(`limit-locked-cat-${theme}.webp`);
 
       const pdfCatPath = path.join(ROOT_DIR, `assets/illustrations/pdf/pdf-report-cat-${theme}.png`);
       expect(fs.existsSync(pdfCatPath)).toBe(true);
@@ -358,19 +360,19 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     for (const id of AVATAR_IDS) {
       for (const theme of THEME_NAMES) {
         const genderDir = id.startsWith("female") ? "female" : "male";
-        const avatarPath = path.join(ROOT_DIR, `assets/avatars/${genderDir}/${id}-${theme}.png`);
+        const avatarPath = path.join(ROOT_DIR, `assets/avatars/${genderDir}/${id}-${theme}.webp`);
         expect(fs.existsSync(avatarPath)).toBe(true);
         const stat = fs.statSync(avatarPath);
         expect(stat.size).toBeGreaterThan(0);
         const header = fs.readFileSync(avatarPath).subarray(0, 4);
-        expect(header.equals(PNG_MAGIC)).toBe(true);
+        expect(header.equals(WEBP_MAGIC)).toBe(true);
       }
     }
 
     expect(PRESET_AVATARS).toHaveLength(10);
     PRESET_AVATARS.forEach((preset) => {
       THEME_NAMES.forEach((theme) => {
-        expect(preset.assets[theme]).toBe(`${preset.id}-${theme}.png`);
+        expect(preset.assets[theme]).toBe(`${preset.id}-${theme}.webp`);
       });
     });
   });
@@ -427,9 +429,9 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
       "female_5",
     ]);
 
-    expect(getAvatarImageSource("female_4", "mint", "female")).toBe("female_4-mint.png");
-    expect(getAvatarImageSource("unknown_id", "ocean", "female")).toBe("female_1-ocean.png");
-    expect(getAvatarImageSource(undefined, "apricot", "male")).toBe("male_1-apricot.png");
+    expect(getAvatarImageSource("female_4", "mint", "female")).toBe("female_4-mint.webp");
+    expect(getAvatarImageSource("unknown_id", "ocean", "female")).toBe("female_1-ocean.webp");
+    expect(getAvatarImageSource(undefined, "apricot", "male")).toBe("male_1-apricot.webp");
 
     // No borderRadius: 999 across onboarding, profile, avatar, home, orbital
     const uiFiles = [
@@ -668,7 +670,8 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(orbitalSrc).not.toContain("yesterdayDeltaDown");
 
     // OrbitalUsageChart: sharp butt caps, badge.color outlines, < MIN_APP_USAGE_MS suppression, ORBIT_DECOR_CIRCLES, View full stats
-    expect(homeSrc).toContain('onPressViewStats={() => setCurrentScreen("stats")}');
+    expect(homeSrc).toContain("onPressViewStats={handlePressViewStats}");
+    expect(homeSrc).toContain('setCurrentScreen("stats")');
     expect(homeSrc).not.toContain("View full stats");
     expect(orbitalSrc).toContain("View full stats");
     expect(orbitalSrc).not.toContain("ambientDots");

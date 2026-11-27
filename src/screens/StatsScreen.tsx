@@ -10,6 +10,7 @@ import {
   BackHandler,
   Platform,
   StatusBar,
+  AppState,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useApp } from "../context/AppContext";
@@ -108,7 +109,11 @@ export const StatsScreen: React.FC = () => {
   const [historicalError, setHistoricalError] = useState<string | null>(null);
   const [calendarError, setCalendarError] = useState<string | null>(null);
   useEffect(() => {
-    const timer = setInterval(() => setLocalDay(getTodayDateString()), 30000);
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") {
+        setLocalDay(getTodayDateString());
+      }
+    }, 30000);
     return () => clearInterval(timer);
   }, []);
 
@@ -181,9 +186,9 @@ export const StatsScreen: React.FC = () => {
   }, [localDay, dataRetry, usageError]);
 
   useEffect(() => {
-    if (didMountRefreshRef.current) return;
+    if (!isInitialized || didMountRefreshRef.current) return;
     didMountRefreshRef.current = true;
-    if (!isInitialized || (todayDeviceUsage.length === 0 && !usageError)) {
+    if (todayDeviceUsage.length === 0 && !usageError) {
       refreshUsageStats();
     }
   }, [isInitialized, todayDeviceUsage.length, usageError, refreshUsageStats]);
@@ -1522,6 +1527,7 @@ export const StatsScreen: React.FC = () => {
       </ScrollView>
 
       {/* 5. EXPORT REPORT BOTTOM SHEET */}
+      {showExportSheet && (
       <RNModal
         transparent
         statusBarTranslucent
@@ -1964,6 +1970,7 @@ export const StatsScreen: React.FC = () => {
           </View>
         )}
       </RNModal>
+      )}
     </View>
   );
 };

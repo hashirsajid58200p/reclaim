@@ -35,7 +35,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
         // Real-time tracking (kept for compatibility across components)
         @Volatile var currentForegroundPackage: String? = null
         @Volatile var currentSessionStartTime: Long = 0L
-        var sessionUsageMap: MutableMap<String, Long> = ConcurrentHashMap()
+        private val fontCache = ConcurrentHashMap<String, Typeface>()
 
         data class ThemeColorSet(
             val fill: String,
@@ -57,12 +57,15 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 "SemiBold", "Bold", "Medium" -> weight
                 else -> "Regular"
             }
-            return try {
+            fontCache[assetWeight]?.let { return it }
+            val loaded = try {
                 Typeface.createFromAsset(context.assets, "fonts/Inter-$assetWeight.otf")
             } catch (_: Exception) {
                 val style = if (assetWeight == "SemiBold" || assetWeight == "Bold") Typeface.BOLD else Typeface.NORMAL
                 Typeface.create("sans-serif", style)
             }
+            fontCache[assetWeight] = loaded
+            return loaded
         }
 
         fun isNativeDark(context: Context): Boolean {
@@ -184,12 +187,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun visibleOverlayFlags(): Int {
-        return WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-    }
-
     private fun emitAccessibilityStateChanged(enabled: Boolean) {
         try {
             val app = application as? MainApplication ?: return
@@ -215,6 +212,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
             var nextDelayMs = 3000L
             try {
                 if (!isInstantAccessibilityActive() || !SecurityHelper.hasAnyActiveEnforcement(this@ReclaimAccessibilityService)) {
+                    BlockOverlayActivity.dismissIfFocusEnded()
                     ctrl.hideBlockOverlay()
                     ctrl.removeCountdownOverlay()
                     return
@@ -432,6 +430,15 @@ class ReclaimAccessibilityService : AccessibilityService() {
     }
 
     fun syncMonitoredPackagesToServiceInfo() {
+        val handler = monitorHandler
+        if (handler != null && Looper.myLooper() == Looper.getMainLooper()) {
+            handler.post { syncMonitoredPackagesInternal() }
+            return
+        }
+        syncMonitoredPackagesInternal()
+    }
+
+    private fun syncMonitoredPackagesInternal() {
         try {
             val info = serviceInfo ?: return
             if (!isInstantAccessibilityActive()) {
@@ -454,6 +461,8 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
             val targetPackages = mutableSetOf<String>()
             targetPackages.addAll(SecurityHelper.getHomePackages(this))
+            // Keep own package monitored on window state changes so returning to Reclaim dismisses overlays at 0ms.
+            targetPackages.add(packageName)
             val exclusions = SecurityHelper.getBankingExclusionsSet(this)
 
             val prefs = SecurityHelper.getAppPrefs(this)
@@ -487,7 +496,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
             }
 
             targetPackages.removeAll { exclusions.contains(it) && !trackedSet.contains(it) }
-            targetPackages.remove(packageName)
 
             info.packageNames = if (targetPackages.isEmpty()) emptyArray() else targetPackages.toTypedArray()
             setServiceInfo(info)
@@ -545,7 +553,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
             if (ctrl.isIgnoredPackage(eventPkg)) return
 
-            if (ctrl.isCountdownShowing) {
+            if (ctrl.isCountdownShowing && ctrl.countdownPackage != eventPkg) {
                 ctrl.removeCountdownOverlay()
             }
             if (ctrl.activeOverlayPackage != null && ctrl.activeOverlayPackage != eventPkg) {
@@ -565,7 +573,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 Log.i(TAG, "Arrived at launcher: $eventPkg")
                 ctrl.hideBlockOverlay()
                 ctrl.removeCountdownOverlay()
-                ctrl.clearLastBlockedState()
                 ctrl.closingTargetPackage = null
                 ctrl.closingFromHomeUntilMs = 0L
                 return
@@ -633,14 +640,14 @@ class ReclaimAccessibilityService : AccessibilityService() {
         return success
     }
 
-    fun refreshNotificationPreferences() {
-        AppMonitorService.ensureRunningIfNeeded(applicationContext)
-    }
-
     fun resetDailyUsage() {
-        sessionUsageMap.clear()
         currentSessionStartTime = System.currentTimeMillis()
         SecurityHelper.resetForegroundCursor()
+        mainHandler.post {
+            BlockOverlayActivity.dismissActive()
+            overlayController?.removeCountdownOverlay()
+            overlayController?.hideBlockOverlay()
+        }
     }
 
     fun handleBankingExclusionsUpdated() {
@@ -651,9 +658,5 @@ class ReclaimAccessibilityService : AccessibilityService() {
     fun handleFocusSessionEnded() {
         syncMonitoredPackagesToServiceInfo()
         overlayController?.handleFocusSessionEnded()
-    }
-
-    fun pauseAndDisable() {
-        SecurityHelper.getAppPrefs(this).edit().putBoolean("enforcement_paused", false).apply()
     }
 }

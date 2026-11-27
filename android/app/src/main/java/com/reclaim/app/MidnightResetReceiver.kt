@@ -8,16 +8,34 @@ import android.content.Intent
 import android.os.Build
 import android.service.quicksettings.TileService
 import android.util.Log
+import java.util.concurrent.Executors
 
 class MidnightResetReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "MidnightResetReceiver"
         private const val KEY_LAST_RESET_DATE = "last_reset_date"
+        private val receiverExecutor = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "ReclaimReceiverBg").apply { isDaemon = true }
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
+        val appCtx = context.applicationContext ?: context
+        val pendingResult = goAsync()
+        receiverExecutor.execute {
+            try {
+                handleAction(appCtx, action)
+            } catch (e: Exception) {
+                ReclaimLogger.e(appCtx, TAG, "Receiver error handling $action", e)
+            } finally {
+                pendingResult.finish()
+            }
+        }
+    }
+
+    private fun handleAction(context: Context, action: String) {
         Log.d(TAG, "MidnightResetReceiver triggered. Action: $action")
 
         val todayStr = SecurityHelper.getTodayDateString()
@@ -72,6 +90,7 @@ class MidnightResetReceiver : BroadcastReceiver() {
                 Log.d(TAG, "Focus session expiration alarm triggered.")
                 SecurityHelper.isFocusSessionActive(context)
                 ReclaimAccessibilityService.instance?.handleFocusSessionEnded()
+                AppMonitorService.handleFocusSessionEnded()
                 ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
                 AppMonitorService.ensureRunningIfNeeded(context)
                 ReclaimWidgetProvider.updateAllWidgets(context)

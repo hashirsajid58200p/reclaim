@@ -16,15 +16,6 @@ export interface TrackedApp {
   iconUri?: string;
 }
 
-export interface DowntimeConfig {
-  enabled: boolean;
-  startHour: number; // 0-23
-  startMinute: number; // 0-59
-  endHour: number; // 0-23
-  endMinute: number; // 0-59
-  activeDays: "everyday" | "weekdays" | "weekends";
-}
-
 export interface FocusSessionState {
   active: boolean;
   endTimestamp: number;
@@ -59,36 +50,17 @@ export interface Settings {
   customAvatarUri?: string;
   themeMode: AppearanceMode; // default: "system"
   colorTheme?: ColorTheme; // default: "glacier"
-  logoVersion?: "light" | "dark"; // default: "light"
   enforcementMode?: EnforcementMode; // default: "banking_safe"
-  autoCleanUninstalled?: boolean; // default: true
   warningNotifications?: boolean; // default: true (5m remaining alert)
   lockoutNotifications?: boolean; // default: true (when app locks)
   midnightResetNotifications?: boolean; // default: true (12:00 AM reset summary)
   statusBarNotification?: boolean; // default: true (ongoing status bar indicator)
   hapticFeedback?: boolean; // default: true (tactile mechanical clicks & stamp thuds)
-  downtime?: DowntimeConfig; // Scheduled Downtime ("Night Watch")
   categoryLimits?: Record<string, number>; // e.g. { SOCIAL: 7200000, GAMES: 3600000 }
   bankingExclusions?: string[]; // Package names excluded from blocking enforcement
   bankingExclusionsSeeded?: boolean; // True once initial auto-seed or explicit user edit completes
   enforcementPaused?: boolean; // Whether user intentionally paused accessibility enforcement for banking
-  lastCelebratedMilestone?: number; // 7, 30, 100
   focusSession?: FocusSessionState;
-}
-
-export interface SystemDiagnostics {
-  isAccessibilityActive: boolean;
-  accessibilityState: AccessibilityServiceState;
-  isMonitorServiceRunning: boolean;
-  enforcementMode: EnforcementMode;
-  canScheduleExactAlarms: boolean;
-  isBatteryIgnored: boolean;
-  isNotificationGranted: boolean;
-  isDeviceAdminActive: boolean;
-  nextMidnightTimestamp: number;
-  otherEnabledAccessibilityServices: ExternalAccessibilityServiceInfo[];
-  downtimeActive?: boolean;
-  downtimeWindow?: string;
 }
 
 export interface InstalledAppInfo {
@@ -118,8 +90,6 @@ export interface StorageMutationResult {
   code?: StorageMutationErrorCode;
   error?: string;
 }
-
-export type CategoryLimitUpdateResult = StorageMutationResult;
 
 export interface FocusSessionActionResult {
   success: boolean;

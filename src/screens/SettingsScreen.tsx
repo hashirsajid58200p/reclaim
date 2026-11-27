@@ -262,6 +262,7 @@ export const SettingsScreen: React.FC = () => {
   };
 
   const sortedBankingApps = useMemo(() => {
+    if (!showBankingModal) return [];
     const excludedSet = new Set(bankingExclusions);
     const query = bankingSearch.trim().toLowerCase();
     const filtered = query
@@ -277,7 +278,7 @@ export const SettingsScreen: React.FC = () => {
       if (aExcluded !== bExcluded) return aExcluded - bExcluded;
       return a.appName.localeCompare(b.appName);
     });
-  }, [installedApps, bankingExclusions, bankingSearch]);
+  }, [showBankingModal, installedApps, bankingExclusions, bankingSearch]);
 
   const handleToggleNotification = async (
     key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications",
@@ -297,20 +298,6 @@ export const SettingsScreen: React.FC = () => {
     setNotificationNotice(null);
     await updateNotificationSetting(key, enabled);
   };
-
-  // Safe migration check: permanently deactivate legacy Night Watch if ever set
-  useEffect(() => {
-    if (settings.downtime?.enabled) {
-      NativeBridge.syncDowntimeSettings({
-        enabled: false,
-        startHour: 22,
-        startMinute: 0,
-        endHour: 6,
-        endMinute: 0,
-        activeDays: "everyday",
-      });
-    }
-  }, [settings.downtime]);
 
   // Refresh permissions & protection diagnostics when returning from settings
   useEffect(() => {
@@ -1514,6 +1501,7 @@ export const SettingsScreen: React.FC = () => {
       </RNModal>
 
       {/* Banking & Sensitive Apps Exclusions Modal */}
+      {showBankingModal && (
       <RNModal
         visible={showBankingModal}
         transparent
@@ -1774,6 +1762,7 @@ export const SettingsScreen: React.FC = () => {
           </View>
         </KeyboardAvoidingView>
       </RNModal>
+      )}
 
       {lockedCategoryDialog !== null && (
         <Modal

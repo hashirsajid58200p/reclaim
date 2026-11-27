@@ -7,6 +7,7 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.concurrent.Executors
 
 object ReclaimLogger {
     private const val LOG_FILE_NAME = "reclaim_diagnostics.log"
@@ -14,19 +15,29 @@ object ReclaimLogger {
     private val dateFormat: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
         SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
     }
+    private val logExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "ReclaimLogWriter").apply { isDaemon = true }
+    }
 
-    @Synchronized
     fun appendLog(context: Context?, level: String, tag: String, message: String, throwable: Throwable? = null) {
         if (context == null) return
+        val appCtx = context.applicationContext ?: context
+        val trace = if (throwable != null) Log.getStackTraceString(throwable) else null
+        logExecutor.execute {
+            writeLogEntry(appCtx, level, tag, message, trace)
+        }
+    }
+
+    @Synchronized
+    private fun writeLogEntry(context: Context, level: String, tag: String, message: String, trace: String?) {
         try {
             val file = File(context.filesDir, LOG_FILE_NAME)
             if (file.exists() && file.length() > MAX_FILE_SIZE) {
-                // Trim by half
                 try {
                     val content = file.readText()
                     val half = content.substring(content.length / 2)
                     file.writeText("[TRUNCATED LOG HEADER]\n$half")
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                     file.delete()
                 }
             }
@@ -35,8 +46,8 @@ object ReclaimLogger {
             val timestamp = formatter.format(Date())
             val sb = StringBuilder()
             sb.append(timestamp).append(" [").append(level).append("] ").append(tag).append(": ").append(message).append("\n")
-            if (throwable != null) {
-                sb.append(Log.getStackTraceString(throwable)).append("\n")
+            if (trace != null) {
+                sb.append(trace).append("\n")
             }
 
             FileOutputStream(file, true).use { fos ->
@@ -65,23 +76,5 @@ object ReclaimLogger {
     fun e(context: Context?, tag: String, message: String, throwable: Throwable? = null) {
         Log.e(tag, message, throwable)
         appendLog(context, "ERROR", tag, message, throwable)
-    }
-
-    fun getLogs(context: Context): String {
-        return try {
-            val file = File(context.filesDir, LOG_FILE_NAME)
-            if (file.exists()) file.readText() else "No diagnostic logs recorded yet."
-        } catch (e: Exception) {
-            "Error reading diagnostic logs: ${e.message}"
-        }
-    }
-
-    fun clearLogs(context: Context): Boolean {
-        return try {
-            val file = File(context.filesDir, LOG_FILE_NAME)
-            if (file.exists()) file.delete() else true
-        } catch (e: Exception) {
-            false
-        }
     }
 }

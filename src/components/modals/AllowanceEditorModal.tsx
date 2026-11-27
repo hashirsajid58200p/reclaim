@@ -65,9 +65,9 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
 }) => {
   const { tokens, colorTheme, effectiveTheme } = useApp();
   const { width: windowWidth } = useWindowDimensions();
-  const compactStepper = windowWidth < 360;
+  const compactStepper = windowWidth < 395;
   const stepperBtnSize = compactStepper ? 34 : 38;
-  const stepperInnerGap = compactStepper ? 6 : 12;
+  const stepperInnerGap = compactStepper ? 6 : 10;
   const stepperDigitMinWidth = compactStepper ? 36 : 44;
   const stepperDigitFontSize = compactStepper ? 26 : 30;
   const insets = useSafeAreaInsets();
@@ -286,9 +286,9 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
             <View
               style={{
                 flexDirection: "row",
-                alignItems: "center",
+                alignItems: "flex-start",
                 justifyContent: "center",
-                gap: 8,
+                gap: compactStepper ? 4 : 8,
               }}
             >
               {/* Hours */}
@@ -395,17 +395,27 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                 </Text>
               </View>
 
-              <Text
+              <View
                 style={{
-                  fontFamily: "Inter-SemiBold",
-                  fontSize: 24,
-                  lineHeight: 30,
-                  color: surfaces.textTertiary,
-                  marginBottom: 18,
+                  width: compactStepper ? 14 : 18,
+                  height: stepperBtnSize,
+                  alignItems: "center",
+                  justifyContent: "center",
                 }}
               >
-                :
-              </Text>
+                <Text
+                  style={{
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: compactStepper ? 22 : 24,
+                    lineHeight: stepperBtnSize,
+                    color: surfaces.textTertiary,
+                    textAlign: "center",
+                    includeFontPadding: false,
+                  }}
+                >
+                  :
+                </Text>
+              </View>
 
               {/* Minutes */}
               <View style={{ flex: 1, alignItems: "center" }}>

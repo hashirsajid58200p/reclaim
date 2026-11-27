@@ -59,17 +59,22 @@ class BlockOverlayActivity : Activity() {
                 context.startActivity(intent)
                 true
             } catch (_: Exception) {
+                activeControllerHideHook = null
                 false
             }
         }
 
         fun dismissIfFocusEnded() {
             if (activeMode == ReclaimOverlayController.BlockMode.FOCUS_SESSION) {
-                instanceRef?.let { act ->
-                    act.runOnUiThread {
-                        if (!act.isFinishing && !act.isDestroyed) {
-                            act.finishSafelyNoAnim()
-                        }
+                dismissActive()
+            }
+        }
+
+        fun dismissActive() {
+            instanceRef?.let { act ->
+                act.runOnUiThread {
+                    if (!act.isFinishing && !act.isDestroyed) {
+                        act.finishSafelyNoAnim()
                     }
                 }
             }
@@ -219,7 +224,7 @@ class BlockOverlayActivity : Activity() {
         closingToHome = true
         val closedPkg = targetPackage
         if (!closedPkg.isNullOrEmpty()) {
-            ReclaimOverlayController.suppressPackageBriefly(closedPkg, SystemClock.elapsedRealtime() + 600L)
+            ReclaimOverlayController.suppressPackageBriefly(closedPkg, SystemClock.elapsedRealtime() + 280L)
         }
         try {
             val homeIntent = Intent(Intent.ACTION_MAIN).apply {

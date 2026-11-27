@@ -135,7 +135,7 @@ const allocateRingFractions = (values: number[], minFractions: number[]): number
   );
 };
 
-export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
+export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = React.memo(({
   totalMs,
   apps,
   tokens,
@@ -732,4 +732,4 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = ({
       </View>
     </View>
   );
-};
+});

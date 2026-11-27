@@ -30,7 +30,7 @@ export interface AppBreakdownCardProps {
   collapsedCount?: number;
 }
 
-export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
+export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = React.memo(({
   apps,
   totalMs,
   isLoading,
@@ -333,4 +333,4 @@ export const AppBreakdownCard: React.FC<AppBreakdownCardProps> = ({
       </View>
     </View>
   );
-};
+});

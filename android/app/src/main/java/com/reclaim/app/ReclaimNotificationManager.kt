@@ -30,7 +30,8 @@ object ReclaimNotificationManager {
     private const val KEY_NOTIF_LOCKS = "notif_locks_enabled"
     private const val KEY_NOTIF_RESET = "notif_reset_enabled"
     private const val KEY_NOTIF_STATUS = "notif_status_enabled"
-    private const val KEY_ENFORCEMENT_PAUSED = "enforcement_paused"
+
+    @Volatile private var channelsInitialized = false
 
     const val STATUS_BAR_NOTIFICATION_ID = 9005
     private const val KEY_WATCHDOG_LAST_ALERT_MS = "watchdog_last_alert_ms"
@@ -67,6 +68,7 @@ object ReclaimNotificationManager {
     }
 
     fun initChannels(context: Context) {
+        if (channelsInitialized) return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(NotificationManager::class.java) ?: return
 
@@ -112,7 +114,10 @@ object ReclaimNotificationManager {
             }
             manager.createNotificationChannel(statusChannel)
 
+            channelsInitialized = true
             Log.d(TAG, "Reclaim notification channels initialized successfully")
+        } else {
+            channelsInitialized = true
         }
     }
 
@@ -320,11 +325,6 @@ object ReclaimNotificationManager {
         }
     }
 
-    fun clearWarning(packageName: String) {
-        warnedPackagesToday.remove(packageName)
-        lockedPackagesToday.remove(packageName)
-    }
-
     fun buildActiveSummary(context: Context): String {
         return try {
             if (SecurityHelper.isFocusSessionActive(context)) {
@@ -380,31 +380,6 @@ object ReclaimNotificationManager {
         }
     }
 
-    fun isStatusBarNotificationActive(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return true
-        return try {
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-            manager.activeNotifications.any { it.id == STATUS_BAR_NOTIFICATION_ID }
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    fun updateStatusBarNotification(context: Context, isEnabled: Boolean, summaryText: String? = null) {
-        try {
-            val manager = context.getSystemService(NotificationManager::class.java) ?: return
-            if (!isEnabled) {
-                manager.cancel(STATUS_BAR_NOTIFICATION_ID)
-                return
-            }
-
-            val notification = buildStatusBarNotification(context, summaryText) ?: return
-            manager.notify(STATUS_BAR_NOTIFICATION_ID, notification)
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to update status bar notification", e)
-        }
-    }
-
     fun clearWatchdogDelivery(context: Context) {
         try {
             val prefs = SecurityHelper.getAppPrefs(context)
@@ -422,6 +397,7 @@ object ReclaimNotificationManager {
         text: String = "Tap to turn Accessibility back on"
     ) {
         try {
+            if (!canPostNotifications(context)) return
             initChannels(context)
             val pendingIntent = getLaunchPendingIntent(context)
             val builder = NotificationCompat.Builder(context, CHANNEL_ALERTS)

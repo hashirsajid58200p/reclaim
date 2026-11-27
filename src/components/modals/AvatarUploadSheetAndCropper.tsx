@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Animated,
   Image,
   Modal,
   PanResponder,
@@ -95,6 +96,9 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   const draftRef = useRef(draftImage);
   const cropSizeRef = useRef(cropSize);
   const sliderWidthRef = useRef(sliderWidth);
+  const animX = useRef(new Animated.Value(0)).current;
+  const animY = useRef(new Animated.Value(0)).current;
+  const animScale = useRef(new Animated.Value(MIN_CROP_ZOOM)).current;
 
   zoomRef.current = zoom;
   offsetRef.current = offset;
@@ -129,7 +133,12 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
     }
   }, [visible, draftImage]);
 
-  const applyZoomAndOffset = (nextZoomRaw: number, nextXRaw: number, nextYRaw: number) => {
+  const applyZoomAndOffset = (
+    nextZoomRaw: number,
+    nextXRaw: number,
+    nextYRaw: number,
+    commitState: boolean = true
+  ) => {
     const activeDraft = draftRef.current;
     if (!activeDraft) return;
     const computed = computeSquareCropRect({
@@ -142,8 +151,13 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
     });
     zoomRef.current = computed.zoom;
     offsetRef.current = { x: computed.offsetX, y: computed.offsetY };
-    setZoom(computed.zoom);
-    setOffset({ x: computed.offsetX, y: computed.offsetY });
+    animScale.setValue(computed.zoom);
+    animX.setValue(computed.offsetX);
+    animY.setValue(computed.offsetY);
+    if (commitState) {
+      setZoom(computed.zoom);
+      setOffset({ x: computed.offsetX, y: computed.offsetY });
+    }
   };
 
   const cropPanResponder = useMemo(
@@ -181,7 +195,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
             }
             const nextZoom =
               pinchStartZoomRef.current * (dist / Math.max(1, pinchStartDistRef.current));
-            applyZoomAndOffset(nextZoom, offsetRef.current.x, offsetRef.current.y);
+            applyZoomAndOffset(nextZoom, offsetRef.current.x, offsetRef.current.y, false);
             return;
           }
 
@@ -192,14 +206,19 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
           applyZoomAndOffset(
             zoomRef.current,
             panStartRef.current.x + gestureState.dx,
-            panStartRef.current.y + gestureState.dy
+            panStartRef.current.y + gestureState.dy,
+            false
           );
         },
         onPanResponderRelease: () => {
           gestureModeRef.current = "none";
+          setZoom(zoomRef.current);
+          setOffset({ x: offsetRef.current.x, y: offsetRef.current.y });
         },
         onPanResponderTerminate: () => {
           gestureModeRef.current = "none";
+          setZoom(zoomRef.current);
+          setOffset({ x: offsetRef.current.x, y: offsetRef.current.y });
         },
       }),
     []
@@ -215,13 +234,17 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
           const ratio = clamp(evt.nativeEvent.locationX / widthPx, 0, 1);
           sliderStartRatioRef.current = ratio;
           const nextZoom = MIN_CROP_ZOOM + ratio * (MAX_CROP_ZOOM - MIN_CROP_ZOOM);
-          applyZoomAndOffset(nextZoom, offsetRef.current.x, offsetRef.current.y);
+          applyZoomAndOffset(nextZoom, offsetRef.current.x, offsetRef.current.y, true);
         },
         onPanResponderMove: (_evt, gestureState) => {
           const widthPx = Math.max(1, sliderWidthRef.current);
           const ratio = clamp(sliderStartRatioRef.current + gestureState.dx / widthPx, 0, 1);
           const nextZoom = MIN_CROP_ZOOM + ratio * (MAX_CROP_ZOOM - MIN_CROP_ZOOM);
-          applyZoomAndOffset(nextZoom, offsetRef.current.x, offsetRef.current.y);
+          applyZoomAndOffset(nextZoom, offsetRef.current.x, offsetRef.current.y, false);
+        },
+        onPanResponderRelease: () => {
+          setZoom(zoomRef.current);
+          setOffset({ x: offsetRef.current.x, y: offsetRef.current.y });
         },
       }),
     []
@@ -264,6 +287,9 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
       draftRef.current = nextDraft;
       zoomRef.current = MIN_CROP_ZOOM;
       offsetRef.current = { x: 0, y: 0 };
+      animScale.setValue(MIN_CROP_ZOOM);
+      animX.setValue(0);
+      animY.setValue(0);
       setZoom(MIN_CROP_ZOOM);
       setOffset({ x: 0, y: 0 });
       setDraftImage(nextDraft);
@@ -329,16 +355,20 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
     }
   };
 
-  const computedCrop = draftImage
+  const baseCrop = draftImage
     ? computeSquareCropRect({
         imageWidth: draftImage.width,
         imageHeight: draftImage.height,
         viewportSize: cropSize,
-        zoom,
-        offsetX: offset.x,
-        offsetY: offset.y,
+        zoom: MIN_CROP_ZOOM,
+        offsetX: 0,
+        offsetY: 0,
       })
     : null;
+
+  if (!visible && draftImage === null) {
+    return null;
+  }
 
   const zoomRatio = clamp((zoom - MIN_CROP_ZOOM) / (MAX_CROP_ZOOM - MIN_CROP_ZOOM), 0, 1);
   const hasEdits =
@@ -761,16 +791,21 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   position: "relative",
                 }}
               >
-                {draftImage && computedCrop ? (
-                  <Image
+                {draftImage && baseCrop ? (
+                  <Animated.Image
                     source={{ uri: draftImage.uri }}
                     resizeMode="stretch"
                     style={{
                       position: "absolute",
-                      width: computedCrop.displayWidth,
-                      height: computedCrop.displayHeight,
-                      left: (cropSize - computedCrop.displayWidth) / 2 + computedCrop.offsetX,
-                      top: (cropSize - computedCrop.displayHeight) / 2 + computedCrop.offsetY,
+                      width: baseCrop.displayWidth,
+                      height: baseCrop.displayHeight,
+                      left: (cropSize - baseCrop.displayWidth) / 2,
+                      top: (cropSize - baseCrop.displayHeight) / 2,
+                      transform: [
+                        { translateX: animX },
+                        { translateY: animY },
+                        { scale: animScale },
+                      ],
                     }}
                   />
                 ) : null}

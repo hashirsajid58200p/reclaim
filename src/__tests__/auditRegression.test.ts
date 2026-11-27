@@ -9,12 +9,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 jest.mock("../services/nativeBridge", () => ({
   NativeBridge: {
     syncLockedAppsToNative: jest.fn(),
-    syncLockedPackages: jest.fn(),
     syncBankingExclusions: jest.fn(),
-    pauseEnforcement: jest.fn(),
     resumeEnforcement: jest.fn(),
     syncNotificationSettings: jest.fn(),
-    syncDowntimeSettings: jest.fn(),
     syncHapticSetting: jest.fn(),
     syncTheme: jest.fn(),
     getLockedApps: jest.fn().mockResolvedValue([]),
@@ -363,14 +360,7 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
   });
 
   describe("Multi-Device Responsiveness, State Recovery & Compatibility Guards", () => {
-    it("recovers safely when streak record or tracked_apps JSON is corrupted", async () => {
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce("null");
-      const streak = await StorageService.getFocusStreakRecord();
-      expect(streak.currentStreak).toBe(1);
-      expect(streak.highestMilestoneCelebrated).toBe(0);
-      expect(streak.lastActiveDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(typeof streak.lastUpdatedTimestamp).toBe("number");
-
+    it("recovers safely when tracked_apps JSON is corrupted", async () => {
       const fallbackApp: TrackedApp = {
         packageName: "com.example.fallback",
         appName: "Fallback",
@@ -387,30 +377,6 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
       const recovered = await StorageService.getTrackedApps();
       expect(recovered).toHaveLength(1);
       expect(recovered[0].packageName).toBe("com.example.fallback");
-    });
-
-    it("catches native failures cleanly in unlockTrackedApp without throwing", async () => {
-      const today = new Date();
-      const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-      const stored: TrackedApp[] = [
-        {
-          packageName: "com.unlocked.fail",
-          appName: "Test",
-          dailyLimitMs: 30 * 60_000,
-          weekendLimitMs: 0,
-          usedTodayMs: 0,
-          isLocked: false,
-          lockDate: todayStr,
-          category: "OTHER",
-        },
-      ];
-      const { NativeBridge } = require("../services/nativeBridge");
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify(stored));
-      (NativeBridge.unlockPackage as jest.Mock).mockRejectedValueOnce(new Error("Bridge down"));
-
-      const result = await StorageService.unlockTrackedApp("com.unlocked.fail");
-      expect(result.success).toBe(false);
-      expect(result.error).toContain("Bridge down");
     });
 
     it("enforces tablet maxWidth, Android KeyboardAvoidingView, and minHeight safeguards across screens", () => {

@@ -1,5 +1,5 @@
 import "./global.css";
-import React, { useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { View, StatusBar, BackHandler, LogBox } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -110,6 +110,15 @@ const MainContent: React.FC = () => {
     }
   };
 
+  const [visitedTabs, setVisitedTabs] = useState<{ home?: boolean; stats?: boolean; settings?: boolean }>({});
+
+  useEffect(() => {
+    if (!isInitialized) return;
+    if (currentScreen === "home" || currentScreen === "stats" || currentScreen === "settings") {
+      setVisitedTabs((prev) => (prev[currentScreen] ? prev : { ...prev, [currentScreen]: true }));
+    }
+  }, [isInitialized, currentScreen]);
+
   if (!isInitialized) {
     return (
       <View
@@ -135,9 +144,26 @@ const MainContent: React.FC = () => {
         backgroundColor="transparent"
         barStyle={isDark ? "light-content" : "dark-content"}
       />
-      <AnimatedScreen key={currentScreen}>
-        {renderScreen()}
-      </AnimatedScreen>
+      {(visitedTabs.home || currentScreen === "home") && (
+        <View style={{ flex: 1, display: currentScreen === "home" ? "flex" : "none" }}>
+          <HomeScreen />
+        </View>
+      )}
+      {(visitedTabs.stats || currentScreen === "stats") && (
+        <View style={{ flex: 1, display: currentScreen === "stats" ? "flex" : "none" }}>
+          <StatsScreen />
+        </View>
+      )}
+      {(visitedTabs.settings || currentScreen === "settings") && (
+        <View style={{ flex: 1, display: currentScreen === "settings" ? "flex" : "none" }}>
+          <SettingsScreen />
+        </View>
+      )}
+      {!showBottomNav && (
+        <AnimatedScreen key={currentScreen}>
+          {renderScreen()}
+        </AnimatedScreen>
+      )}
       {showBottomNav && <BottomNavBar />}
     </View>
   );

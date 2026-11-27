@@ -13,10 +13,7 @@ jest.mock("../services/nativeBridge", () => ({
     getLockedApps: jest.fn().mockResolvedValue([]),
     getTodayUsageStats: jest.fn().mockResolvedValue(0),
     syncLockedAppsToNative: jest.fn(),
-    syncLockedPackages: jest.fn(),
-    unlockPackage: jest.fn().mockResolvedValue(true),
     syncNotificationSettings: jest.fn(),
-    syncDowntimeSettings: jest.fn(),
     syncHapticSetting: jest.fn(),
     syncBankingExclusions: jest.fn(),
     syncCategoryLimits: jest.fn(),
@@ -138,7 +135,6 @@ describe("StorageService & Category Parity (Phase 2)", () => {
       expect(res.success).toBe(true);
       expect(NativeBridge.getTodayUsageStats).not.toHaveBeenCalled();
       expect(NativeBridge.syncLockedAppsToNative).toHaveBeenCalledTimes(1);
-      expect(NativeBridge.syncLockedPackages).not.toHaveBeenCalled();
     });
 
     it("immediately locks when initialUsage >= dailyLimitMs", async () => {
@@ -156,7 +152,6 @@ describe("StorageService & Category Parity (Phase 2)", () => {
         expect.any(String),
         expect.stringContaining('"isLocked":true')
       );
-      expect(NativeBridge.syncLockedPackages).not.toHaveBeenCalled();
     });
 
     it("returns STORAGE_ERROR instead of rejecting when AsyncStorage.getItem rejects", async () => {
@@ -345,7 +340,6 @@ describe("StorageService & Category Parity (Phase 2)", () => {
 
       expect(res.success).toBe(true);
       expect(NativeBridge.syncLockedAppsToNative).toHaveBeenCalledWith("[]");
-      expect(NativeBridge.syncLockedPackages).not.toHaveBeenCalled();
     });
   });
 });

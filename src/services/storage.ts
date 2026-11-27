@@ -14,14 +14,6 @@ const TRACKED_APPS_KEY = "tracked_apps";
 const SETTINGS_KEY = "settings";
 const ONBOARDING_COMPLETED_KEY = "onboarding_completed";
 const SETUP_COMPLETED_KEY = "setup_completed";
-const FOCUS_STREAK_KEY = "focus_streak_record";
-
-export interface FocusStreakRecord {
-  currentStreak: number;
-  lastActiveDate: string;
-  highestMilestoneCelebrated: number;
-  lastUpdatedTimestamp?: number;
-}
 
 const SOCIAL_EXACT_PACKAGES = new Set([
   "com.ss.android.ugc.trill",
@@ -318,13 +310,11 @@ export const StorageService = {
     const baseDefaults: Settings = {
       themeMode: "system",
       colorTheme: "glacier",
-      logoVersion: "light",
       enforcementMode: "banking_safe",
       hapticFeedback: true,
       statusBarNotification: true,
       bankingExclusions: [],
       enforcementPaused: false,
-      downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
     };
 
     try {
@@ -339,13 +329,6 @@ export const StorageService = {
           : [];
         let isSeeded = Boolean(parsed.bankingExclusionsSeeded) || resolvedExclusions.length > 0;
         let shouldPersist = false;
-
-        // Night Watch migration: safely disable legacy scheduled downtime
-        if (parsed.downtime?.enabled) {
-          parsed.downtime = { ...parsed.downtime, enabled: false };
-          NativeBridge.syncDowntimeSettings?.({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
-          shouldPersist = true;
-        }
 
         // First-init auto-seeding of detected banking/wallet/2FA packages if never user-configured
         if (!isSeeded) {
@@ -371,7 +354,6 @@ export const StorageService = {
           bankingExclusions: resolvedExclusions,
           bankingExclusionsSeeded: isSeeded,
           enforcementPaused: false,
-          downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
           colorTheme: sanitizedTheme,
         };
 
@@ -422,7 +404,6 @@ export const StorageService = {
         settings.bankingExclusionsSeeded ??
         Boolean(settings.bankingExclusions && settings.bankingExclusions.length > 0),
       enforcementPaused: false,
-      downtime: { enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" },
       colorTheme: sanitizedTheme,
     };
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitizedSettings));
@@ -432,9 +413,6 @@ export const StorageService = {
       settings.midnightResetNotifications !== false,
       settings.statusBarNotification !== false
     );
-    if (settings.downtime?.enabled) {
-      NativeBridge.syncDowntimeSettings?.({ enabled: false, startHour: 22, startMinute: 0, endHour: 6, endMinute: 0, activeDays: "everyday" });
-    }
     NativeBridge.syncHapticSetting?.(settings.hapticFeedback !== false);
     if (settings.bankingExclusions) {
       NativeBridge.syncBankingExclusions?.(settings.bankingExclusions);
@@ -442,30 +420,6 @@ export const StorageService = {
     if (settings.categoryLimits) {
       NativeBridge.syncCategoryLimits?.(settings.categoryLimits);
     }
-  },
-
-  async getFocusStreakRecord(): Promise<FocusStreakRecord> {
-    try {
-      const data = await AsyncStorage.getItem(FOCUS_STREAK_KEY);
-      if (data) {
-        const parsed = JSON.parse(data);
-        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-          return parsed;
-        }
-      }
-    } catch (e) {
-      console.error("Error reading focus streak record", e);
-    }
-    return {
-      currentStreak: 1,
-      lastActiveDate: getTodayDateString(),
-      highestMilestoneCelebrated: 0,
-      lastUpdatedTimestamp: Date.now(),
-    };
-  },
-
-  async saveFocusStreakRecord(record: FocusStreakRecord): Promise<void> {
-    await AsyncStorage.setItem(FOCUS_STREAK_KEY, JSON.stringify(record));
   },
 
   async getTrackedApps(): Promise<TrackedApp[]> {
@@ -727,49 +681,6 @@ export const StorageService = {
         success: false,
         code: "STORAGE_ERROR",
         error: e instanceof Error ? e.message : "Could not save app limit.",
-      };
-    }
-  },
-
-  async unlockTrackedApp(packageName: string): Promise<{ success: boolean; error?: string }> {
-    try {
-      const apps = await StorageService.getTrackedApps();
-      const target = apps.find((a) => a.packageName === packageName);
-      if (!target) {
-        return { success: false, error: "App not found." };
-      }
-
-      const today = getTodayDateString();
-      const now = Date.now();
-      const isToday = target.lockDate === today;
-
-      // Strict Rule: If locked today and lock expiration has NOT elapsed, refuse unlock
-      if (target.isLocked && isToday && target.lockExpirationTimestamp && now < target.lockExpirationTimestamp) {
-        return {
-          success: false,
-          error: "This app is already locked for today and can't be changed until 12:00 AM.",
-        };
-      }
-
-      // Call native unlock to verify against native source of truth
-      const nativeOk = await NativeBridge.unlockPackage(packageName);
-      if (!nativeOk) {
-        return {
-          success: false,
-          error: "Locked apps can't be unlocked until 12:00 AM.",
-        };
-      }
-
-      // Remove from tracked_apps and sync across systems
-      const updated = apps.filter((a) => a.packageName !== packageName);
-      await StorageService.saveTrackedApps(updated);
-      NativeBridge.syncLockedAppsToNative?.(JSON.stringify(updated));
-
-      return { success: true };
-    } catch (e: unknown) {
-      return {
-        success: false,
-        error: e instanceof Error ? e.message : "Locked apps can't be unlocked until 12:00 AM.",
       };
     }
   },

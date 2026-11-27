@@ -22,7 +22,7 @@ export interface UserAvatarProps {
  * Renders a persisted custom photo with automatic fallback to the active
  * gender-matched 3D clay preset when no custom photo exists or loading fails.
  */
-export const UserAvatar: React.FC<UserAvatarProps> = ({
+export const UserAvatar: React.FC<UserAvatarProps> = React.memo(({
   size = 42,
   avatarId,
   userGender,
@@ -88,6 +88,8 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
         <Image
           source={imageSource}
           resizeMode="cover"
+          resizeMethod="resize"
+          fadeDuration={0}
           onError={() => {
             if (useCustomPhoto) {
               setCustomLoadFailed(true);
@@ -104,4 +106,4 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
       </View>
     </View>
   );
-};
+});

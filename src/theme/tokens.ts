@@ -242,20 +242,6 @@ export const getThemeTokens = (colorTheme: ColorTheme = "glacier", isDark: boole
   };
 };
 
-export const spacing = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
-  section: 24,
-  huge: 32,
-  pageMargin: 20,
-  touchTarget: 44,
-  rowVertical: 10,
-};
-
 export const radii = {
   xs: 4,
   sm: 6,
@@ -268,14 +254,6 @@ export const radii = {
   dialog: 20,
   sheet: 22,
   full: 9999,
-};
-
-export const motion = {
-  pressResponseMs: 90,
-  selectionTransitionMs: 160,
-  dialogTransitionMs: 180,
-  screenTransitionMs: 160,
-  chartUpdateMs: 260,
 };
 
 export const typography = {

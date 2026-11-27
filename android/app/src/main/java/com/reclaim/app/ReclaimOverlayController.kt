@@ -44,7 +44,6 @@ class ReclaimOverlayController(
 ) {
     enum class BlockMode {
         DAILY_LIMIT,
-        DOWNTIME,
         FOCUS_SESSION,
         CATEGORY_LIMIT
     }
@@ -276,9 +275,6 @@ class ReclaimOverlayController(
     private val windowManager: WindowManager? =
         context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
 
-    private var lastBlockedPackage: String? = null
-    private var lastBlockedMode: BlockMode? = null
-    private var lastBlockLaunchedAt: Long = 0L
     private var lastActivityLaunchPkg: String? = null
     private var lastActivityLaunchAt: Long = 0L
     private val blockOverlayGen = java.util.concurrent.atomic.AtomicLong(0L)
@@ -288,8 +284,7 @@ class ReclaimOverlayController(
     private var countdownOverlayView: View? = null
     @Volatile var isCountdownShowing: Boolean = false
         private set
-    @Volatile private var countdownPackage: String? = null
-    private var countdownAppName: String? = null
+    @Volatile internal var countdownPackage: String? = null
     private var countdownDeadlineMs: Long = 0L
     private var countdownSeconds: Int = 10
     private var countdownTv: TextView? = null
@@ -363,12 +358,6 @@ class ReclaimOverlayController(
             lower.contains("emergency")
     }
 
-    fun clearLastBlockedState() {
-        lastBlockedPackage = null
-        lastBlockedMode = null
-        lastBlockLaunchedAt = 0L
-    }
-
     private val countdownRunnable = object : Runnable {
         override fun run() {
             if (!isCountdownShowing || countdownPackage == null) return
@@ -386,12 +375,12 @@ class ReclaimOverlayController(
                 val targetPkg = countdownPackage ?: ""
                 removeCountdownOverlay()
                 if (targetPkg.isNotEmpty()) {
-                    ReclaimAccessibilityService.lockedPackages.add(targetPkg)
                     val verifyAndLock = Runnable {
-                        SecurityHelper.lockPackage(context.applicationContext, targetPkg)
                         val activePkg = SecurityHelper.getLatestActiveForegroundPackageIncremental(context.applicationContext)
                             ?: currentForegroundPackage
                         if (!isScreenLockedOrOff() && activePkg == targetPkg) {
+                            ReclaimAccessibilityService.lockedPackages.add(targetPkg)
+                            SecurityHelper.lockPackage(context.applicationContext, targetPkg)
                             enforceBlock(targetPkg, BlockMode.DAILY_LIMIT)
                         }
                     }
@@ -562,7 +551,7 @@ class ReclaimOverlayController(
     private fun handleCloseOverlayClicked() {
         val closedPkg = activeOverlayPackage
         closingTargetPackage = closedPkg
-        closingFromHomeUntilMs = SystemClock.elapsedRealtime() + 400L
+        closingFromHomeUntilMs = SystemClock.elapsedRealtime() + 280L
         onCloseToHome()
         mainHandler.postDelayed({
             val checkAndHide = Runnable {
@@ -578,7 +567,7 @@ class ReclaimOverlayController(
             } else {
                 checkAndHide.run()
             }
-        }, 400L)
+        }, 280L)
     }
 
     fun enforceBlock(packageName: String, mode: BlockMode = BlockMode.DAILY_LIMIT, extraInfo: String = "") {
@@ -600,9 +589,6 @@ class ReclaimOverlayController(
                     blockOverlayView?.visibility == View.VISIBLE)
         if (alreadyVisibleForSame) return
 
-        lastBlockedPackage = packageName
-        lastBlockedMode = mode
-        lastBlockLaunchedAt = now
         Log.i(tag, "enforceBlock triggered for package: $packageName (mode=$mode, extra=$extraInfo)")
         removeCountdownOverlay()
 
@@ -658,7 +644,6 @@ class ReclaimOverlayController(
                 val catLabel = extraInfo.trim().lowercase(Locale.US).replaceFirstChar { it.uppercase() }.ifEmpty { "Category" }
                 "$targetAppName is locked" to "$catLabel limit reached. Unlocks at 12:00 AM."
             }
-            BlockMode.DOWNTIME -> "$targetAppName is locked" to "Unlocks when downtime ends"
             BlockMode.DAILY_LIMIT -> {
                 "$targetAppName is locked" to "Daily limit reached. Unlocks at 12:00 AM."
             }
@@ -815,7 +800,6 @@ class ReclaimOverlayController(
                 countdownPackage = packageName
                 countdownSeconds = remainingSecs
                 countdownDeadlineMs = SystemClock.elapsedRealtime() + (remainingSecs * 1000L)
-                countdownAppName = resolveAppName(packageName)
 
                 val density = context.resources.displayMetrics.density
                 val themeColors = ReclaimAccessibilityService.getNativeThemeColors(context)
@@ -928,7 +912,6 @@ class ReclaimOverlayController(
                 }
                 isCountdownShowing = false
                 countdownPackage = null
-                countdownAppName = null
             } catch (e: Exception) {
                 Log.w(tag, "Error removing countdown overlay", e)
                 countdownOverlayView = null
@@ -963,8 +946,6 @@ class ReclaimOverlayController(
         }
 
         if (latestActivePkg != null && isIgnoredPackage(latestActivePkg)) {
-            hideBlockOverlay()
-            if (isCountdownShowing) removeCountdownOverlay()
             return
         }
 
@@ -997,7 +978,6 @@ class ReclaimOverlayController(
         if (isLauncherOrHome(activePkg) || isRecentsEvent(activePkg, null)) {
             hideBlockOverlay()
             if (isCountdownShowing) removeCountdownOverlay()
-            clearLastBlockedState()
             return
         }
 

@@ -1,6 +1,4 @@
-import { Share } from "react-native";
-import { ColorTheme, TrackedApp, WeeklyStats } from "../types";
-import { getEffectiveDailyLimitMs } from "./storage";
+import { ColorTheme } from "../types";
 import {
   COLOR_THEMES,
   getReclaimLogoColors,
@@ -11,7 +9,6 @@ import {
   VALID_COLOR_THEMES,
 } from "../theme/tokens";
 import { sortCopy } from "../utils/sort";
-import * as Clipboard from "expo-clipboard";
 import * as Print from "expo-print";
 import * as Sharing from "expo-sharing";
 import * as FileSystem from "expo-file-system/legacy";
@@ -53,12 +50,6 @@ export const normalizeExportRange = (
       : currentNormalizedFrom;
   return { from: nextFrom, to: nextTo };
 };
-
-export interface LedgerExportData {
-  trackedApps: TrackedApp[];
-  weeklyUsage: WeeklyStats[];
-  streakDays: number;
-}
 
 export interface RangeDayApp {
   packageName: string;
@@ -322,45 +313,6 @@ export const formatDuration = (ms: number): string => {
     return `${hours}h ${mins.toString().padStart(2, "0")}m`;
   }
   return `${mins}m`;
-};
-
-export const generateTextReport = (data: LedgerExportData): string => {
-  const now = new Date();
-  const dateStr = formatLocalDateTime(now);
-
-  const totalWeeklyMs = data.weeklyUsage.reduce((acc, curr) => acc + curr.totalUsageMs, 0);
-  const avgWeeklyMs = Math.round(totalWeeklyMs / Math.max(1, data.weeklyUsage.length));
-
-  const lines: string[] = [];
-  lines.push("Reclaim — Screen time report");
-  lines.push(`Generated ${dateStr}`);
-  lines.push("");
-  lines.push("Summary");
-  lines.push(`Focus streak: ${data.streakDays} days`);
-  lines.push(`7-day total: ${(totalWeeklyMs / (1000 * 3600)).toFixed(1)}h`);
-  lines.push(`Daily average: ${(avgWeeklyMs / (1000 * 3600)).toFixed(1)}h`);
-  lines.push("");
-  lines.push("Last 7 days");
-  data.weeklyUsage.forEach((w) => {
-    const dayStr = w.day.padEnd(5);
-    const date = (w.dateStr || "—").padEnd(14);
-    const hours = `${(w.totalUsageMs / (1000 * 3600)).toFixed(1)}h`;
-    lines.push(`${dayStr} ${date} ${hours}`);
-  });
-  lines.push("");
-  lines.push("App limits");
-  if (data.trackedApps.length === 0) {
-    lines.push("No apps limited.");
-  } else {
-    data.trackedApps.forEach((app) => {
-      const allowance = formatDuration(getEffectiveDailyLimitMs(app.dailyLimitMs, app.weekendLimitMs));
-      const used = formatDuration(app.usedTodayMs);
-      const status = app.isLocked ? "Locked" : "Active";
-      lines.push(`${app.appName}: ${used} / ${allowance} (${status})`);
-    });
-  }
-
-  return lines.join("\n");
 };
 
 const escapeHtml = (text: string): string => {
@@ -971,20 +923,6 @@ export const generateRangePdfHtml = (
 
 export const ExportService = {
   /**
-   * Copies formatted text discipline report directly to clipboard.
-   */
-  async copyLedgerToClipboard(data: LedgerExportData): Promise<boolean> {
-    try {
-      const text = generateTextReport(data);
-      await Clipboard.setStringAsync(text);
-      return true;
-    } catch (e) {
-      console.error("ExportService.copyLedgerToClipboard error", e);
-      return false;
-    }
-  },
-
-  /**
    * Generates a date-range PDF and saves with exact filename in cache.
    */
   async generateRangePdf(data: RangeExportData, accentHex: string = DEFAULT_ACCENT_HEX): Promise<string> {
@@ -1095,32 +1033,6 @@ export const ExportService = {
     } catch (e) {
       console.error("ExportService.shareRangePdf error", e);
       throw e;
-    }
-  },
-
-  /**
-   * Generates a clean, formatted text report and launches native Share sheet.
-   */
-  async shareLedger(data: LedgerExportData): Promise<boolean> {
-    try {
-      const content = generateTextReport(data);
-      const result = await Share.share(
-        {
-          message: content,
-          title: "Reclaim — Screen time report",
-        },
-        {
-          dialogTitle: "Share screen time report",
-        }
-      );
-
-      if (result.action === Share.sharedAction) {
-        return true;
-      }
-      return false;
-    } catch (e) {
-      console.error("ExportService.shareLedger error", e);
-      return false;
     }
   },
 };

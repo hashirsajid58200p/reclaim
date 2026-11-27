@@ -828,20 +828,24 @@ export const AddAppScreen: React.FC = () => {
           </Text>
         </View>
       ) : (
-        <FlatList
-          data={filteredApps}
-          extraData={trackedMap}
-          keyExtractor={(item) => item.packageName}
-          renderItem={renderAppItem}
-          ListHeaderComponent={listHeader}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 + Math.max(insets.bottom, 16) }}
-          initialNumToRender={15}
-          maxToRenderPerBatch={12}
-          windowSize={7}
-          showsVerticalScrollIndicator={false}
-          ListEmptyComponent={
+        <View className="flex-1">
+          <View style={{ paddingHorizontal: 20 }}>
+            {listHeader}
+          </View>
+          <FlatList
+            data={filteredApps}
+            extraData={trackedMap}
+            keyExtractor={(item) => item.packageName}
+            renderItem={renderAppItem}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            removeClippedSubviews
+            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 + Math.max(insets.bottom, 16) }}
+            initialNumToRender={14}
+            maxToRenderPerBatch={10}
+            windowSize={7}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
             <View
               className="p-6 items-center justify-center mt-2"
               style={{
@@ -870,6 +874,7 @@ export const AddAppScreen: React.FC = () => {
             </View>
           }
         />
+        </View>
       )}
 
       {/* Modal: Limit Configuration Sheet */}

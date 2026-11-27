@@ -4,8 +4,6 @@ import android.Manifest
 import android.app.AlarmManager
 import android.app.AppOpsManager
 import android.app.admin.DevicePolicyManager
-import android.app.usage.UsageEvents
-import android.app.usage.UsageStats
 import android.app.usage.UsageStatsManager
 import android.content.ClipData
 import android.content.ComponentName
@@ -29,15 +27,18 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import com.facebook.react.bridge.*
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.util.*
+import java.util.concurrent.Executors
 
 open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
     companion object {
         private const val TAG = "ReclaimModule"
+        private val bgExecutor = Executors.newCachedThreadPool { r ->
+            Thread(r, "ReclaimModuleBg").apply { isDaemon = true }
+        }
     }
 
     override fun getName(): String {
@@ -377,49 +378,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     }
 
     @ReactMethod
-    fun isDynamicIconEnabled(promise: Promise) {
-        try {
-            promise.resolve(SecurityHelper.isDynamicIconEnabled(reactApplicationContext))
-        } catch (e: Exception) {
-            promise.resolve(false)
-        }
-    }
-
-    @ReactMethod
-    fun setDynamicIconEnabled(enabled: Boolean, promise: Promise) {
-        try {
-            val saved = SecurityHelper.setDynamicIconEnabled(reactApplicationContext, enabled)
-            val activity = reactApplicationContext.currentActivity
-            val runningName = activity?.componentName?.className
-            if (!saved) {
-                MainActivity.reconcileLauncherComponents(reactApplicationContext, runningName)
-                val (resolvedTheme, iconMode) = MainActivity.resolveActiveIconPair(reactApplicationContext)
-                activity?.runOnUiThread {
-                    MainActivity.applyThemedTaskDescription(activity, resolvedTheme, iconMode)
-                }
-            } else {
-                val (themeKey, iconMode) = MainActivity.resolveActiveIconPair(reactApplicationContext)
-                val targetName = "${reactApplicationContext.packageName}.${MainActivity.launcherSimpleNameForKey("${themeKey}_${iconMode}")}"
-                MainActivity.updateLauncherComponents(reactApplicationContext, targetName, runningName)
-                activity?.runOnUiThread {
-                    MainActivity.applyThemedTaskDescription(activity, themeKey, iconMode)
-                }
-            }
-            promise.resolve(saved)
-        } catch (e: Exception) {
-            Log.e(TAG, "setDynamicIconEnabled error", e)
-            promise.reject("DYNAMIC_ICON_ERROR", e.message)
-        }
-    }
-
-    @ReactMethod
-    fun setLockedPackages(packagesList: ReadableArray) {
-        // Reconcile against persisted native locks; a stale JS list cannot clear them.
-        SecurityHelper.restoreLockedApps(reactApplicationContext)
-        AppMonitorService.ensureRunningIfNeeded(reactApplicationContext)
-    }
-
-    @ReactMethod
     fun syncLockedAppsToNative(lockedAppsJson: String) {
         SecurityHelper.saveLockedApps(reactApplicationContext, lockedAppsJson)
         AppMonitorService.ensureRunningIfNeeded(reactApplicationContext)
@@ -440,17 +398,21 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         return try {
             val packageName = appInfo.packageName
             val cacheDir = reactApplicationContext.cacheDir
-            val iconFile = java.io.File(cacheDir, "icon_${packageName.replace(".", "_")}.png")
+            val iconFile = File(cacheDir, "icon_${packageName.replace(".", "_")}.png")
             if (!iconFile.exists()) {
                 val iconDrawable = pm.getApplicationIcon(appInfo)
                 val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-                val canvas = Canvas(bitmap)
-                iconDrawable.setBounds(0, 0, 96, 96)
-                iconDrawable.draw(canvas)
-                val outputStream = java.io.FileOutputStream(iconFile)
-                bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
-                outputStream.flush()
-                outputStream.close()
+                try {
+                    val canvas = Canvas(bitmap)
+                    iconDrawable.setBounds(0, 0, 96, 96)
+                    iconDrawable.draw(canvas)
+                    java.io.FileOutputStream(iconFile).use { outputStream ->
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+                        outputStream.flush()
+                    }
+                } finally {
+                    bitmap.recycle()
+                }
             }
             "file://" + iconFile.absolutePath
         } catch (e: Exception) {
@@ -488,183 +450,218 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         }
     }
 
-    @ReactMethod
-    fun unlockPackage(packageName: String, promise: Promise) {
-        try {
-            val success = SecurityHelper.unlockPackage(reactApplicationContext, packageName)
-            promise.resolve(success)
-        } catch (e: Exception) {
-            Log.e(TAG, "unlockPackage error for $packageName", e)
-            promise.resolve(false)
+    private fun computeDayTotalUsageMs(
+        dayStart: Long,
+        dayEnd: Long,
+        isToday: Boolean,
+        homePackages: Set<String>,
+        imePackages: Set<String>,
+        usageStatsManager: UsageStatsManager?
+    ): Long {
+        val (usageMap, _) = if (isToday) {
+            getTodayUsageEventsMap(reactApplicationContext)
+        } else {
+            SecurityHelper.getUsageEventsMap(reactApplicationContext, dayStart, dayEnd)
         }
+        if (usageMap.isNotEmpty() || isToday || usageStatsManager == null) {
+            return usageMap.entries.filter { (pkg, _) ->
+                !SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)
+            }.sumOf { it.value }.coerceAtMost(dayEnd - dayStart)
+        }
+        val dailyStats = usageStatsManager.queryUsageStats(
+            UsageStatsManager.INTERVAL_DAILY,
+            dayStart,
+            dayEnd
+        ) ?: emptyList()
+        val bestBucketStart = dailyStats
+            .map { stat ->
+                val overlap = Math.min(stat.lastTimeStamp, dayEnd) - Math.max(stat.firstTimeStamp, dayStart)
+                stat.firstTimeStamp to overlap
+            }
+            .maxByOrNull { it.second }
+            ?.first
+        return dailyStats.asSequence()
+            .filter { bestBucketStart == null || it.firstTimeStamp == bestBucketStart }
+            .filter { it.totalTimeInForeground > 0L }
+            .filter {
+                !SecurityHelper.isExcludedFromUsageTotal(
+                    reactApplicationContext,
+                    it.packageName,
+                    homePackages,
+                    imePackages
+                )
+            }
+            .sumOf { it.totalTimeInForeground }
+            .coerceAtMost(dayEnd - dayStart)
     }
 
     @ReactMethod
     fun getInstalledApps(promise: Promise) {
-        try {
-            val pm = reactApplicationContext.packageManager
-            val intent = Intent(Intent.ACTION_MAIN, null).apply {
-                addCategory(Intent.CATEGORY_LAUNCHER)
+        bgExecutor.execute {
+            try {
+                val pm = reactApplicationContext.packageManager
+                val intent = Intent(Intent.ACTION_MAIN, null).apply {
+                    addCategory(Intent.CATEGORY_LAUNCHER)
+                }
+                val resolveInfos = pm.queryIntentActivities(intent, 0)
+                val array = WritableNativeArray()
+
+                val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
+                val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
+                val todayUsageMap = try { SecurityHelper.getTodayUsageEventsMap(reactApplicationContext).first } catch (_: Exception) { emptyMap() }
+
+                val seen = mutableSetOf<String>()
+                val selfPkg = reactApplicationContext.packageName
+
+                for (info in resolveInfos) {
+                    val pkg = info.activityInfo.packageName
+                    if (pkg == selfPkg || pkg == "com.reclaim.app" || pkg.startsWith("com.reclaim")) {
+                        continue
+                    }
+                    if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) {
+                        continue
+                    }
+                    if (seen.contains(pkg)) continue
+                    seen.add(pkg)
+
+                    val appName = info.loadLabel(pm).toString()
+                    val iconUri = getAppIconUri(pm, info.activityInfo.applicationInfo)
+
+                    val map = WritableNativeMap().apply {
+                        putString("packageName", pkg)
+                        putString("appName", appName)
+                        putString("category", SecurityHelper.inferAppCategory(reactApplicationContext, pkg, null))
+                        putDouble("usedTodayMs", (todayUsageMap[pkg] ?: 0L).toDouble())
+                        putString("iconUri", iconUri)
+                        putString("iconBase64", "")
+                    }
+                    array.pushMap(map)
+                }
+                Log.d(TAG, "getInstalledApps returned ${array.size()} apps")
+                promise.resolve(array)
+            } catch (e: Exception) {
+                Log.e(TAG, "getInstalledApps error", e)
+                promise.reject("INSTALLED_APPS_ERROR", e.message)
             }
-            val resolveInfos = pm.queryIntentActivities(intent, 0)
-            val array = WritableNativeArray()
-
-            val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
-            val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
-            val todayUsageMap = try { SecurityHelper.getTodayUsageEventsMap(reactApplicationContext).first } catch (_: Exception) { emptyMap() }
-
-            val seen = mutableSetOf<String>()
-            val selfPkg = reactApplicationContext.packageName
-
-            for (info in resolveInfos) {
-                val pkg = info.activityInfo.packageName
-                if (pkg == selfPkg || pkg == "com.reclaim.app" || pkg.startsWith("com.reclaim")) {
-                    continue
-                }
-                if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) {
-                    continue
-                }
-                if (seen.contains(pkg)) continue
-                seen.add(pkg)
-
-                val appName = info.loadLabel(pm).toString()
-                val iconUri = getAppIconUri(pm, info.activityInfo.applicationInfo)
-
-                val map = WritableNativeMap().apply {
-                    putString("packageName", pkg)
-                    putString("appName", appName)
-                    putString("category", SecurityHelper.inferAppCategory(reactApplicationContext, pkg, null))
-                    putDouble("usedTodayMs", (todayUsageMap[pkg] ?: 0L).toDouble())
-                    putString("iconUri", iconUri)
-                    putString("iconBase64", "")
-                }
-                array.pushMap(map)
-            }
-            Log.d(TAG, "getInstalledApps returned ${array.size()} apps")
-            promise.resolve(array)
-        } catch (e: Exception) {
-            Log.e(TAG, "getInstalledApps error", e)
-            promise.reject("INSTALLED_APPS_ERROR", e.message)
         }
     }
 
     @ReactMethod
     fun getWeeklyUsageStats(promise: Promise) {
-        try {
-            val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-            @Suppress("DEPRECATION")
-            val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
-            if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
-            val array = WritableNativeArray()
-            val dayNames = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
+        bgExecutor.execute {
+            try {
+                val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+                @Suppress("DEPRECATION")
+                val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
+                if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
+                val usageStatsManager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                val array = WritableNativeArray()
+                val dayNames = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
 
-            val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
-            val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
+                val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
+                val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
 
-            for (i in 0..6) {
-                val dayCal = Calendar.getInstance(TimeZone.getDefault()).apply {
-                    add(Calendar.DAY_OF_YEAR, -6 + i)
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
+                for (i in 0..6) {
+                    val dayCal = Calendar.getInstance(TimeZone.getDefault()).apply {
+                        add(Calendar.DAY_OF_YEAR, -6 + i)
+                        set(Calendar.HOUR_OF_DAY, 0)
+                        set(Calendar.MINUTE, 0)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }
+                    val dayName = dayNames[dayCal.get(Calendar.DAY_OF_WEEK) - 1]
+                    val dayStart = dayCal.timeInMillis
+                    val nextMidnightCal = (dayCal.clone() as Calendar).apply {
+                        add(Calendar.DAY_OF_YEAR, 1)
+                    }
+                    val dayEnd = if (i == 6) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
+                    val dayTotalMs = computeDayTotalUsageMs(dayStart, dayEnd, i == 6, homePackages, imePackages, usageStatsManager)
+                    val month = dayCal.get(Calendar.MONTH) + 1
+                    val day = dayCal.get(Calendar.DAY_OF_MONTH)
+                    val map = WritableNativeMap().apply {
+                        putString("day", dayName)
+                        putString("dateStr", "$month/$day")
+                        putDouble("totalUsageMs", dayTotalMs.toDouble())
+                    }
+                    array.pushMap(map)
                 }
-                val dayName = dayNames[dayCal.get(Calendar.DAY_OF_WEEK) - 1]
-                val dayStart = dayCal.timeInMillis
-                val nextMidnightCal = (dayCal.clone() as Calendar).apply {
-                    add(Calendar.DAY_OF_YEAR, 1)
-                }
-                val dayEnd = if (i == 6) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
-
-                val (usageMap, _) = if (i == 6) {
-                    getTodayUsageEventsMap(reactApplicationContext)
-                } else SecurityHelper.getUsageEventsMap(reactApplicationContext, dayStart, dayEnd)
-                val dayTotalMs = usageMap.entries.filter { (pkg, _) ->
-                    !SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)
-                }.sumOf { it.value }.coerceAtMost(dayEnd - dayStart)
-                val month = dayCal.get(Calendar.MONTH) + 1
-                val day = dayCal.get(Calendar.DAY_OF_MONTH)
-                val map = WritableNativeMap().apply {
-                    putString("day", dayName)
-                    putString("dateStr", "$month/$day")
-                    putDouble("totalUsageMs", dayTotalMs.toDouble())
-                }
-                array.pushMap(map)
+                promise.resolve(array)
+            } catch (e: Exception) {
+                Log.e(TAG, "getWeeklyUsageStats error", e)
+                promise.reject("WEEKLY_STATS_ERROR", e.message)
             }
-            promise.resolve(array)
-        } catch (e: Exception) {
-            Log.e(TAG, "getWeeklyUsageStats error", e)
-            promise.reject("WEEKLY_STATS_ERROR", e.message)
         }
     }
 
     @ReactMethod
     fun getDayUsageStats(dayOffset: Int, promise: Promise) {
-        try {
-            val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-            @Suppress("DEPRECATION")
-            val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
-            if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
-            val pm = reactApplicationContext.packageManager
+        bgExecutor.execute {
+            try {
+                val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+                @Suppress("DEPRECATION")
+                val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
+                if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
+                val pm = reactApplicationContext.packageManager
 
-            val calendar = Calendar.getInstance(TimeZone.getDefault()).apply {
-                add(Calendar.DAY_OF_YEAR, dayOffset)
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
-            val startTime = calendar.timeInMillis
-            val nextMidnightCal = (calendar.clone() as Calendar).apply {
-                add(Calendar.DAY_OF_YEAR, 1)
-            }
-            val endTime = if (dayOffset == 0) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
-
-            val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
-            val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
-
-            val array = WritableNativeArray()
-
-            val (packageUsageMap, openCountMap) = if (dayOffset == 0) {
-                getTodayUsageEventsMap(reactApplicationContext)
-            } else SecurityHelper.getUsageEventsMap(reactApplicationContext, startTime, endTime)
-
-            val filteredList = mutableListOf<Triple<String, Long, Int>>()
-            for ((pkg, timeMs) in packageUsageMap) {
-                if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) {
-                    continue
+                val calendar = Calendar.getInstance(TimeZone.getDefault()).apply {
+                    add(Calendar.DAY_OF_YEAR, dayOffset)
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
                 }
-                if (timeMs <= 0) continue
-                filteredList.add(Triple(pkg, timeMs, openCountMap[pkg] ?: 0))
-            }
-            filteredList.sortByDescending { it.second }
-
-            for ((pkg, timeMs, openCount) in filteredList) {
-                var appName = pkg
-                try {
-                    val appInfo = pm.getApplicationInfo(pkg, 0)
-                    appName = pm.getApplicationLabel(appInfo).toString()
-                } catch (e: Exception) {
-                    appName = pkg.substringAfterLast(".").replaceFirstChar { it.uppercase() }
+                val startTime = calendar.timeInMillis
+                val nextMidnightCal = (calendar.clone() as Calendar).apply {
+                    add(Calendar.DAY_OF_YEAR, 1)
                 }
+                val endTime = if (dayOffset == 0) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
 
-                val iconUri = getAppIconUriByPackage(pm, pkg)
+                val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
+                val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
 
-                val map = WritableNativeMap().apply {
-                    putString("packageName", pkg)
-                    putString("appName", appName)
-                    putDouble("usedMs", timeMs.toDouble())
-                    putInt("openCount", openCount)
-                    putString("category", SecurityHelper.inferAppCategory(reactApplicationContext, pkg, null))
-                    putString("iconUri", iconUri)
-                    putString("iconBase64", "")
+                val array = WritableNativeArray()
+
+                val (packageUsageMap, openCountMap) = if (dayOffset == 0) {
+                    getTodayUsageEventsMap(reactApplicationContext)
+                } else SecurityHelper.getUsageEventsMap(reactApplicationContext, startTime, endTime)
+
+                val filteredList = mutableListOf<Triple<String, Long, Int>>()
+                for ((pkg, timeMs) in packageUsageMap) {
+                    if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) {
+                        continue
+                    }
+                    if (timeMs <= 0) continue
+                    filteredList.add(Triple(pkg, timeMs, openCountMap[pkg] ?: 0))
                 }
-                array.pushMap(map)
+                filteredList.sortByDescending { it.second }
+
+                for ((pkg, timeMs, openCount) in filteredList) {
+                    var appName = pkg
+                    try {
+                        val appInfo = pm.getApplicationInfo(pkg, 0)
+                        appName = pm.getApplicationLabel(appInfo).toString()
+                    } catch (e: Exception) {
+                        appName = pkg.substringAfterLast(".").replaceFirstChar { it.uppercase() }
+                    }
+
+                    val iconUri = getAppIconUriByPackage(pm, pkg)
+
+                    val map = WritableNativeMap().apply {
+                        putString("packageName", pkg)
+                        putString("appName", appName)
+                        putDouble("usedMs", timeMs.toDouble())
+                        putInt("openCount", openCount)
+                        putString("category", SecurityHelper.inferAppCategory(reactApplicationContext, pkg, null))
+                        putString("iconUri", iconUri)
+                        putString("iconBase64", "")
+                    }
+                    array.pushMap(map)
+                }
+                promise.resolve(array)
+            } catch (e: Exception) {
+                Log.e(TAG, "getDayUsageStats error", e)
+                promise.reject("DAY_STATS_ERROR", e.message)
             }
-            promise.resolve(array)
-        } catch (e: Exception) {
-            Log.e(TAG, "getDayUsageStats error", e)
-            promise.reject("DAY_STATS_ERROR", e.message)
         }
     }
 
@@ -721,13 +718,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         } catch (e: Exception) {
             Log.e(TAG, "Error saving banking exclusions", e)
         }
-    }
-
-    @ReactMethod
-    fun pauseEnforcement(promise: Promise) {
-        // This compatibility API no longer disables the service or existing locks.
-        SecurityHelper.getAppPrefs(reactApplicationContext).edit().putBoolean("enforcement_paused", false).apply()
-        promise.resolve(false)
     }
 
     @ReactMethod
@@ -805,91 +795,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             Log.d(TAG, "Synced notification settings: warnings=$warningsEnabled, locks=$locksEnabled, reset=$resetEnabled, status=$statusEnabled")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to sync notification settings", e)
-        }
-    }
-
-    @ReactMethod
-    fun getDiagnostics(promise: Promise) {
-        try {
-            val a11yStatus = SecurityHelper.getAccessibilityServiceStatus(reactApplicationContext)
-            val isAccessibilityActive = a11yStatus.instanceAlive
-            val pm = reactApplicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
-            val isBatteryIgnored = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                pm?.isIgnoringBatteryOptimizations(reactApplicationContext.packageName) ?: false
-            } else true
-
-            val isNotifGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                ContextCompat.checkSelfPermission(
-                    reactApplicationContext,
-                    Manifest.permission.POST_NOTIFICATIONS
-                ) == PackageManager.PERMISSION_GRANTED &&
-                    NotificationManagerCompat.from(reactApplicationContext).areNotificationsEnabled()
-            } else {
-                NotificationManagerCompat.from(reactApplicationContext).areNotificationsEnabled()
-            }
-
-            val dpm = reactApplicationContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
-            val adminComponent = ComponentName(reactApplicationContext, ReclaimDeviceAdminReceiver::class.java)
-            val isAdminActive = dpm.isAdminActive(adminComponent)
-
-            val canExactAlarms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val am = reactApplicationContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
-                am?.canScheduleExactAlarms() ?: false
-            } else true
-
-            val otherA11y = Arguments.createArray()
-            for (svc in SecurityHelper.getOtherEnabledAccessibilityServices(reactApplicationContext)) {
-                otherA11y.pushMap(
-                    Arguments.createMap().apply {
-                        putString("id", svc.id)
-                        putString("packageName", svc.packageName)
-                        putString("label", svc.label)
-                        putInt("capabilities", svc.capabilities)
-                    }
-                )
-            }
-
-            val map = Arguments.createMap().apply {
-                putBoolean("isAccessibilityActive", isAccessibilityActive)
-                putString("accessibilityState", a11yStatus.state)
-                putBoolean("isMonitorServiceRunning", AppMonitorService.isRunning)
-                putString("enforcementMode", SecurityHelper.getEnforcementMode(reactApplicationContext))
-                putBoolean("canScheduleExactAlarms", canExactAlarms)
-                putBoolean("isBatteryIgnored", isBatteryIgnored)
-                putBoolean("isNotificationGranted", isNotifGranted)
-                putBoolean("isDeviceAdminActive", isAdminActive)
-                putDouble("nextMidnightTimestamp", SecurityHelper.getNextMidnightTimestamp().toDouble())
-                putArray("otherEnabledAccessibilityServices", otherA11y)
-            }
-            promise.resolve(map)
-        } catch (e: Exception) {
-            Log.e(TAG, "getDiagnostics error", e)
-            promise.reject("DIAGNOSTICS_ERROR", e.message)
-        }
-    }
-
-    @ReactMethod
-    fun syncDowntimeSettings(
-        enabled: Boolean,
-        startHour: Int,
-        startMinute: Int,
-        endHour: Int,
-        endMinute: Int,
-        activeDays: String
-    ) {
-        try {
-            val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
-            prefs.edit()
-                .putBoolean("downtime_enabled", enabled)
-                .putInt("downtime_start_hour", startHour)
-                .putInt("downtime_start_min", startMinute)
-                .putInt("downtime_end_hour", endHour)
-                .putInt("downtime_end_min", endMinute)
-                .putString("downtime_active_days", activeDays)
-                .apply()
-            Log.d(TAG, "Synced downtime settings: enabled=$enabled, $startHour:$startMinute - $endHour:$endMinute, days=$activeDays")
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to sync downtime settings", e)
         }
     }
 
@@ -1013,90 +918,58 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
 
     @ReactMethod
     fun getMonthlyUsageStats(promise: Promise) {
-        try {
-            val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-            @Suppress("DEPRECATION")
-            val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
-            if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
-            val usageStatsManager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-            if (usageStatsManager == null) {
-                promise.resolve(WritableNativeArray())
-                return
+        bgExecutor.execute {
+            try {
+                val usageOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
+                @Suppress("DEPRECATION")
+                val usageMode = usageOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
+                if (usageMode != AppOpsManager.MODE_ALLOWED) throw SecurityException("Usage access is not enabled")
+                val usageStatsManager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
+                if (usageStatsManager == null) {
+                    promise.resolve(WritableNativeArray())
+                    return@execute
+                }
+
+                val array = WritableNativeArray()
+                val dayNames = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
+
+                val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
+                val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
+
+                for (i in 0..29) {
+                    val dayCal = Calendar.getInstance(TimeZone.getDefault()).apply {
+                        add(Calendar.DAY_OF_YEAR, -29 + i)
+                        set(Calendar.HOUR_OF_DAY, 0)
+                        set(Calendar.MINUTE, 0)
+                        set(Calendar.SECOND, 0)
+                        set(Calendar.MILLISECOND, 0)
+                    }
+                    val dayName = dayNames[dayCal.get(Calendar.DAY_OF_WEEK) - 1]
+                    val dayStart = dayCal.timeInMillis
+                    val nextMidnightCal = (dayCal.clone() as Calendar).apply {
+                        add(Calendar.DAY_OF_YEAR, 1)
+                    }
+                    val dayEnd = if (i == 29) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
+                    val dayTotalMs = computeDayTotalUsageMs(dayStart, dayEnd, i == 29, homePackages, imePackages, usageStatsManager)
+                    val month = dayCal.get(Calendar.MONTH) + 1
+                    val day = dayCal.get(Calendar.DAY_OF_MONTH)
+                    val year = dayCal.get(Calendar.YEAR)
+                    val map = WritableNativeMap().apply {
+                        putString("day", dayName)
+                        putString("dateStr", "$month/$day")
+                        putDouble("totalUsageMs", dayTotalMs.toDouble())
+                        putInt("dayOfMonth", day)
+                        putInt("month", month)
+                        putInt("year", year)
+                        putDouble("timestamp", dayStart.toDouble())
+                    }
+                    array.pushMap(map)
+                }
+                promise.resolve(array)
+            } catch (e: Exception) {
+                ReclaimLogger.e(reactApplicationContext, TAG, "Failed getMonthlyUsageStats", e)
+                promise.reject("MONTHLY_STATS_ERROR", e.message)
             }
-
-            val array = WritableNativeArray()
-            val dayNames = arrayOf("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT")
-
-            val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
-            val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
-
-            for (i in 0..29) {
-                val dayCal = Calendar.getInstance(TimeZone.getDefault()).apply {
-                    add(Calendar.DAY_OF_YEAR, -29 + i)
-                    set(Calendar.HOUR_OF_DAY, 0)
-                    set(Calendar.MINUTE, 0)
-                    set(Calendar.SECOND, 0)
-                    set(Calendar.MILLISECOND, 0)
-                }
-                val dayName = dayNames[dayCal.get(Calendar.DAY_OF_WEEK) - 1]
-                val dayStart = dayCal.timeInMillis
-                val nextMidnightCal = (dayCal.clone() as Calendar).apply {
-                    add(Calendar.DAY_OF_YEAR, 1)
-                }
-                val dayEnd = if (i == 29) System.currentTimeMillis() else (nextMidnightCal.timeInMillis - 1)
-
-                val (usageMap, _) = if (i == 29) {
-                    getTodayUsageEventsMap(reactApplicationContext)
-                } else SecurityHelper.getUsageEventsMap(reactApplicationContext, dayStart, dayEnd)
-                val dayTotalMs = if (usageMap.isNotEmpty() || i == 29) {
-                    usageMap.entries.filter { (pkg, _) ->
-                        !SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)
-                    }.sumOf { it.value }.coerceAtMost(dayEnd - dayStart)
-                } else {
-                    val dailyStats = usageStatsManager.queryUsageStats(
-                        UsageStatsManager.INTERVAL_DAILY,
-                        dayStart,
-                        dayEnd
-                    ) ?: emptyList()
-                    val bestBucketStart = dailyStats
-                        .map { stat ->
-                            val overlap = Math.min(stat.lastTimeStamp, dayEnd) - Math.max(stat.firstTimeStamp, dayStart)
-                            stat.firstTimeStamp to overlap
-                        }
-                        .maxByOrNull { it.second }
-                        ?.first
-                    dailyStats.asSequence()
-                        .filter { bestBucketStart == null || it.firstTimeStamp == bestBucketStart }
-                        .filter { it.totalTimeInForeground > 0L }
-                        .filter {
-                            !SecurityHelper.isExcludedFromUsageTotal(
-                                reactApplicationContext,
-                                it.packageName,
-                                homePackages,
-                                imePackages
-                            )
-                        }
-                        .sumOf { it.totalTimeInForeground }
-                        .coerceAtMost(dayEnd - dayStart)
-                }
-                val month = dayCal.get(Calendar.MONTH) + 1
-                val day = dayCal.get(Calendar.DAY_OF_MONTH)
-                val year = dayCal.get(Calendar.YEAR)
-                val map = WritableNativeMap().apply {
-                    putString("day", dayName)
-                    putString("dateStr", "$month/$day")
-                    putDouble("totalUsageMs", dayTotalMs.toDouble())
-                    putInt("dayOfMonth", day)
-                    putInt("month", month)
-                    putInt("year", year)
-                    putDouble("timestamp", dayStart.toDouble())
-                }
-                array.pushMap(map)
-            }
-            promise.resolve(array)
-        } catch (e: Exception) {
-            ReclaimLogger.e(reactApplicationContext, TAG, "Failed getMonthlyUsageStats", e)
-            promise.reject("MONTHLY_STATS_ERROR", e.message)
         }
     }
 

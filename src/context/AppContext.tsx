@@ -20,15 +20,9 @@ import {
   isScheduleActiveToday,
   getEffectiveDailyLimitMs,
   inferAppCategory,
-  FocusStreakRecord,
 } from "../services/storage";
 import { deleteCustomAvatarFile } from "../services/profileAvatar";
 import { NativeBridge, NativePermissionsStatus } from "../services/nativeBridge";
-import {
-  calculateFocusStreak,
-  updateDurableStreakRecord,
-  checkNewStreakMilestone,
-} from "../utils/streak";
 
 export type { UserGender, DeviceAppUsage } from "../types";
 
@@ -82,9 +76,7 @@ interface AppContextType {
     scheduleType?: "everyday" | "weekdays" | "weekends",
     weekendLimitMs?: number
   ) => Promise<StorageMutationResult>;
-  unlockTrackedApp: (packageName: string) => Promise<{ success: boolean; error?: string }>;
   removeTrackedApp: (packageName: string) => Promise<StorageMutationResult>;
-  colorScheme: "light" | "dark";
   effectiveTheme: "light" | "dark";
   todayDeviceUsage: DeviceAppUsage[];
   todayTotalUsageMs: number;
@@ -99,10 +91,6 @@ interface AppContextType {
   updateCategoryLimit: (category: string, limitMs: number) => Promise<StorageMutationResult>;
   bankingExclusions: string[];
   setBankingExclusion: (packageName: string, enabled: boolean) => Promise<void>;
-  toggleBankingExclusion: (packageName: string) => Promise<void>;
-  isEnforcementPaused: boolean;
-  pauseEnforcement: () => Promise<void>;
-  resumeEnforcement: () => Promise<void>;
   enforcementMode: EnforcementMode;
   updateEnforcementMode: (mode: EnforcementMode) => Promise<EnforcementMode>;
 }
@@ -209,6 +197,15 @@ const areTrackedAppsEqual = (a: TrackedApp[], b: TrackedApp[]): boolean => {
   return true;
 };
 
+const arePermissionsEqual = (a: NativePermissionsStatus, b: NativePermissionsStatus): boolean =>
+  a.usageStats === b.usageStats &&
+  a.overlay === b.overlay &&
+  a.accessibility === b.accessibility &&
+  a.deviceAdmin === b.deviceAdmin &&
+  a.notifications === b.notifications &&
+  a.batteryOptimization === b.batteryOptimization &&
+  a.exactAlarms === b.exactAlarms;
+
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { setColorScheme } = useNativeWindColorScheme();
   const setColorSchemeRef = useRef(setColorScheme);
@@ -240,7 +237,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [trackedApps, setTrackedApps] = useState<TrackedApp[]>([]);
   const trackedAppsRef = useRef(trackedApps);
   trackedAppsRef.current = trackedApps;
-  const [settings, setSettings] = useState<Settings>({ themeMode: "system", logoVersion: "light", autoCleanUninstalled: true, hapticFeedback: true });
+  const [settings, setSettings] = useState<Settings>({ themeMode: "system", hapticFeedback: true });
   const [permissions, setPermissions] = useState<NativePermissionsStatus>({
     usageStats: false,
     overlay: false,
@@ -253,6 +250,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [enforcementMode, setEnforcementModeState] = useState<EnforcementMode>("banking_safe");
   const lastSyncedIconKeyRef = useRef<string | null>(null);
   const iconSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const installedAppsCacheRef = useRef<{ at: number; apps: Array<{ packageName: string; category?: string; iconUri?: string; iconBase64?: string }> }>({
+    at: 0,
+    apps: [],
+  });
   const [isInitialized, setIsInitialized] = useState<boolean>(false);
 
   // Synchronized real device screen time state (consumed by HomeScreen & StatsScreen)
@@ -270,11 +271,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     endTimestamp: 0,
     durationMinutes: 25,
   });
-  const [streakRecord, setStreakRecord] = useState<FocusStreakRecord | null>(null);
-  const streakRecordRef = useRef(streakRecord);
-  streakRecordRef.current = streakRecord;
   const [bankingExclusions, setBankingExclusionsState] = useState<string[]>([]);
-  const [isEnforcementPaused, setIsEnforcementPaused] = useState<boolean>(false);
 
   // Serialized update lock / mutex for async state updates (Finding 40)
   const mutationLockRef = useRef<Promise<any>>(Promise.resolve());
@@ -471,8 +468,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       batteryOptimization,
       exactAlarms,
     };
-    setPermissions(newPerms);
-    setEnforcementModeState(mode);
+    setPermissions((prev) => (arePermissionsEqual(prev, newPerms) ? prev : newPerms));
+    setEnforcementModeState((prev) => (prev === mode ? prev : mode));
 
     // Banking-safe mode requires Usage Access + Appear on Top; Instant Accessibility also requires Accessibility.
     return mode === "instant_accessibility"
@@ -571,7 +568,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     await NativeBridge.resumeEnforcement();
     setSettings(loadedSettings);
     setBankingExclusionsState(loadedSettings.bankingExclusions || []);
-    setIsEnforcementPaused(false);
 
     if (loadedSettings.categoryLimits) {
       NativeBridge.syncCategoryLimits(loadedSettings.categoryLimits);
@@ -588,12 +584,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     );
 
     const snapshotDay = getTodayDateString();
+    const shouldRefreshInstalled =
+      installedAppsCacheRef.current.apps.length === 0 ||
+      Date.now() - installedAppsCacheRef.current.at > 5 * 60_000;
     const [, , dayStats, installedResult] = await Promise.all([
       refreshPermissions(),
       refreshFocusSession(),
       refreshUsageStats(),
-      NativeBridge.getInstalledAppsResult(),
+      shouldRefreshInstalled
+        ? NativeBridge.getInstalledAppsResult()
+        : Promise.resolve({ status: "success" as const, apps: installedAppsCacheRef.current.apps }),
     ]);
+    if (shouldRefreshInstalled && installedResult.status === "success" && installedResult.apps.length > 0) {
+      installedAppsCacheRef.current = { at: Date.now(), apps: installedResult.apps };
+    }
     const usableDayStats = snapshotDay === getTodayDateString() ? dayStats : null;
 
     let loadedApps = await StorageService.getTrackedApps();
@@ -603,7 +607,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Auto-clean uninstalled apps if enabled (default true)
     // Finding 01 safeguard: ONLY perform clean if query succeeded and installedApps.length > 0!
-    if (loadedSettings.autoCleanUninstalled !== false && installedResult.status === "success" && installedApps.length > 0) {
+    if (installedResult.status === "success" && installedApps.length > 0) {
       const validApps = loadedApps.filter(
         (app) => app.packageName.startsWith("custom.") || installedMap.has(app.packageName)
       );
@@ -691,10 +695,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         NativeBridge.syncTheme(initialColor, loadedSettings.themeMode, initialScheme === "dark");
         scheduleAppIconSync(initialColor, initialScheme);
 
-        // 2. Check onboarding and system permissions to resolve initial route
-        const onboardingCompleted = await StorageService.isOnboardingCompleted();
-        const allPerms = await refreshPermissions();
+        // 2. Hydrate route & cached tracked apps first so UI mounts immediately without waiting on slow UsageEvents scans
+        const [onboardingCompleted, allPerms, cachedApps] = await Promise.all([
+          StorageService.isOnboardingCompleted(),
+          refreshPermissions(),
+          StorageService.getTrackedApps().catch(() => []),
+        ]);
         if (!isMounted) return;
+        if (cachedApps.length > 0) {
+          setTrackedApps((prev) => (areTrackedAppsEqual(prev, cachedApps) ? prev : cachedApps));
+        }
 
         if (!onboardingCompleted) {
           setInitialScreen("welcome");
@@ -705,11 +715,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setInitialScreen("home");
         }
 
-        // 3. Load remaining application state and usage stats
-        await refreshData();
+        setIsInitialized(true);
+
+        // 3. Reconcile full stats & installed app metadata cleanly in background
+        refreshData().catch((err) => console.warn("Initial background refresh failed:", err));
       } catch (err) {
         console.error("Error during AppContext initialization:", err);
-      } finally {
         if (isMounted) {
           setIsInitialized(true);
         }
@@ -724,13 +735,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
 
-    // Dynamic background/split-screen permission revocation polling (ISSUE-14)
-    // Throttled to 10s and only active when foregrounded to preserve battery
+    // Dynamic background/split-screen permission revocation check (paused in background)
     const pollInterval = setInterval(() => {
       if (AppState.currentState === "active") {
         refreshPermissions();
       }
-    }, 10000);
+    }, 15000);
 
     return () => {
       isMounted = false;
@@ -739,11 +749,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
   }, []); // Run strictly once on mount
 
-  // A single foreground snapshot drives the UI and allowance calculations.
+  // Foreground usage polling scoped to home/stats tabs & avoiding redundant AsyncStorage+bridge reads every tick
   useEffect(() => {
+    if (!isInitialized) return;
     let running = false;
     const fetchUsage = async () => {
-      if (running || AppState.currentState !== "active") return;
+      const screen = currentScreenRef.current;
+      if (running || AppState.currentState !== "active" || (screen !== "home" && screen !== "stats")) return;
       running = true;
       try {
         const snapshotDay = getTodayDateString();
@@ -751,7 +763,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (!snapshot) return;
         await withMutationLock(async () => {
           if (snapshotDay !== getTodayDateString()) return;
-          const baseApps = await StorageService.getTrackedApps();
+          const baseApps = trackedAppsRef.current;
           const usage = new Map(snapshot.map((app) => [app.packageName, app.usedMs]));
           const now = Date.now();
           let changed = false;
@@ -771,11 +783,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               lockExpirationTimestamp: locked ? (app.lockExpirationTimestamp || StorageService.getNextMidnightTimestamp()) : app.lockExpirationTimestamp,
             };
           });
-          if (changed) await StorageService.saveTrackedApps(updatedApps);
-          setTrackedApps((previous) =>
-            areTrackedAppsEqual(previous, updatedApps) ? previous : updatedApps
-          );
           if (changed) {
+            await StorageService.saveTrackedApps(updatedApps);
+            setTrackedApps((previous) =>
+              areTrackedAppsEqual(previous, updatedApps) ? previous : updatedApps
+            );
             NativeBridge.syncLockedAppsToNative(JSON.stringify(updatedApps));
           }
         });
@@ -785,9 +797,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         running = false;
       }
     };
-    const interval = setInterval(fetchUsage, 3000);
+    const interval = setInterval(fetchUsage, 5000);
     return () => clearInterval(interval);
-  }, [refreshUsageStats, withMutationLock]);
+  }, [isInitialized, refreshUsageStats, withMutationLock]);
 
   const updateThemeMode = useCallback(async (mode: "system" | "light" | "dark") => {
     await mutateSettings({ themeMode: mode });
@@ -858,16 +870,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         scheduleType,
         weekendLimitMs
       );
-      if (result.success) {
-        await refreshDataUnlocked();
-      }
-      return result;
-    });
-  }, [withMutationLock, refreshDataUnlocked]);
-
-  const unlockTrackedApp = useCallback(async (packageName: string) => {
-    return withMutationLock(async () => {
-      const result = await StorageService.unlockTrackedApp(packageName);
       if (result.success) {
         await refreshDataUnlocked();
       }
@@ -979,77 +981,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, [withMutationLock]);
 
-  const toggleBankingExclusion = useCallback(async (packageName: string) => {
-    return withMutationLock(async () => {
-      const persisted = await StorageService.getSettings();
-      const current = persisted.bankingExclusions || [];
-      const updated = current.includes(packageName)
-        ? current.filter((p) => p !== packageName)
-        : [...current, packageName];
-      const newSettings = {
-        ...persisted,
-        bankingExclusions: updated,
-        bankingExclusionsSeeded: true,
-        enforcementPaused: false,
-      };
-      await StorageService.saveSettings(newSettings);
-      setBankingExclusionsState(updated);
-      setSettings(newSettings);
-    });
-  }, [withMutationLock]);
-
-  // Retired pause APIs remain harmless for existing callers and stored backups.
-  const resumeEnforcement = useCallback(async () => {
-    await mutateSettings({ enforcementPaused: false });
-    setIsEnforcementPaused(false);
-  }, [mutateSettings]);
-  const pauseEnforcement = resumeEnforcement;
-
-  const activeStreak = streakRecord
-    ? Math.max(streakRecord.currentStreak, calculateFocusStreak(weeklyUsageStats, trackedApps, streakRecord))
-    : calculateFocusStreak(weeklyUsageStats, trackedApps);
-
-  useEffect(() => {
-    let active = true;
-    const syncStreak = async () => {
-      if (weeklyUsageStats.length > 0) {
-        try {
-          const loaded = streakRecordRef.current || (await StorageService.getFocusStreakRecord());
-          if (!active) return;
-          const updated = updateDurableStreakRecord(loaded, weeklyUsageStats, trackedApps);
-          if (
-            updated.currentStreak !== loaded.currentStreak ||
-            updated.lastActiveDate !== loaded.lastActiveDate
-          ) {
-            await StorageService.saveFocusStreakRecord(updated);
-          }
-          if (active) {
-            setStreakRecord(updated);
-          }
-        } catch (e) {
-          console.warn("Failed to update durable streak on weekly stats change", e);
-        }
-      }
-    };
-    syncStreak();
-    return () => {
-      active = false;
-    };
-  }, [weeklyUsageStats, trackedApps]);
-
-  useEffect(() => {
-    if (activeStreak > 0 && streakRecord) {
-      const lastCelebrated = streakRecord.highestMilestoneCelebrated || settings.lastCelebratedMilestone || 0;
-      const newMilestone = checkNewStreakMilestone(activeStreak, lastCelebrated);
-      if (newMilestone && newMilestone > lastCelebrated) {
-        const updatedRecord = { ...streakRecord, highestMilestoneCelebrated: newMilestone };
-        setStreakRecord(updatedRecord);
-        StorageService.saveFocusStreakRecord(updatedRecord).catch(() => {});
-        mutateSettings({ lastCelebratedMilestone: newMilestone }).catch(() => {});
-      }
-    }
-  }, [activeStreak, streakRecord, settings.lastCelebratedMilestone, mutateSettings]);
-
   const contextValue = useMemo<AppContextType>(
     () => ({
       currentScreen,
@@ -1068,9 +999,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateHapticSetting,
       updateAppAllowance,
       addTrackedApp,
-      unlockTrackedApp,
       removeTrackedApp,
-      colorScheme: sysScheme,
       effectiveTheme,
       todayDeviceUsage,
       todayTotalUsageMs,
@@ -1085,10 +1014,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateCategoryLimit,
       bankingExclusions,
       setBankingExclusion,
-      toggleBankingExclusion,
-      isEnforcementPaused,
-      pauseEnforcement,
-      resumeEnforcement,
       enforcementMode,
       updateEnforcementMode,
     }),
@@ -1109,9 +1034,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateHapticSetting,
       updateAppAllowance,
       addTrackedApp,
-      unlockTrackedApp,
       removeTrackedApp,
-      sysScheme,
       effectiveTheme,
       todayDeviceUsage,
       todayTotalUsageMs,
@@ -1126,10 +1049,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       updateCategoryLimit,
       bankingExclusions,
       setBankingExclusion,
-      toggleBankingExclusion,
-      isEnforcementPaused,
-      pauseEnforcement,
-      resumeEnforcement,
       enforcementMode,
       updateEnforcementMode,
     ]

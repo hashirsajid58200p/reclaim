@@ -25,6 +25,7 @@
 
 # Preserve Android manifest entrypoints, WorkManager workers & native helpers
 -keep public class com.reclaim.app.MainActivity* { *; }
+-keep public class com.reclaim.app.BlockOverlayActivity { *; }
 -keep public class com.reclaim.app.MainApplication { *; }
 -keep public class com.reclaim.app.ReclaimAccessibilityService { *; }
 -keep public class com.reclaim.app.AppMonitorService { *; }
@@ -38,3 +39,9 @@
 -keep class com.reclaim.app.ReclaimNotificationManager { *; }
 -keep class com.reclaim.app.ReclaimLogger { *; }
 -keep class com.reclaim.app.SecurityHelper { *; }
+
+# Compile-only annotations referenced by Google Tink inside androidx.security
+-dontwarn com.google.errorprone.annotations.CanIgnoreReturnValue
+-dontwarn com.google.errorprone.annotations.CheckReturnValue
+-dontwarn com.google.errorprone.annotations.Immutable
+-dontwarn com.google.errorprone.annotations.RestrictedApi

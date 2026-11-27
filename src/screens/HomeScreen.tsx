@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useCallback } from "react";
 import {
   View,
   Text,
@@ -11,7 +11,7 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useApp } from "../context/AppContext";
+import { useApp, computeFocusRemainingSeconds } from "../context/AppContext";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { AppIcon } from "../components/ui/AppIcon";
@@ -139,6 +139,54 @@ const formatClockTime = (date: Date = new Date()): string => {
   }
 };
 
+const formatSeconds = (secs: number): string => {
+  const m = Math.floor(secs / 60);
+  const s = secs % 60;
+  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+};
+
+const FocusCountdownText: React.FC<{
+  endTimestamp: number;
+  onExpire: () => void;
+  color: string;
+}> = React.memo(({ endTimestamp, onExpire, color }) => {
+  const [remainingSeconds, setRemainingSeconds] = useState(() =>
+    computeFocusRemainingSeconds(endTimestamp)
+  );
+  const expiredRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const tick = () => {
+      const next = computeFocusRemainingSeconds(endTimestamp);
+      setRemainingSeconds(next);
+      if (next <= 0 && expiredRef.current !== endTimestamp) {
+        expiredRef.current = endTimestamp;
+        onExpire();
+      }
+    };
+    tick();
+    const interval = setInterval(tick, 1000);
+    return () => clearInterval(interval);
+  }, [endTimestamp, onExpire]);
+
+  return (
+    <Text
+      style={{
+        color,
+        fontFamily: "Inter-Bold",
+        fontSize: 24,
+        lineHeight: 28,
+        letterSpacing: -0.4,
+        marginTop: 2,
+        fontVariant: ["tabular-nums"],
+        includeFontPadding: false,
+      }}
+    >
+      {formatSeconds(remainingSeconds)}
+    </Text>
+  );
+});
+
 export const HomeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -168,7 +216,6 @@ export const HomeScreen: React.FC = () => {
   const [editHours, setEditHours] = useState(0);
   const [editMinutes, setEditMinutes] = useState(30);
   const [editScheduleType, setEditScheduleType] = useState<AllowanceScheduleType>("everyday");
-  const [focusRemainingSeconds, setFocusRemainingSeconds] = useState(0);
   const [isUpdatingFocus, setIsUpdatingFocus] = useState(false);
   const [focusError, setFocusError] = useState<string | null>(null);
   const [selectedSliceKey, setSelectedSliceKey] = useState<string | null>(null);
@@ -180,7 +227,6 @@ export const HomeScreen: React.FC = () => {
   const didMountRefreshRef = useRef(false);
   const isMountedRef = useRef(true);
   const isUpdatingFocusRef = useRef(false);
-  const expiredRefreshEndRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
@@ -224,12 +270,9 @@ export const HomeScreen: React.FC = () => {
   const subtitleColor = surfaces.textSecondary;
 
   useEffect(() => {
-    if (didMountRefreshRef.current) return;
+    if (!isInitialized || didMountRefreshRef.current) return;
     didMountRefreshRef.current = true;
-    if (!isInitialized) {
-      refreshFocusSession();
-      refreshUsageStats();
-    } else if (todayDeviceUsage.length === 0 && permissions.usageStats && !usageError) {
+    if (todayDeviceUsage.length === 0 && permissions.usageStats && !usageError) {
       refreshUsageStats();
     }
   }, [
@@ -237,30 +280,16 @@ export const HomeScreen: React.FC = () => {
     permissions.usageStats,
     todayDeviceUsage.length,
     usageError,
-    refreshFocusSession,
     refreshUsageStats,
   ]);
 
-  useEffect(() => {
-    if (!focusSession?.active || !focusSession.endTimestamp) {
-      expiredRefreshEndRef.current = null;
-      setFocusRemainingSeconds(0);
-      return;
-    }
-    const endTs = focusSession.endTimestamp;
-    const updateRemaining = () => {
-      const diffMs = endTs - Date.now();
-      const remaining = diffMs > 0 ? Math.ceil(diffMs / 1000) : 0;
-      setFocusRemainingSeconds(remaining);
-      if (diffMs <= 0 && expiredRefreshEndRef.current !== endTs) {
-        expiredRefreshEndRef.current = endTs;
-        refreshFocusSession().catch(() => {});
-      }
-    };
-    updateRemaining();
-    const interval = setInterval(updateRemaining, 1000);
-    return () => clearInterval(interval);
-  }, [focusSession?.active, focusSession?.endTimestamp, refreshFocusSession]);
+  const handleFocusExpire = useCallback(() => {
+    refreshFocusSession().catch(() => {});
+  }, [refreshFocusSession]);
+
+  const handlePressViewStats = useCallback(() => {
+    setCurrentScreen("stats");
+  }, [setCurrentScreen]);
 
   const handleStartFocus = async (durationMinutes: number) => {
     if (isUpdatingFocusRef.current) return;
@@ -306,12 +335,6 @@ export const HomeScreen: React.FC = () => {
         setIsUpdatingFocus(false);
       }
     }
-  };
-
-  const formatSeconds = (sec: number) => {
-    const mins = Math.floor(sec / 60);
-    const secs = sec % 60;
-    return `${mins}:${secs < 10 ? "0" : ""}${secs}`;
   };
 
   const [dialogConfig, setDialogConfig] = useState<DialogConfig>({
@@ -738,7 +761,7 @@ export const HomeScreen: React.FC = () => {
               isDark={isDark}
               selectedKey={selectedSliceKey}
               onSelectApp={setSelectedSliceKey}
-              onPressViewStats={() => setCurrentScreen("stats")}
+              onPressViewStats={handlePressViewStats}
             />
           </View>
 
@@ -754,7 +777,7 @@ export const HomeScreen: React.FC = () => {
                 paddingVertical: 16,
               }}
             >
-              {focusSession?.active && focusRemainingSeconds > 0 ? (
+              {focusSession?.active && focusSession.endTimestamp > Date.now() ? (
                 (() => {
                   const ActiveIcon = activeFocusPreset?.icon ?? CoffeeIcon;
                   return (
@@ -792,20 +815,11 @@ export const HomeScreen: React.FC = () => {
                           >
                             {activeFocusPreset ? activeFocusPreset.label : "Focus Mode"}
                           </Text>
-                          <Text
-                            style={{
-                              color: titleColor,
-                              fontFamily: "Inter-Bold",
-                              fontSize: 24,
-                              lineHeight: 28,
-                              letterSpacing: -0.4,
-                              marginTop: 2,
-                              fontVariant: ["tabular-nums"],
-                              includeFontPadding: false,
-                            }}
-                          >
-                            {formatSeconds(focusRemainingSeconds)}
-                          </Text>
+                          <FocusCountdownText
+                            endTimestamp={focusSession.endTimestamp}
+                            onExpire={handleFocusExpire}
+                            color={titleColor}
+                          />
                         </View>
                       </View>
 

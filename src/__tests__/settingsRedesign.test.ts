@@ -9,7 +9,6 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 jest.mock("../services/nativeBridge", () => ({
   NativeBridge: {
-    syncDowntimeSettings: jest.fn(),
     syncNotificationSettings: jest.fn(),
     syncHapticSetting: jest.fn(),
     triggerHaptic: jest.fn(),
@@ -59,51 +58,6 @@ describe("Settings Redesign Verification", () => {
     });
   });
 
-  describe("Night Watch Safe Migration & Deactivation", () => {
-    it("migrates legacy enabled downtime to disabled state on read", async () => {
-      const legacySettings = {
-        themeMode: "system",
-        colorTheme: "coral",
-        downtime: {
-          enabled: true,
-          startHour: 23,
-          startMinute: 0,
-          endHour: 7,
-          endMinute: 0,
-          activeDays: "everyday",
-        },
-      };
-
-      (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify(legacySettings));
-
-      const loaded = await StorageService.getSettings();
-
-      expect(loaded.downtime?.enabled).toBe(false);
-      expect(NativeBridge.syncDowntimeSettings).toHaveBeenCalledWith(
-        expect.objectContaining({ enabled: false })
-      );
-    });
-
-    it("guarantees downtime is saved as disabled", async () => {
-      await StorageService.saveSettings({
-        themeMode: "dark",
-        colorTheme: "apricot",
-        downtime: {
-          enabled: true as any,
-          startHour: 22,
-          startMinute: 0,
-          endHour: 6,
-          endMinute: 0,
-          activeDays: "everyday",
-        },
-      } as any);
-
-      expect(NativeBridge.syncDowntimeSettings).toHaveBeenCalledWith(
-        expect.objectContaining({ enabled: false })
-      );
-    });
-  });
-
   describe("Vibration Feedback & Test Action", () => {
     it("calls native bridge once on Android without double-vibrating", () => {
       expect(() => HapticsService.tick()).not.toThrow();
@@ -148,7 +102,6 @@ describe("Settings Redesign Verification", () => {
       });
 
       expect(NativeBridge.resumeEnforcement).not.toHaveBeenCalled();
-      expect(NativeBridge.syncDowntimeSettings).not.toHaveBeenCalled();
     });
   });
 

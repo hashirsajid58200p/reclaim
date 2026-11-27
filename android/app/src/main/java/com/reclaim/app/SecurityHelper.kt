@@ -31,8 +31,8 @@ object SecurityHelper {
     const val PREF_ENFORCEMENT_MODE = "pref_enforcement_mode"
     const val MODE_BANKING_SAFE = "banking_safe"
     const val MODE_INSTANT_ACCESSIBILITY = "instant_accessibility"
-    const val PREF_DYNAMIC_ICON_ENABLED = "pref_dynamic_icon_enabled"
     private const val PACKAGE_CACHE_TTL_MS = 5 * 60 * 1000L
+    @Volatile private var appPrefsMigrated: Boolean = false
     @Volatile private var cachedSecurePrefs: SharedPreferences? = null
     @Volatile private var cachedHomePackages: Set<String>? = null
     @Volatile private var cachedHomePackagesAt: Long = 0L
@@ -45,23 +45,30 @@ object SecurityHelper {
 
     fun getAppPrefs(context: Context): SharedPreferences {
         val prefs = context.getSharedPreferences("ReclaimPrefs", Context.MODE_PRIVATE)
-        val legacyPrefs = context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
-        if (prefs.all.isEmpty() && legacyPrefs.all.isNotEmpty()) {
-            val editor = prefs.edit()
-            for ((key, value) in legacyPrefs.all) {
-                when (value) {
-                    is Boolean -> editor.putBoolean(key, value)
-                    is Int -> editor.putInt(key, value)
-                    is Long -> editor.putLong(key, value)
-                    is Float -> editor.putFloat(key, value)
-                    is String -> editor.putString(key, value)
-                    is Set<*> -> @Suppress("UNCHECKED_CAST") editor.putStringSet(key, value as Set<String>)
+        if (!appPrefsMigrated) {
+            synchronized(this) {
+                if (!appPrefsMigrated) {
+                    val legacyPrefs = context.getSharedPreferences("TimeCellPrefs", Context.MODE_PRIVATE)
+                    if (!prefs.contains("locked_apps_json") && !prefs.contains("pref_color_theme") && legacyPrefs.all.isNotEmpty()) {
+                        val editor = prefs.edit()
+                        for ((key, value) in legacyPrefs.all) {
+                            when (value) {
+                                is Boolean -> editor.putBoolean(key, value)
+                                is Int -> editor.putInt(key, value)
+                                is Long -> editor.putLong(key, value)
+                                is Float -> editor.putFloat(key, value)
+                                is String -> editor.putString(key, value)
+                                is Set<*> -> @Suppress("UNCHECKED_CAST") editor.putStringSet(key, value as Set<String>)
+                            }
+                        }
+                        editor.apply()
+                    }
+                    if (prefs.getBoolean("enforcement_paused", false)) {
+                        prefs.edit().putBoolean("enforcement_paused", false).apply()
+                    }
+                    appPrefsMigrated = true
                 }
             }
-            editor.apply()
-        }
-        if (prefs.getBoolean("enforcement_paused", false)) {
-            prefs.edit().putBoolean("enforcement_paused", false).apply()
         }
         return prefs
     }
@@ -226,6 +233,7 @@ object SecurityHelper {
         homePackages: Set<String> = getHomePackages(context),
         imePackages: Set<String> = getImePackages(context)
     ): Boolean {
+        if (pkg == context.packageName || pkg == "com.reclaim.app" || pkg.startsWith("com.reclaim")) return true
         if (homePackages.contains(pkg) || imePackages.contains(pkg)) return true
         val lower = pkg.lowercase(java.util.Locale.US)
         if (lower.contains("launcher") || lower.contains("trebuchet") || lower.contains("quickstep")) {
@@ -502,11 +510,25 @@ object SecurityHelper {
                 if (isPersistedDailyLockActive(item)) {
                     val pkg = item.optString("packageName")
                     val updated = retained[pkg]
-                    item.put("isLocked", true)
-                    item.put("lockDate", todayStr)
-                    item.put("category", inferAppCategory(context, pkg, if (item.isNull("category")) "" else item.optString("category", "")))
-                    item.put("usedTodayMs", Math.max(item.optDouble("usedTodayMs", 0.0), updated?.optDouble("usedTodayMs", 0.0) ?: 0.0))
-                    retained[pkg] = item
+                    if (updated != null) {
+                        // Preserve lock state without throwing away metadata/category/icon/schedule updates
+                        updated.put("isLocked", true)
+                        updated.put("lockDate", todayStr)
+                        updated.put("usedTodayMs", Math.max(item.optDouble("usedTodayMs", 0.0), updated.optDouble("usedTodayMs", 0.0)))
+                        val prevExp = item.optLong("lockExpirationTimestamp", 0L)
+                        if (prevExp > 0L) {
+                            updated.put("lockExpirationTimestamp", prevExp)
+                        }
+                        if (updated.optLong("lockedAtTimestamp", 0L) <= 0L && item.optLong("lockedAtTimestamp", 0L) > 0L) {
+                            updated.put("lockedAtTimestamp", item.optLong("lockedAtTimestamp", 0L))
+                        }
+                        retained[pkg] = updated
+                    } else {
+                        item.put("isLocked", true)
+                        item.put("lockDate", todayStr)
+                        item.put("category", inferAppCategory(context, pkg, if (item.isNull("category")) "" else item.optString("category", "")))
+                        retained[pkg] = item
+                    }
                 }
             }
             for (item in retained.values) canonical.put(item)
@@ -770,6 +792,9 @@ object SecurityHelper {
 
             ReclaimAccessibilityService.lockedPackages.clear()
             ReclaimAccessibilityService.instance?.resetDailyUsage()
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                BlockOverlayActivity.dismissActive()
+            }
             ReclaimNotificationManager.resetDailyWarnings()
             Log.d(TAG, "Midnight reset successfully completed: lock flags cleared ($lockedBeforeResetCount locked apps unlocked).")
         } catch (e: Exception) {
@@ -1403,76 +1428,6 @@ object SecurityHelper {
         }
     }
 
-    fun getLatestActiveForegroundPackage(
-        context: Context,
-        lookbackMs: Long = 4 * 3600_000L
-    ): String? {
-        return try {
-            val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
-            val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
-            val isInteractive = pm?.isInteractive ?: true
-            val isKeyguardLocked = km?.isKeyguardLocked ?: false
-            if (!isInteractive || isKeyguardLocked) return null
-
-            val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-                ?: return null
-            val now = System.currentTimeMillis()
-            val queryStart = Math.max(0L, now - lookbackMs)
-            if (queryStart >= now) return null
-
-            val events = usageStatsManager.queryEvents(queryStart, now) ?: return null
-            val instanceMethod = getInstanceIdMethod
-            val useInstanceId = instanceMethod != null
-            val homePackages = getHomePackages(context)
-            val imePackages = getImePackages(context)
-            resolveActiveForegroundPackage(
-                events = buildUsageEventIterable(events, instanceMethod),
-                homePackages = homePackages,
-                imePackages = imePackages,
-                isInteractive = isInteractive,
-                isKeyguardLocked = isKeyguardLocked,
-                useInstanceId = useInstanceId
-            )
-        } catch (_: Exception) {
-            null
-        }
-    }
-
-    /**
-     * Queries UsageEvents for the most recent non-ignored resumed package without reading window content.
-     */
-    fun getLatestForegroundPackage(
-        context: Context,
-        minTimestampMs: Long = 0L,
-        lookbackMs: Long = 30_000L
-    ): String? {
-        return try {
-            val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-                ?: return null
-            val now = System.currentTimeMillis()
-            val queryStart = Math.max(now - lookbackMs, minTimestampMs)
-            if (queryStart >= now) return null
-            val events = usageStatsManager.queryEvents(queryStart, now) ?: return null
-            val imePackages = getImePackages(context)
-            val event = UsageEvents.Event()
-            var latestPkg: String? = null
-            var latestTime = 0L
-            while (events.hasNextEvent()) {
-                events.getNextEvent(event)
-                if (event.eventType == EVENT_ACTIVITY_RESUMED && event.timeStamp >= latestTime) {
-                    val pkg = event.packageName
-                    if (!pkg.isNullOrEmpty() && !isIgnoredSystemPackage(pkg, imePackages)) {
-                        latestPkg = pkg
-                        latestTime = event.timeStamp
-                    }
-                }
-            }
-            latestPkg
-        } catch (_: Exception) {
-            null
-        }
-    }
-
     /**
      * Locks a package immediately by updating SharedPreferences and in-memory set.
      */
@@ -1529,104 +1484,6 @@ object SecurityHelper {
             Log.d(TAG, "Marked package as locked: $packageName")
         } catch (e: Exception) {
             Log.e(TAG, "Error marking package locked", e)
-        }
-    }
-
-    /**
-     * Unlocks a package ONLY if its lock period has completed (now >= expiration).
-     */
-    @Synchronized
-    fun unlockPackage(context: Context, packageName: String): Boolean {
-        try {
-            val prefs = getPreferences(context)
-            val expiration = prefs.getLong(KEY_LOCK_EXPIRATION, 0L)
-            val now = System.currentTimeMillis()
-
-            val jsonString = prefs.getString(KEY_LOCKED_APPS_JSON, null)
-                ?: getAppPrefs(context).getString("locked_apps_json", null)
-                ?: return true
-            val jsonArray = JSONArray(jsonString)
-            var targetItem: org.json.JSONObject? = null
-            for (i in 0 until jsonArray.length()) {
-                val item = jsonArray.optJSONObject(i) ?: continue
-                if (item.optString("packageName") == packageName) {
-                    targetItem = item
-                    break
-                }
-            }
-
-            if (targetItem != null) {
-                val isLocked = targetItem.optBoolean("isLocked", false)
-                val scheduleType = targetItem.optString("scheduleType", "everyday")
-                val effectiveLimitMs = getEffectiveDailyLimitMs(
-                    targetItem.optDouble("dailyLimitMs", 0.0),
-                    targetItem.optDouble("weekendLimitMs", 0.0)
-                )
-                val usedTodayMs = targetItem.optDouble("usedTodayMs", 0.0)
-                val currentElapsed = Math.max(0.0, usedTodayMs)
-                val currentlyLocked = isLocked ||
-                    (isScheduleActiveToday(scheduleType) && effectiveLimitMs > 0 && currentElapsed >= effectiveLimitMs)
-
-                if (currentlyLocked) {
-                    val appExpiration = targetItem.optLong("lockExpirationTimestamp", 0L)
-                    val effectiveExpiration = if (appExpiration > 0) appExpiration else (if (expiration > 0) expiration else getNextMidnightTimestamp())
-                    if (now < effectiveExpiration) {
-                        Log.w(TAG, "Cannot unlock $packageName: lock period active until $effectiveExpiration (now=$now)")
-                        return false
-                    }
-                }
-            }
-
-            val updated = JSONArray()
-            for (i in 0 until jsonArray.length()) {
-                val item = jsonArray.optJSONObject(i)
-                if (item != null) {
-                    if (item.optString("packageName") != packageName) {
-                        updated.put(item)
-                    }
-                } else {
-                    if (jsonArray.optString(i) != packageName) {
-                        updated.put(jsonArray.get(i))
-                    }
-                }
-            }
-
-            val hasLocks = updated.length() > 0
-            prefs.edit()
-                .putString(KEY_LOCKED_APPS_JSON, updated.toString())
-                .putBoolean(KEY_HAS_ACTIVE_LOCKS, hasLocks)
-                .apply()
-
-            val reclaimPrefs = getAppPrefs(context)
-            reclaimPrefs.edit().putString("locked_apps_json", updated.toString()).apply()
-
-            ReclaimAccessibilityService.lockedPackages.remove(packageName)
-            Log.i(TAG, "Successfully unlocked package: $packageName")
-            return true
-        } catch (e: Exception) {
-            Log.e(TAG, "Error unlocking package $packageName", e)
-            return false
-        }
-    }
-
-    /**
-     * Night Watch has been removed as a product feature.
-     * Always returns false to guarantee apps are never blocked by legacy schedules.
-     */
-    fun isDowntimeActive(context: Context): Boolean {
-        return false
-    }
-
-    fun getDowntimeWindowString(context: Context): String {
-        return try {
-            val prefs = getAppPrefs(context)
-            val startHour = prefs.getInt("downtime_start_hour", 22)
-            val startMin = prefs.getInt("downtime_start_min", 0)
-            val endHour = prefs.getInt("downtime_end_hour", 6)
-            val endMin = prefs.getInt("downtime_end_min", 0)
-            String.format("%02d:%02d - %02d:%02d", startHour, startMin, endHour, endMin)
-        } catch (e: Exception) {
-            "22:00 - 06:00"
         }
     }
 
@@ -1931,10 +1788,6 @@ object SecurityHelper {
         getAppPrefs(context).edit().putString(PREF_ENFORCEMENT_MODE, sanitized).apply()
         return sanitized
     }
-
-    fun isDynamicIconEnabled(context: Context): Boolean = true
-
-    fun setDynamicIconEnabled(context: Context, enabled: Boolean): Boolean = true
 
     fun hasAnyActiveEnforcement(context: Context): Boolean {
         return try {
