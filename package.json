@@ -18,11 +18,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "https://github.com/<owner>/reclaim.git"
+    "url": "https://github.com/hashirsajid58200p/reclaim.git"
   },
-  "homepage": "https://github.com/<owner>/reclaim#readme",
+  "homepage": "https://github.com/hashirsajid58200p/reclaim#readme",
   "bugs": {
-    "url": "https://github.com/<owner>/reclaim/issues"
+    "url": "https://github.com/hashirsajid58200p/reclaim/issues"
   },
   "engines": {
     "node": ">=20.0.0"

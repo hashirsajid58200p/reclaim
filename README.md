@@ -4,17 +4,24 @@
   <p><strong>An analog-inspired, offline, zero-telemetry Android digital wellbeing utility.</strong></p>
 
   <p>
-    <img src="https://img.shields.io/badge/License-GPL--3.0--or--later-blue.svg" alt="License: GPL-3.0-or-later" />
+    <a href="https://github.com/hashirsajid58200p/reclaim/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/hashirsajid58200p/reclaim/ci.yml?branch=main" alt="CI Status" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/hashirsajid58200p/reclaim" alt="License: GPL-3.0-or-later" /></a>
+    <a href="https://github.com/hashirsajid58200p/reclaim/releases"><img src="https://img.shields.io/github/v/release/hashirsajid58200p/reclaim" alt="GitHub Release" /></a>
     <img src="https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024%2B)-green.svg" alt="Platform: Android 7.0+" />
     <img src="https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Zero%20INTERNET-informational.svg" alt="100% Offline" />
   </p>
 </div>
 
----
+This is the official repository of **Reclaim** (*"Your attention, your choice."*), an open-source, local-only Android screen-time and app-limit utility built with React Native, Expo, TypeScript, and native Kotlin background services. There are no user accounts, no cloud sync, no analytics SDKs, and **no `INTERNET` permission in release builds**.
 
-## Overview
-
-**Reclaim** (*"Your attention, your choice."*) is a local-only Android screen-time and app-limit utility built with React Native, Expo, TypeScript, and native Kotlin background services. There are no user accounts, no cloud sync, no analytics SDKs, and **no `INTERNET` permission in release builds**.
+<p align="center">
+  <img src="docs/screenshots/01-home-dashboard.png" alt="Home Dashboard" height="240" />
+  <img src="docs/screenshots/02-daily-limits.png" alt="Daily App Limits" height="240" />
+  <img src="docs/screenshots/03-add-limit.png" alt="Add App Limit" height="240" />
+  <img src="docs/screenshots/04-stats-overview.png" alt="Usage Stats Overview" height="240" />
+  <img src="docs/screenshots/05-stats-heatmap.png" alt="30-Day Usage Heatmap" height="240" />
+  <img src="docs/screenshots/06-settings-themes.png" alt="Themes and Category Limits" height="240" />
+</p>
 
 ## Key Features
 
@@ -86,7 +93,7 @@ reclaim/
 │   ├── fonts/                # Bundled Inter OTF weights + SIL OFL 1.1 / Apache-2.0 licenses
 │   └── illustrations/        # Themed illustrations (home, limits, onboarding, pdf, permissions, stats)
 ├── brand/                    # Authoritative SVG/PNG/XML vector logo kit
-├── docs/                     # Architecture, design system, permissions & release build docs
+├── docs/                     # Architecture, design system, permissions, release build docs & screenshots/
 ├── plugins/                  # Expo config plugin (withReclaimNativeModule.js)
 ├── scripts/                  # Brand asset pipeline (sync_logos.py)
 └── src/
@@ -110,8 +117,9 @@ reclaim/
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — Five-theme color tokens, typography, radii, and motion
 - [`docs/BUILDING_RELEASE.md`](docs/BUILDING_RELEASE.md) — Release keystore setup, env-based signing, and ProGuard/R8 guide
 
-## Contributing & Security
+## Feedback, Contributing & Security
 
+- Bug reports and feature requests can be submitted on [GitHub Issues](https://github.com/hashirsajid58200p/reclaim/issues).
 - Please read [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md) before opening a pull request.
 - Report security or privacy vulnerabilities privately as described in [`SECURITY.md`](SECURITY.md).
 
