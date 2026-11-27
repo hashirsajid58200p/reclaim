@@ -11,7 +11,7 @@ import {
   View,
   ViewStyle,
 } from "react-native";
-import { useApp } from "../../context/AppContext";
+import { useThemeTokens } from "../../context/AppContext";
 import { HapticsService } from "../../services/haptics";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 
@@ -100,12 +100,6 @@ export const SpringPressable: React.FC<SpringPressableProps> = ({
   );
 };
 
-export interface SlidingSegmentedOption<T extends string | number> {
-  label: string;
-  value: T;
-  icon?: React.ReactNode;
-}
-
 export interface SlidingSegmentedControlProps<T extends string | number> {
   options: Array<{ label: string; value: T; icon?: React.ReactNode }>;
   value: T | null;
@@ -131,7 +125,7 @@ export function SlidingSegmentedControl<T extends string | number>({
   borderRadius = 8,
   fontSize = 12,
 }: SlidingSegmentedControlProps<T>) {
-  const { tokens } = useApp();
+  const { tokens } = useThemeTokens();
   const reduceMotion = useReducedMotion();
 
   const [trackWidth, setTrackWidth] = useState(0);
@@ -358,7 +352,7 @@ export function FlushSegmentedGroup<T extends string | number>({
   haptic = "none",
   gapBetweenIconAndText = 8,
 }: FlushSegmentedGroupProps<T>) {
-  const { tokens } = useApp();
+  const { tokens } = useThemeTokens();
   const resolvedBorderColor = borderColor ?? tokens.borderSubtle;
   const innerRadius = Math.max(0, borderRadius - 1);
 
@@ -399,6 +393,7 @@ export function FlushSegmentedGroup<T extends string | number>({
             <TouchableOpacity
               activeOpacity={0.85}
               onPress={() => {
+                if (isSelected) return;
                 if (haptic === "tick") HapticsService.tick();
                 else if (haptic === "pulse") HapticsService.pulse();
                 else if (haptic === "stamp") HapticsService.stamp();

@@ -65,9 +65,10 @@ class WeeklySummaryReceiver : BroadcastReceiver() {
             ): Long {
                 if (stats == null) return 0L
                 val bucketMap = HashMap<Pair<String, Long>, Long>()
+                val toleranceStart = windowStart - 24 * 3600_000L
                 for (stat in stats) {
                     if (stat.lastTimeStamp <= windowStart || stat.firstTimeStamp >= windowEnd) continue
-                    if (stat.firstTimeStamp < windowStart - 3600_000L) continue
+                    if (stat.firstTimeStamp < toleranceStart) continue
                     if (SecurityHelper.isExcludedFromUsageTotal(context, stat.packageName, homePackages, imePackages)) continue
                     val key = Pair(stat.packageName, stat.firstTimeStamp)
                     val prev = bucketMap[key] ?: 0L

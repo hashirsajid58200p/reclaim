@@ -29,7 +29,6 @@ object ReclaimNotificationManager {
     private const val KEY_NOTIF_WARNINGS = "notif_warnings_enabled"
     private const val KEY_NOTIF_LOCKS = "notif_locks_enabled"
     private const val KEY_NOTIF_RESET = "notif_reset_enabled"
-    private const val KEY_NOTIF_STATUS = "notif_status_enabled"
 
     @Volatile private var channelsInitialized = false
 

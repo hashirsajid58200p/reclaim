@@ -24,7 +24,6 @@ import { AllowanceEditorModal, AllowanceScheduleType } from "../components/modal
 import { SlidingSegmentedControl, SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { ADD_LIMIT_HERO_ASSETS, LIMIT_LOCKED_CAT_ASSETS } from "../constants/assets";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
-import { NativeBridge } from "../services/nativeBridge";
 import {
   inferAppCategory,
   getEffectiveDailyLimitMs,
@@ -57,6 +56,165 @@ const CATEGORIES = ["All", "Social", "Games", "Media", "Browsers", "Tools"];
 
 type SortMode = "alpha" | "usage";
 
+const APP_ROW_HEIGHT = 61;
+
+const formatAllowance = (limitMs: number) => {
+  const totalMinutes = Math.round(limitMs / 60000);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m / day`;
+  if (h > 0) return `${h}h / day`;
+  return `${m}m / day`;
+};
+
+const formatAppRowUsage = (usedTodayMs?: number): string => {
+  if (!usedTodayMs || usedTodayMs <= 0) return "0m today";
+  const totalMinutes = Math.round(usedTodayMs / 60000);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  if (h > 0 && m > 0) return `${h}h ${m}m today`;
+  if (h > 0) return `${h}h today`;
+  return `${m}m today`;
+};
+
+interface AddAppRowProps {
+  item: InstalledAppInfo;
+  isFirst: boolean;
+  isLast: boolean;
+  tracked: TrackedApp | undefined;
+  surfaceBg: string;
+  borderColor: string;
+  titleColor: string;
+  subtitleColor: string;
+  accentInk: string;
+  onPressRow: (app: InstalledAppInfo, tracked: TrackedApp | undefined) => void;
+  onToggleSwitch: (app: InstalledAppInfo, nextValue: boolean) => void;
+}
+
+const AddAppRow: React.FC<AddAppRowProps> = React.memo(({
+  item,
+  isFirst,
+  isLast,
+  tracked,
+  surfaceBg,
+  borderColor,
+  titleColor,
+  subtitleColor,
+  accentInk,
+  onPressRow,
+  onToggleSwitch,
+}) => {
+  const isAlreadyTracked = Boolean(tracked);
+  const isLocked = tracked ? isTrackedAppLockedToday(tracked) : false;
+  const configuredLimitMs = tracked
+    ? getEffectiveDailyLimitMs(tracked.dailyLimitMs, tracked.weekendLimitMs)
+    : 0;
+  const usageLabel = formatAppRowUsage(item.usedTodayMs);
+
+  return (
+    <View
+      style={{
+        width: "100%",
+        maxWidth: 520,
+        alignSelf: "center",
+        backgroundColor: surfaceBg,
+        borderColor,
+        borderLeftWidth: 1,
+        borderRightWidth: 1,
+        borderTopWidth: isFirst ? 1 : 0,
+        borderBottomWidth: isLast ? 1 : 0,
+        borderTopLeftRadius: isFirst ? 16 : 0,
+        borderTopRightRadius: isFirst ? 16 : 0,
+        borderBottomLeftRadius: isLast ? 16 : 0,
+        borderBottomRightRadius: isLast ? 16 : 0,
+        overflow: "hidden",
+      }}
+    >
+      <SpringPressable
+        haptic="none"
+        scaleTo={0.99}
+        accessibilityRole="button"
+        accessibilityLabel={`${item.appName}, ${usageLabel}${isAlreadyTracked && configuredLimitMs > 0 ? `, limit ${formatAllowance(configuredLimitMs)}` : ""}${isLocked ? ", locked" : ""}`}
+        onPress={() => onPressRow(item, tracked)}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "space-between",
+          paddingHorizontal: 16,
+          height: 60,
+        }}
+      >
+        <View className="flex-row items-center gap-3 flex-1 pr-2" style={{ minWidth: 110 }}>
+          <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={36} />
+          <View className="flex-1" style={{ gap: 2 }}>
+            <Text
+              numberOfLines={1}
+              style={{
+                color: titleColor,
+                fontFamily: "Inter-SemiBold",
+                fontSize: 14.5,
+                lineHeight: 20,
+                includeFontPadding: false,
+              }}
+            >
+              {item.appName}
+            </Text>
+            <Text
+              style={{
+                color: subtitleColor,
+                fontFamily: "Inter-Regular",
+                fontSize: 12,
+                lineHeight: 16,
+                fontVariant: ["tabular-nums"],
+                includeFontPadding: false,
+              }}
+            >
+              {usageLabel}
+            </Text>
+          </View>
+        </View>
+
+        <View className="flex-row items-center gap-2.5" style={{ flexShrink: 0 }}>
+          {isAlreadyTracked && isLocked ? (
+            <StatusPill isLocked={true} />
+          ) : (
+            isAlreadyTracked &&
+            configuredLimitMs > 0 && (
+              <Text
+                maxFontSizeMultiplier={1.3}
+                style={{
+                  color: accentInk,
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 12,
+                  lineHeight: 16,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {formatAllowance(configuredLimitMs)}
+              </Text>
+            )
+          )}
+          <Switch
+            value={isAlreadyTracked}
+            onValueChange={(next) => onToggleSwitch(item, next)}
+            accessibilityLabel={`Toggle daily limit for ${item.appName}`}
+          />
+        </View>
+      </SpringPressable>
+
+      {!isLast && (
+        <View
+          style={{
+            height: 1,
+            marginLeft: 64,
+            backgroundColor: borderColor,
+          }}
+        />
+      )}
+    </View>
+  );
+});
+
 export const AddAppScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const {
@@ -68,6 +226,7 @@ export const AddAppScreen: React.FC = () => {
     effectiveTheme,
     colorTheme,
     todayDeviceUsage,
+    getInstalledAppsCached,
   } = useApp();
   const resolvedTheme = resolveColorTheme(colorTheme);
   const isDark = effectiveTheme === "dark";
@@ -134,15 +293,15 @@ export const AddAppScreen: React.FC = () => {
     };
   }, []);
 
-  const loadInstalledApps = useCallback(() => {
+  const loadInstalledApps = useCallback((forceRefresh = false) => {
     const reqId = ++loadReqIdRef.current;
     setLoading(true);
     setLoadError(null);
-    NativeBridge.getInstalledAppsResult()
+    getInstalledAppsCached(forceRefresh)
       .then((res) => {
         if (!isMountedRef.current || reqId !== loadReqIdRef.current) return;
         if (res.status !== "success") {
-          setLoadError(res.errorMessage || "Could not load installed apps.");
+          setLoadError("Could not load installed apps.");
         }
         setAppsList(res.apps);
         setLoading(false);
@@ -152,7 +311,7 @@ export const AddAppScreen: React.FC = () => {
         setLoadError("Could not load installed apps.");
         setLoading(false);
       });
-  }, []);
+  }, [getInstalledAppsCached]);
 
   useEffect(() => {
     loadInstalledApps();
@@ -259,13 +418,11 @@ export const AddAppScreen: React.FC = () => {
   const promptRemoveLimit = useCallback(
     (app: InstalledAppInfo, tracked?: TrackedApp, fromSwitch = false) => {
       if (tracked && isTrackedAppLockedToday(tracked)) {
-        if (!fromSwitch) {
-          HapticsService.stamp();
-        }
+        HapticsService.stamp();
         setDialogConfig({
           visible: true,
           title: `${app.appName} is locked`,
-          description: "Locked apps can't be removed until 12:00 AM",
+          description: "Locked apps can't be removed until 12:00 AM.",
           heroImage: LIMIT_LOCKED_CAT_ASSETS[resolvedTheme] || LIMIT_LOCKED_CAT_ASSETS.glacier,
           heroImageLabel: "Cat guarding a padlock saying no",
           variant: "info",
@@ -315,37 +472,49 @@ export const AddAppScreen: React.FC = () => {
     const totalMs = (savedHours * 3600 + savedMinutes * 60) * 1000;
     if (totalMs < 60000) {
       setShowConfigModal(false);
-      setDialogConfig({
-        visible: true,
-        title: "Minimum limit required",
-        description: "Daily limits must be at least 1 minute.",
-        variant: "warning",
-        singleButton: true,
-        confirmLabel: "OK",
-        onCancel: closeDialog,
-      });
+      setTimeout(() => {
+        if (!isMountedRef.current) return;
+        setDialogConfig({
+          visible: true,
+          title: "Minimum limit required",
+          description: "Daily limits must be at least 1 minute.",
+          variant: "warning",
+          singleButton: true,
+          confirmLabel: "OK",
+          onCancel: closeDialog,
+        });
+      }, 140);
       return;
     }
 
     setShowConfigModal(false);
 
     if (modalMode === "edit") {
-      const res = await updateAppAllowance(selectedApp.packageName, totalMs, savedScheduleType);
+      const existingTracked = trackedMap.get(selectedApp.packageName);
+      const res = await updateAppAllowance(
+        selectedApp.packageName,
+        totalMs,
+        savedScheduleType,
+        existingTracked?.weekendLimitMs
+      );
       if (!isMountedRef.current) return;
       if (!res.success) {
-        if (res.code === "LOCKED") {
-          showLimitLockedDialog();
-        } else {
-          setDialogConfig({
-            visible: true,
-            title: "Could not update limit",
-            description: res.error || "Please check permissions and try again.",
-            variant: "danger",
-            singleButton: true,
-            confirmLabel: "OK",
-            onCancel: closeDialog,
-          });
-        }
+        setTimeout(() => {
+          if (!isMountedRef.current) return;
+          if (res.code === "LOCKED") {
+            showLimitLockedDialog();
+          } else {
+            setDialogConfig({
+              visible: true,
+              title: "Could not update limit",
+              description: res.error || "Please check permissions and try again.",
+              variant: "danger",
+              singleButton: true,
+              confirmLabel: "OK",
+              onCancel: closeDialog,
+            });
+          }
+        }, 140);
         return;
       }
       HapticsService.tick();
@@ -358,7 +527,6 @@ export const AddAppScreen: React.FC = () => {
       selectedApp.appName,
       totalMs,
       selectedApp.category,
-      undefined,
       selectedApp.iconBase64,
       selectedApp.iconUri,
       savedScheduleType
@@ -408,162 +576,61 @@ export const AddAppScreen: React.FC = () => {
     });
   }, [enrichedApps, trackedMap, searchQuery, selectedCategory, sortMode]);
 
-  const formatAllowance = (limitMs: number) => {
-    const totalMinutes = Math.round(limitMs / 60000);
-    const h = Math.floor(totalMinutes / 60);
-    const m = totalMinutes % 60;
-    if (h > 0 && m > 0) return `${h}h ${m}m / day`;
-    if (h > 0) return `${h}h / day`;
-    return `${m}m / day`;
-  };
-
   const activeLimitsCount = trackedApps.length;
   const lockedTodayCount = useMemo(
     () => trackedApps.filter((app) => isTrackedAppLockedToday(app)).length,
     [trackedApps, localDay]
   );
 
-  const renderAppItem = useCallback(
-    ({ item, index }: { item: InstalledAppInfo; index: number }) => {
-      const isFirst = index === 0;
-      const isLast = index === filteredApps.length - 1;
-      const tracked = trackedMap.get(item.packageName);
-      const isAlreadyTracked = Boolean(tracked);
-      const isLocked = tracked ? isTrackedAppLockedToday(tracked) : false;
-      const configuredLimitMs = tracked
-        ? getEffectiveDailyLimitMs(tracked.dailyLimitMs, tracked.weekendLimitMs)
-        : 0;
-
-      const formatUsage = () => {
-        if (!item.usedTodayMs || item.usedTodayMs <= 0) return "0m today";
-        const totalMinutes = Math.round(item.usedTodayMs / 60000);
-        const h = Math.floor(totalMinutes / 60);
-        const m = totalMinutes % 60;
-        if (h > 0 && m > 0) return `${h}h ${m}m today`;
-        if (h > 0) return `${h}h today`;
-        return `${m}m today`;
-      };
-
-      return (
-        <View
-          style={{
-            width: "100%",
-            maxWidth: 520,
-            alignSelf: "center",
-            backgroundColor: surfaceBg,
-            borderColor,
-            borderLeftWidth: 1,
-            borderRightWidth: 1,
-            borderTopWidth: isFirst ? 1 : 0,
-            borderBottomWidth: isLast ? 1 : 0,
-            borderTopLeftRadius: isFirst ? 16 : 0,
-            borderTopRightRadius: isFirst ? 16 : 0,
-            borderBottomLeftRadius: isLast ? 16 : 0,
-            borderBottomRightRadius: isLast ? 16 : 0,
-            overflow: "hidden",
-          }}
-        >
-          <SpringPressable
-            haptic="none"
-            scaleTo={0.99}
-            accessibilityRole="button"
-            accessibilityLabel={`${item.appName}, ${formatUsage()}${isAlreadyTracked && configuredLimitMs > 0 ? `, limit ${formatAllowance(configuredLimitMs)}` : ""}${isLocked ? ", locked" : ""}`}
-            onPress={() =>
-              tracked ? openEditLimitModal(item, tracked) : openAddLimitModal(item)
-            }
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              justifyContent: "space-between",
-              paddingHorizontal: 16,
-              paddingVertical: 12,
-              minHeight: 60,
-            }}
-          >
-            {/* Left: 36dp Icon + Aligned Title & Usage Column */}
-            <View className="flex-row items-center gap-3 flex-1 pr-2" style={{ minWidth: 110 }}>
-              <AppIcon iconUri={item.iconUri} iconBase64={item.iconBase64} size={36} />
-              <View className="flex-1" style={{ gap: 2 }}>
-                <Text
-                  numberOfLines={1}
-                  style={{
-                    color: titleColor,
-                    fontFamily: "Inter-SemiBold",
-                    fontSize: 14.5,
-                    lineHeight: 20,
-                    includeFontPadding: false,
-                  }}
-                >
-                  {item.appName}
-                </Text>
-                <Text
-                  style={{
-                    color: subtitleColor,
-                    fontFamily: "Inter-Regular",
-                    fontSize: 12,
-                    lineHeight: 16,
-                    fontVariant: ["tabular-nums"],
-                    includeFontPadding: false,
-                  }}
-                >
-                  {formatUsage()}
-                </Text>
-              </View>
-            </View>
-
-            {/* Right: Active Limit Meta + Toggle */}
-            <View className="flex-row items-center gap-2.5" style={{ flexShrink: 0 }}>
-              {isAlreadyTracked && isLocked ? (
-                <StatusPill isLocked={true} />
-              ) : (
-                isAlreadyTracked &&
-                configuredLimitMs > 0 && (
-                  <Text
-                    maxFontSizeMultiplier={1.3}
-                    style={{
-                      color: accentInk,
-                      fontFamily: "Inter-SemiBold",
-                      fontSize: 12,
-                      lineHeight: 16,
-                      fontVariant: ["tabular-nums"],
-                    }}
-                  >
-                    {formatAllowance(configuredLimitMs)}
-                  </Text>
-                )
-              )}
-              <Switch
-                value={isAlreadyTracked}
-                onValueChange={(next) => handleToggleApp(item, next)}
-                accessibilityLabel={`Toggle daily limit for ${item.appName}`}
-              />
-            </View>
-          </SpringPressable>
-
-          {!isLast && (
-            <View
-              style={{
-                height: 1,
-                marginLeft: 64,
-                backgroundColor: borderColor,
-              }}
-            />
-          )}
-        </View>
-      );
+  const handlePressRow = useCallback(
+    (app: InstalledAppInfo, tracked: TrackedApp | undefined) => {
+      if (tracked) {
+        openEditLimitModal(app, tracked);
+      } else {
+        openAddLimitModal(app);
+      }
     },
+    [openEditLimitModal, openAddLimitModal]
+  );
+
+  const renderAppItem = useCallback(
+    ({ item, index }: { item: InstalledAppInfo; index: number }) => (
+      <AddAppRow
+        item={item}
+        isFirst={index === 0}
+        isLast={index === filteredApps.length - 1}
+        tracked={trackedMap.get(item.packageName)}
+        surfaceBg={surfaceBg}
+        borderColor={borderColor}
+        titleColor={titleColor}
+        subtitleColor={subtitleColor}
+        accentInk={accentInk}
+        onPressRow={handlePressRow}
+        onToggleSwitch={handleToggleApp}
+      />
+    ),
     [
       filteredApps.length,
-      openAddLimitModal,
-      openEditLimitModal,
-      handleToggleApp,
       trackedMap,
       surfaceBg,
       borderColor,
       titleColor,
       subtitleColor,
       accentInk,
+      handlePressRow,
+      handleToggleApp,
     ]
+  );
+
+  const keyExtractor = useCallback((item: InstalledAppInfo) => item.packageName, []);
+
+  const getItemLayout = useCallback(
+    (_data: ArrayLike<InstalledAppInfo> | null | undefined, index: number) => ({
+      length: APP_ROW_HEIGHT,
+      offset: APP_ROW_HEIGHT * index,
+      index,
+    }),
+    []
   );
 
   const listHeader = useMemo(() => {
@@ -625,13 +692,17 @@ export const AddAppScreen: React.FC = () => {
             </Text>
           </View>
 
+        {!isSearchFocused && (
           <Image
             source={ADD_LIMIT_HERO_ASSETS[resolvedTheme] || ADD_LIMIT_HERO_ASSETS.glacier}
+            fadeDuration={0}
+            resizeMethod="resize"
             resizeMode="contain"
             accessible
             accessibilityLabel="Cat setting an app timer limit"
             style={{ width: 88, height: 66 }}
           />
+        )}
         </View>
 
         {/* Search Field */}
@@ -809,7 +880,7 @@ export const AddAppScreen: React.FC = () => {
           className="px-5 pt-2"
           style={{ width: "100%", maxWidth: 560, alignSelf: "center" }}
         >
-          <InlineNotice message={loadError} onRetry={loadInstalledApps} />
+          <InlineNotice message={loadError} onRetry={() => loadInstalledApps(true)} />
         </View>
       )}
 
@@ -835,11 +906,11 @@ export const AddAppScreen: React.FC = () => {
           <FlatList
             data={filteredApps}
             extraData={trackedMap}
-            keyExtractor={(item) => item.packageName}
+            keyExtractor={keyExtractor}
             renderItem={renderAppItem}
+            getItemLayout={getItemLayout}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            removeClippedSubviews
             contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 + Math.max(insets.bottom, 16) }}
             initialNumToRender={14}
             maxToRenderPerBatch={10}
@@ -897,7 +968,11 @@ export const AddAppScreen: React.FC = () => {
             ? () => {
                 const target = selectedApp;
                 setShowConfigModal(false);
-                promptRemoveLimit(target, trackedMap.get(target.packageName));
+                setTimeout(() => {
+                  if (isMountedRef.current) {
+                    promptRemoveLimit(target, trackedMap.get(target.packageName));
+                  }
+                }, 140);
               }
             : undefined
         }

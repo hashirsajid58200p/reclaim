@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { StorageService } from "../services/storage";
-import { getDonutSegmentColors, THEME_DONUT_SHADES_DARK, THEME_DONUT_SHADES_LIGHT } from "../theme/tokens";
+import { getDonutSegmentColors, THEME_DONUT_SHADES_DARK } from "../theme/tokens";
 import { ExportService } from "../services/exportService";
 import { ColorTheme, TrackedApp } from "../types";
 import AsyncStorage from "@react-native-async-storage/async-storage";

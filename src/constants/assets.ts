@@ -274,8 +274,30 @@ export function getGreetingMeta(dateOrHour?: Date | number): {
   };
 }
 
+export const MONTH_NAMES_SHORT = [
+  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+] as const;
+
 export function getDefaultAvatarId(gender?: UserGender): AvatarId {
   return gender === "female" ? "female_1" : "male_1";
+}
+
+export function inferInitialGender(userGender?: UserGender, avatarId?: string): UserGender {
+  if (userGender === "female" || userGender === "male") {
+    return userGender;
+  }
+  if (avatarId?.startsWith("female_")) {
+    return "female";
+  }
+  return "male";
+}
+
+export function resolvePresetForGender(candidateId: string | undefined, gender: UserGender): AvatarId {
+  const match = PRESET_AVATARS.find(
+    (preset) => preset.id === candidateId && preset.gender === gender
+  );
+  return match ? match.id : getDefaultAvatarId(gender);
 }
 
 export function getAvatarImageSource(

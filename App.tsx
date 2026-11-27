@@ -95,18 +95,12 @@ const MainContent: React.FC = () => {
         return <OnboardingScreen />;
       case "permissions":
         return <PermissionsScreen />;
-      case "home":
-        return <HomeScreen />;
       case "add_app":
         return <AddAppScreen />;
-      case "stats":
-        return <StatsScreen />;
-      case "settings":
-        return <SettingsScreen />;
       case "profile":
         return <ProfileScreen />;
       default:
-        return <HomeScreen />;
+        return null;
     }
   };
 

@@ -192,10 +192,12 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = React.memo(({
     const resolvedTotalMs = totalMs > 0 ? Math.max(totalMs, topAppsSum) : topAppsSum;
     const rawRemainingMs = resolvedTotalMs > 0 ? Math.max(0, resolvedTotalMs - topAppsSum) : 0;
     const hasOtherSegment = rawRemainingMs > MIN_DISPLAYED_APP_USAGE_MS;
-    const remainingMs = hasOtherSegment ? rawRemainingMs : 0;
+    const includeOtherSlice = hasOtherSegment || (totalMs > 0 && topApps.length === 0);
+    const remainingMs = includeOtherSlice ? Math.max(rawRemainingMs, totalMs) : 0;
     const effectiveTotal = hasOtherSegment ? resolvedTotalMs : topAppsSum;
+    const displayTotal = includeOtherSlice ? Math.max(effectiveTotal, totalMs) : effectiveTotal;
 
-    if (totalMs <= 0 || (topApps.length === 0 && !hasOtherSegment)) {
+    if (totalMs <= 0 || displayTotal <= 0) {
       return {
         hasUsage: false,
         segments: [] as ComputedSegment[],
@@ -212,7 +214,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = React.memo(({
       app,
     }));
 
-    if (hasOtherSegment) {
+    if (includeOtherSlice) {
       rawSegments.push({
         key: "__other__",
         label: "Other apps",
@@ -307,7 +309,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = React.memo(({
       segments: computedSegments,
       floatingBadges: positionedBadges,
       selectedSegment: matchedSelectedSegment,
-      effectiveTotalMs: effectiveTotal,
+      effectiveTotalMs: displayTotal,
     };
   }, [
     apps,
@@ -324,7 +326,6 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = React.memo(({
     stageCenterX,
     stageCenterY,
     surfaces.inactiveDot,
-    tokens.accent,
   ]);
 
   const innerDiameter = Math.max(108, ringSize - strokeWidth * 2 - 24);

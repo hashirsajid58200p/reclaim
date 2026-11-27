@@ -1,6 +1,6 @@
 import React from "react";
 import { Text, View } from "react-native";
-import { useApp } from "../../context/AppContext";
+import { useThemeTokens } from "../../context/AppContext";
 
 export type StatusPillState = "locked" | "active" | "idle" | "permitted" | "warning";
 
@@ -11,13 +11,13 @@ interface StatusPillProps {
   icon?: React.ReactNode;
 }
 
-export const StatusPill: React.FC<StatusPillProps> = ({
+export const StatusPill: React.FC<StatusPillProps> = React.memo(({
   isLocked,
   status,
   label,
   icon,
 }) => {
-  const { tokens } = useApp();
+  const { tokens } = useThemeTokens();
   const resolvedStatus: StatusPillState = status || (isLocked ? "locked" : "active");
 
   let backgroundColor = "transparent";
@@ -95,4 +95,4 @@ export const StatusPill: React.FC<StatusPillProps> = ({
       </Text>
     </View>
   );
-};
+});

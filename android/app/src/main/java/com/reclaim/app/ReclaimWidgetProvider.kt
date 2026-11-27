@@ -46,27 +46,11 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
         )
 
         fun getThemeAccentHex(context: Context): String {
-            val prefs = SecurityHelper.getAppPrefs(context)
-            val theme = (prefs.getString("pref_color_theme", "glacier") ?: "glacier").lowercase()
-            return when (theme) {
-                "ocean" -> "#8ED3CC"
-                "coral" -> "#E8A08F"
-                "mint" -> "#A9D8B2"
-                "apricot" -> "#EDB075"
-                else -> "#9CBFF0"
-            }
+            return ReclaimAccessibilityService.getNativeThemeColors(context).fill
         }
 
         private fun getThemeLightInkHex(context: Context): String {
-            val prefs = SecurityHelper.getAppPrefs(context)
-            val theme = (prefs.getString("pref_color_theme", "glacier") ?: "glacier").lowercase()
-            return when (theme) {
-                "ocean" -> "#276862"
-                "coral" -> "#965043"
-                "mint" -> "#326343"
-                "apricot" -> "#8B4C1F"
-                else -> "#315D94"
-            }
+            return ReclaimAccessibilityService.getNativeThemeColors(context).lightInk
         }
 
         private fun resolveWidgetBgDrawable(themeKey: String, dark: Boolean): Int {
@@ -201,6 +185,17 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
                         views.setTextViewText(R.id.widget_status, "Locked")
                         views.setTextColor(R.id.widget_status, statusAccentColor)
                         views.setTextViewText(R.id.widget_app_name, lockedAppName)
+                        views.setTextViewText(R.id.widget_remaining, "Locked until 12:00 AM")
+                        setWidgetProgress(views, themeKey, dark, accentColor, 100)
+                    } else if (SecurityHelper.getCategoryLimits(context).any { (cat, cap) -> cap > 0L && SecurityHelper.isCategoryLimitExceeded(context, cat) }) {
+                        val lockedCat = SecurityHelper.getCategoryLimits(context).entries.firstOrNull { (cat, cap) ->
+                            cap > 0L && SecurityHelper.isCategoryLimitExceeded(context, cat)
+                        }?.key ?: "Category"
+                        val catLabel = lockedCat.lowercase().replaceFirstChar { it.uppercase() }
+                        views.setTextViewText(R.id.widget_header, "Reclaim")
+                        views.setTextViewText(R.id.widget_status, "Locked")
+                        views.setTextColor(R.id.widget_status, statusAccentColor)
+                        views.setTextViewText(R.id.widget_app_name, "$catLabel limit reached")
                         views.setTextViewText(R.id.widget_remaining, "Locked until 12:00 AM")
                         setWidgetProgress(views, themeKey, dark, accentColor, 100)
                     } else if (mostConstrainedApp != null) {

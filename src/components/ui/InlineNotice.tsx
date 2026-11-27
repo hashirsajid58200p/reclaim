@@ -1,7 +1,7 @@
 import React from "react";
 import { View, Text, Pressable } from "react-native";
 import { ArrowCounterClockwiseIcon, WarningCircleIcon } from "phosphor-react-native";
-import { useApp } from "../../context/AppContext";
+import { useThemeTokens } from "../../context/AppContext";
 
 export interface InlineNoticeProps {
   message: string;
@@ -10,13 +10,13 @@ export interface InlineNoticeProps {
   variant?: "warning" | "danger";
 }
 
-export const InlineNotice: React.FC<InlineNoticeProps> = ({
+export const InlineNotice: React.FC<InlineNoticeProps> = React.memo(({
   message,
   onRetry,
   retryLabel = "Retry",
   variant = "warning",
 }) => {
-  const { tokens } = useApp();
+  const { tokens } = useThemeTokens();
   const isDanger = variant === "danger";
   return (
     <View
@@ -68,4 +68,4 @@ export const InlineNotice: React.FC<InlineNoticeProps> = ({
       )}
     </View>
   );
-};
+});

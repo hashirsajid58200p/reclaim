@@ -1,6 +1,5 @@
 package com.reclaim.app
 
-import android.app.KeyguardManager
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -12,7 +11,6 @@ import android.media.ToneGenerator
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
-import android.os.PowerManager
 import android.os.SystemClock
 import android.util.Log
 import android.util.TypedValue
@@ -28,8 +26,6 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
-import org.json.JSONArray
-import java.util.Calendar
 import java.util.Locale
 
 class ReclaimOverlayController(
@@ -285,10 +281,12 @@ class ReclaimOverlayController(
     @Volatile var isCountdownShowing: Boolean = false
         private set
     @Volatile internal var countdownPackage: String? = null
+    @Volatile private var countdownMode: BlockMode = BlockMode.DAILY_LIMIT
+    @Volatile private var countdownExtraInfo: String = ""
     private var countdownDeadlineMs: Long = 0L
     private var countdownSeconds: Int = 10
-    private var countdownTv: TextView? = null
-    private var countdownToneGen: ToneGenerator? = null
+    @Volatile private var countdownTv: TextView? = null
+    @Volatile private var countdownToneGen: ToneGenerator? = null
 
     // On-demand Block Screen State (detached via removeViewImmediate when hidden)
     private var blockOverlayRefs: BlockScreenRefs? = null
@@ -306,18 +304,13 @@ class ReclaimOverlayController(
     @Volatile var closingTargetPackage: String? = null
     @Volatile var closingFromHomeUntilMs: Long = 0L
     @Volatile var currentForegroundPackage: String? = null
-    @Volatile var currentSessionStartTime: Long = 0L
 
     fun isOverlayOrCountdownActive(): Boolean {
         return activeOverlayPackage != null || isCountdownShowing
     }
 
     fun isScreenLockedOrOff(): Boolean {
-        val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
-        val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        val isInteractive = pm?.isInteractive ?: true
-        val isKeyguardLocked = km?.isKeyguardLocked ?: false
-        return !isInteractive || isKeyguardLocked
+        return SecurityHelper.isScreenLockedOrOff(context)
     }
 
     fun isRecentsEvent(pkg: String?, cls: String?): Boolean {
@@ -368,20 +361,26 @@ class ReclaimOverlayController(
             }
 
             val now = SystemClock.elapsedRealtime()
-            val remaining = Math.max(0, ((countdownDeadlineMs - now + 999) / 1000).toInt())
+            val remainingMs = countdownDeadlineMs - now
+            val remaining = if (remainingMs <= 0L) 0 else Math.max(1, ((remainingMs + 999L) / 1000L).toInt())
             countdownSeconds = remaining
 
             if (countdownSeconds <= 0) {
                 val targetPkg = countdownPackage ?: ""
+                val mode = countdownMode
+                val extra = countdownExtraInfo
                 removeCountdownOverlay()
                 if (targetPkg.isNotEmpty()) {
                     val verifyAndLock = Runnable {
                         val activePkg = SecurityHelper.getLatestActiveForegroundPackageIncremental(context.applicationContext)
                             ?: currentForegroundPackage
-                        if (!isScreenLockedOrOff() && activePkg == targetPkg) {
-                            ReclaimAccessibilityService.lockedPackages.add(targetPkg)
-                            SecurityHelper.lockPackage(context.applicationContext, targetPkg)
-                            enforceBlock(targetPkg, BlockMode.DAILY_LIMIT)
+                        val stillInTargetOrTransient = activePkg == targetPkg || (activePkg != null && isIgnoredPackage(activePkg))
+                        if (!isScreenLockedOrOff() && stillInTargetOrTransient) {
+                            if (mode == BlockMode.DAILY_LIMIT) {
+                                ReclaimAccessibilityService.lockedPackages.add(targetPkg)
+                                SecurityHelper.lockPackage(context.applicationContext, targetPkg)
+                            }
+                            enforceBlock(targetPkg, mode, extra)
                         }
                     }
                     if (onBackgroundCheckRequested != null) {
@@ -393,7 +392,8 @@ class ReclaimOverlayController(
             } else {
                 playCountdownTickFeedback()
                 countdownTv?.text = countdownSeconds.toString()
-                mainHandler.postDelayed(this, 1000L)
+                val nextStepDelay = Math.min(1000L, Math.max(250L, remainingMs - ((remaining - 1) * 1000L)))
+                mainHandler.postDelayed(this, nextStepDelay)
             }
         }
     }
@@ -654,70 +654,37 @@ class ReclaimOverlayController(
         try {
             SecurityHelper.ensureDailyResetIfNeeded(context)
             val now = System.currentTimeMillis()
-            val prefs = SecurityHelper.getAppPrefs(context)
-            val jsonString = prefs.getString("locked_apps_json", null) ?: return false
-            val jsonArray = JSONArray(jsonString)
-            for (i in 0 until jsonArray.length()) {
-                val itemObj = jsonArray.optJSONObject(i) ?: continue
-                val pkg = itemObj.optString("packageName")
-                if (pkg == packageName) {
-                    var lockExpirationTimestamp = itemObj.optLong("lockExpirationTimestamp", 0L)
-                    if (lockExpirationTimestamp <= 0L) {
-                        val lockDate = itemObj.optString("lockDate", "")
-                        if (lockDate.isNotEmpty()) {
-                            try {
-                                val parts = lockDate.split("-")
-                                if (parts.size == 3) {
-                                    val cal = Calendar.getInstance().apply {
-                                        set(Calendar.YEAR, parts[0].toInt())
-                                        set(Calendar.MONTH, parts[1].toInt() - 1)
-                                        set(Calendar.DAY_OF_MONTH, parts[2].toInt())
-                                        add(Calendar.DAY_OF_YEAR, 1)
-                                        set(Calendar.HOUR_OF_DAY, 0)
-                                        set(Calendar.MINUTE, 0)
-                                        set(Calendar.SECOND, 0)
-                                        set(Calendar.MILLISECOND, 0)
-                                    }
-                                    lockExpirationTimestamp = cal.timeInMillis
-                                }
-                            } catch (_: Exception) {}
-                        }
-                    }
+            val entry = SecurityHelper.getParsedLockedApp(context, packageName) ?: return false
 
-                    val lockExpired = lockExpirationTimestamp > 0L && now >= lockExpirationTimestamp
-                    if (lockExpired) {
-                        ReclaimAccessibilityService.lockedPackages.remove(packageName)
-                        SecurityHelper.ensureDailyResetIfNeeded(context)
-                    }
+            val lockExpired = entry.lockExpirationTimestamp > 0L && now >= entry.lockExpirationTimestamp
+            if (lockExpired) {
+                ReclaimAccessibilityService.lockedPackages.remove(packageName)
+                SecurityHelper.ensureDailyResetIfNeeded(context)
+            }
 
-                    val scheduleType = itemObj.optString("scheduleType", "everyday")
-                    if (!SecurityHelper.isScheduleActiveToday(scheduleType)) {
-                        ReclaimAccessibilityService.lockedPackages.remove(packageName)
-                        return false
-                    }
+            if (!SecurityHelper.isScheduleActiveToday(entry.scheduleType)) {
+                ReclaimAccessibilityService.lockedPackages.remove(packageName)
+                return false
+            }
 
-                    val isLocked = !lockExpired && itemObj.optBoolean("isLocked", false)
-                    if (isLocked || ReclaimAccessibilityService.lockedPackages.contains(packageName)) {
-                        return true
-                    }
+            val isLocked = !lockExpired && entry.isLocked
+            if (isLocked || ReclaimAccessibilityService.lockedPackages.contains(packageName)) {
+                return true
+            }
 
-                    val dailyLimitMs = itemObj.optDouble("dailyLimitMs", 0.0)
-                    val weekendLimitMs = itemObj.optDouble("weekendLimitMs", 0.0)
-                    val effectiveLimitMs = SecurityHelper.getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
-                    val storedUsedMs = if (lockExpired) 0.0 else itemObj.optDouble("usedTodayMs", 0.0)
-                    val rawInitial = if (lockExpired) 0.0 else itemObj.optDouble("initialUsageMs", 0.0)
+            val effectiveLimitMs = SecurityHelper.getEffectiveDailyLimitMs(entry.dailyLimitMs, entry.weekendLimitMs)
+            val storedUsedMs = if (lockExpired) 0.0 else entry.usedTodayMs
+            val rawInitial = if (lockExpired) 0.0 else entry.initialUsageMs
 
-                    if (effectiveLimitMs > 0) {
-                        val liveUsage = SecurityHelper.getTodayPackageUsage(context, packageName).toDouble()
-                        val effectiveInitial = if (liveUsage >= rawInitial) rawInitial else 0.0
-                        val elapsedUsage = Math.max(storedUsedMs, Math.max(0.0, liveUsage - effectiveInitial))
-                        if (elapsedUsage >= effectiveLimitMs) {
-                            return true
-                        }
-                    }
-                    return false
+            if (effectiveLimitMs > 0) {
+                val liveUsage = SecurityHelper.getTodayPackageUsage(context, packageName).toDouble()
+                val effectiveInitial = if (liveUsage >= rawInitial) rawInitial else 0.0
+                val elapsedUsage = Math.max(storedUsedMs, Math.max(0.0, liveUsage - effectiveInitial))
+                if (elapsedUsage >= effectiveLimitMs) {
+                    return true
                 }
             }
+            return false
         } catch (e: Exception) {
             Log.e(tag, "Error checking isAppBlocked", e)
         }
@@ -731,55 +698,82 @@ class ReclaimOverlayController(
                 return
             }
 
-            val prefs = SecurityHelper.getAppPrefs(context)
-            val jsonString = prefs.getString("locked_apps_json", null) ?: return
-            val jsonArray = JSONArray(jsonString)
-            for (i in 0 until jsonArray.length()) {
-                val itemObj = jsonArray.optJSONObject(i) ?: continue
-                if (itemObj.optString("packageName") == packageName) {
-                    val scheduleType = itemObj.optString("scheduleType", "everyday")
-                    if (!SecurityHelper.isScheduleActiveToday(scheduleType)) {
-                        return
-                    }
+            val fiveMinMs = 5 * 60 * 1000L
+            var bestRemainingMs = Long.MAX_VALUE
+            var bestMode = BlockMode.DAILY_LIMIT
+            var bestExtra = ""
 
-                    val dailyLimitMs = itemObj.optDouble("dailyLimitMs", 0.0)
-                    val weekendLimitMs = itemObj.optDouble("weekendLimitMs", 0.0)
-                    val effectiveLimitMs = SecurityHelper.getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
-                    if (effectiveLimitMs <= 0) return
+            val appCategory = SecurityHelper.getPackageCategory(context, packageName)
+            val catUsageCap = if (appCategory.isNotEmpty()) {
+                SecurityHelper.getCategoryUsageAndCapMs(context, appCategory)
+            } else {
+                null
+            }
+            if (catUsageCap != null) {
+                val (catUsageMs, catCapMs) = catUsageCap
+                val catRemaining = catCapMs - catUsageMs
+                if (catRemaining in 1L..fiveMinMs) {
+                    val remainingMins = Math.max(1, Math.ceil(catRemaining / 60000.0).toInt())
+                    val catLabel = appCategory.lowercase(Locale.US).replaceFirstChar { it.uppercase() }
+                    ReclaimNotificationManager.sendWarningNotification(
+                        context,
+                        "cat_$appCategory",
+                        "$catLabel apps",
+                        remainingMins
+                    )
+                }
+                if (catRemaining in 1L until 10_000L) {
+                    bestRemainingMs = catRemaining
+                    bestMode = BlockMode.CATEGORY_LIMIT
+                    bestExtra = appCategory
+                }
+            }
 
+            val entry = SecurityHelper.getParsedLockedApp(context, packageName)
+            if (entry != null && SecurityHelper.isScheduleActiveToday(entry.scheduleType)) {
+                val effectiveLimitMs = SecurityHelper.getEffectiveDailyLimitMs(entry.dailyLimitMs, entry.weekendLimitMs)
+                if (effectiveLimitMs > 0) {
                     val liveUsageMs = SecurityHelper.getTodayPackageUsage(context, packageName).toDouble()
-                    val rawInitial = itemObj.optDouble("initialUsageMs", 0.0)
-                    val effectiveInitial = if (liveUsageMs >= rawInitial) rawInitial else 0.0
-                    val storedUsedMs = itemObj.optDouble("usedTodayMs", 0.0)
-                    val totalUsage = Math.max(storedUsedMs, Math.max(0.0, liveUsageMs - effectiveInitial))
+                    val effectiveInitial = if (liveUsageMs >= entry.initialUsageMs) entry.initialUsageMs else 0.0
+                    val totalUsage = Math.max(entry.usedTodayMs, Math.max(0.0, liveUsageMs - effectiveInitial))
+                    val appRemainingMs = (effectiveLimitMs - totalUsage).toLong()
 
-                    val fiveMinMs = 5 * 60 * 1000.0
-                    if (totalUsage >= (effectiveLimitMs - fiveMinMs) && totalUsage < effectiveLimitMs) {
+                    if (appRemainingMs in 1L..fiveMinMs) {
                         val appName = resolveAppName(packageName)
-                        val remainingMs = (effectiveLimitMs - totalUsage).toLong()
-                        val remainingMins = Math.max(1, Math.ceil(remainingMs / 60000.0).toInt())
+                        val remainingMins = Math.max(1, Math.ceil(appRemainingMs / 60000.0).toInt())
                         ReclaimNotificationManager.sendWarningNotification(context, packageName, appName, remainingMins)
                     }
-
-                    if (totalUsage >= (effectiveLimitMs - 10000.0) && totalUsage < effectiveLimitMs) {
-                        val remainingMs = (effectiveLimitMs - totalUsage).toLong()
-                        val remainingSecs = Math.max(1, Math.min(10, ((remainingMs + 999) / 1000).toInt()))
-                        showCountdownOverlay(packageName, remainingSecs)
-                    } else if (totalUsage < (effectiveLimitMs - 10000.0)) {
-                        removeCountdownOverlay()
+                    if (appRemainingMs in 1L until 10_000L && appRemainingMs < bestRemainingMs) {
+                        bestRemainingMs = appRemainingMs
+                        bestMode = BlockMode.DAILY_LIMIT
+                        bestExtra = ""
                     }
-                    return
                 }
+            }
+
+            if (bestRemainingMs in 1L until 10_000L) {
+                showCountdownOverlay(packageName, bestRemainingMs, bestMode, bestExtra)
+            } else {
+                removeCountdownOverlay()
             }
         } catch (e: Exception) {
             Log.e(tag, "Error checking countdown", e)
         }
     }
 
-    fun showCountdownOverlay(packageName: String, remainingSecs: Int) {
+    fun showCountdownOverlay(
+        packageName: String,
+        remainingMs: Long,
+        mode: BlockMode = BlockMode.DAILY_LIMIT,
+        extraInfo: String = ""
+    ) {
         if (isCountdownShowing && countdownPackage == packageName) {
+            countdownMode = mode
+            countdownExtraInfo = extraInfo
             return
         }
+        val clampedMs = Math.max(1000L, Math.min(10_000L, remainingMs))
+        val remainingSecs = Math.max(1, Math.min(10, ((clampedMs + 999L) / 1000L).toInt()))
 
         val gen = countdownGen.incrementAndGet()
         val action = Runnable {
@@ -798,8 +792,10 @@ class ReclaimOverlayController(
                 isCountdownShowing = false
 
                 countdownPackage = packageName
+                countdownMode = mode
+                countdownExtraInfo = extraInfo
                 countdownSeconds = remainingSecs
-                countdownDeadlineMs = SystemClock.elapsedRealtime() + (remainingSecs * 1000L)
+                countdownDeadlineMs = SystemClock.elapsedRealtime() + clampedMs
 
                 val density = context.resources.displayMetrics.density
                 val themeColors = ReclaimAccessibilityService.getNativeThemeColors(context)
@@ -877,7 +873,8 @@ class ReclaimOverlayController(
                 isCountdownShowing = true
 
                 playCountdownTickFeedback()
-                mainHandler.postDelayed(countdownRunnable, 1000L)
+                val firstTickDelay = Math.min(1000L, Math.max(250L, clampedMs - ((remainingSecs - 1) * 1000L)))
+                mainHandler.postDelayed(countdownRunnable, firstTickDelay)
             } catch (e: Exception) {
                 Log.e(tag, "Failed to display countdown overlay", e)
             }
@@ -893,17 +890,17 @@ class ReclaimOverlayController(
     fun removeCountdownOverlay() {
         countdownGen.incrementAndGet()
         val hadCountdown = isCountdownShowing || countdownPackage != null || countdownOverlayView != null
-        mainHandler.removeCallbacks(countdownRunnable)
         isCountdownShowing = false
         countdownPackage = null
-        countdownTv = null
-        try {
-            countdownToneGen?.release()
-        } catch (_: Exception) {}
-        countdownToneGen = null
         if (!hadCountdown) return
 
         val action = Runnable {
+            mainHandler.removeCallbacks(countdownRunnable)
+            countdownTv = null
+            try {
+                countdownToneGen?.release()
+            } catch (_: Exception) {}
+            countdownToneGen = null
             try {
                 val view = countdownOverlayView
                 if (view != null) {
@@ -938,7 +935,6 @@ class ReclaimOverlayController(
         ) {
             if (latestActivePkg != null) {
                 currentForegroundPackage = latestActivePkg
-                currentSessionStartTime = System.currentTimeMillis()
             }
             hideBlockOverlay()
             if (isCountdownShowing) removeCountdownOverlay()
@@ -953,7 +949,6 @@ class ReclaimOverlayController(
         val activePkg = filteredLatest ?: currentForegroundPackage
         if (filteredLatest != null) {
             currentForegroundPackage = filteredLatest
-            currentSessionStartTime = System.currentTimeMillis()
             if (closingTargetPackage != null && filteredLatest != closingTargetPackage) {
                 closingTargetPackage = null
                 closingFromHomeUntilMs = 0L

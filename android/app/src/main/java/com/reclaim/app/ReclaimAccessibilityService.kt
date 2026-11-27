@@ -20,7 +20,6 @@ import android.widget.Button
 import android.widget.ImageView
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.modules.core.DeviceEventManagerModule
-import org.json.JSONArray
 import java.util.concurrent.ConcurrentHashMap
 
 class ReclaimAccessibilityService : AccessibilityService() {
@@ -34,14 +33,12 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
         // Real-time tracking (kept for compatibility across components)
         @Volatile var currentForegroundPackage: String? = null
-        @Volatile var currentSessionStartTime: Long = 0L
         private val fontCache = ConcurrentHashMap<String, Typeface>()
 
         data class ThemeColorSet(
             val fill: String,
             val onFill: String,
-            val containerDark: String,
-            val borderDark: String
+            val lightInk: String
         )
 
         data class NativeSurfaceSet(
@@ -84,11 +81,11 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
         fun getNativeThemeColors(context: Context): ThemeColorSet {
             return when (getNativeThemeKey(context)) {
-                "ocean" -> ThemeColorSet("#8ED3CC", "#102D2A", "#1A3B37", "#276862")
-                "coral" -> ThemeColorSet("#E8A08F", "#2A1714", "#3B231E", "#965043")
-                "mint" -> ThemeColorSet("#A9D8B2", "#193322", "#1F3826", "#326343")
-                "apricot" -> ThemeColorSet("#EDB075", "#302113", "#402816", "#8B4C1F")
-                else -> ThemeColorSet("#9CBFF0", "#142438", "#1F3147", "#315D94")
+                "ocean" -> ThemeColorSet("#8ED3CC", "#102D2A", "#276862")
+                "coral" -> ThemeColorSet("#E8A08F", "#2A1714", "#965043")
+                "mint" -> ThemeColorSet("#A9D8B2", "#193322", "#326343")
+                "apricot" -> ThemeColorSet("#EDB075", "#302113", "#8B4C1F")
+                else -> ThemeColorSet("#9CBFF0", "#142438", "#315D94")
             }
         }
 
@@ -172,8 +169,16 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
-            SecurityHelper.invalidatePackageCaches()
-            syncMonitoredPackagesToServiceInfo()
+            val replacing = intent?.getBooleanExtra(Intent.EXTRA_REPLACING, false) == true
+            val pkg = intent?.data?.schemeSpecificPart
+            monitorHandler?.post {
+                SecurityHelper.invalidatePackageCaches()
+                if (intent?.action == Intent.ACTION_PACKAGE_REMOVED && !replacing && !pkg.isNullOrEmpty()) {
+                    SecurityHelper.pruneUninstalledPackage(context, pkg)
+                }
+                syncMonitoredPackagesInternal()
+                AppMonitorService.ensureRunningIfNeeded(applicationContext)
+            }
         }
     }
 
@@ -231,7 +236,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 )
                 ctrl.evaluatePolledForegroundPackage(latestActivePkg)
                 currentForegroundPackage = ctrl.currentForegroundPackage
-                currentSessionStartTime = ctrl.currentSessionStartTime
 
                 val activePkg = ctrl.currentForegroundPackage
                 nextDelayMs = when {
@@ -252,9 +256,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
     private fun isTrackedOrCategoryMonitored(pkg: String): Boolean {
         return try {
-            val prefs = SecurityHelper.getAppPrefs(this)
-            val jsonStr = prefs.getString("locked_apps_json", null)
-            if (!jsonStr.isNullOrEmpty() && jsonStr.contains(pkg)) return true
+            if (SecurityHelper.getParsedLockedApp(this, pkg) != null) return true
             val catLimits = SecurityHelper.getCategoryLimits(this)
             if (catLimits.values.any { it > 0L }) {
                 val cat = SecurityHelper.getPackageCategory(this, pkg)
@@ -308,21 +310,24 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
         registerDynamicReceivers()
 
-        try {
-            ReclaimNotificationManager.clearWatchdogDelivery(this)
-            ReclaimNotificationManager.initChannels(this)
-            SecurityHelper.ensureDailyResetIfNeeded(this)
-            SecurityHelper.restoreLockedApps(this)
-            SecurityHelper.scheduleMidnightReset(this)
-            SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(this)
-            AccessibilityWatchdogWorker.schedule(this)
-            syncMonitoredPackagesToServiceInfo()
-            AppMonitorService.ensureRunningIfNeeded(applicationContext)
-        } catch (e: Exception) {
-            ReclaimLogger.e(this, TAG, "Error during onServiceConnected initialization", e)
+        monitorHandler?.post {
+            if (instance !== this@ReclaimAccessibilityService) return@post
+            try {
+                ReclaimNotificationManager.clearWatchdogDelivery(this@ReclaimAccessibilityService)
+                ReclaimNotificationManager.initChannels(this@ReclaimAccessibilityService)
+                SecurityHelper.ensureDailyResetIfNeeded(this@ReclaimAccessibilityService)
+                SecurityHelper.restoreLockedApps(this@ReclaimAccessibilityService)
+                SecurityHelper.scheduleMidnightReset(this@ReclaimAccessibilityService)
+                SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(this@ReclaimAccessibilityService)
+                AccessibilityWatchdogWorker.schedule(this@ReclaimAccessibilityService)
+                syncMonitoredPackagesInternal()
+                AppMonitorService.ensureRunningIfNeeded(applicationContext)
+                scheduleSafetyNetIfEligible()
+            } catch (e: Exception) {
+                ReclaimLogger.e(this@ReclaimAccessibilityService, TAG, "Error during onServiceConnected initialization", e)
+            }
         }
 
-        scheduleSafetyNetIfEligible()
         emitAccessibilityStateChanged(true)
         Log.i(TAG, "ReclaimAccessibilityService connected successfully")
     }
@@ -461,22 +466,15 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
             val targetPackages = mutableSetOf<String>()
             targetPackages.addAll(SecurityHelper.getHomePackages(this))
-            // Keep own package monitored on window state changes so returning to Reclaim dismisses overlays at 0ms.
+            // Keep own package & SystemUI monitored so returning to Reclaim or opening Recents/Shade dismisses overlays fast.
             targetPackages.add(packageName)
+            targetPackages.add("com.android.systemui")
             val exclusions = SecurityHelper.getBankingExclusionsSet(this)
 
-            val prefs = SecurityHelper.getAppPrefs(this)
-            val jsonStr = prefs.getString("locked_apps_json", null)
             val trackedSet = mutableSetOf<String>()
-            if (!jsonStr.isNullOrEmpty()) {
-                val arr = JSONArray(jsonStr)
-                for (i in 0 until arr.length()) {
-                    val pkg = arr.optJSONObject(i)?.optString("packageName") ?: continue
-                    if (pkg.isNotEmpty()) {
-                        trackedSet.add(pkg)
-                        targetPackages.add(pkg)
-                    }
-                }
+            for (entry in SecurityHelper.getParsedLockedApps(this)) {
+                trackedSet.add(entry.packageName)
+                targetPackages.add(entry.packageName)
             }
 
             val catLimits = SecurityHelper.getCategoryLimits(this).filterValues { it > 0L }.keys
@@ -528,9 +526,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 ctrl.hideBlockOverlay()
                 ctrl.removeCountdownOverlay()
                 ctrl.currentForegroundPackage = eventPkg
-                ctrl.currentSessionStartTime = System.currentTimeMillis()
                 currentForegroundPackage = eventPkg
-                currentSessionStartTime = ctrl.currentSessionStartTime
                 return
             }
 
@@ -538,16 +534,14 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 val isSelfOverlayWindow =
                     eventCls == android.widget.FrameLayout::class.java.name ||
                         eventCls?.startsWith("android.widget.") == true ||
-                        (eventCls?.contains("MainActivity") != true && ctrl.isOverlayOrCountdownActive())
+                        eventCls?.contains("BlockOverlayActivity") == true
                 if (isSelfOverlayWindow) {
                     return
                 }
                 ctrl.hideBlockOverlay()
                 ctrl.removeCountdownOverlay()
                 ctrl.currentForegroundPackage = eventPkg
-                ctrl.currentSessionStartTime = System.currentTimeMillis()
                 currentForegroundPackage = eventPkg
-                currentSessionStartTime = ctrl.currentSessionStartTime
                 return
             }
 
@@ -565,9 +559,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
             }
 
             ctrl.currentForegroundPackage = eventPkg
-            ctrl.currentSessionStartTime = System.currentTimeMillis()
             currentForegroundPackage = eventPkg
-            currentSessionStartTime = ctrl.currentSessionStartTime
 
             if (ctrl.isLauncherOrHome(eventPkg)) {
                 Log.i(TAG, "Arrived at launcher: $eventPkg")
@@ -578,10 +570,16 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 return
             }
 
-            // Offload UsageStats checks onto monitorHandler if not already evaluated
+            // Offload UsageStats checks onto monitorHandler, re-verifying live foreground before enforcing
             monitorHandler?.post {
                 try {
                     if (instance !== this@ReclaimAccessibilityService) return@post
+                    if (ctrl.currentForegroundPackage != eventPkg ||
+                        ctrl.isLauncherOrHome(ctrl.currentForegroundPackage ?: "") ||
+                        ctrl.isScreenLockedOrOff()
+                    ) {
+                        return@post
+                    }
                     if (SecurityHelper.isPackageExcludedFromEnforcement(this@ReclaimAccessibilityService, eventPkg)) {
                         ctrl.hideBlockOverlay()
                         if (ctrl.isCountdownShowing) {
@@ -591,19 +589,25 @@ class ReclaimAccessibilityService : AccessibilityService() {
                     }
                     if (SecurityHelper.isFocusSessionActive(this@ReclaimAccessibilityService)) {
                         if (!ctrl.isIgnoredPackage(eventPkg) && !ctrl.isLauncherOrHome(eventPkg) && !ctrl.isDialerOrEmergency(eventPkg)) {
-                            ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.FOCUS_SESSION)
+                            if (ctrl.currentForegroundPackage == eventPkg) {
+                                ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.FOCUS_SESSION)
+                            }
                             return@post
                         }
                     }
 
                     val appCategory = SecurityHelper.getPackageCategory(this@ReclaimAccessibilityService, eventPkg)
                     if (appCategory.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(this@ReclaimAccessibilityService, appCategory)) {
-                        ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.CATEGORY_LIMIT, appCategory)
+                        if (ctrl.currentForegroundPackage == eventPkg) {
+                            ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.CATEGORY_LIMIT, appCategory)
+                        }
                         return@post
                     }
 
                     if (ctrl.isAppBlocked(eventPkg)) {
-                        ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.DAILY_LIMIT)
+                        if (ctrl.currentForegroundPackage == eventPkg) {
+                            ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.DAILY_LIMIT)
+                        }
                     } else {
                         ctrl.hideBlockOverlay()
                         ctrl.checkCountdownIfAboutToBlock(eventPkg)
@@ -611,12 +615,14 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 } catch (bgErr: Exception) {
                     ReclaimLogger.w(this@ReclaimAccessibilityService, TAG, "Monitor thread event error", bgErr)
                 }
+                scheduleSafetyNetIfEligible()
             }
-            scheduleSafetyNetIfEligible()
         } catch (e: Exception) {
             Log.e(TAG, "Error handling accessibility event", e)
         }
     }
+
+    fun performHomeAction(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
 
     private fun sendToHome(): Boolean {
         var success = performGlobalAction(GLOBAL_ACTION_HOME)
@@ -641,7 +647,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
     }
 
     fun resetDailyUsage() {
-        currentSessionStartTime = System.currentTimeMillis()
         SecurityHelper.resetForegroundCursor()
         mainHandler.post {
             BlockOverlayActivity.dismissActive()

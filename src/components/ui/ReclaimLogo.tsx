@@ -1,7 +1,7 @@
 import React from "react";
 import { View, StyleProp, ViewStyle } from "react-native";
 import Svg, { Path, Rect, G } from "react-native-svg";
-import { useApp } from "../../context/AppContext";
+import { useThemeTokens } from "../../context/AppContext";
 import { getReclaimLogoColors, getThemeSurfaces, RECLAIM_HOURGLASS_PATHS, resolveColorTheme } from "../../theme/tokens";
 import { ColorTheme } from "../../types";
 
@@ -23,7 +23,7 @@ export interface ReclaimLogoProps {
 /**
  * Renders the approved -12deg tilted Flip Hourglass Reclaim brand mark synced to the active theme.
  */
-export const ReclaimLogo: React.FC<ReclaimLogoProps> = ({
+export const ReclaimLogo: React.FC<ReclaimLogoProps> = React.memo(({
   size = 28,
   color,
   colorTheme: colorThemeOverride,
@@ -33,7 +33,7 @@ export const ReclaimLogo: React.FC<ReclaimLogoProps> = ({
   accessible = true,
   style,
 }) => {
-  const { effectiveTheme, colorTheme } = useApp();
+  const { effectiveTheme, colorTheme } = useThemeTokens();
   const isDark = effectiveTheme === "dark";
   const resolved = resolveColorTheme(colorThemeOverride ?? colorTheme);
   const logoColors = getReclaimLogoColors(resolved, isDark);
@@ -100,4 +100,4 @@ export const ReclaimLogo: React.FC<ReclaimLogoProps> = ({
       </Svg>
     </View>
   );
-};
+});

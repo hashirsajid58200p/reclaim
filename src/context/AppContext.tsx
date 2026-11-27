@@ -1,6 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
-import { useColorScheme as useRNColorScheme, Appearance, AppState, DeviceEventEmitter, Platform } from "react-native";
-import { useColorScheme as useNativeWindColorScheme } from "nativewind";
+import { Appearance, AppState, DeviceEventEmitter, InteractionManager, Platform, useColorScheme as useRNColorScheme } from "react-native";
 import {
   TrackedApp,
   Settings,
@@ -10,6 +9,7 @@ import {
   UserGender,
   EnforcementMode,
   DeviceAppUsage,
+  InstalledAppInfo,
   StorageMutationResult,
   FocusSessionActionResult,
 } from "../types";
@@ -22,9 +22,9 @@ import {
   inferAppCategory,
 } from "../services/storage";
 import { deleteCustomAvatarFile } from "../services/profileAvatar";
-import { NativeBridge, NativePermissionsStatus } from "../services/nativeBridge";
+import { NativeBridge, NativePermissionsStatus, InstalledAppsResult } from "../services/nativeBridge";
 
-export type { UserGender, DeviceAppUsage } from "../types";
+export type { DeviceAppUsage } from "../types";
 
 export type ScreenType =
   | "welcome"
@@ -55,7 +55,7 @@ interface AppContextType {
   updateColorTheme: (theme: ColorTheme) => Promise<void>;
   tokens: ThemeColors;
   updateNotificationSetting: (
-    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
+    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications",
     enabled: boolean
   ) => Promise<void>;
   updateHapticSetting: (enabled: boolean) => Promise<void>;
@@ -70,7 +70,6 @@ interface AppContextType {
     appName: string,
     dailyLimitMs: number,
     category?: string,
-    iconName?: string,
     iconBase64?: string,
     iconUri?: string,
     scheduleType?: "everyday" | "weekdays" | "weekends",
@@ -93,8 +92,16 @@ interface AppContextType {
   setBankingExclusion: (packageName: string, enabled: boolean) => Promise<void>;
   enforcementMode: EnforcementMode;
   updateEnforcementMode: (mode: EnforcementMode) => Promise<EnforcementMode>;
+  getInstalledAppsCached: (forceRefresh?: boolean) => Promise<InstalledAppsResult>;
 }
 
+export interface ThemeContextValue {
+  tokens: ThemeColors;
+  colorTheme: ColorTheme;
+  effectiveTheme: "light" | "dark";
+}
+
+const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const areDeviceUsagesEqual = (a: DeviceAppUsage[], b: DeviceAppUsage[]): boolean => {
@@ -207,9 +214,6 @@ const arePermissionsEqual = (a: NativePermissionsStatus, b: NativePermissionsSta
   a.exactAlarms === b.exactAlarms;
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { setColorScheme } = useNativeWindColorScheme();
-  const setColorSchemeRef = useRef(setColorScheme);
-  setColorSchemeRef.current = setColorScheme;
   const rnColorScheme = useRNColorScheme();
 
   // ── State declarations ───────────────────────────────────────────────────────
@@ -250,7 +254,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [enforcementMode, setEnforcementModeState] = useState<EnforcementMode>("banking_safe");
   const lastSyncedIconKeyRef = useRef<string | null>(null);
   const iconSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const installedAppsCacheRef = useRef<{ at: number; apps: Array<{ packageName: string; category?: string; iconUri?: string; iconBase64?: string }> }>({
+  const installedAppsCacheRef = useRef<{ at: number; apps: InstalledAppInfo[] }>({
     at: 0,
     apps: [],
   });
@@ -320,11 +324,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     (nextColorTheme: ColorTheme, nextEffectiveTheme: "light" | "dark") => {
       const iconMode = nextEffectiveTheme === "dark" ? "light" : "dark";
       const iconKey = `${nextColorTheme}_${iconMode}`;
-      if (lastSyncedIconKeyRef.current === iconKey) return;
-
       if (iconSyncTimeoutRef.current) {
         clearTimeout(iconSyncTimeoutRef.current);
+        iconSyncTimeoutRef.current = null;
       }
+      if (lastSyncedIconKeyRef.current === iconKey) return;
+
       iconSyncTimeoutRef.current = setTimeout(() => {
         iconSyncTimeoutRef.current = null;
         if (lastSyncedIconKeyRef.current === iconKey) return;
@@ -430,12 +435,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       subscription.remove();
     };
   }, []);
-
-  useEffect(() => {
-    // Passing system clears the native Appearance override; resolving it to a
-    // cached light/dark value would keep the previous manual choice pinned.
-    setColorSchemeRef.current(settings.themeMode);
-  }, [settings.themeMode]);
 
   // ── Synchronized permissions check ──────────────────────────────────────────
   const refreshPermissions = useCallback(async (): Promise<boolean> => {
@@ -559,7 +558,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const refreshFocusSession = useCallback(async () => {
     const status = await NativeBridge.getFocusSessionStatus();
-    setFocusSession(status);
+    setFocusSession((prev) =>
+      prev.active === status.active &&
+      prev.endTimestamp === status.endTimestamp &&
+      prev.durationMinutes === status.durationMinutes
+        ? prev
+        : status
+    );
+  }, []);
+
+  const getInstalledAppsCached = useCallback(async (forceRefresh = false) => {
+    const cacheFresh =
+      !forceRefresh &&
+      installedAppsCacheRef.current.apps.length > 0 &&
+      Date.now() - installedAppsCacheRef.current.at <= 5 * 60_000;
+    if (cacheFresh) {
+      return { status: "success" as const, apps: installedAppsCacheRef.current.apps };
+    }
+    const result = await NativeBridge.getInstalledAppsResult();
+    if (result.status === "success" && result.apps.length > 0) {
+      installedAppsCacheRef.current = { at: Date.now(), apps: result.apps };
+    }
+    return result;
   }, []);
 
   // ── Refresh all application data ─────────────────────────────────────────────
@@ -579,8 +599,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     NativeBridge.syncNotificationSettings(
       loadedSettings.warningNotifications !== false,
       loadedSettings.lockoutNotifications !== false,
-      loadedSettings.midnightResetNotifications !== false,
-      loadedSettings.statusBarNotification !== false
+      loadedSettings.midnightResetNotifications !== false
     );
 
     const snapshotDay = getTodayDateString();
@@ -690,7 +709,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setBankingExclusionsState(loadedSettings.bankingExclusions || []);
         const initialScheme =
           loadedSettings.themeMode === "system" ? sysSchemeRef.current : loadedSettings.themeMode;
-        setColorSchemeRef.current(loadedSettings.themeMode);
         const initialColor = resolveColorTheme(loadedSettings.colorTheme);
         NativeBridge.syncTheme(initialColor, loadedSettings.themeMode, initialScheme === "dark");
         scheduleAppIconSync(initialColor, initialScheme);
@@ -717,8 +735,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         setIsInitialized(true);
 
-        // 3. Reconcile full stats & installed app metadata cleanly in background
-        refreshData().catch((err) => console.warn("Initial background refresh failed:", err));
+        // 3. Reconcile full stats & installed app metadata cleanly after initial mount animations settle
+        InteractionManager.runAfterInteractions(() => {
+          if (isMounted) {
+            refreshData().catch((err) => console.warn("Initial background refresh failed:", err));
+          }
+        });
       } catch (err) {
         console.error("Error during AppContext initialization:", err);
         if (isMounted) {
@@ -803,7 +825,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateThemeMode = useCallback(async (mode: "system" | "light" | "dark") => {
     await mutateSettings({ themeMode: mode });
-    setColorSchemeRef.current(mode);
     const nextEffective: "light" | "dark" = mode === "system" ? sysSchemeRef.current : mode;
     scheduleAppIconSync(colorTheme, nextEffective);
   }, [colorTheme, mutateSettings, scheduleAppIconSync]);
@@ -817,7 +838,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [mutateSettings, refreshPermissions]);
 
   const updateNotificationSetting = useCallback(async (
-    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications" | "statusBarNotification",
+    key: "warningNotifications" | "lockoutNotifications" | "midnightResetNotifications",
     enabled: boolean
   ) => {
     await mutateSettings({ [key]: enabled });
@@ -852,7 +873,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     appName: string,
     dailyLimitMs: number,
     category?: string,
-    iconName?: string,
     iconBase64?: string,
     iconUri?: string,
     scheduleType?: "everyday" | "weekdays" | "weekends",
@@ -864,7 +884,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         appName,
         dailyLimitMs,
         category,
-        iconName,
         iconBase64,
         iconUri,
         scheduleType,
@@ -981,6 +1000,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   }, [withMutationLock]);
 
+  const themeContextValue = useMemo<ThemeContextValue>(
+    () => ({ tokens, colorTheme, effectiveTheme }),
+    [tokens, colorTheme, effectiveTheme]
+  );
+
   const contextValue = useMemo<AppContextType>(
     () => ({
       currentScreen,
@@ -1016,6 +1040,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setBankingExclusion,
       enforcementMode,
       updateEnforcementMode,
+      getInstalledAppsCached,
     }),
     [
       currentScreen,
@@ -1051,14 +1076,31 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setBankingExclusion,
       enforcementMode,
       updateEnforcementMode,
+      getInstalledAppsCached,
     ]
   );
 
   return (
-    <AppContext.Provider value={contextValue}>
-      {children}
-    </AppContext.Provider>
+    <ThemeContext.Provider value={themeContextValue}>
+      <AppContext.Provider value={contextValue}>
+        {children}
+      </AppContext.Provider>
+    </ThemeContext.Provider>
   );
+};
+
+export const useThemeTokens = (): ThemeContextValue => {
+  const themeCtx = useContext(ThemeContext);
+  if (themeCtx) return themeCtx;
+  const appCtx = useContext(AppContext);
+  if (appCtx) {
+    return {
+      tokens: appCtx.tokens,
+      colorTheme: appCtx.colorTheme,
+      effectiveTheme: appCtx.effectiveTheme,
+    };
+  }
+  throw new Error("useThemeTokens must be used within an AppProvider");
 };
 
 export const useApp = () => {

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Animated, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChartBarIcon, GearSixIcon, HouseIcon, type Icon } from "phosphor-react-native";
-import { useApp } from "../../context/AppContext";
+import { useApp, useThemeTokens } from "../../context/AppContext";
 import { getThemeSurfaces } from "../../theme/tokens";
 import { HapticsService } from "../../services/haptics";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
@@ -19,8 +19,8 @@ interface NavButtonProps {
   onPress: () => void;
 }
 
-const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
-  const { tokens, effectiveTheme, colorTheme } = useApp();
+const NavButton: React.FC<NavButtonProps> = React.memo(({ item, isActive, onPress }) => {
+  const { tokens, effectiveTheme, colorTheme } = useThemeTokens();
   const reduceMotion = useReducedMotion();
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const IconComponent = item.icon;
@@ -89,7 +89,7 @@ const NavButton: React.FC<NavButtonProps> = ({ item, isActive, onPress }) => {
       </Animated.View>
     </TouchableOpacity>
   );
-};
+});
 
 const NAV_ITEMS: NavItem[] = [
   { id: "home", icon: HouseIcon, label: "Home" },

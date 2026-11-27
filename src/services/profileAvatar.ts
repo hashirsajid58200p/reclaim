@@ -51,7 +51,7 @@ export interface ComputedSquareCrop {
   };
 }
 
-const clamp = (value: number, min: number, max: number): number =>
+export const clamp = (value: number, min: number, max: number): number =>
   Math.min(max, Math.max(min, value));
 
 export function computeSquareCropRect(input: SquareCropInput): ComputedSquareCrop {

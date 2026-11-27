@@ -154,13 +154,17 @@ class BlockOverlayActivity : Activity() {
             }
         }
         ReclaimOverlayController.applyBlockScreenTheme(this, refs, dark, surfaces)
+        androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         try {
+            @Suppress("DEPRECATION")
             window.statusBarColor = surfaces.canvas
+            @Suppress("DEPRECATION")
             window.navigationBarColor = surfaces.canvas
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 window.isNavigationBarContrastEnforced = false
             }
         } catch (_: Exception) {
+            @Suppress("DEPRECATION")
             window.statusBarColor = Color.TRANSPARENT
         }
     }
@@ -187,10 +191,7 @@ class BlockOverlayActivity : Activity() {
     }
 
     override fun onPause() {
-        val stayVisibleInSplitScreen = Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && isInMultiWindowMode && !isFinishing
-        if (!stayVisibleInSplitScreen) {
-            isVisible = false
-        }
+        // Keep isVisible true while shade/dialogs overlay us; onStop/onDestroy clears visibility when actually backgrounded.
         super.onPause()
     }
 
@@ -226,13 +227,16 @@ class BlockOverlayActivity : Activity() {
         if (!closedPkg.isNullOrEmpty()) {
             ReclaimOverlayController.suppressPackageBriefly(closedPkg, SystemClock.elapsedRealtime() + 280L)
         }
-        try {
-            val homeIntent = Intent(Intent.ACTION_MAIN).apply {
-                addCategory(Intent.CATEGORY_HOME)
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK
-            }
-            startActivity(homeIntent)
-        } catch (_: Exception) {}
+        val wentHomeViaA11y = ReclaimAccessibilityService.instance?.performHomeAction() == true
+        if (!wentHomeViaA11y) {
+            try {
+                val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+                    addCategory(Intent.CATEGORY_HOME)
+                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                }
+                startActivity(homeIntent)
+            } catch (_: Exception) {}
+        }
         finishSafelyNoAnim()
     }
 

@@ -28,7 +28,7 @@ import { useApp } from "../context/AppContext";
 import { NativeBridge } from "../services/nativeBridge";
 import { StorageService } from "../services/storage";
 import { Switch } from "../components/ui/Switch";
-import { SpringPressable } from "../components/ui/AnimatedPrimitives";
+import { FlushSegmentedGroup, SpringPressable } from "../components/ui/AnimatedPrimitives";
 import { InlineNotice } from "../components/ui/InlineNotice";
 import { AccessibilityServiceStatus, ColorTheme } from "../types";
 import { getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
@@ -113,7 +113,10 @@ export const PermissionsScreen: React.FC = () => {
     ])
       .then(([_onboardingDone, setupDone]) => {
         if (!active) return;
-        setCanGoBack(openedFromApp || setupDone);
+        const instant = enforcementMode === "instant_accessibility";
+        const missingRequired = !permissions.usageStats || !permissions.overlay || (instant && !permissions.accessibility);
+        const canNavBack = openedFromApp || (setupDone && !missingRequired);
+        setCanGoBack(canNavBack);
         setSetupCompleted(openedFromApp || setupDone);
       })
       .catch(() => {
@@ -124,7 +127,7 @@ export const PermissionsScreen: React.FC = () => {
     return () => {
       active = false;
     };
-  }, [openedFromApp]);
+  }, [openedFromApp, permissions.usageStats, permissions.overlay, permissions.accessibility, enforcementMode]);
 
   useEffect(() => {
     let active = true;
@@ -255,6 +258,14 @@ export const PermissionsScreen: React.FC = () => {
     return "Optional instant blocking (turn off if a banking app warns)";
   })();
 
+  const accessibilityItem: PermissionItem = {
+    id: "accessibility",
+    title: "Accessibility",
+    description: accessibilityDescription,
+    isGranted: isAccessibilityGranted,
+    onGrant: handleGrantAccessibility,
+  };
+
   const requiredItems: PermissionItem[] = [
     {
       id: "usageStats",
@@ -270,6 +281,7 @@ export const PermissionsScreen: React.FC = () => {
       isGranted: isOverlayGranted,
       onGrant: handleGrantOverlay,
     },
+    ...(isInstantMode ? [accessibilityItem] : []),
   ];
 
   const recommendedItems: PermissionItem[] = [
@@ -303,13 +315,7 @@ export const PermissionsScreen: React.FC = () => {
       isGranted: isDeviceAdminGranted,
       onGrant: handleToggleDeviceAdmin,
     },
-    {
-      id: "accessibility",
-      title: "Accessibility",
-      description: accessibilityDescription,
-      isGranted: isAccessibilityGranted,
-      onGrant: handleGrantAccessibility,
-    },
+    ...(!isInstantMode ? [accessibilityItem] : []),
   ];
 
   const optionalGrantedCount = recommendedItems.filter((item) => item.isGranted).length;
@@ -536,6 +542,40 @@ export const PermissionsScreen: React.FC = () => {
           >
             Everything stays private on your phone.
           </Text>
+
+          <View style={{ width: "100%", marginBottom: isCompactHeight ? 12 : 14 }}>
+            <Text
+              style={{
+                fontFamily: "Inter-SemiBold",
+                fontSize: 13.5,
+                lineHeight: 18,
+                includeFontPadding: false,
+                color: subtitleColor,
+                marginBottom: 8,
+                paddingHorizontal: 2,
+              }}
+            >
+              Blocking mode
+            </Text>
+            <FlushSegmentedGroup
+              options={[
+                { label: "Standard (Banking-safe)", value: "banking_safe" as const },
+                { label: "Instant (Accessibility)", value: "instant_accessibility" as const },
+              ]}
+              value={enforcementMode}
+              onChange={(nextMode) => {
+                void updateEnforcementMode(nextMode);
+              }}
+              height={42}
+              borderRadius={12}
+              borderColor={cardBorder}
+              activeBackgroundColor={tokens.accent}
+              inactiveBackgroundColor={cardBg}
+              activeTextColor={tokens.onAccent}
+              inactiveTextColor={subtitleColor}
+              fontSize={12}
+            />
+          </View>
 
           {renderPermissionGroup("Required", requiredItems)}
 

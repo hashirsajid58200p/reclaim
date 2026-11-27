@@ -21,29 +21,13 @@ import { UserAvatar } from "../components/ui/UserAvatar";
 import { UserGender } from "../types";
 import {
   AvatarId,
-  getDefaultAvatarId,
+  inferInitialGender,
   PRESET_AVATARS,
+  resolvePresetForGender,
 } from "../constants/assets";
 import { deleteCustomAvatarFile } from "../services/profileAvatar";
 import { getAvatarOutlineColor, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
 import { HapticsService } from "../services/haptics";
-
-const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender => {
-  if (userGender === "female" || userGender === "male") {
-    return userGender;
-  }
-  if (avatarId?.startsWith("female_")) {
-    return "female";
-  }
-  return "male";
-};
-
-const resolvePresetForGender = (candidateId: string | undefined, gender: UserGender): AvatarId => {
-  const match = PRESET_AVATARS.find(
-    (preset) => preset.id === candidateId && preset.gender === gender
-  );
-  return match ? match.id : getDefaultAvatarId(gender);
-};
 
 /**
  * User Profile management screen opened from the Home top-left UserAvatar.
@@ -179,9 +163,14 @@ export const ProfileScreen: React.FC = () => {
 
   const handleSaveChanges = async () => {
     if (isSavingProfile) return;
+    const trimmedName = nameInput.trim();
+    if (!trimmedName) {
+      HapticsService.stamp();
+      setSaveError("Enter your name before saving.");
+      return;
+    }
     setSaveError(null);
     setIsSavingProfile(true);
-    const trimmedName = nameInput.trim();
     const keptCustomUri = customAvatarUri ?? null;
 
     try {
@@ -409,6 +398,8 @@ export const ProfileScreen: React.FC = () => {
                     >
                       <Image
                         source={preset.assets[resolvedTheme]}
+                        fadeDuration={0}
+                        resizeMethod="resize"
                         resizeMode="cover"
                         style={{
                           width: "100%",

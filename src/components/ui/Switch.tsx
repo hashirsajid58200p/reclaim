@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { Animated, TouchableOpacity, View } from "react-native";
 import { HapticsService } from "../../services/haptics";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
-import { useApp } from "../../context/AppContext";
+import { useThemeTokens } from "../../context/AppContext";
 
 interface SwitchProps {
   value: boolean;
@@ -19,7 +19,7 @@ export const Switch: React.FC<SwitchProps> = ({
   accessibilityLabel,
   testID,
 }) => {
-  const { tokens } = useApp();
+  const { tokens } = useThemeTokens();
   const reduceMotion = useReducedMotion();
 
   // Track: 40px width, 22px height. Thumb: 16px diameter. Travel distance: 40 - 16 - 6 = 18px

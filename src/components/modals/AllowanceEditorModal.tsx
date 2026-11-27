@@ -12,6 +12,7 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MinusIcon, PlusIcon, TrashIcon, XIcon } from "phosphor-react-native";
 import { useApp } from "../../context/AppContext";
+import { isScheduleActiveToday } from "../../services/storage";
 import { getThemeSurfaces, resolveColorTheme } from "../../theme/tokens";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { AppIcon } from "../ui/AppIcon";
@@ -24,6 +25,7 @@ export interface AllowanceEditorApp {
   appName: string;
   iconUri?: string;
   iconBase64?: string;
+  usedTodayMs?: number;
 }
 
 export interface AllowanceEditorModalProps {
@@ -74,7 +76,6 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
   const reduceMotion = useReducedMotion();
   const isDark = effectiveTheme === "dark";
   const surfaces = getThemeSurfaces(resolveColorTheme(colorTheme), isDark);
-  const accentInk = isDark ? tokens.accent : tokens.accentInk;
 
   const [hours, setHours] = useState(initialHours);
   const [minutes, setMinutes] = useState(initialMinutes);
@@ -582,6 +583,18 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                 }}
               >
                 Select at least 1 minute
+              </Text>
+            ) : (isScheduleActiveToday(scheduleType) && (app?.usedTodayMs || 0) >= (hours * 60 + minutes) * 60_000) ? (
+              <Text
+                style={{
+                  color: tokens.warning,
+                  fontFamily: "Inter-Medium",
+                  fontSize: 12,
+                  lineHeight: 16,
+                  textAlign: "center",
+                }}
+              >
+                Today's usage already exceeds this limit — saving locks this app until 12:00 AM.
               </Text>
             ) : null}
 

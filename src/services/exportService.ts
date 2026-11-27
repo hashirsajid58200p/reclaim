@@ -85,7 +85,6 @@ interface PdfThemePalette {
   colorScheme: "light" | "dark";
   bgPage: string;
   bgCanvas: string;
-  bgTableHeader: string;
   textPrimary: string;
   textSecondary: string;
   textTertiary: string;
@@ -118,7 +117,6 @@ const resolvePdfThemePalette = (
       colorScheme: "light",
       bgPage: "#FFFFFF",
       bgCanvas: "#FAF9F5",
-      bgTableHeader: "#FAF9F5",
       textPrimary: "#181715",
       textSecondary: "#5F5D57",
       textTertiary: "#838079",
@@ -140,7 +138,6 @@ const resolvePdfThemePalette = (
     colorScheme: isDark ? "dark" : "light",
     bgPage: isDark ? surfaces.canvas : surfaces.surface,
     bgCanvas: isDark ? surfaces.surface : surfaces.canvas,
-    bgTableHeader: isDark ? surfaces.elevated : surfaces.canvas,
     textPrimary: surfaces.textPrimary,
     textSecondary: surfaces.textSecondary,
     textTertiary: surfaces.textTertiary,
@@ -259,9 +256,6 @@ const DEFAULT_ACCENT_HEX = "#9CBFF0";
 
 const pad2 = (value: number): string => String(value).padStart(2, "0");
 
-const formatLocalDateTime = (date: Date): string =>
-  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())} ${pad2(date.getHours())}:${pad2(date.getMinutes())}`;
-
 const formatLocalIsoDate = (date: Date): string =>
   `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
 
@@ -270,17 +264,6 @@ const formatDisplayDate = (date: Date): string =>
     day: "numeric",
     month: "short",
     year: "numeric",
-  }).format(date);
-
-const formatGeneratedTimestamp = (date: Date): string =>
-  new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
   }).format(date);
 
 export const formatPdfFilename = (fromDate: Date, toDate: Date): string => {
@@ -470,9 +453,6 @@ export const generateRangePdfHtml = (
     data.catImageDataUri && /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(data.catImageDataUri)
       ? data.catImageDataUri
       : undefined;
-  const now = new Date();
-  const generatedDateStr = formatGeneratedTimestamp(now);
-  const generatedIsoStr = formatLocalDateTime(now).replace(" ", "T");
 
   const rangeStartStr = formatDisplayDate(data.fromDate);
   const rangeEndStr = formatDisplayDate(data.toDate);
@@ -992,6 +972,7 @@ export const ExportService = {
       const targetUri = await this.generateRangePdf(data, accentHex);
       const { NativeBridge } = require("./nativeBridge") as typeof import("./nativeBridge");
       const savedPath = await NativeBridge.savePdfToDownloads(targetUri, filename);
+      await FileSystem.deleteAsync(targetUri, { idempotent: true }).catch(() => {});
       if (savedPath) {
         return savedPath;
       }

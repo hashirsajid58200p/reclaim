@@ -36,6 +36,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
 
     companion object {
         private const val TAG = "ReclaimModule"
+        private val iconWriteLock = Any()
         private val bgExecutor = Executors.newCachedThreadPool { r ->
             Thread(r, "ReclaimModuleBg").apply { isDaemon = true }
         }
@@ -305,7 +306,8 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         for (candidate in candidates) {
             if (candidate == null) continue
             try {
-                if (pm.resolveActivity(candidate, PackageManager.MATCH_DEFAULT_ONLY) != null) {
+                val resolveFlags = if (candidate.component != null) 0 else PackageManager.MATCH_DEFAULT_ONLY
+                if (pm.resolveActivity(candidate, resolveFlags) != null) {
                     launchExternalSettingsIntent(candidate)
                     return
                 }
@@ -400,18 +402,28 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             val cacheDir = reactApplicationContext.cacheDir
             val iconFile = File(cacheDir, "icon_${packageName.replace(".", "_")}.png")
             if (!iconFile.exists()) {
-                val iconDrawable = pm.getApplicationIcon(appInfo)
-                val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
-                try {
-                    val canvas = Canvas(bitmap)
-                    iconDrawable.setBounds(0, 0, 96, 96)
-                    iconDrawable.draw(canvas)
-                    java.io.FileOutputStream(iconFile).use { outputStream ->
-                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
-                        outputStream.flush()
+                synchronized(iconWriteLock) {
+                    if (!iconFile.exists()) {
+                        val iconDrawable = pm.getApplicationIcon(appInfo)
+                        val bitmap = Bitmap.createBitmap(96, 96, Bitmap.Config.ARGB_8888)
+                        val tmpFile = File(cacheDir, "icon_${packageName.replace(".", "_")}.png.tmp")
+                        try {
+                            val canvas = Canvas(bitmap)
+                            iconDrawable.setBounds(0, 0, 96, 96)
+                            iconDrawable.draw(canvas)
+                            java.io.FileOutputStream(tmpFile).use { outputStream ->
+                                bitmap.compress(Bitmap.CompressFormat.PNG, 100, outputStream)
+                                outputStream.flush()
+                            }
+                            if (!tmpFile.renameTo(iconFile)) {
+                                tmpFile.copyTo(iconFile, overwrite = true)
+                                tmpFile.delete()
+                            }
+                        } finally {
+                            bitmap.recycle()
+                            if (tmpFile.exists()) tmpFile.delete()
+                        }
                     }
-                } finally {
-                    bitmap.recycle()
                 }
             }
             "file://" + iconFile.absolutePath
@@ -450,23 +462,24 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         }
     }
 
-    private fun computeDayTotalUsageMs(
+    private fun computeDayUsageAndOpens(
         dayStart: Long,
         dayEnd: Long,
         isToday: Boolean,
         homePackages: Set<String>,
         imePackages: Set<String>,
         usageStatsManager: UsageStatsManager?
-    ): Long {
-        val (usageMap, _) = if (isToday) {
+    ): Pair<Map<String, Long>, Map<String, Int>> {
+        val (usageMap, openCountMap) = if (isToday) {
             getTodayUsageEventsMap(reactApplicationContext)
         } else {
             SecurityHelper.getUsageEventsMap(reactApplicationContext, dayStart, dayEnd)
         }
-        if (usageMap.isNotEmpty() || isToday || usageStatsManager == null) {
-            return usageMap.entries.filter { (pkg, _) ->
-                !SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)
-            }.sumOf { it.value }.coerceAtMost(dayEnd - dayStart)
+        val filteredEvents = usageMap.filter { (pkg, ms) ->
+            ms > 0L && !SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)
+        }
+        if (filteredEvents.isNotEmpty() || isToday || usageStatsManager == null) {
+            return Pair(filteredEvents, openCountMap)
         }
         val dailyStats = usageStatsManager.queryUsageStats(
             UsageStatsManager.INTERVAL_DAILY,
@@ -480,19 +493,27 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             }
             .maxByOrNull { it.second }
             ?.first
-        return dailyStats.asSequence()
-            .filter { bestBucketStart == null || it.firstTimeStamp == bestBucketStart }
-            .filter { it.totalTimeInForeground > 0L }
-            .filter {
-                !SecurityHelper.isExcludedFromUsageTotal(
-                    reactApplicationContext,
-                    it.packageName,
-                    homePackages,
-                    imePackages
-                )
-            }
-            .sumOf { it.totalTimeInForeground }
-            .coerceAtMost(dayEnd - dayStart)
+        val fallbackMap = linkedMapOf<String, Long>()
+        for (stat in dailyStats) {
+            if (bestBucketStart != null && stat.firstTimeStamp != bestBucketStart) continue
+            if (stat.totalTimeInForeground <= 0L) continue
+            val pkg = stat.packageName
+            if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) continue
+            fallbackMap[pkg] = Math.max(fallbackMap[pkg] ?: 0L, stat.totalTimeInForeground)
+        }
+        return Pair(fallbackMap, emptyMap())
+    }
+
+    private fun computeDayTotalUsageMs(
+        dayStart: Long,
+        dayEnd: Long,
+        isToday: Boolean,
+        homePackages: Set<String>,
+        imePackages: Set<String>,
+        usageStatsManager: UsageStatsManager?
+    ): Long {
+        val (usageMap, _) = computeDayUsageAndOpens(dayStart, dayEnd, isToday, homePackages, imePackages, usageStatsManager)
+        return usageMap.values.sum().coerceAtMost(dayEnd - dayStart)
     }
 
     @ReactMethod
@@ -619,17 +640,20 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
                 val homePackages = SecurityHelper.getHomePackages(reactApplicationContext)
                 val imePackages = SecurityHelper.getImePackages(reactApplicationContext)
 
+                val usageStatsManager = reactApplicationContext.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
                 val array = WritableNativeArray()
 
-                val (packageUsageMap, openCountMap) = if (dayOffset == 0) {
-                    getTodayUsageEventsMap(reactApplicationContext)
-                } else SecurityHelper.getUsageEventsMap(reactApplicationContext, startTime, endTime)
+                val (packageUsageMap, openCountMap) = computeDayUsageAndOpens(
+                    dayStart = startTime,
+                    dayEnd = endTime,
+                    isToday = dayOffset == 0,
+                    homePackages = homePackages,
+                    imePackages = imePackages,
+                    usageStatsManager = usageStatsManager
+                )
 
                 val filteredList = mutableListOf<Triple<String, Long, Int>>()
                 for ((pkg, timeMs) in packageUsageMap) {
-                    if (SecurityHelper.isExcludedFromUsageTotal(reactApplicationContext, pkg, homePackages, imePackages)) {
-                        continue
-                    }
                     if (timeMs <= 0) continue
                     filteredList.add(Triple(pkg, timeMs, openCountMap[pkg] ?: 0))
                 }
@@ -782,17 +806,16 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     }
 
     @ReactMethod
-    fun syncNotificationSettings(warningsEnabled: Boolean, locksEnabled: Boolean, resetEnabled: Boolean, statusEnabled: Boolean = true) {
+    fun syncNotificationSettings(warningsEnabled: Boolean, locksEnabled: Boolean, resetEnabled: Boolean) {
         try {
             val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
             prefs.edit()
                 .putBoolean("notif_warnings_enabled", warningsEnabled)
                 .putBoolean("notif_locks_enabled", locksEnabled)
                 .putBoolean("notif_reset_enabled", resetEnabled)
-                .putBoolean("notif_status_enabled", statusEnabled)
                 .apply()
             AppMonitorService.ensureRunningIfNeeded(reactApplicationContext)
-            Log.d(TAG, "Synced notification settings: warnings=$warningsEnabled, locks=$locksEnabled, reset=$resetEnabled, status=$statusEnabled")
+            Log.d(TAG, "Synced notification settings: warnings=$warningsEnabled, locks=$locksEnabled, reset=$resetEnabled")
         } catch (e: Exception) {
             Log.e(TAG, "Failed to sync notification settings", e)
         }

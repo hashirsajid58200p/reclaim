@@ -1394,7 +1394,9 @@ export const StatsScreen: React.FC = () => {
                       if ((cell.totalUsageMs || 0) > 0) {
                         const levelIdx = ratio < 0.25 ? 0 : ratio < 0.5 ? 1 : ratio < 0.75 ? 2 : 3;
                         cellBg = calendarHeatmapColors[levelIdx];
-                        cellText = tokens.onAccent;
+                        cellText = isDark
+                          ? (levelIdx >= 2 ? tokens.onAccent : "#F5F4F0")
+                          : (levelIdx >= 3 ? "#FFFFFF" : surfaces.textPrimary);
                       }
 
                       return (
@@ -1620,10 +1622,14 @@ export const StatsScreen: React.FC = () => {
                   padding: 10,
                   borderRadius: 12,
                   marginBottom: 12,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 8,
                 }}
               >
                 <Text
                   style={{
+                    flex: 1,
                     color: tokens.danger,
                     fontFamily: "Inter-Medium",
                     fontSize: 12,
@@ -1632,6 +1638,23 @@ export const StatsScreen: React.FC = () => {
                 >
                   {exportError}
                 </Text>
+                {usageError ? (
+                  <SpringPressable
+                    haptic="tick"
+                    scaleTo={0.95}
+                    onPress={() => {
+                      setExportError(null);
+                      void refreshUsageStats();
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel="Retry loading usage"
+                    style={{ paddingHorizontal: 8, paddingVertical: 4 }}
+                  >
+                    <Text style={{ color: tokens.accentInk, fontFamily: "Inter-SemiBold", fontSize: 12 }}>
+                      Retry
+                    </Text>
+                  </SpringPressable>
+                ) : null}
               </View>
             )}
 

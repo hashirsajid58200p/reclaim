@@ -65,17 +65,8 @@ const withReclaimNativeModule = (config) => {
           "android:permission": "android.permission.BIND_ACCESSIBILITY_SERVICE",
           "android:exported": "true",
           "android:stopWithTask": "false",
-          "android:foregroundServiceType": "specialUse",
           "android:label": "Reclaim Accessibility Service",
         },
-        property: [
-          {
-            $: {
-              "android:name": "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE",
-              "android:value": "accessibility_app_limit_enforcement",
-            },
-          },
-        ],
         "intent-filter": [
           {
             action: [
@@ -98,20 +89,34 @@ const withReclaimNativeModule = (config) => {
       });
     } else {
       existingService["$"]["android:stopWithTask"] = "false";
-      existingService["$"]["android:foregroundServiceType"] = "specialUse";
-      existingService["property"] = existingService["property"] || [];
-      if (
-        !existingService["property"].some(
-          (p) => p["$"]["android:name"] === "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-        )
-      ) {
-        existingService["property"].push({
-          $: {
-            "android:name": "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE",
-            "android:value": "accessibility_app_limit_enforcement",
+      delete existingService["$"]["android:foregroundServiceType"];
+      delete existingService["property"];
+    }
+
+    const monitorServiceName = "com.reclaim.app.AppMonitorService";
+    const existingMonitor = mainApplication["service"].find(
+      (s) => s["$"]["android:name"] === monitorServiceName || s["$"]["android:name"] === ".AppMonitorService"
+    );
+    if (!existingMonitor) {
+      mainApplication["service"].push({
+        $: {
+          "android:name": ".AppMonitorService",
+          "android:exported": "false",
+          "android:stopWithTask": "false",
+          "android:foregroundServiceType": "specialUse",
+        },
+        property: [
+          {
+            $: {
+              "android:name": "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE",
+              "android:value": "app_limit_and_focus_enforcement",
+            },
           },
-        });
-      }
+        ],
+      });
+    } else {
+      existingMonitor["$"]["android:stopWithTask"] = "false";
+      existingMonitor["$"]["android:foregroundServiceType"] = "specialUse";
     }
 
     if (!mainApplication["receiver"]) {

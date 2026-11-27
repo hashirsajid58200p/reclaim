@@ -11,7 +11,6 @@ export interface TrackedApp {
   lockedAtTimestamp?: number; // Milliseconds epoch when app transitioned to locked
   scheduleType?: "everyday" | "weekdays" | "weekends";
   weekendLimitMs?: number;
-  iconName?: string;
   iconBase64?: string;
   iconUri?: string;
 }
@@ -54,19 +53,16 @@ export interface Settings {
   warningNotifications?: boolean; // default: true (5m remaining alert)
   lockoutNotifications?: boolean; // default: true (when app locks)
   midnightResetNotifications?: boolean; // default: true (12:00 AM reset summary)
-  statusBarNotification?: boolean; // default: true (ongoing status bar indicator)
   hapticFeedback?: boolean; // default: true (tactile mechanical clicks & stamp thuds)
   categoryLimits?: Record<string, number>; // e.g. { SOCIAL: 7200000, GAMES: 3600000 }
   bankingExclusions?: string[]; // Package names excluded from blocking enforcement
   bankingExclusionsSeeded?: boolean; // True once initial auto-seed or explicit user edit completes
   enforcementPaused?: boolean; // Whether user intentionally paused accessibility enforcement for banking
-  focusSession?: FocusSessionState;
 }
 
 export interface InstalledAppInfo {
   packageName: string;
   appName: string;
-  iconName?: string;
   category?: string;
   iconBase64?: string;
   iconUri?: string;

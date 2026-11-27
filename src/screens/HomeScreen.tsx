@@ -293,6 +293,11 @@ export const HomeScreen: React.FC = () => {
 
   const handleStartFocus = async (durationMinutes: number) => {
     if (isUpdatingFocusRef.current) return;
+    if (!permissions.usageStats || !permissions.overlay) {
+      HapticsService.stamp();
+      setFocusError("Allow Usage access and Display over other apps to start Focus Mode.");
+      return;
+    }
     isUpdatingFocusRef.current = true;
     setIsUpdatingFocus(true);
     setFocusError(null);
@@ -385,35 +390,46 @@ export const HomeScreen: React.FC = () => {
     const newLimitMs = (hours * 60 + minutes) * 60 * 1000;
     if (newLimitMs < 60000) {
       setEditingApp(null);
-      setDialogConfig({
-        visible: true,
-        title: "Minimum limit required",
-        description: "Daily limits must be at least 1 minute.",
-        variant: "warning",
-        singleButton: true,
-        confirmLabel: "OK",
-        onCancel: closeDialog,
-      });
-      return;
-    }
-
-    const res = await updateAppAllowance(editingApp.packageName, newLimitMs, scheduleType);
-    if (!isMountedRef.current) return;
-    if (!res.success) {
-      setEditingApp(null);
-      if (res.code === "LOCKED") {
-        showLimitLockedDialog();
-      } else {
+      setTimeout(() => {
+        if (!isMountedRef.current) return;
         setDialogConfig({
           visible: true,
-          title: "Could not update limit",
-          description: res.error || "Please check permissions and try again.",
-          variant: "danger",
+          title: "Minimum limit required",
+          description: "Daily limits must be at least 1 minute.",
+          variant: "warning",
           singleButton: true,
           confirmLabel: "OK",
           onCancel: closeDialog,
         });
-      }
+      }, 140);
+      return;
+    }
+
+    const res = await updateAppAllowance(
+      editingApp.packageName,
+      newLimitMs,
+      scheduleType,
+      editingApp.weekendLimitMs
+    );
+    if (!isMountedRef.current) return;
+    if (!res.success) {
+      setEditingApp(null);
+      setTimeout(() => {
+        if (!isMountedRef.current) return;
+        if (res.code === "LOCKED") {
+          showLimitLockedDialog();
+        } else {
+          setDialogConfig({
+            visible: true,
+            title: "Could not update limit",
+            description: res.error || "Please check permissions and try again.",
+            variant: "danger",
+            singleButton: true,
+            confirmLabel: "OK",
+            onCancel: closeDialog,
+          });
+        }
+      }, 140);
       return;
     }
 
@@ -491,14 +507,17 @@ export const HomeScreen: React.FC = () => {
     }
   }, [validDeviceApps, selectedSliceKey, totalUsedTodayMs]);
 
-  // Prioritize Locked / highest-ratio tracked apps so the Home view stays scannable.
+  // Prioritize Active Today & Locked / highest-ratio tracked apps so the Home view stays scannable.
   const prioritizedTrackedApps = useMemo(() => {
     return sortCopy(trackedApps, (a, b) => {
-      const aLimit = getEffectiveDailyLimitMs(a.dailyLimitMs, a.weekendLimitMs) || 1;
-      const bLimit = getEffectiveDailyLimitMs(b.dailyLimitMs, b.weekendLimitMs) || 1;
       const aLocked = isTrackedAppLockedToday(a);
       const bLocked = isTrackedAppLockedToday(b);
       if (aLocked !== bLocked) return aLocked ? -1 : 1;
+      const aActiveToday = isScheduleActiveToday(a.scheduleType);
+      const bActiveToday = isScheduleActiveToday(b.scheduleType);
+      if (aActiveToday !== bActiveToday) return aActiveToday ? -1 : 1;
+      const aLimit = getEffectiveDailyLimitMs(a.dailyLimitMs, a.weekendLimitMs) || 1;
+      const bLimit = getEffectiveDailyLimitMs(b.dailyLimitMs, b.weekendLimitMs) || 1;
       const aRatio = (a.usedTodayMs || 0) / aLimit;
       const bRatio = (b.usedTodayMs || 0) / bLimit;
       if (Math.abs(bRatio - aRatio) > 0.01) return bRatio - aRatio;
@@ -1180,7 +1199,7 @@ export const HomeScreen: React.FC = () => {
                             height: "100%",
                             borderRadius: 3,
                             backgroundColor: isOver ? tokens.chartLocked : tokens.accent,
-                            width: `${Math.max(progressPct > 0 ? 4 : 0, progressPct)}%`,
+                            width: `${isActiveToday && progressPct > 0 ? Math.max(4, progressPct) : 0}%`,
                           }}
                         />
                       </View>
@@ -1280,7 +1299,9 @@ export const HomeScreen: React.FC = () => {
             ? () => {
                 const target = editingApp;
                 setEditingApp(null);
-                promptRemoveApp(target);
+                setTimeout(() => {
+                  if (isMountedRef.current) promptRemoveApp(target);
+                }, 140);
               }
             : undefined
         }

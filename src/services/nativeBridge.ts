@@ -466,10 +466,10 @@ export const NativeBridge = {
     return true;
   },
 
-  syncNotificationSettings(warningsEnabled: boolean, locksEnabled: boolean, resetEnabled: boolean, statusEnabled: boolean = true): void {
+  syncNotificationSettings(warningsEnabled: boolean, locksEnabled: boolean, resetEnabled: boolean): void {
     if (Platform.OS === "android" && NativeReclaim?.syncNotificationSettings) {
       try {
-        NativeReclaim.syncNotificationSettings(warningsEnabled, locksEnabled, resetEnabled, statusEnabled);
+        NativeReclaim.syncNotificationSettings(warningsEnabled, locksEnabled, resetEnabled);
       } catch (e) {
         console.warn("Failed to syncNotificationSettings", e);
       }

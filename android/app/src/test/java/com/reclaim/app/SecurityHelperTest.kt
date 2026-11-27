@@ -687,4 +687,22 @@ class SecurityHelperTest {
         assertTrue(MainActivity.isAliasStateEffectivelyEnabled(PackageManager.COMPONENT_ENABLED_STATE_ENABLED, "MainActivityOceanLight"))
         assertFalse(MainActivity.isAliasStateEffectivelyEnabled(PackageManager.COMPONENT_ENABLED_STATE_DISABLED, "MainActivityLight"))
     }
+
+    @Test
+    fun testComputeCategoryTotalUsage_excludesBankingAndSelfAppsWithoutBlockingExplicitOverrides() {
+        val usageMap = mapOf(
+            "com.reclaim.app" to 300_000L,
+            "com.nayapay.app" to 900_000L,
+            "com.android.calculator2" to 420_000L
+        )
+        val totalTools = SecurityHelper.computeCategoryTotalUsage(
+            usageMap = usageMap,
+            trackedCategoryOverrides = emptyMap(),
+            excludedPackages = setOf("com.reclaim.app", "com.nayapay.app"),
+            targetCategory = "TOOLS"
+        ) { pkg, overrideCat ->
+            SecurityHelper.inferAppCategoryFromPackage(pkg, overrideCat) ?: "TOOLS"
+        }
+        assertEquals(420_000L, totalTools)
+    }
 }

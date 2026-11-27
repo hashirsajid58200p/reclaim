@@ -104,8 +104,16 @@ class AppMonitorService : Service() {
 
     private val packageChangeReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent?) {
-            SecurityHelper.invalidatePackageCaches()
-            ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
+            val replacing = intent?.getBooleanExtra(Intent.EXTRA_REPLACING, false) == true
+            val pkg = intent?.data?.schemeSpecificPart
+            monitorHandler?.post {
+                SecurityHelper.invalidatePackageCaches()
+                if (intent?.action == Intent.ACTION_PACKAGE_REMOVED && !replacing && !pkg.isNullOrEmpty()) {
+                    SecurityHelper.pruneUninstalledPackage(context, pkg)
+                }
+                ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
+                ensureRunningIfNeeded(context)
+            }
         }
     }
 
@@ -332,8 +340,14 @@ class AppMonitorService : Service() {
                 (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0)
             val pendingIntent = PendingIntent.getBroadcast(this, 1009, recoveryIntent, flags)
             val triggerAt = SystemClock.elapsedRealtime() + 1000L
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
+                }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
             } else {
                 alarmManager.set(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerAt, pendingIntent)
             }

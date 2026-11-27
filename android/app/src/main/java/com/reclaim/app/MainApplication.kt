@@ -46,15 +46,21 @@ class MainApplication : Application(), ReactApplication {
       load()
     }
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
-    ReclaimNotificationManager.initChannels(this)
-    SecurityHelper.ensureDailyResetIfNeeded(this)
-    SecurityHelper.restoreLockedApps(this)
-    SecurityHelper.scheduleMidnightReset(this)
-    SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(this)
-    AccessibilityWatchdogWorker.schedule(this)
-    WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(this)
-    ReclaimWidgetProvider.updateAllWidgets(this)
-    AppMonitorService.ensureRunningIfNeeded(this)
+    java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+      Thread(r, "ReclaimAppInit").apply { isDaemon = true }
+    }.execute {
+      try {
+        ReclaimNotificationManager.initChannels(this)
+        SecurityHelper.ensureDailyResetIfNeeded(this)
+        SecurityHelper.restoreLockedApps(this)
+        SecurityHelper.scheduleMidnightReset(this)
+        SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(this)
+        AccessibilityWatchdogWorker.schedule(this)
+        WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(this)
+        ReclaimWidgetProvider.updateAllWidgets(this)
+        AppMonitorService.ensureRunningIfNeeded(this)
+      } catch (_: Exception) {}
+    }
   }
 
   override fun onTrimMemory(level: Int) {

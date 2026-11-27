@@ -1,8 +1,8 @@
-import React, { useRef } from "react";
+import React, { useEffect, useRef } from "react";
 import { ActivityIndicator, Animated, Text, TouchableWithoutFeedback, View } from "react-native";
 import { HapticsService } from "../../services/haptics";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
-import { useApp } from "../../context/AppContext";
+import { useThemeTokens } from "../../context/AppContext";
 
 export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
 
@@ -29,10 +29,16 @@ export const Button: React.FC<ButtonProps> = ({
   hapticFeedback,
   testID,
 }) => {
-  const { tokens, effectiveTheme } = useApp();
+  const { tokens, effectiveTheme } = useThemeTokens();
   const isDark = effectiveTheme === "dark";
   const reduceMotion = useReducedMotion();
   const scaleAnim = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    return () => {
+      scaleAnim.stopAnimation();
+    };
+  }, [scaleAnim]);
 
   const isDisabled = disabled || loading;
 

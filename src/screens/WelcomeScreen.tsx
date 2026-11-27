@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Dimensions,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -22,8 +23,9 @@ import { UserAvatar } from "../components/ui/UserAvatar";
 import { ColorTheme, UserGender } from "../types";
 import {
   AvatarId,
-  getDefaultAvatarId,
+  inferInitialGender,
   PRESET_AVATARS,
+  resolvePresetForGender,
 } from "../constants/assets";
 import { deleteCustomAvatarFile } from "../services/profileAvatar";
 import { COLOR_THEMES, getAvatarOutlineColor, getThemeSurfaces, resolveColorTheme } from "../theme/tokens";
@@ -34,23 +36,6 @@ const APPEARANCE_OPTIONS = [
   { mode: "light" as const, label: "Light" },
   { mode: "dark" as const, label: "Dark" },
 ];
-
-const inferInitialGender = (userGender?: UserGender, avatarId?: string): UserGender => {
-  if (userGender === "female" || userGender === "male") {
-    return userGender;
-  }
-  if (avatarId?.startsWith("female_")) {
-    return "female";
-  }
-  return "male";
-};
-
-const resolvePresetForGender = (candidateId: string | undefined, gender: UserGender): AvatarId => {
-  const match = PRESET_AVATARS.find(
-    (preset) => preset.id === candidateId && preset.gender === gender
-  );
-  return match ? match.id : getDefaultAvatarId(gender);
-};
 
 /**
  * Step 1 of 4: Profile & Theme Setup screen.
@@ -70,7 +55,8 @@ export const WelcomeScreen: React.FC = () => {
     updateProfile,
   } = useApp();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const initialWindowHeightRef = useRef(Dimensions.get("window").height);
 
   const initialGender = inferInitialGender(settings.userGender, settings.avatarId);
   const initialAvatarId = resolvePresetForGender(settings.avatarId, initialGender);
@@ -115,7 +101,7 @@ export const WelcomeScreen: React.FC = () => {
 
   const resolvedTheme = resolveColorTheme(colorTheme);
   const isDark = effectiveTheme === "dark";
-  const isCompactHeight = height < 760;
+  const isCompactHeight = initialWindowHeightRef.current < 760;
   const surfaces = getThemeSurfaces(resolvedTheme, isDark);
 
   const screenBg = surfaces.canvas;
@@ -416,6 +402,8 @@ export const WelcomeScreen: React.FC = () => {
                     >
                       <Image
                         source={preset.assets[resolvedTheme]}
+                        fadeDuration={0}
+                        resizeMethod="resize"
                         resizeMode="cover"
                         style={{
                           width: "100%",

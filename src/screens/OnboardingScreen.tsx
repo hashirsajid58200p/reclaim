@@ -120,6 +120,9 @@ export const OnboardingScreen: React.FC = () => {
     try {
       await StorageService.setOnboardingCompleted(true);
       const allPermissions = await refreshPermissions();
+      if (allPermissions) {
+        await StorageService.setSetupCompleted(true);
+      }
       setCurrentScreen(allPermissions ? "home" : "permissions");
     } catch {
       setError("Couldn't finish setup. Please try again.");
@@ -190,6 +193,8 @@ export const OnboardingScreen: React.FC = () => {
                 ? WELCOME_HERO_ASSETS[resolvedTheme] || WELCOME_HERO_ASSETS.glacier
                 : ONBOARDING_HERO_ASSETS[resolvedTheme] || ONBOARDING_HERO_ASSETS.glacier
             }
+            fadeDuration={0}
+            resizeMethod="resize"
             resizeMode="contain"
             accessible
             accessibilityLabel={

@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Animated,
-  Image,
   Modal,
   PanResponder,
   ScrollView,
@@ -24,13 +23,14 @@ import {
   TrashIcon,
   XIcon,
 } from "phosphor-react-native";
-import * as FileSystem from "expo-file-system/legacy";
 import { ColorTheme } from "../../types";
 import { getThemeSurfaces, resolveColorTheme, ThemeColors } from "../../theme/tokens";
 import { SpringPressable } from "../ui/AnimatedPrimitives";
 import { HapticsService } from "../../services/haptics";
 import {
   AvatarUploadSource,
+  clamp,
+  cleanupAvatarDraftFile,
   computeSquareCropRect,
   cropAndStoreCustomAvatar,
   MAX_CROP_ZOOM,
@@ -56,9 +56,6 @@ export interface AvatarUploadSheetAndCropperProps {
   onError: (message: string) => void;
   onRemoveCustomAvatar?: () => void;
 }
-
-const clamp = (value: number, min: number, max: number): number =>
-  Math.min(max, Math.max(min, value));
 
 export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperProps> = ({
   visible,
@@ -113,18 +110,18 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
   const pinchStartZoomRef = useRef(1);
   const sliderStartRatioRef = useRef(0);
 
-  const cleanupDraftFile = (uri?: string | null) => {
-    if (!uri || !FileSystem.cacheDirectory) return;
-    if (!uri.startsWith(FileSystem.cacheDirectory)) return;
-    FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
-  };
-
   useEffect(() => {
     return () => {
       isMountedRef.current = false;
-      cleanupDraftFile(draftRef.current?.uri);
+      cleanupAvatarDraftFile(draftRef.current?.uri).catch(() => {});
     };
   }, []);
+
+  useEffect(() => {
+    if (!draftRef.current) return;
+    applyZoomAndOffset(zoomRef.current, offsetRef.current.x, offsetRef.current.y, true);
+    // Re-clamp existing offset cleanly whenever viewport cropSize changes
+  }, [cropSize]);
 
   useEffect(() => {
     if (!visible && !draftImage) {
@@ -200,7 +197,11 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
           }
 
           if (gestureModeRef.current === "pinch") {
-            return;
+            gestureModeRef.current = "pan";
+            panStartRef.current = {
+              x: offsetRef.current.x - gestureState.dx,
+              y: offsetRef.current.y - gestureState.dy,
+            };
           }
 
           applyZoomAndOffset(
@@ -254,7 +255,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
     const uriToClean = draftRef.current?.uri;
     draftRef.current = null;
     setDraftImage(null);
-    cleanupDraftFile(uriToClean);
+    cleanupAvatarDraftFile(uriToClean).catch(() => {});
     if (reopenPicker) {
       onRequestReplace?.();
     }
@@ -267,7 +268,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
     try {
       const picked = await pickAvatarSourceAsset(source);
       if (!isMountedRef.current) {
-        if (picked.uri) cleanupDraftFile(picked.uri);
+        if (picked.uri) cleanupAvatarDraftFile(picked.uri).catch(() => {});
         return;
       }
       if (picked.canceled) {
@@ -330,7 +331,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
         offsetY: offsetRef.current.y,
       });
 
-      cleanupDraftFile(currentDraft.uri);
+      cleanupAvatarDraftFile(currentDraft.uri).catch(() => {});
       if (!isMountedRef.current) return;
 
       draftRef.current = null;
@@ -343,7 +344,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
 
       onCropped(result.uri);
     } catch {
-      cleanupDraftFile(currentDraft.uri);
+      cleanupAvatarDraftFile(currentDraft.uri).catch(() => {});
       if (!isMountedRef.current) return;
       draftRef.current = null;
       setDraftImage(null);
@@ -384,7 +385,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
       transparent
       statusBarTranslucent
       navigationBarTranslucent
-      animationType={draftImage !== null ? "fade" : "slide"}
+      animationType="fade"
       onRequestClose={() => {
         if (draftImage !== null) {
           if (!isSavingCrop) discardDraftImage(false);
@@ -933,6 +934,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
                   }}
                 >
                   <View
+                    pointerEvents="none"
                     style={{
                       height: 6,
                       borderRadius: 3,

@@ -3,9 +3,8 @@ import path from "path";
 import { StorageService, inferAppCategory } from "../services/storage";
 import { NativeBridge } from "../services/nativeBridge";
 import { HapticsService } from "../services/haptics";
-import { getThemeShades, THEME_SHADES_DARK, THEME_SHADES_LIGHT, COLOR_THEMES } from "../theme/tokens";
+import { getThemeShades, THEME_SHADES_DARK } from "../theme/tokens";
 import { ColorTheme } from "../types";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 
 jest.mock("../services/nativeBridge", () => ({
   NativeBridge: {

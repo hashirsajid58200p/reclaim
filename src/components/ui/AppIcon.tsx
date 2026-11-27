@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Image, View, StyleProp, ViewStyle } from "react-native";
 import { AppWindowIcon } from "phosphor-react-native";
-import { useApp } from "../../context/AppContext";
+import { useThemeTokens } from "../../context/AppContext";
 
 interface AppIconProps {
   iconUri?: string;
@@ -11,8 +11,8 @@ interface AppIconProps {
 }
 
 /** Prefer device artwork, fall back to embedded artwork, then one neutral app glyph. */
-export const AppIcon: React.FC<AppIconProps> = ({ iconUri, iconBase64, size = 28, style }) => {
-  const { tokens } = useApp();
+export const AppIcon: React.FC<AppIconProps> = React.memo(({ iconUri, iconBase64, size = 28, style }) => {
+  const { tokens } = useThemeTokens();
   const [failedUri, setFailedUri] = useState(false);
   const [failedBase64, setFailedBase64] = useState(false);
   useEffect(() => { setFailedUri(false); setFailedBase64(false); }, [iconUri, iconBase64]);
@@ -23,6 +23,8 @@ export const AppIcon: React.FC<AppIconProps> = ({ iconUri, iconBase64, size = 28
       {uri ? (
         <Image
           source={{ uri }}
+          fadeDuration={0}
+          resizeMethod="resize"
           style={{ width: size, height: size, borderRadius: Math.round(size * 0.25) }}
           resizeMode="contain"
           onError={() => useUri ? setFailedUri(true) : setFailedBase64(true)}
@@ -45,4 +47,4 @@ export const AppIcon: React.FC<AppIconProps> = ({ iconUri, iconBase64, size = 28
       )}
     </View>
   );
-};
+});

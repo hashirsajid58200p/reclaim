@@ -4,7 +4,6 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as ImageManipulator from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import {
-  getThemeTokens,
   getThemeShades,
   COLOR_THEMES,
   THEME_DONUT_SHADES_DARK,
@@ -502,8 +501,9 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(welcomeSrc).toContain('{"Full name "}');
     expect(welcomeSrc).not.toContain("What would we call you?");
     expect(welcomeSrc).toContain('{"Gender "}');
+    const assetsSrc = fs.readFileSync(path.join(SRC_ROOT, "constants/assets.ts"), "utf-8");
     expect(welcomeSrc).toContain("<UserAvatar");
-    expect(welcomeSrc).toContain('return "male";');
+    expect(assetsSrc).toContain('return "male";');
     expect(welcomeSrc).toContain("PRESET_AVATARS.filter((preset) => preset.gender === selectedGender)");
     expect(welcomeSrc).toContain("height={42}");
     expect(welcomeSrc).toContain("backgroundColor: tokens.accent");

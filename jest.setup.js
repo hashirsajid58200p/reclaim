@@ -42,10 +42,6 @@ jest.mock('expo-file-system', () => ({
   getInfoAsync: jest.fn().mockResolvedValue({ exists: false }),
 }));
 
-jest.mock('expo-clipboard', () => ({
-  setStringAsync: jest.fn().mockResolvedValue(true),
-}));
-
 jest.mock('expo-print', () => ({
   printToFileAsync: jest.fn().mockResolvedValue({ uri: 'file:///mock/print.pdf' }),
 }));

@@ -38,10 +38,6 @@ class MidnightResetReceiver : BroadcastReceiver() {
     private fun handleAction(context: Context, action: String) {
         Log.d(TAG, "MidnightResetReceiver triggered. Action: $action")
 
-        val todayStr = SecurityHelper.getTodayDateString()
-        val prefs = SecurityHelper.getAppPrefs(context)
-        val lastResetDate = prefs.getString(KEY_LAST_RESET_DATE, null)
-
         val isBootOrUnlock = action == Intent.ACTION_BOOT_COMPLETED ||
             action == "android.intent.action.QUICKBOOT_POWERON" ||
             action == Intent.ACTION_MY_PACKAGE_REPLACED ||
@@ -104,7 +100,11 @@ class MidnightResetReceiver : BroadcastReceiver() {
                 }
             }
             action == SecurityHelper.ACTION_MIDNIGHT_RESET -> {
-                if (lastResetDate != todayStr) {
+                val crossed = SecurityHelper.ensureDailyResetIfNeeded(context)
+                val prefs = SecurityHelper.getAppPrefs(context)
+                val todayStr = SecurityHelper.getTodayDateString()
+                val lastResetDate = prefs.getString(KEY_LAST_RESET_DATE, null)
+                if (!crossed && lastResetDate != todayStr) {
                     ReclaimLogger.i(context, TAG, "Midnight reached for date: $todayStr. Performing daily reset.")
                     val resetCount = SecurityHelper.resetMidnightLocks(context)
                     SecurityHelper.consumePendingMidnightResetCount(context)

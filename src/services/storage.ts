@@ -312,7 +312,6 @@ export const StorageService = {
       colorTheme: "glacier",
       enforcementMode: "banking_safe",
       hapticFeedback: true,
-      statusBarNotification: true,
       bankingExclusions: [],
       enforcementPaused: false,
     };
@@ -410,8 +409,7 @@ export const StorageService = {
     NativeBridge.syncNotificationSettings?.(
       settings.warningNotifications !== false,
       settings.lockoutNotifications !== false,
-      settings.midnightResetNotifications !== false,
-      settings.statusBarNotification !== false
+      settings.midnightResetNotifications !== false
     );
     NativeBridge.syncHapticSetting?.(settings.hapticFeedback !== false);
     if (settings.bankingExclusions) {
@@ -612,7 +610,6 @@ export const StorageService = {
     appName: string,
     dailyLimitMs: number,
     category?: string,
-    iconName?: string,
     iconBase64?: string,
     iconUri?: string,
     scheduleType?: "everyday" | "weekdays" | "weekends",
@@ -665,7 +662,6 @@ export const StorageService = {
         lockedAtTimestamp: shouldLockImmediately ? Date.now() : undefined,
         lockExpirationTimestamp: shouldLockImmediately ? nextMidnight : 0,
         category: resolvedCategory,
-        iconName,
         iconBase64,
         iconUri,
         scheduleType: resolvedSchedule,
