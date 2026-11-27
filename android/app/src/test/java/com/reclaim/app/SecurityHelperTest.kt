@@ -705,4 +705,13 @@ class SecurityHelperTest {
         }
         assertEquals(420_000L, totalTools)
     }
+
+    @Test
+    fun testIsSystemCriticalOrDialer_protectsSettingsAndEmergencyApps() {
+        assertTrue(SecurityHelper.isSystemCriticalOrDialer("com.android.settings"))
+        assertTrue(SecurityHelper.isSystemCriticalOrDialer("com.google.android.dialer"))
+        assertTrue(SecurityHelper.isSystemCriticalOrDialer("com.android.server.telecom"))
+        assertTrue(SecurityHelper.isSystemCriticalOrDialer("com.android.emergency"))
+        assertFalse(SecurityHelper.isSystemCriticalOrDialer("com.instagram.android"))
+    }
 }

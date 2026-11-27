@@ -1,8 +1,8 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Text, TouchableOpacity, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ChartBarIcon, GearSixIcon, HouseIcon, type Icon } from "phosphor-react-native";
-import { useApp, useThemeTokens } from "../../context/AppContext";
+import { useNavigation, useThemeTokens } from "../../context/AppContext";
 import { getThemeSurfaces } from "../../theme/tokens";
 import { HapticsService } from "../../services/haptics";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
@@ -25,6 +25,12 @@ const NavButton: React.FC<NavButtonProps> = React.memo(({ item, isActive, onPres
   const scaleAnim = useRef(new Animated.Value(1)).current;
   const IconComponent = item.icon;
   const surfaces = getThemeSurfaces(colorTheme, effectiveTheme === "dark");
+
+  useEffect(() => {
+    return () => {
+      scaleAnim.stopAnimation();
+    };
+  }, [scaleAnim]);
 
   const color = isActive ? tokens.onAccent : surfaces.textSecondary;
 
@@ -97,8 +103,9 @@ const NAV_ITEMS: NavItem[] = [
   { id: "settings", icon: GearSixIcon, label: "Settings" },
 ];
 
-export const BottomNavBar: React.FC = () => {
-  const { currentScreen, setCurrentScreen, tokens, effectiveTheme, colorTheme } = useApp();
+export const BottomNavBar: React.FC = React.memo(() => {
+  const { currentScreen, setCurrentScreen } = useNavigation();
+  const { tokens, effectiveTheme, colorTheme } = useThemeTokens();
   const insets = useSafeAreaInsets();
   const reduceMotion = useReducedMotion();
   const isDark = effectiveTheme === "dark";
@@ -137,6 +144,33 @@ export const BottomNavBar: React.FC = () => {
     anim.start();
     return () => anim.stop();
   }, [activeIndex, tabWidth, pillWidth, reduceMotion, translateX]);
+
+  const handlePressHome = useCallback(() => {
+    if (currentScreen !== "home") {
+      HapticsService.tick();
+      setCurrentScreen("home");
+    }
+  }, [currentScreen, setCurrentScreen]);
+
+  const handlePressStats = useCallback(() => {
+    if (currentScreen !== "stats") {
+      HapticsService.tick();
+      setCurrentScreen("stats");
+    }
+  }, [currentScreen, setCurrentScreen]);
+
+  const handlePressSettings = useCallback(() => {
+    if (currentScreen !== "settings") {
+      HapticsService.tick();
+      setCurrentScreen("settings");
+    }
+  }, [currentScreen, setCurrentScreen]);
+
+  const tabHandlers = {
+    home: handlePressHome,
+    stats: handlePressStats,
+    settings: handlePressSettings,
+  } as const;
 
   return (
     <View
@@ -181,15 +215,10 @@ export const BottomNavBar: React.FC = () => {
             key={item.id}
             item={item}
             isActive={currentScreen === item.id}
-            onPress={() => {
-              if (currentScreen !== item.id) {
-                HapticsService.tick();
-                setCurrentScreen(item.id);
-              }
-            }}
+            onPress={tabHandlers[item.id]}
           />
         ))}
       </View>
     </View>
   );
-};
+});

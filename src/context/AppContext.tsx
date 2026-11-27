@@ -101,7 +101,14 @@ export interface ThemeContextValue {
   effectiveTheme: "light" | "dark";
 }
 
+export interface NavigationContextValue {
+  currentScreen: ScreenType;
+  previousScreen: ScreenType | null;
+  setCurrentScreen: (screen: ScreenType) => void;
+}
+
 const ThemeContext = createContext<ThemeContextValue | undefined>(undefined);
+const NavigationContext = createContext<NavigationContextValue | undefined>(undefined);
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const areDeviceUsagesEqual = (a: DeviceAppUsage[], b: DeviceAppUsage[]): boolean => {
@@ -251,6 +258,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     batteryOptimization: false,
     exactAlarms: false,
   });
+  const permissionsRef = useRef(permissions);
+  permissionsRef.current = permissions;
+  const refreshUsageStatsRef = useRef<(() => Promise<DeviceAppUsage[] | null>) | null>(null);
   const [enforcementMode, setEnforcementModeState] = useState<EnforcementMode>("banking_safe");
   const lastSyncedIconKeyRef = useRef<string | null>(null);
   const iconSyncTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -314,7 +324,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const mutateSettings = useCallback((patch: Partial<Settings>) => withMutationLock(async () => {
     const current = await StorageService.getSettings();
-    const next = { ...current, ...patch, enforcementPaused: false };
+    const next = { ...current, ...patch };
     await StorageService.saveSettings(next);
     setSettings(next);
     return next;
@@ -395,7 +405,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           patch.avatarId = `${updates.userGender}_1`;
         }
 
-        const next: Settings = { ...current, ...patch, enforcementPaused: false };
+        const next: Settings = { ...current, ...patch };
         await StorageService.saveSettings(next);
         setSettings(next);
 
@@ -467,8 +477,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       batteryOptimization,
       exactAlarms,
     };
+    const prevUsageStats = permissionsRef.current.usageStats;
+    permissionsRef.current = newPerms;
     setPermissions((prev) => (arePermissionsEqual(prev, newPerms) ? prev : newPerms));
     setEnforcementModeState((prev) => (prev === mode ? prev : mode));
+    if (!prevUsageStats && newPerms.usageStats) {
+      refreshUsageStatsRef.current?.().catch(() => {});
+    }
 
     // Banking-safe mode requires Usage Access + Appear on Top; Instant Accessibility also requires Accessibility.
     return mode === "instant_accessibility"
@@ -555,6 +570,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     return request;
   }, []);
+  refreshUsageStatsRef.current = refreshUsageStats;
 
   const refreshFocusSession = useCallback(async () => {
     const status = await NativeBridge.getFocusSessionStatus();
@@ -585,7 +601,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // ── Refresh all application data ─────────────────────────────────────────────
   const refreshDataUnlocked = useCallback(async () => {
     const loadedSettings = await StorageService.getSettings();
-    await NativeBridge.resumeEnforcement();
     setSettings(loadedSettings);
     setBankingExclusionsState(loadedSettings.bankingExclusions || []);
 
@@ -777,18 +792,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let running = false;
     const fetchUsage = async () => {
       const screen = currentScreenRef.current;
-      if (running || AppState.currentState !== "active" || (screen !== "home" && screen !== "stats")) return;
+      if (
+        running ||
+        AppState.currentState !== "active" ||
+        !permissionsRef.current.usageStats ||
+        (screen !== "home" && screen !== "stats")
+      ) {
+        return;
+      }
       running = true;
       try {
         const snapshotDay = getTodayDateString();
         const snapshot = await refreshUsageStats();
         if (!snapshot) return;
         await withMutationLock(async () => {
-          if (snapshotDay !== getTodayDateString()) return;
-          const baseApps = trackedAppsRef.current;
-          const usage = new Map(snapshot.map((app) => [app.packageName, app.usedMs]));
+          const currentDay = getTodayDateString();
+          if (snapshotDay !== currentDay) return;
+          const baseAppsRaw = trackedAppsRef.current;
           const now = Date.now();
-          let changed = false;
+          const hasStaleDayLock = baseAppsRaw.some(
+            (app) =>
+              app.lockDate !== currentDay ||
+              Boolean(app.lockExpirationTimestamp && now >= app.lockExpirationTimestamp)
+          );
+          const baseApps = hasStaleDayLock
+            ? await StorageService.applyMidnightResetIfNeeded(baseAppsRaw)
+            : baseAppsRaw;
+          const usage = new Map(snapshot.map((app) => [app.packageName, app.usedMs]));
+          let changed = baseApps !== baseAppsRaw;
           const updatedApps = baseApps.map((app) => {
             if (app.packageName.startsWith("custom.")) return app;
             const live = usage.get(app.packageName) || 0;
@@ -963,7 +994,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
         const normalizedLimit = Math.max(0, limitMs);
         const newLimits = { ...prevLimits, [catKey]: normalizedLimit };
-        const newSettings: Settings = { ...persisted, categoryLimits: newLimits, enforcementPaused: false };
+        const newSettings: Settings = { ...persisted, categoryLimits: newLimits };
         await StorageService.saveSettings(newSettings);
         setSettings(newSettings);
         return { success: true };
@@ -992,7 +1023,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         ...persisted,
         bankingExclusions: updated,
         bankingExclusionsSeeded: true,
-        enforcementPaused: false,
       };
       await StorageService.saveSettings(newSettings);
       setBankingExclusionsState(updated);
@@ -1003,6 +1033,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const themeContextValue = useMemo<ThemeContextValue>(
     () => ({ tokens, colorTheme, effectiveTheme }),
     [tokens, colorTheme, effectiveTheme]
+  );
+
+  const navContextValue = useMemo<NavigationContextValue>(
+    () => ({ currentScreen, previousScreen, setCurrentScreen }),
+    [currentScreen, previousScreen, setCurrentScreen]
   );
 
   const contextValue = useMemo<AppContextType>(
@@ -1082,11 +1117,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   return (
     <ThemeContext.Provider value={themeContextValue}>
-      <AppContext.Provider value={contextValue}>
-        {children}
-      </AppContext.Provider>
+      <NavigationContext.Provider value={navContextValue}>
+        <AppContext.Provider value={contextValue}>
+          {children}
+        </AppContext.Provider>
+      </NavigationContext.Provider>
     </ThemeContext.Provider>
   );
+};
+
+export const useNavigation = (): NavigationContextValue => {
+  const navCtx = useContext(NavigationContext);
+  if (navCtx) return navCtx;
+  const appCtx = useContext(AppContext);
+  if (appCtx) {
+    return {
+      currentScreen: appCtx.currentScreen,
+      previousScreen: appCtx.previousScreen,
+      setCurrentScreen: appCtx.setCurrentScreen,
+    };
+  }
+  throw new Error("useNavigation must be used within an AppProvider");
 };
 
 export const useThemeTokens = (): ThemeContextValue => {

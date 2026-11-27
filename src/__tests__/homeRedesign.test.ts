@@ -280,8 +280,8 @@ describe("Home Redesign — Data Aggregation & Theme Shades", () => {
     expect(homeSrc).toContain('setCurrentScreen("stats")');
     expect(homeSrc).not.toContain("View full stats");
     expect(orbitalSrc).toContain("View full stats");
-    expect(homeSrc).toContain("width: 52");
-    expect(homeSrc).toContain("height: 52");
+    expect(homeSrc).toContain('accessibilityLabel="Add an app limit"');
+    expect(homeSrc).toContain("minHeight: 30");
     expect(homeSrc).toContain("borderRadius: 16");
 
     expect(statsSrc).toContain("height: 34");
@@ -680,6 +680,7 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(orbitalSrc).toContain("const badgeBorderColor = badge.color;");
     expect(orbitalSrc).toContain("apps.filter((app) => app.usedMs > MIN_DISPLAYED_APP_USAGE_MS)");
     expect(orbitalSrc).toContain("const hasOtherSegment = rawRemainingMs > MIN_DISPLAYED_APP_USAGE_MS;");
+    expect(orbitalSrc).toContain("const remainingMs = includeOtherSlice ? rawRemainingMs : 0;");
     expect(orbitalSrc).toContain("const effectiveTotal = hasOtherSegment ? resolvedTotalMs : topAppsSum;");
     expect(orbitalSrc).not.toContain("ORBIT_DECOR_CIRCLES");
     expect(orbitalSrc).not.toContain("decorCircles");
@@ -772,9 +773,13 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(statsSrc).toContain("getDonutSegmentColors");
   });
 
-  test("Native ReclaimAccessibilityService block overlay uses themed cat illustration and blended surfaces", () => {
+  test("Native ReclaimOverlayController block overlay uses themed cat illustration and blended surfaces", () => {
     const serviceSrc = fs.readFileSync(
       path.resolve(__dirname, "../../android/app/src/main/java/com/reclaim/app/ReclaimAccessibilityService.kt"),
+      "utf-8"
+    );
+    const controllerSrc = fs.readFileSync(
+      path.resolve(__dirname, "../../android/app/src/main/java/com/reclaim/app/ReclaimOverlayController.kt"),
       "utf-8"
     );
     expect(serviceSrc).toContain("getNativeSurfaces");
@@ -784,8 +789,9 @@ describe("Home Redesign — Section 6: Time-of-Day Hero, Profile, Focus Mode & O
     expect(serviceSrc).toContain("overlay_cat_mint");
     expect(serviceSrc).toContain("countdown_cat_coral");
     expect(serviceSrc).toContain("countdown_cat_mint");
-    expect(serviceSrc).toContain("blockOverlayCatImage");
-    expect(serviceSrc).toContain("blockOverlayCloseBtn");
+    expect(controllerSrc).toContain("BlockScreenRefs");
+    expect(controllerSrc).toContain("catImage");
+    expect(controllerSrc).toContain("closeBtn");
     expect(serviceSrc).not.toContain("blockOverlayBadge");
   });
 

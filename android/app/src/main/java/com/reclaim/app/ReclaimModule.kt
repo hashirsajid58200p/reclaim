@@ -101,13 +101,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     @ReactMethod
     fun hasUsageStatsPermission(promise: Promise) {
         try {
-            val appOps = reactApplicationContext.getSystemService(Context.APP_OPS_SERVICE) as AppOpsManager
-            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                appOps.unsafeCheckOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
-            } else {
-                appOps.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), reactApplicationContext.packageName)
-            }
-            val granted = mode == AppOpsManager.MODE_ALLOWED
+            val granted = SecurityHelper.hasUsageStatsPermission(reactApplicationContext)
             Log.d(TAG, "hasUsageStatsPermission: $granted")
             promise.resolve(granted)
         } catch (e: Exception) {
@@ -384,6 +378,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
         SecurityHelper.saveLockedApps(reactApplicationContext, lockedAppsJson)
         AppMonitorService.ensureRunningIfNeeded(reactApplicationContext)
         ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
+        ReclaimWidgetProvider.updateAllWidgets(reactApplicationContext)
     }
 
     @ReactMethod
@@ -745,19 +740,6 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
     }
 
     @ReactMethod
-    fun resumeEnforcement(promise: Promise) {
-        try {
-            val prefs = SecurityHelper.getAppPrefs(reactApplicationContext)
-            prefs.edit().putBoolean("enforcement_paused", false).apply()
-            Log.d(TAG, "Enforcement resumed by user")
-            promise.resolve(true)
-        } catch (e: Exception) {
-            Log.e(TAG, "Error resuming enforcement", e)
-            promise.resolve(false)
-        }
-    }
-
-    @ReactMethod
     fun openNotificationSettings() {
         try {
             val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -881,6 +863,7 @@ open class ReclaimModule(reactContext: ReactApplicationContext) : ReactContextBa
             SecurityHelper.saveCategoryLimits(reactApplicationContext, categoryLimitsJson)
             AppMonitorService.ensureRunningIfNeeded(reactApplicationContext)
             ReclaimAccessibilityService.instance?.syncMonitoredPackagesToServiceInfo()
+            ReclaimWidgetProvider.updateAllWidgets(reactApplicationContext)
         } catch (e: Exception) {
             ReclaimLogger.e(reactApplicationContext, TAG, "Failed to syncCategoryLimits", e)
         }

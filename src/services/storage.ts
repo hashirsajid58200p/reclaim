@@ -313,7 +313,6 @@ export const StorageService = {
       enforcementMode: "banking_safe",
       hapticFeedback: true,
       bankingExclusions: [],
-      enforcementPaused: false,
     };
 
     try {
@@ -352,7 +351,6 @@ export const StorageService = {
           enforcementMode: sanitizedMode,
           bankingExclusions: resolvedExclusions,
           bankingExclusionsSeeded: isSeeded,
-          enforcementPaused: false,
           colorTheme: sanitizedTheme,
         };
 
@@ -402,7 +400,6 @@ export const StorageService = {
       bankingExclusionsSeeded:
         settings.bankingExclusionsSeeded ??
         Boolean(settings.bankingExclusions && settings.bankingExclusions.length > 0),
-      enforcementPaused: false,
       colorTheme: sanitizedTheme,
     };
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(sanitizedSettings));

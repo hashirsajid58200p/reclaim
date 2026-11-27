@@ -43,8 +43,11 @@ const MainContent: React.FC = () => {
           setCurrentScreen("home");
           return true;
         }
-        setCurrentScreen("onboarding");
-        return true;
+        if (previousScreen === "onboarding") {
+          setCurrentScreen("onboarding");
+          return true;
+        }
+        return false;
       }
       if (currentScreen === "add_app" || currentScreen === "profile") {
         setCurrentScreen(previousScreen || "home");

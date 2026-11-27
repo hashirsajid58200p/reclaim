@@ -128,7 +128,6 @@ def sync_android_resources():
         legacy_size = sizes["legacy"]
         if os.path.isfile(kit_icon_src):
             shutil.copy2(kit_icon_src, os.path.join(mipmap_density_dir, "ic_launcher.png"))
-            shutil.copy2(kit_icon_src, os.path.join(mipmap_density_dir, "ic_launcher_dark.png"))
 
             icon_img = Image.open(kit_icon_src).convert("RGBA")
             circle_mask = Image.new("L", (legacy_size, legacy_size), 0)

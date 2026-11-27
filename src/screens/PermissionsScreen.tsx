@@ -107,11 +107,8 @@ export const PermissionsScreen: React.FC = () => {
 
   useEffect(() => {
     let active = true;
-    Promise.all([
-      StorageService.isOnboardingCompleted(),
-      StorageService.hasSetupCompleted(),
-    ])
-      .then(([_onboardingDone, setupDone]) => {
+    StorageService.hasSetupCompleted()
+      .then((setupDone) => {
         if (!active) return;
         const instant = enforcementMode === "instant_accessibility";
         const missingRequired = !permissions.usageStats || !permissions.overlay || (instant && !permissions.accessibility);
@@ -223,16 +220,14 @@ export const PermissionsScreen: React.FC = () => {
   };
 
   const showOnboardingDots = setupCompleted === false;
-  const needsMissingCorePermission = !isUsageStatsGranted || !isOverlayGranted;
+  const needsMissingCorePermission =
+    !isUsageStatsGranted || !isOverlayGranted || (isInstantMode && !isAccessibilityGranted);
   const showFinishSetupButton = setupCompleted === false && !needsMissingCorePermission;
   const showPrimaryAction = needsMissingCorePermission || showFinishSetupButton;
 
   let buttonLabel = "Finish Setup";
   let buttonAction: () => void | Promise<void> = async () => {
     try {
-      if (isInstantMode && !isAccessibilityGranted) {
-        await updateEnforcementMode("banking_safe");
-      }
       await StorageService.setSetupCompleted(true);
     } catch {
       // Proceed even if persistence fails transiently
@@ -246,6 +241,9 @@ export const PermissionsScreen: React.FC = () => {
   } else if (!isOverlayGranted) {
     buttonLabel = "Allow Display over other apps";
     buttonAction = handleGrantOverlay;
+  } else if (isInstantMode && !isAccessibilityGranted) {
+    buttonLabel = "Enable Accessibility Service";
+    buttonAction = handleGrantAccessibility;
   }
 
   const accessibilityDescription = (() => {

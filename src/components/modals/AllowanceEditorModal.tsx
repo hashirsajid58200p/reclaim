@@ -646,7 +646,7 @@ export const AllowanceEditorModal: React.FC<AllowanceEditorModalProps> = ({
                   width: "100%",
                   minHeight: 44,
                   borderRadius: 14,
-                  backgroundColor: isDark ? "#D94854" : tokens.danger,
+                  backgroundColor: isDark ? "#C4313E" : tokens.danger,
                   flexDirection: "row",
                   alignItems: "center",
                   justifyContent: "center",

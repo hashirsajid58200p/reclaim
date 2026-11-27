@@ -8,20 +8,16 @@ import { SpringPressable } from "../ui/AnimatedPrimitives";
 
 interface NavigationHeaderProps {
   title?: string;
-  subtitle?: string;
   showBack?: boolean;
   onBackPress?: () => void;
-  rightAction?: React.ReactNode;
   backgroundColor?: string;
   borderColor?: string;
 }
 
 export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
   title = "Reclaim",
-  subtitle,
   showBack = false,
   onBackPress,
-  rightAction,
   backgroundColor,
   borderColor,
 }) => {
@@ -92,29 +88,8 @@ export const NavigationHeader: React.FC<NavigationHeaderProps> = ({
             >
               {title}
             </Text>
-            {subtitle ? (
-              <Text
-                numberOfLines={1}
-                ellipsizeMode="tail"
-                style={{
-                  color: surfaces.textSecondary,
-                  fontFamily: "Inter-Regular",
-                  fontSize: 11.5,
-                  lineHeight: 16,
-                  marginTop: 1,
-                }}
-              >
-                {subtitle}
-              </Text>
-            ) : null}
           </View>
         </View>
-
-        {rightAction ? (
-          <View className="items-center justify-center min-w-[32px] min-h-[32px] shrink-0">
-            {rightAction}
-          </View>
-        ) : null}
       </View>
     </View>
   );

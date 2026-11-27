@@ -46,9 +46,10 @@ class MainApplication : Application(), ReactApplication {
       load()
     }
     ApplicationLifecycleDispatcher.onApplicationCreate(this)
-    java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+    val initExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
       Thread(r, "ReclaimAppInit").apply { isDaemon = true }
-    }.execute {
+    }
+    initExecutor.execute {
       try {
         ReclaimNotificationManager.initChannels(this)
         SecurityHelper.ensureDailyResetIfNeeded(this)
@@ -59,7 +60,10 @@ class MainApplication : Application(), ReactApplication {
         WeeklySummaryReceiver.scheduleWeeklySummaryAlarm(this)
         ReclaimWidgetProvider.updateAllWidgets(this)
         AppMonitorService.ensureRunningIfNeeded(this)
-      } catch (_: Exception) {}
+      } catch (_: Exception) {
+      } finally {
+        initExecutor.shutdown()
+      }
     }
   }
 

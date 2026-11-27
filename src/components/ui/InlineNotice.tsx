@@ -6,14 +6,12 @@ import { useThemeTokens } from "../../context/AppContext";
 export interface InlineNoticeProps {
   message: string;
   onRetry?: () => void;
-  retryLabel?: string;
   variant?: "warning" | "danger";
 }
 
 export const InlineNotice: React.FC<InlineNoticeProps> = React.memo(({
   message,
   onRetry,
-  retryLabel = "Retry",
   variant = "warning",
 }) => {
   const { tokens } = useThemeTokens();
@@ -53,7 +51,7 @@ export const InlineNotice: React.FC<InlineNoticeProps> = React.memo(({
         <Pressable
           onPress={onRetry}
           accessibilityRole="button"
-          accessibilityLabel={retryLabel}
+          accessibilityLabel="Retry"
           hitSlop={8}
           style={({ pressed }) => ({
             minWidth: 32,

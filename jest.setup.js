@@ -10,10 +10,6 @@ jest.mock('react-native', () => ({
     currentState: 'active',
     addEventListener: jest.fn(() => ({ remove: jest.fn() })),
   },
-  Share: {
-    share: jest.fn(),
-    sharedAction: 'sharedAction',
-  },
 }));
 
 jest.mock('expo-intent-launcher', () => ({
@@ -27,14 +23,6 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
 }));
 
 jest.mock('expo-file-system/legacy', () => ({
-  cacheDirectory: 'file:///mock/cache/',
-  documentDirectory: 'file:///mock/documents/',
-  copyAsync: jest.fn().mockResolvedValue(undefined),
-  deleteAsync: jest.fn().mockResolvedValue(undefined),
-  getInfoAsync: jest.fn().mockResolvedValue({ exists: false }),
-}));
-
-jest.mock('expo-file-system', () => ({
   cacheDirectory: 'file:///mock/cache/',
   documentDirectory: 'file:///mock/documents/',
   copyAsync: jest.fn().mockResolvedValue(undefined),

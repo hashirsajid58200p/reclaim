@@ -15,7 +15,6 @@ describe("NativeBridge Contract & Android Fallbacks (Phase 2)", () => {
         select: (obj: any) => obj[platformOS] || obj.default,
       },
       AppState: { currentState: "active", addEventListener: jest.fn() },
-      Share: { share: jest.fn(), sharedAction: "sharedAction" },
     }));
     const { NativeBridge } = require("../services/nativeBridge") as typeof import("../services/nativeBridge");
     const IntentLauncher = require("expo-intent-launcher");
@@ -26,6 +25,7 @@ describe("NativeBridge Contract & Android Fallbacks (Phase 2)", () => {
     const { NativeBridge } = loadBridge("android", {});
 
     expect((NativeBridge as any).uninstallPackage).toBeUndefined();
+    expect((NativeBridge as any).resumeEnforcement).toBeUndefined();
     expect(await NativeBridge.isDeviceAdminActive()).toBe(false);
     expect(await NativeBridge.requestDeviceAdmin()).toBe(false);
     expect(await NativeBridge.removeDeviceAdmin()).toBe(false);
@@ -34,7 +34,6 @@ describe("NativeBridge Contract & Android Fallbacks (Phase 2)", () => {
     expect(await NativeBridge.checkAccessibilityPermission()).toBe(false);
     expect(await NativeBridge.canScheduleExactAlarms()).toBe(false);
     expect(await NativeBridge.syncBankingExclusions(["com.bank"])).toBe(false);
-    expect(await NativeBridge.resumeEnforcement()).toBe(false);
     expect(await NativeBridge.hasNotificationPermission()).toBe(false);
     expect(await NativeBridge.requestNotificationPermission()).toBe(false);
     expect(await NativeBridge.isBatteryOptimizationIgnored()).toBe(false);
@@ -55,7 +54,6 @@ describe("NativeBridge Contract & Android Fallbacks (Phase 2)", () => {
       hasAccessibilityPermission: jest.fn().mockRejectedValue(err),
       canScheduleExactAlarms: jest.fn().mockRejectedValue(err),
       syncBankingExclusions: jest.fn(() => { throw err; }),
-      resumeEnforcement: jest.fn().mockRejectedValue(err),
       hasNotificationPermission: jest.fn().mockRejectedValue(err),
       requestNotificationPermission: jest.fn().mockRejectedValue(err),
       isBatteryOptimizationIgnored: jest.fn().mockRejectedValue(err),
@@ -74,7 +72,6 @@ describe("NativeBridge Contract & Android Fallbacks (Phase 2)", () => {
     expect(await NativeBridge.checkAccessibilityPermission()).toBe(false);
     expect(await NativeBridge.canScheduleExactAlarms()).toBe(false);
     expect(await NativeBridge.syncBankingExclusions(["com.bank"])).toBe(false);
-    expect(await NativeBridge.resumeEnforcement()).toBe(false);
     expect(await NativeBridge.hasNotificationPermission()).toBe(false);
     expect(await NativeBridge.requestNotificationPermission()).toBe(false);
     expect(await NativeBridge.isBatteryOptimizationIgnored()).toBe(false);

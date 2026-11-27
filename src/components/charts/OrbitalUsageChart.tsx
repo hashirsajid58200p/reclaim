@@ -66,6 +66,7 @@ interface FloatingBadge extends ComputedSegment {
 
 const formatUsage = (ms: number): string => {
   if (ms <= 0) return "0m";
+  if (ms < 60_000) return `${Math.max(1, Math.round(ms / 1000))}s`;
   const totalMinutes = Math.round(ms / 60_000);
   if (totalMinutes <= 0) return "0m";
   const hours = Math.floor(totalMinutes / 60);
@@ -193,9 +194,9 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = React.memo(({
     const rawRemainingMs = resolvedTotalMs > 0 ? Math.max(0, resolvedTotalMs - topAppsSum) : 0;
     const hasOtherSegment = rawRemainingMs > MIN_DISPLAYED_APP_USAGE_MS;
     const includeOtherSlice = hasOtherSegment || (totalMs > 0 && topApps.length === 0);
-    const remainingMs = includeOtherSlice ? Math.max(rawRemainingMs, totalMs) : 0;
+    const remainingMs = includeOtherSlice ? rawRemainingMs : 0;
     const effectiveTotal = hasOtherSegment ? resolvedTotalMs : topAppsSum;
-    const displayTotal = includeOtherSlice ? Math.max(effectiveTotal, totalMs) : effectiveTotal;
+    const displayTotal = includeOtherSlice ? resolvedTotalMs : effectiveTotal;
 
     if (totalMs <= 0 || displayTotal <= 0) {
       return {
@@ -391,7 +392,6 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = React.memo(({
       style={{ width: "100%", alignItems: "center", justifyContent: "center" }}
     >
       <View
-        accessible={!hasUsage}
         accessibilityLabel={accessibleSummary}
         style={{
           width: stageWidth,
@@ -538,6 +538,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = React.memo(({
                   <Text
                     numberOfLines={1}
                     adjustsFontSizeToFit
+                    minimumFontScale={0.72}
                     maxFontSizeMultiplier={1.25}
                     style={{
                       fontSize: 24,
@@ -575,6 +576,7 @@ export const OrbitalUsageChart: React.FC<OrbitalUsageChartProps> = React.memo(({
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
+                  minimumFontScale={0.72}
                   maxFontSizeMultiplier={1.25}
                   style={{
                     fontSize: 28,

@@ -15,13 +15,13 @@ import * as FileSystem from "expo-file-system/legacy";
 
 export type ExportDateTarget = "from" | "to";
 
-export const startOfExportDay = (src: Date): Date => {
+const startOfExportDay = (src: Date): Date => {
   const d = new Date(src);
   d.setHours(0, 0, 0, 0);
   return d;
 };
 
-export const endOfExportDay = (src: Date): Date => {
+const endOfExportDay = (src: Date): Date => {
   const d = new Date(src);
   d.setHours(23, 59, 59, 999);
   return d;
@@ -247,7 +247,7 @@ const resolveAppIconsForPdf = async (data: RangeExportData): Promise<RangeExport
   };
 };
 
-const MONTH_NAMES_SHORT = [
+export const MONTH_NAMES_SHORT = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
   "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];

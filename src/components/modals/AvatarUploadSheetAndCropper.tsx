@@ -241,7 +241,7 @@ export const AvatarUploadSheetAndCropper: React.FC<AvatarUploadSheetAndCropperPr
           const widthPx = Math.max(1, sliderWidthRef.current);
           const ratio = clamp(sliderStartRatioRef.current + gestureState.dx / widthPx, 0, 1);
           const nextZoom = MIN_CROP_ZOOM + ratio * (MAX_CROP_ZOOM - MIN_CROP_ZOOM);
-          applyZoomAndOffset(nextZoom, offsetRef.current.x, offsetRef.current.y, false);
+          applyZoomAndOffset(nextZoom, offsetRef.current.x, offsetRef.current.y, true);
         },
         onPanResponderRelease: () => {
           setZoom(zoomRef.current);

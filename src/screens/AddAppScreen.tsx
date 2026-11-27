@@ -43,8 +43,6 @@ interface DialogConfig {
   heroImage?: ImageSourcePropType;
   heroImageLabel?: string;
   variant?: "default" | "danger" | "warning" | "info" | "success";
-  calloutText?: string;
-  calloutVariant?: "danger" | "warning" | "info";
   confirmLabel?: string;
   cancelLabel?: string;
   singleButton?: boolean;
@@ -55,8 +53,6 @@ interface DialogConfig {
 const CATEGORIES = ["All", "Social", "Games", "Media", "Browsers", "Tools"];
 
 type SortMode = "alpha" | "usage";
-
-const APP_ROW_HEIGHT = 61;
 
 const formatAllowance = (limitMs: number) => {
   const totalMinutes = Math.round(limitMs / 60000);
@@ -81,13 +77,15 @@ interface AddAppRowProps {
   item: InstalledAppInfo;
   isFirst: boolean;
   isLast: boolean;
-  tracked: TrackedApp | undefined;
+  isTracked: boolean;
+  isLocked: boolean;
+  configuredLimitMs: number;
   surfaceBg: string;
   borderColor: string;
   titleColor: string;
   subtitleColor: string;
   accentInk: string;
-  onPressRow: (app: InstalledAppInfo, tracked: TrackedApp | undefined) => void;
+  onPressRow: (app: InstalledAppInfo, isTracked: boolean) => void;
   onToggleSwitch: (app: InstalledAppInfo, nextValue: boolean) => void;
 }
 
@@ -95,7 +93,9 @@ const AddAppRow: React.FC<AddAppRowProps> = React.memo(({
   item,
   isFirst,
   isLast,
-  tracked,
+  isTracked,
+  isLocked,
+  configuredLimitMs,
   surfaceBg,
   borderColor,
   titleColor,
@@ -104,11 +104,6 @@ const AddAppRow: React.FC<AddAppRowProps> = React.memo(({
   onPressRow,
   onToggleSwitch,
 }) => {
-  const isAlreadyTracked = Boolean(tracked);
-  const isLocked = tracked ? isTrackedAppLockedToday(tracked) : false;
-  const configuredLimitMs = tracked
-    ? getEffectiveDailyLimitMs(tracked.dailyLimitMs, tracked.weekendLimitMs)
-    : 0;
   const usageLabel = formatAppRowUsage(item.usedTodayMs);
 
   return (
@@ -134,14 +129,15 @@ const AddAppRow: React.FC<AddAppRowProps> = React.memo(({
         haptic="none"
         scaleTo={0.99}
         accessibilityRole="button"
-        accessibilityLabel={`${item.appName}, ${usageLabel}${isAlreadyTracked && configuredLimitMs > 0 ? `, limit ${formatAllowance(configuredLimitMs)}` : ""}${isLocked ? ", locked" : ""}`}
-        onPress={() => onPressRow(item, tracked)}
+        accessibilityLabel={`${item.appName}, ${usageLabel}${isTracked && configuredLimitMs > 0 ? `, limit ${formatAllowance(configuredLimitMs)}` : ""}${isLocked ? ", locked" : ""}`}
+        onPress={() => onPressRow(item, isTracked)}
         style={{
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
           paddingHorizontal: 16,
-          height: 60,
+          paddingVertical: 10,
+          minHeight: 60,
         }}
       >
         <View className="flex-row items-center gap-3 flex-1 pr-2" style={{ minWidth: 110 }}>
@@ -175,10 +171,10 @@ const AddAppRow: React.FC<AddAppRowProps> = React.memo(({
         </View>
 
         <View className="flex-row items-center gap-2.5" style={{ flexShrink: 0 }}>
-          {isAlreadyTracked && isLocked ? (
+          {isTracked && isLocked ? (
             <StatusPill isLocked={true} />
           ) : (
-            isAlreadyTracked &&
+            isTracked &&
             configuredLimitMs > 0 && (
               <Text
                 maxFontSizeMultiplier={1.3}
@@ -195,7 +191,7 @@ const AddAppRow: React.FC<AddAppRowProps> = React.memo(({
             )
           )}
           <Switch
-            value={isAlreadyTracked}
+            value={isTracked}
             onValueChange={(next) => onToggleSwitch(item, next)}
             accessibilityLabel={`Toggle daily limit for ${item.appName}`}
           />
@@ -295,13 +291,18 @@ export const AddAppScreen: React.FC = () => {
 
   const loadInstalledApps = useCallback((forceRefresh = false) => {
     const reqId = ++loadReqIdRef.current;
-    setLoading(true);
+    setAppsList((prev) => {
+      if (prev.length === 0 || forceRefresh) {
+        setLoading(true);
+      }
+      return prev;
+    });
     setLoadError(null);
     getInstalledAppsCached(forceRefresh)
       .then((res) => {
         if (!isMountedRef.current || reqId !== loadReqIdRef.current) return;
         if (res.status !== "success") {
-          setLoadError("Could not load installed apps.");
+          setLoadError(res.errorMessage || "Could not load installed apps.");
         }
         setAppsList(res.apps);
         setLoading(false);
@@ -487,8 +488,6 @@ export const AddAppScreen: React.FC = () => {
       return;
     }
 
-    setShowConfigModal(false);
-
     if (modalMode === "edit") {
       const existingTracked = trackedMap.get(selectedApp.packageName);
       const res = await updateAppAllowance(
@@ -498,6 +497,7 @@ export const AddAppScreen: React.FC = () => {
         existingTracked?.weekendLimitMs
       );
       if (!isMountedRef.current) return;
+      setShowConfigModal(false);
       if (!res.success) {
         setTimeout(() => {
           if (!isMountedRef.current) return;
@@ -521,7 +521,6 @@ export const AddAppScreen: React.FC = () => {
       return;
     }
 
-    HapticsService.stamp();
     const res = await addTrackedApp(
       selectedApp.packageName,
       selectedApp.appName,
@@ -533,17 +532,23 @@ export const AddAppScreen: React.FC = () => {
     );
 
     if (!isMountedRef.current) return;
+    setShowConfigModal(false);
     if (!res.success) {
-      setDialogConfig({
-        visible: true,
-        title: "Could not set limit",
-        description: res.error || "Please check permissions and try again.",
-        variant: "danger",
-        singleButton: true,
-        confirmLabel: "OK",
-        onCancel: closeDialog,
-      });
+      setTimeout(() => {
+        if (!isMountedRef.current) return;
+        setDialogConfig({
+          visible: true,
+          title: "Could not set limit",
+          description: res.error || "Please check permissions and try again.",
+          variant: "danger",
+          singleButton: true,
+          confirmLabel: "OK",
+          onCancel: closeDialog,
+        });
+      }, 140);
+      return;
     }
+    HapticsService.stamp();
   };
 
   // Filter & sort logic (Locked -> Tracked -> Remaining)
@@ -583,32 +588,40 @@ export const AddAppScreen: React.FC = () => {
   );
 
   const handlePressRow = useCallback(
-    (app: InstalledAppInfo, tracked: TrackedApp | undefined) => {
+    (app: InstalledAppInfo, isTracked: boolean) => {
+      const tracked = isTracked ? trackedMap.get(app.packageName) : undefined;
       if (tracked) {
         openEditLimitModal(app, tracked);
       } else {
         openAddLimitModal(app);
       }
     },
-    [openEditLimitModal, openAddLimitModal]
+    [trackedMap, openEditLimitModal, openAddLimitModal]
   );
 
   const renderAppItem = useCallback(
-    ({ item, index }: { item: InstalledAppInfo; index: number }) => (
-      <AddAppRow
-        item={item}
-        isFirst={index === 0}
-        isLast={index === filteredApps.length - 1}
-        tracked={trackedMap.get(item.packageName)}
-        surfaceBg={surfaceBg}
-        borderColor={borderColor}
-        titleColor={titleColor}
-        subtitleColor={subtitleColor}
-        accentInk={accentInk}
-        onPressRow={handlePressRow}
-        onToggleSwitch={handleToggleApp}
-      />
-    ),
+    ({ item, index }: { item: InstalledAppInfo; index: number }) => {
+      const tracked = trackedMap.get(item.packageName);
+      return (
+        <AddAppRow
+          item={item}
+          isFirst={index === 0}
+          isLast={index === filteredApps.length - 1}
+          isTracked={Boolean(tracked)}
+          isLocked={tracked ? isTrackedAppLockedToday(tracked) : false}
+          configuredLimitMs={
+            tracked ? getEffectiveDailyLimitMs(tracked.dailyLimitMs, tracked.weekendLimitMs) : 0
+          }
+          surfaceBg={surfaceBg}
+          borderColor={borderColor}
+          titleColor={titleColor}
+          subtitleColor={subtitleColor}
+          accentInk={accentInk}
+          onPressRow={handlePressRow}
+          onToggleSwitch={handleToggleApp}
+        />
+      );
+    },
     [
       filteredApps.length,
       trackedMap,
@@ -623,15 +636,6 @@ export const AddAppScreen: React.FC = () => {
   );
 
   const keyExtractor = useCallback((item: InstalledAppInfo) => item.packageName, []);
-
-  const getItemLayout = useCallback(
-    (_data: ArrayLike<InstalledAppInfo> | null | undefined, index: number) => ({
-      length: APP_ROW_HEIGHT,
-      offset: APP_ROW_HEIGHT * index,
-      index,
-    }),
-    []
-  );
 
   const listHeader = useMemo(() => {
     const heroHeadline =
@@ -692,7 +696,6 @@ export const AddAppScreen: React.FC = () => {
             </Text>
           </View>
 
-        {!isSearchFocused && (
           <Image
             source={ADD_LIMIT_HERO_ASSETS[resolvedTheme] || ADD_LIMIT_HERO_ASSETS.glacier}
             fadeDuration={0}
@@ -702,7 +705,6 @@ export const AddAppScreen: React.FC = () => {
             accessibilityLabel="Cat setting an app timer limit"
             style={{ width: 88, height: 66 }}
           />
-        )}
         </View>
 
         {/* Search Field */}
@@ -899,24 +901,20 @@ export const AddAppScreen: React.FC = () => {
           </Text>
         </View>
       ) : (
-        <View className="flex-1">
-          <View style={{ paddingHorizontal: 20 }}>
-            {listHeader}
-          </View>
-          <FlatList
-            data={filteredApps}
-            extraData={trackedMap}
-            keyExtractor={keyExtractor}
-            renderItem={renderAppItem}
-            getItemLayout={getItemLayout}
-            keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
-            contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 + Math.max(insets.bottom, 16) }}
-            initialNumToRender={14}
-            maxToRenderPerBatch={10}
-            windowSize={7}
-            showsVerticalScrollIndicator={false}
-            ListEmptyComponent={
+        <FlatList
+          data={filteredApps}
+          extraData={trackedMap}
+          keyExtractor={keyExtractor}
+          renderItem={renderAppItem}
+          ListHeaderComponent={listHeader}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 24 + Math.max(insets.bottom, 16) }}
+          initialNumToRender={14}
+          maxToRenderPerBatch={10}
+          windowSize={7}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
             <View
               className="p-6 items-center justify-center mt-2"
               style={{
@@ -945,7 +943,6 @@ export const AddAppScreen: React.FC = () => {
             </View>
           }
         />
-        </View>
       )}
 
       {/* Modal: Limit Configuration Sheet */}
@@ -987,8 +984,6 @@ export const AddAppScreen: React.FC = () => {
           heroImage={dialogConfig.heroImage}
           heroImageLabel={dialogConfig.heroImageLabel}
           variant={dialogConfig.variant}
-          calloutText={dialogConfig.calloutText}
-          calloutVariant={dialogConfig.calloutVariant}
           confirmLabel={dialogConfig.confirmLabel}
           cancelLabel={dialogConfig.cancelLabel}
           singleButton={dialogConfig.singleButton}

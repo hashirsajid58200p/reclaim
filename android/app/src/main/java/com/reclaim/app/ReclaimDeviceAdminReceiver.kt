@@ -25,7 +25,7 @@ class ReclaimDeviceAdminReceiver : DeviceAdminReceiver() {
 
     override fun onDisableRequested(context: Context, intent: Intent): CharSequence? {
         Log.d(TAG, "Reclaim Protection disable requested")
-        return if (SecurityHelper.hasActiveLocks(context)) {
+        return if (SecurityHelper.hasActiveLocksFast(context)) {
             "App limits are currently active until 12:00 AM."
         } else {
             null

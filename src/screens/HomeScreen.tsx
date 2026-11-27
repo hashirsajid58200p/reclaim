@@ -37,6 +37,7 @@ import { TrackedApp } from "../types";
 import { HapticsService } from "../services/haptics";
 import {
   getEffectiveDailyLimitMs,
+  getTodayDateString,
   isScheduleActiveToday,
   isTrackedAppLockedToday,
   MIN_DISPLAYED_APP_USAGE_MS,
@@ -115,8 +116,6 @@ interface DialogConfig {
   heroImage?: ImageSourcePropType;
   heroImageLabel?: string;
   variant?: "default" | "danger" | "warning" | "info" | "success";
-  calloutText?: string;
-  calloutVariant?: "danger" | "warning" | "info";
   confirmLabel?: string;
   cancelLabel?: string;
   singleButton?: boolean;
@@ -147,27 +146,55 @@ const formatSeconds = (secs: number): string => {
 
 const FocusCountdownText: React.FC<{
   endTimestamp: number;
+  isActiveTab: boolean;
   onExpire: () => void;
   color: string;
-}> = React.memo(({ endTimestamp, onExpire, color }) => {
+}> = React.memo(({ endTimestamp, isActiveTab, onExpire, color }) => {
   const [remainingSeconds, setRemainingSeconds] = useState(() =>
     computeFocusRemainingSeconds(endTimestamp)
   );
-  const expiredRef = useRef<number | null>(null);
+  const expiredAtRef = useRef<number | null>(null);
+  const [appActive, setAppActive] = useState(() => AppState.currentState === "active");
 
   useEffect(() => {
-    const tick = () => {
-      const next = computeFocusRemainingSeconds(endTimestamp);
+    const sub = AppState.addEventListener("change", (state) => {
+      setAppActive(state === "active");
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!isActiveTab || !appActive) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let cancelled = false;
+
+    const scheduleTick = () => {
+      if (cancelled) return;
+      const now = Date.now();
+      const remainingMs = Math.max(0, endTimestamp - now);
+      const next = Math.ceil(remainingMs / 1000);
       setRemainingSeconds(next);
-      if (next <= 0 && expiredRef.current !== endTimestamp) {
-        expiredRef.current = endTimestamp;
-        onExpire();
+
+      if (next <= 0) {
+        if (expiredAtRef.current !== endTimestamp || now - (expiredAtRef.current || 0) >= 3000) {
+          expiredAtRef.current = now;
+          onExpire();
+        }
+        timer = setTimeout(scheduleTick, 3000);
+        return;
       }
+
+      expiredAtRef.current = null;
+      const delayToBoundary = ((remainingMs - 1) % 1000) + 1;
+      timer = setTimeout(scheduleTick, Math.max(80, delayToBoundary + 12));
     };
-    tick();
-    const interval = setInterval(tick, 1000);
-    return () => clearInterval(interval);
-  }, [endTimestamp, onExpire]);
+
+    scheduleTick();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [endTimestamp, isActiveTab, appActive, onExpire]);
 
   return (
     <Text
@@ -191,6 +218,7 @@ export const HomeScreen: React.FC = () => {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const {
+    currentScreen,
     trackedApps,
     settings,
     setCurrentScreen,
@@ -269,19 +297,43 @@ export const HomeScreen: React.FC = () => {
   const titleColor = surfaces.textPrimary;
   const subtitleColor = surfaces.textSecondary;
 
+  const [localDay, setLocalDay] = useState(getTodayDateString);
+  const prevUsagePermRef = useRef(permissions.usageStats);
+
   useEffect(() => {
-    if (!isInitialized || didMountRefreshRef.current) return;
-    didMountRefreshRef.current = true;
-    if (todayDeviceUsage.length === 0 && permissions.usageStats && !usageError) {
+    const timer = setInterval(() => {
+      if (AppState.currentState === "active") {
+        setLocalDay(getTodayDateString());
+      }
+    }, 30000);
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        setLocalDay(getTodayDateString());
+      }
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isInitialized) return;
+    const gainedPerm = !prevUsagePermRef.current && permissions.usageStats;
+    prevUsagePermRef.current = permissions.usageStats;
+    if (permissions.usageStats && todayDeviceUsage.length === 0 && (!didMountRefreshRef.current || gainedPerm)) {
+      didMountRefreshRef.current = true;
       refreshUsageStats();
+    } else if (!didMountRefreshRef.current) {
+      didMountRefreshRef.current = true;
     }
-  }, [
-    isInitialized,
-    permissions.usageStats,
-    todayDeviceUsage.length,
-    usageError,
-    refreshUsageStats,
-  ]);
+  }, [isInitialized, permissions.usageStats, todayDeviceUsage.length, refreshUsageStats]);
+
+  useEffect(() => {
+    if (permissions.usageStats && permissions.overlay && focusError) {
+      setFocusError(null);
+    }
+  }, [permissions.usageStats, permissions.overlay, focusError]);
 
   const handleFocusExpire = useCallback(() => {
     refreshFocusSession().catch(() => {});
@@ -374,7 +426,13 @@ export const HomeScreen: React.FC = () => {
       return;
     }
     HapticsService.tick();
-    const totalMinutes = Math.round(app.dailyLimitMs / (1000 * 60));
+    const dayOfWeek = new Date().getDay();
+    const isWeekendDay = dayOfWeek === 0 || dayOfWeek === 6;
+    const activeLimitMs =
+      isWeekendDay && app.weekendLimitMs && app.weekendLimitMs > 0
+        ? app.weekendLimitMs
+        : app.dailyLimitMs;
+    const totalMinutes = Math.round(activeLimitMs / (1000 * 60));
     setEditHours(Math.floor(totalMinutes / 60));
     setEditMinutes(totalMinutes % 60);
     setEditScheduleType(app.scheduleType || "everyday");
@@ -405,11 +463,15 @@ export const HomeScreen: React.FC = () => {
       return;
     }
 
+    const dayOfWeek = new Date().getDay();
+    const isWeekendDay = dayOfWeek === 0 || dayOfWeek === 6;
+    const editingWeekendOverride =
+      isWeekendDay && Boolean(editingApp.weekendLimitMs && editingApp.weekendLimitMs > 0);
     const res = await updateAppAllowance(
       editingApp.packageName,
-      newLimitMs,
+      editingWeekendOverride ? editingApp.dailyLimitMs : newLimitMs,
       scheduleType,
-      editingApp.weekendLimitMs
+      editingWeekendOverride ? newLimitMs : editingApp.weekendLimitMs
     );
     if (!isMountedRef.current) return;
     if (!res.success) {
@@ -497,7 +559,10 @@ export const HomeScreen: React.FC = () => {
     const topApps = validDeviceApps.slice(0, 7);
     if (selectedSliceKey === "__other__") {
       const topAppsSum = topApps.reduce((sum, app) => sum + app.usedMs, 0);
-      if (totalUsedTodayMs - topAppsSum <= MIN_DISPLAYED_APP_USAGE_MS) {
+      const hasOther =
+        totalUsedTodayMs - topAppsSum > MIN_DISPLAYED_APP_USAGE_MS ||
+        (totalUsedTodayMs > 0 && topApps.length === 0);
+      if (!hasOther) {
         setSelectedSliceKey(null);
       }
       return;
@@ -523,7 +588,7 @@ export const HomeScreen: React.FC = () => {
       if (Math.abs(bRatio - aRatio) > 0.01) return bRatio - aRatio;
       return a.appName.localeCompare(b.appName);
     });
-  }, [trackedApps]);
+  }, [trackedApps, localDay]);
 
   const visibleLimits = showAllLimits
     ? prioritizedTrackedApps
@@ -536,10 +601,10 @@ export const HomeScreen: React.FC = () => {
       !permissions.overlay ||
       (enforcementMode === "instant_accessibility" && !permissions.accessibility));
 
-  const topSafeAreaPadding =
-    (Platform.OS === "android"
+  const statusBarHeight =
+    Platform.OS === "android"
       ? Math.max(insets.top, StatusBar.currentHeight || 0)
-      : insets.top) + 6;
+      : insets.top;
 
   const maxContentWidth = Math.min(width, 520);
   const heroImgWidth = Math.min(Math.round((maxContentWidth - 40) * 0.46), 156);
@@ -553,13 +618,14 @@ export const HomeScreen: React.FC = () => {
 
   return (
     <View style={{ flex: 1, backgroundColor: screenBg }}>
+      <View style={{ height: statusBarHeight, backgroundColor: screenBg }} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{
-          paddingTop: topSafeAreaPadding,
+          paddingTop: 6,
           paddingHorizontal: 20,
-          paddingBottom: 144 + Math.max(insets.bottom, 12),
+          paddingBottom: 92 + Math.max(insets.bottom, 12),
           alignItems: "center",
         }}
       >
@@ -836,6 +902,7 @@ export const HomeScreen: React.FC = () => {
                           </Text>
                           <FocusCountdownText
                             endTimestamp={focusSession.endTimestamp}
+                            isActiveTab={currentScreen === "home"}
                             onExpire={handleFocusExpire}
                             color={titleColor}
                           />
@@ -1001,17 +1068,57 @@ export const HomeScreen: React.FC = () => {
 
           {/* 4. Bounded Daily App Limits (Priority sorted, capped at 5 with expand toggle) */}
           <View>
-            <Text
+            <View
               style={{
-                color: titleColor,
-                fontFamily: "Inter-SemiBold",
-                fontSize: 14.5,
-                lineHeight: 19,
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
                 marginBottom: 10,
               }}
             >
-              Daily App Limits
-            </Text>
+              <Text
+                style={{
+                  color: titleColor,
+                  fontFamily: "Inter-SemiBold",
+                  fontSize: 14.5,
+                  lineHeight: 19,
+                }}
+              >
+                Daily App Limits
+              </Text>
+
+              <SpringPressable
+                haptic="tick"
+                scaleTo={0.94}
+                onPress={() => setCurrentScreen("add_app")}
+                hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+                accessibilityRole="button"
+                accessibilityLabel="Add an app limit"
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  gap: 4,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  minHeight: 30,
+                  borderRadius: 10,
+                  backgroundColor: tokens.accent,
+                }}
+              >
+                <PlusIcon size={13} color={tokens.onAccent} weight="bold" />
+                <Text
+                  style={{
+                    color: tokens.onAccent,
+                    fontFamily: "Inter-SemiBold",
+                    fontSize: 12,
+                    lineHeight: 15,
+                    includeFontPadding: false,
+                  }}
+                >
+                  Add
+                </Text>
+              </SpringPressable>
+            </View>
 
             {trackedApps.length === 0 ? (
               <SpringPressable
@@ -1053,7 +1160,7 @@ export const HomeScreen: React.FC = () => {
                       marginTop: 3,
                     }}
                   >
-                    Tap + below to set a daily limit for distracting apps.
+                    Tap Add above to set a daily limit for distracting apps.
                   </Text>
                 </View>
 
@@ -1256,34 +1363,6 @@ export const HomeScreen: React.FC = () => {
         </View>
       </ScrollView>
 
-      {/* Floating + FAB Button Above Footer */}
-      <SpringPressable
-        haptic="tick"
-        scaleTo={0.93}
-        onPress={() => setCurrentScreen("add_app")}
-        accessibilityRole="button"
-        accessibilityLabel="Add an app limit"
-        style={{
-          position: "absolute",
-          right: Math.max(20, (width - maxContentWidth) / 2 + 20),
-          bottom: 78 + Math.max(insets.bottom, 6),
-          width: 52,
-          height: 52,
-          borderRadius: 16,
-          backgroundColor: tokens.accent,
-          alignItems: "center",
-          justifyContent: "center",
-          zIndex: 40,
-          shadowColor: "#000000",
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: isDark ? 0.36 : 0.16,
-          shadowRadius: 8,
-          elevation: 6,
-        }}
-      >
-        <PlusIcon size={24} color={tokens.onAccent} weight="bold" />
-      </SpringPressable>
-
       {/* EDIT ALLOWANCE MODAL */}
       <AllowanceEditorModal
         visible={Boolean(editingApp)}
@@ -1316,8 +1395,6 @@ export const HomeScreen: React.FC = () => {
           heroImage={dialogConfig.heroImage}
           heroImageLabel={dialogConfig.heroImageLabel}
           variant={dialogConfig.variant}
-          calloutText={dialogConfig.calloutText}
-          calloutVariant={dialogConfig.calloutVariant}
           confirmLabel={dialogConfig.confirmLabel}
           cancelLabel={dialogConfig.cancelLabel}
           singleButton={dialogConfig.singleButton}

@@ -21,14 +21,7 @@ jest.mock("react-native", () => ({
     isReduceMotionEnabled: jest.fn().mockResolvedValue(false),
     addEventListener: jest.fn(() => ({ remove: jest.fn() })),
   },
-  Image: {
-    getSize: jest.fn(),
-  },
   useColorScheme: jest.fn(() => "light"),
-}));
-
-jest.mock("nativewind", () => ({
-  useColorScheme: () => ({ setColorScheme: jest.fn() }),
 }));
 
 jest.mock("../services/profileAvatar", () => ({

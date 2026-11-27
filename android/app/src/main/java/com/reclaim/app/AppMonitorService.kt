@@ -97,6 +97,11 @@ class AppMonitorService : Service() {
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     SecurityHelper.resetForegroundCursor()
                     wakePollingIfEligible()
+                    monitorHandler?.postDelayed({
+                        if (instance === this@AppMonitorService) {
+                            wakePollingIfEligible()
+                        }
+                    }, 350L)
                 }
             }
         }
@@ -130,8 +135,8 @@ class AppMonitorService : Service() {
                     return
                 }
 
-                if (ctrl.isScreenLockedOrOff()) {
-                    // Screen off or keyguard active: stop polling completely until SCREEN_ON / USER_PRESENT.
+                if (!SecurityHelper.isDisplayInteractive(this@AppMonitorService)) {
+                    // Screen truly off: stop polling cleanly until SCREEN_ON.
                     ctrl.hideBlockOverlay()
                     ctrl.removeCountdownOverlay()
                     return
@@ -149,19 +154,37 @@ class AppMonitorService : Service() {
                 }
 
                 shouldReschedule = true
+                if (ctrl.isScreenLockedOrOff()) {
+                    // Screen interactive on keyguard (or Screen Lock = None transition): low-power 1000ms poll.
+                    ctrl.hideBlockOverlay()
+                    ctrl.removeCountdownOverlay()
+                    nextDelayMs = 1000L
+                    return
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this@AppMonitorService)) {
                     nextDelayMs = 2000L
                     return
                 }
 
-                val latestPkg = SecurityHelper.getLatestActiveForegroundPackageIncremental(this@AppMonitorService)
-                ctrl.evaluatePolledForegroundPackage(latestPkg)
-                nextDelayMs = if (ctrl.isOverlayOrCountdownActive() || BlockOverlayActivity.isVisible) 350L else 150L
+                val latestPkgs = SecurityHelper.getActiveForegroundPackagesIncremental(this@AppMonitorService)
+                ctrl.evaluatePolledForegroundPackages(latestPkgs)
+                val activePkg = ctrl.currentForegroundPackage
+                val inSelfApp = activePkg != null &&
+                    (activePkg == packageName || activePkg == "com.reclaim.app" || activePkg.startsWith("com.reclaim"))
+                nextDelayMs = when {
+                    ctrl.isOverlayOrCountdownActive() || BlockOverlayActivity.isVisible -> 350L
+                    inSelfApp -> 500L
+                    activePkg != null &&
+                        SecurityHelper.getParsedLockedApp(this@AppMonitorService, activePkg) == null &&
+                        SecurityHelper.getCategoryLimits(this@AppMonitorService).isEmpty() &&
+                        !SecurityHelper.isFocusSessionActive(this@AppMonitorService) -> 500L
+                    else -> 150L
+                }
             } catch (e: Exception) {
                 ReclaimLogger.e(this@AppMonitorService, TAG, "Monitor loop error", e)
                 nextDelayMs = 1000L
             } finally {
-                if (shouldReschedule) {
+                if (shouldReschedule && instance === this@AppMonitorService) {
                     monitorHandler?.postDelayed(this, nextDelayMs)
                 }
             }
@@ -287,7 +310,7 @@ class AppMonitorService : Service() {
             return
         }
 
-        if (!ctrl.isScreenLockedOrOff() && shouldRun(this)) {
+        if (SecurityHelper.isDisplayInteractive(this) && shouldRun(this)) {
             handler.post(monitorRunnable)
         }
     }

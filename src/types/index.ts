@@ -57,7 +57,6 @@ export interface Settings {
   categoryLimits?: Record<string, number>; // e.g. { SOCIAL: 7200000, GAMES: 3600000 }
   bankingExclusions?: string[]; // Package names excluded from blocking enforcement
   bankingExclusionsSeeded?: boolean; // True once initial auto-seed or explicit user edit completes
-  enforcementPaused?: boolean; // Whether user intentionally paused accessibility enforcement for banking
 }
 
 export interface InstalledAppInfo {

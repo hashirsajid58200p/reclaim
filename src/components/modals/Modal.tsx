@@ -14,11 +14,8 @@ export interface ModalProps {
   icon?: React.ReactNode;
   heroImage?: ImageSourcePropType;
   heroImageLabel?: string;
-  calloutText?: string;
-  calloutVariant?: "danger" | "warning" | "info";
   confirmLabel?: string;
   cancelLabel?: string;
-  confirmVariant?: "primary" | "secondary" | "danger";
   singleButton?: boolean;
   onConfirm?: () => void;
   onCancel: () => void;
@@ -32,11 +29,8 @@ export const Modal: React.FC<ModalProps> = ({
   icon,
   heroImage,
   heroImageLabel,
-  calloutText,
-  calloutVariant = "danger",
   confirmLabel = "Confirm",
   cancelLabel = "Cancel",
-  confirmVariant,
   singleButton = false,
   onConfirm,
   onCancel,
@@ -90,8 +84,7 @@ export const Modal: React.FC<ModalProps> = ({
     backdropOpacity.stopAnimation();
   }, [visible, opacityAnim, scaleAnim, backdropOpacity, reduceMotion]);
 
-  const resolvedConfirmVariant =
-    confirmVariant || (variant === "danger" ? "danger" : "primary");
+  const resolvedConfirmVariant = variant === "danger" ? "danger" : "primary";
   const hasHeroImage = Boolean(heroImage);
 
   return (
@@ -170,25 +163,6 @@ export const Modal: React.FC<ModalProps> = ({
                 >
                   {description}
                 </Text>
-
-                {calloutText ? (
-                  <Text
-                    style={{
-                      color:
-                        calloutVariant === "info"
-                          ? tokens.accentInk
-                          : calloutVariant === "warning"
-                          ? tokens.warning
-                          : tokens.danger,
-                      fontFamily: "Inter-Medium",
-                      fontSize: 12,
-                      lineHeight: 17,
-                      textAlign: hasHeroImage ? "center" : "left",
-                    }}
-                  >
-                    {calloutText}
-                  </Text>
-                ) : null}
               </ScrollView>
 
               <View

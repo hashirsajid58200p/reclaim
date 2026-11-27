@@ -61,6 +61,11 @@ class ReclaimOverlayController(
             sharedClosingUntilMs = untilElapsedMs
         }
 
+        fun isPackageSuppressedBriefly(packageName: String): Boolean {
+            return sharedClosingTargetPackage == packageName &&
+                SystemClock.elapsedRealtime() < sharedClosingUntilMs
+        }
+
         fun applySystemBarAppearance(view: View, dark: Boolean) {
             try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -275,6 +280,7 @@ class ReclaimOverlayController(
     private var lastActivityLaunchAt: Long = 0L
     private val blockOverlayGen = java.util.concurrent.atomic.AtomicLong(0L)
     private val countdownGen = java.util.concurrent.atomic.AtomicLong(0L)
+    @Volatile private var released: Boolean = false
 
     // Monotonic 10-Second Countdown Overlay State
     private var countdownOverlayView: View? = null
@@ -292,10 +298,6 @@ class ReclaimOverlayController(
     private var blockOverlayRefs: BlockScreenRefs? = null
     private var blockOverlayView: FrameLayout? = null
     private var blockOverlayAttached: Boolean = false
-    internal var blockOverlayCatImage: ImageView? = null
-    private var blockOverlayHeadline: TextView? = null
-    private var blockOverlayMeta: TextView? = null
-    internal var blockOverlayCloseBtn: Button? = null
 
     @Volatile var activeOverlayPackage: String? = null
         private set
@@ -353,7 +355,7 @@ class ReclaimOverlayController(
 
     private val countdownRunnable = object : Runnable {
         override fun run() {
-            if (!isCountdownShowing || countdownPackage == null) return
+            if (released || !isCountdownShowing || countdownPackage == null) return
 
             if (isScreenLockedOrOff()) {
                 removeCountdownOverlay()
@@ -372,13 +374,19 @@ class ReclaimOverlayController(
                 removeCountdownOverlay()
                 if (targetPkg.isNotEmpty()) {
                     val verifyAndLock = Runnable {
-                        val activePkg = SecurityHelper.getLatestActiveForegroundPackageIncremental(context.applicationContext)
-                            ?: currentForegroundPackage
-                        val stillInTargetOrTransient = activePkg == targetPkg || (activePkg != null && isIgnoredPackage(activePkg))
-                        if (!isScreenLockedOrOff() && stillInTargetOrTransient) {
+                        if (released) return@Runnable
+                        val activePkgs = SecurityHelper.getActiveForegroundPackagesIncremental(context.applicationContext)
+                        val stillInTarget = if (activePkgs.isNotEmpty()) {
+                            activePkgs.contains(targetPkg) || activePkgs.all { isIgnoredPackage(it) } && currentForegroundPackage == targetPkg
+                        } else {
+                            currentForegroundPackage == targetPkg
+                        }
+                        if (!isScreenLockedOrOff() && stillInTarget) {
                             if (mode == BlockMode.DAILY_LIMIT) {
                                 ReclaimAccessibilityService.lockedPackages.add(targetPkg)
                                 SecurityHelper.lockPackage(context.applicationContext, targetPkg)
+                            } else if (mode == BlockMode.CATEGORY_LIMIT && extra.isNotEmpty()) {
+                                SecurityHelper.lockCategoryUntilMidnight(context.applicationContext, extra)
                             }
                             enforceBlock(targetPkg, mode, extra)
                         }
@@ -403,15 +411,13 @@ class ReclaimOverlayController(
         if (prefs.getBoolean("haptic_feedback_enabled", true)) {
             SecurityHelper.performHaptic(context, "tick", fromAccessibilityService = fromAccessibilityService)
         }
-        if (prefs.getBoolean("countdown_sound_enabled", true)) {
-            try {
-                if (countdownToneGen == null) {
-                    countdownToneGen = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 60)
-                }
-                countdownToneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 70)
-            } catch (_: Exception) {
-                // Audio stream may be unavailable in silent/DND mode
+        try {
+            if (countdownToneGen == null) {
+                countdownToneGen = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 60)
             }
+            countdownToneGen?.startTone(ToneGenerator.TONE_PROP_BEEP, 70)
+        } catch (_: Exception) {
+            // Audio stream may be unavailable in silent/DND mode
         }
     }
 
@@ -439,10 +445,6 @@ class ReclaimOverlayController(
             handleCloseOverlayClicked()
         }
         blockOverlayRefs = refs
-        blockOverlayCatImage = refs.catImage
-        blockOverlayHeadline = refs.headline
-        blockOverlayMeta = refs.meta
-        blockOverlayCloseBtn = refs.closeBtn
         blockOverlayView = refs.root
         return refs.root
     }
@@ -453,17 +455,17 @@ class ReclaimOverlayController(
     }
 
     fun showBlockOverlay(packageName: String, mode: BlockMode, headline: String, meta: String) {
+        if (released) return
         val gen = blockOverlayGen.incrementAndGet()
         val action = Runnable {
-            if (blockOverlayGen.get() != gen) return@Runnable
+            if (released || blockOverlayGen.get() != gen) return@Runnable
             try {
                 if (isScreenLockedOrOff() ||
                     isLauncherOrHome(packageName) ||
                     isRecentsEvent(packageName, null) ||
                     packageName == context.packageName ||
                     packageName == "com.reclaim.app" ||
-                    packageName.startsWith("com.reclaim") ||
-                    SecurityHelper.isPackageExcludedFromEnforcement(context, packageName)
+                    packageName.startsWith("com.reclaim")
                 ) {
                     hideBlockOverlay()
                     return@Runnable
@@ -471,8 +473,8 @@ class ReclaimOverlayController(
 
                 val view = ensureBlockOverlayView()
                 applyBlockOverlayTheme()
-                blockOverlayHeadline?.text = headline
-                blockOverlayMeta?.text = meta
+                blockOverlayRefs?.headline?.text = headline
+                blockOverlayRefs?.meta?.text = meta
 
                 val params = visibleBlockOverlayLayoutParams()
                 if (!blockOverlayAttached) {
@@ -494,13 +496,11 @@ class ReclaimOverlayController(
                 blockOverlayAttached = false
                 blockOverlayRefs = null
                 blockOverlayView = null
-                blockOverlayCatImage = null
-                blockOverlayHeadline = null
-                blockOverlayMeta = null
-                blockOverlayCloseBtn = null
                 activeOverlayPackage = null
                 activeOverlayMode = null
-                onCloseToHome()
+                if (!released) {
+                    onCloseToHome()
+                }
             }
         }
 
@@ -531,12 +531,8 @@ class ReclaimOverlayController(
                 Log.w(tag, "Error removing block overlay", e)
             } finally {
                 blockOverlayAttached = false
+                blockOverlayRefs?.catImage?.setImageDrawable(null)
                 blockOverlayRefs = null
-                blockOverlayCatImage?.setImageDrawable(null)
-                blockOverlayCatImage = null
-                blockOverlayHeadline = null
-                blockOverlayMeta = null
-                blockOverlayCloseBtn = null
                 blockOverlayView = null
             }
         }
@@ -571,6 +567,11 @@ class ReclaimOverlayController(
     }
 
     fun enforceBlock(packageName: String, mode: BlockMode = BlockMode.DAILY_LIMIT, extraInfo: String = "") {
+        if (released) return
+        if (SecurityHelper.isPackageExcludedFromEnforcement(context, packageName)) {
+            hideBlockOverlay()
+            return
+        }
         val now = SystemClock.elapsedRealtime()
         if ((closingTargetPackage == packageName && now < closingFromHomeUntilMs) ||
             (sharedClosingTargetPackage == packageName && now < sharedClosingUntilMs)
@@ -595,6 +596,8 @@ class ReclaimOverlayController(
         if (mode == BlockMode.DAILY_LIMIT) {
             ReclaimAccessibilityService.lockedPackages.add(packageName)
             SecurityHelper.lockPackage(context.applicationContext, packageName)
+        } else if (mode == BlockMode.CATEGORY_LIMIT && extraInfo.isNotEmpty()) {
+            SecurityHelper.lockCategoryUntilMidnight(context.applicationContext, extraInfo)
         }
 
         SecurityHelper.performHaptic(context, "stamp", fromAccessibilityService = fromAccessibilityService)
@@ -767,6 +770,7 @@ class ReclaimOverlayController(
         mode: BlockMode = BlockMode.DAILY_LIMIT,
         extraInfo: String = ""
     ) {
+        if (released) return
         if (isCountdownShowing && countdownPackage == packageName) {
             countdownMode = mode
             countdownExtraInfo = extraInfo
@@ -777,7 +781,7 @@ class ReclaimOverlayController(
 
         val gen = countdownGen.incrementAndGet()
         val action = Runnable {
-            if (countdownGen.get() != gen) return@Runnable
+            if (released || countdownGen.get() != gen) return@Runnable
             try {
                 mainHandler.removeCallbacks(countdownRunnable)
                 val prev = countdownOverlayView
@@ -922,6 +926,12 @@ class ReclaimOverlayController(
     }
 
     fun evaluatePolledForegroundPackage(latestActivePkg: String?) {
+        evaluatePolledForegroundPackages(if (latestActivePkg != null) listOf(latestActivePkg) else emptyList())
+    }
+
+    fun evaluatePolledForegroundPackages(latestActivePackages: List<String>) {
+        if (released) return
+        val latestActivePkg = latestActivePackages.firstOrNull()
         if (isScreenLockedOrOff()) {
             hideBlockOverlay()
             if (isCountdownShowing) removeCountdownOverlay()
@@ -941,11 +951,14 @@ class ReclaimOverlayController(
             return
         }
 
-        if (latestActivePkg != null && isIgnoredPackage(latestActivePkg)) {
+        if (latestActivePkg != null && isIgnoredPackage(latestActivePkg) && latestActivePackages.size <= 1) {
             return
         }
 
-        val filteredLatest = latestActivePkg?.takeIf { !isIgnoredPackage(it) }
+        val visibleApps = latestActivePackages.filter {
+            it.isNotEmpty() && !isIgnoredPackage(it) && !isLauncherOrHome(it) && !isRecentsEvent(it, null)
+        }
+        val filteredLatest = visibleApps.firstOrNull() ?: latestActivePkg?.takeIf { !isIgnoredPackage(it) }
         val activePkg = filteredLatest ?: currentForegroundPackage
         if (filteredLatest != null) {
             currentForegroundPackage = filteredLatest
@@ -962,6 +975,58 @@ class ReclaimOverlayController(
             return
         }
 
+        if (isLauncherOrHome(activePkg) || isRecentsEvent(activePkg, null)) {
+            // In split-screen/freeform, check secondary active pane before clearing.
+            val secondaryBlocked = visibleApps.firstOrNull { cand ->
+                !SecurityHelper.isPackageExcludedFromEnforcement(context, cand) && (
+                    (SecurityHelper.isFocusSessionActive(context) && !isDialerOrEmergency(cand)) ||
+                        run {
+                            val c = SecurityHelper.getPackageCategory(context, cand)
+                            c.isNotEmpty() && !SecurityHelper.isSystemCriticalOrDialer(cand) && SecurityHelper.isCategoryLimitExceeded(context, c)
+                        } ||
+                        isAppBlocked(cand)
+                    )
+            }
+            if (secondaryBlocked == null) {
+                hideBlockOverlay()
+                if (isCountdownShowing) removeCountdownOverlay()
+                return
+            }
+        }
+
+        val candidatesToCheck = if (visibleApps.isNotEmpty()) visibleApps else listOf(activePkg)
+        var blockedEntry: Triple<String, BlockMode, String>? = null
+        val focusActive = SecurityHelper.isFocusSessionActive(context)
+        for (pkg in candidatesToCheck) {
+            if (SecurityHelper.isPackageExcludedFromEnforcement(context, pkg)) continue
+            if (focusActive && !isDialerOrEmergency(pkg)) {
+                blockedEntry = Triple(pkg, BlockMode.FOCUS_SESSION, "")
+                break
+            }
+            val appCategory = SecurityHelper.getPackageCategory(context, pkg)
+            if (appCategory.isNotEmpty() && !SecurityHelper.isSystemCriticalOrDialer(pkg) && SecurityHelper.isCategoryLimitExceeded(context, appCategory)) {
+                blockedEntry = Triple(pkg, BlockMode.CATEGORY_LIMIT, appCategory)
+                break
+            }
+            if (isAppBlocked(pkg)) {
+                blockedEntry = Triple(pkg, BlockMode.DAILY_LIMIT, "")
+                break
+            }
+        }
+
+        if (blockedEntry != null) {
+            val (blockedPkg, mode, extra) = blockedEntry
+            if (activeOverlayPackage != null && activeOverlayPackage != blockedPkg) {
+                hideBlockOverlay()
+            }
+            enforceBlock(blockedPkg, mode, extra)
+            return
+        }
+
+        if (activeOverlayPackage != null && activeOverlayPackage != activePkg) {
+            hideBlockOverlay()
+        }
+
         if (SecurityHelper.isPackageExcludedFromEnforcement(context, activePkg)) {
             hideBlockOverlay()
             if (isCountdownShowing && countdownPackage == activePkg) {
@@ -970,30 +1035,8 @@ class ReclaimOverlayController(
             return
         }
 
-        if (isLauncherOrHome(activePkg) || isRecentsEvent(activePkg, null)) {
-            hideBlockOverlay()
-            if (isCountdownShowing) removeCountdownOverlay()
-            return
-        }
-
-        if (activeOverlayPackage != null && activeOverlayPackage != activePkg) {
-            hideBlockOverlay()
-        }
-
-        if (SecurityHelper.isFocusSessionActive(context) && !isDialerOrEmergency(activePkg)) {
-            enforceBlock(activePkg, BlockMode.FOCUS_SESSION)
-        } else {
-            val appCategory = SecurityHelper.getPackageCategory(context, activePkg)
-            if (appCategory.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(context, appCategory)) {
-                enforceBlock(activePkg, BlockMode.CATEGORY_LIMIT, appCategory)
-            } else if (isAppBlocked(activePkg)) {
-                Log.w(tag, "Safety net detected active blocked package: $activePkg")
-                enforceBlock(activePkg, BlockMode.DAILY_LIMIT)
-            } else {
-                hideBlockOverlay()
-                checkCountdownIfAboutToBlock(activePkg)
-            }
-        }
+        hideBlockOverlay()
+        checkCountdownIfAboutToBlock(activePkg)
     }
 
     fun handleBankingExclusionsUpdated() {
@@ -1041,6 +1084,8 @@ class ReclaimOverlayController(
     }
 
     fun release() {
+        released = true
+        BlockOverlayActivity.clearHideHook()
         mainHandler.removeCallbacksAndMessages(null)
         removeCountdownOverlay()
         hideBlockOverlay()

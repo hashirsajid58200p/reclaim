@@ -11,6 +11,8 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.WindowManager
 
+import java.lang.ref.WeakReference
+
 /**
  * Full-screen native lock Activity launched on top of a blocked app so Android pauses/stops
  * the underlying app immediately (silencing Reels/video audio and halting background loads).
@@ -30,8 +32,12 @@ class BlockOverlayActivity : Activity() {
         @Volatile var activeMode: ReclaimOverlayController.BlockMode? = null
             private set
 
-        private var activeControllerHideHook: (() -> Unit)? = null
-        @Volatile private var instanceRef: BlockOverlayActivity? = null
+        @Volatile private var activeControllerHideHook: WeakReference<(() -> Unit)>? = null
+        @Volatile private var instanceRef: WeakReference<BlockOverlayActivity>? = null
+
+        fun clearHideHook() {
+            activeControllerHideHook = null
+        }
 
         fun launch(
             context: Context,
@@ -41,7 +47,7 @@ class BlockOverlayActivity : Activity() {
             meta: String,
             hideOverlayHook: () -> Unit
         ): Boolean {
-            activeControllerHideHook = hideOverlayHook
+            activeControllerHideHook = WeakReference(hideOverlayHook)
             return try {
                 val intent = Intent(context, BlockOverlayActivity::class.java).apply {
                     addFlags(
@@ -71,7 +77,7 @@ class BlockOverlayActivity : Activity() {
         }
 
         fun dismissActive() {
-            instanceRef?.let { act ->
+            instanceRef?.get()?.let { act ->
                 act.runOnUiThread {
                     if (!act.isFinishing && !act.isDestroyed) {
                         act.finishSafelyNoAnim()
@@ -82,7 +88,7 @@ class BlockOverlayActivity : Activity() {
 
         fun dismissIfPackageExcluded(packageName: String) {
             if (activePackage == packageName) {
-                instanceRef?.let { act ->
+                instanceRef?.get()?.let { act ->
                     act.runOnUiThread {
                         if (!act.isFinishing && !act.isDestroyed) {
                             act.finishSafelyNoAnim()
@@ -109,7 +115,13 @@ class BlockOverlayActivity : Activity() {
         }
 
         window.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS)
-        instanceRef = this
+        instanceRef = WeakReference(this)
+
+        val pkg = intent?.getStringExtra(EXTRA_PACKAGE)
+        if (!pkg.isNullOrEmpty() && ReclaimOverlayController.isPackageSuppressedBriefly(pkg)) {
+            finishSafelyNoAnim()
+            return
+        }
 
         val refs = ReclaimOverlayController.createBlockScreenView(this) {
             closeToHome()
@@ -122,6 +134,12 @@ class BlockOverlayActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         setIntent(intent)
+        val pkg = intent?.getStringExtra(EXTRA_PACKAGE)
+        if (!pkg.isNullOrEmpty() && ReclaimOverlayController.isPackageSuppressedBriefly(pkg)) {
+            finishSafelyNoAnim()
+            return
+        }
+        closingToHome = false
         applyIntentData(intent)
     }
 
@@ -148,11 +166,6 @@ class BlockOverlayActivity : Activity() {
 
         val dark = ReclaimAccessibilityService.isNativeDark(this)
         val surfaces = ReclaimAccessibilityService.getNativeSurfaces(this, dark)
-        refs.root.post {
-            if (!isFinishing && !isDestroyed) {
-                ReclaimOverlayController.applyBlockScreenTheme(this, refs, dark, surfaces)
-            }
-        }
         ReclaimOverlayController.applyBlockScreenTheme(this, refs, dark, surfaces)
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         try {
@@ -171,20 +184,24 @@ class BlockOverlayActivity : Activity() {
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        val refs = uiRefs ?: return
+        val view = uiRefs?.root ?: return
         val dark = ReclaimAccessibilityService.isNativeDark(this)
-        val surfaces = ReclaimAccessibilityService.getNativeSurfaces(this, dark)
-        ReclaimOverlayController.applyBlockScreenTheme(this, refs, dark, surfaces)
+        ReclaimOverlayController.applySystemBarAppearance(view, dark)
     }
 
     override fun onResume() {
         super.onResume()
+        val pkg = targetPackage
+        if (!pkg.isNullOrEmpty() && ReclaimOverlayController.isPackageSuppressedBriefly(pkg)) {
+            finishSafelyNoAnim()
+            return
+        }
         isVisible = true
         closingToHome = false
         uiRefs?.root?.post {
             mainHandler.postDelayed({
-                if (isVisible && !isFinishing) {
-                    activeControllerHideHook?.invoke()
+                if (isVisible && !isFinishing && !closingToHome) {
+                    activeControllerHideHook?.get()?.invoke()
                 }
             }, 60L)
         }
@@ -198,20 +215,21 @@ class BlockOverlayActivity : Activity() {
     override fun onStop() {
         super.onStop()
         isVisible = false
-        if (!closingToHome && !isChangingConfigurations && !isFinishing) {
+        mainHandler.removeCallbacksAndMessages(null)
+        if (!isChangingConfigurations && !isFinishing) {
             finishSafelyNoAnim()
         }
     }
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
-        if (instanceRef === this) {
+        if (instanceRef?.get() === this && !isChangingConfigurations) {
             instanceRef = null
             activeControllerHideHook = null
+            isVisible = false
+            activePackage = null
+            activeMode = null
         }
-        isVisible = false
-        activePackage = null
-        activeMode = null
         super.onDestroy()
     }
 
@@ -223,10 +241,12 @@ class BlockOverlayActivity : Activity() {
     private fun closeToHome() {
         if (closingToHome) return
         closingToHome = true
+        isVisible = false
         val closedPkg = targetPackage
         if (!closedPkg.isNullOrEmpty()) {
-            ReclaimOverlayController.suppressPackageBriefly(closedPkg, SystemClock.elapsedRealtime() + 280L)
+            ReclaimOverlayController.suppressPackageBriefly(closedPkg, SystemClock.elapsedRealtime() + 350L)
         }
+        activeControllerHideHook?.get()?.invoke()
         val wentHomeViaA11y = ReclaimAccessibilityService.instance?.performHomeAction() == true
         if (!wentHomeViaA11y) {
             try {
@@ -237,7 +257,12 @@ class BlockOverlayActivity : Activity() {
                 startActivity(homeIntent)
             } catch (_: Exception) {}
         }
-        finishSafelyNoAnim()
+        // Finish in onStop once Home covers us, with a 250ms fallback so the blocked app never flashes underneath.
+        mainHandler.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                finishSafelyNoAnim()
+            }
+        }, 250L)
     }
 
     fun finishSafelyNoAnim() {

@@ -44,6 +44,7 @@ class WeeklySummaryReceiver : BroadcastReceiver() {
 
         // Calculate this week vs last week
         try {
+            if (!SecurityHelper.hasUsageStatsPermission(context)) return
             val usm = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager ?: return
             val now = System.currentTimeMillis()
             val oneWeekMs = 7 * 24 * 3600 * 1000L

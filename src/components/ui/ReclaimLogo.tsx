@@ -7,8 +7,6 @@ import { ColorTheme } from "../../types";
 
 export interface ReclaimLogoProps {
   size?: number;
-  /** Optional accent override for the Tilted Flip Hourglass sand & caps. */
-  color?: string;
   /** Preview a specific color theme rather than reading the global active theme. */
   colorTheme?: ColorTheme;
   /** Render inside the app's rounded squircle icon frame matching the launcher icon. */
@@ -25,7 +23,6 @@ export interface ReclaimLogoProps {
  */
 export const ReclaimLogo: React.FC<ReclaimLogoProps> = React.memo(({
   size = 28,
-  color,
   colorTheme: colorThemeOverride,
   framed = false,
   framedBorder = true,
@@ -42,7 +39,7 @@ export const ReclaimLogo: React.FC<ReclaimLogoProps> = React.memo(({
   const cardBg = logoColors.cardBg;
   const glassFill = logoColors.glassFill;
   const strokeColor = logoColors.strokeColor;
-  const accentFill = color ?? logoColors.accentFill;
+  const accentFill = logoColors.accentFill;
   const cornerRadius = Math.round(256 * 0.24);
 
   return (

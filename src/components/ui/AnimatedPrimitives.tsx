@@ -140,7 +140,11 @@ export function SlidingSegmentedControl<T extends string | number>({
   const segmentWidth = trackWidth > 0 ? trackWidth / segmentCount : 0;
 
   useEffect(() => {
-    if (!hasSelection || segmentWidth <= 0) return;
+    if (!hasSelection) {
+      hasInitializedRef.current = false;
+      return;
+    }
+    if (segmentWidth <= 0) return;
     const targetX = activeIndex * segmentWidth;
 
     if (!hasInitializedRef.current || reduceMotion || prevActiveIndexRef.current === activeIndex) {

@@ -17,12 +17,23 @@ import org.json.JSONArray
 class ReclaimWidgetProvider : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        for (widgetId in appWidgetIds) {
-            updateAppWidget(context, appWidgetManager, widgetId)
+        val appCtx = context.applicationContext ?: context
+        val pendingResult = goAsync()
+        widgetExecutor.execute {
+            try {
+                for (widgetId in appWidgetIds) {
+                    updateAppWidget(appCtx, appWidgetManager, widgetId)
+                }
+            } finally {
+                pendingResult.finish()
+            }
         }
     }
 
     companion object {
+        private val widgetExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+            Thread(r, "ReclaimWidgetUpdate").apply { isDaemon = true }
+        }
         private fun isWidgetDark(context: Context): Boolean {
             val prefs = SecurityHelper.getAppPrefs(context)
             return when (prefs.getString("pref_appearance_mode", "system")) {
@@ -136,83 +147,89 @@ class ReclaimWidgetProvider : AppWidgetProvider() {
                 val prefs = SecurityHelper.getAppPrefs(context)
                 val jsonString = prefs.getString("locked_apps_json", null)
                 val jsonArray = if (jsonString != null) JSONArray(jsonString) else JSONArray()
-                if (jsonArray.length() > 0) {
-                    var mostConstrainedApp: String? = null
-                    var mostConstrainedRemainingMins = 0
-                    var highestPercent = -1
-                    var isAnyLocked = false
-                    var lockedAppName = ""
+                var mostConstrainedApp: String? = null
+                var mostConstrainedRemainingMins = 0
+                var highestPercent = -1
+                var isAnyLocked = false
+                var lockedAppName = ""
 
-                    for (i in 0 until jsonArray.length()) {
-                        val item = jsonArray.optJSONObject(i) ?: continue
-                        val pkg = item.optString("packageName")
-                        val appName = item.optString("appName", pkg)
-                        val scheduleType = item.optString("scheduleType", "everyday")
-                        if (!SecurityHelper.isScheduleActiveToday(scheduleType)) continue
+                for (i in 0 until jsonArray.length()) {
+                    val item = jsonArray.optJSONObject(i) ?: continue
+                    val pkg = item.optString("packageName")
+                    val appName = item.optString("appName", pkg)
+                    val scheduleType = item.optString("scheduleType", "everyday")
+                    if (!SecurityHelper.isScheduleActiveToday(scheduleType)) continue
 
-                        val isLocked = item.optBoolean("isLocked", false)
-                        val dailyLimitMs = item.optDouble("dailyLimitMs", 0.0)
-                        val weekendLimitMs = item.optDouble("weekendLimitMs", 0.0)
-                        val effectiveLimitMs = SecurityHelper.getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
-                        val initialUsageMs = item.optDouble("initialUsageMs", 0.0)
-                        val storedUsedMs = item.optDouble("usedTodayMs", 0.0)
+                    val isLocked = item.optBoolean("isLocked", false)
+                    val dailyLimitMs = item.optDouble("dailyLimitMs", 0.0)
+                    val weekendLimitMs = item.optDouble("weekendLimitMs", 0.0)
+                    val effectiveLimitMs = SecurityHelper.getEffectiveDailyLimitMs(dailyLimitMs, weekendLimitMs)
+                    val initialUsageMs = item.optDouble("initialUsageMs", 0.0)
+                    val storedUsedMs = item.optDouble("usedTodayMs", 0.0)
 
-                        if (isLocked) {
+                    if (isLocked) {
+                        isAnyLocked = true
+                        lockedAppName = appName
+                        break
+                    }
+
+                    if (effectiveLimitMs > 0) {
+                        val liveUsage = SecurityHelper.getTodayPackageUsage(context, pkg).toDouble()
+                        val effectiveInitial = if (liveUsage >= initialUsageMs) initialUsageMs else 0.0
+                        val liveElapsed = Math.max(0.0, liveUsage - effectiveInitial)
+                        val usedMs = Math.max(storedUsedMs, liveElapsed)
+                        if (usedMs >= effectiveLimitMs) {
                             isAnyLocked = true
                             lockedAppName = appName
                             break
                         }
+                        val percent = Math.min(100, Math.round((usedMs / effectiveLimitMs) * 100).toInt())
+                        val remainingMs = Math.max(0.0, effectiveLimitMs - usedMs)
+                        val remainingMins = Math.max(0, Math.round(remainingMs / 60000.0).toInt())
 
-                        if (effectiveLimitMs > 0) {
-                            val liveUsage = SecurityHelper.getTodayPackageUsage(context, pkg).toDouble()
-                            val effectiveInitial = if (liveUsage >= initialUsageMs) initialUsageMs else 0.0
-                            val liveElapsed = Math.max(0.0, liveUsage - effectiveInitial)
-                            val usedMs = Math.max(storedUsedMs, liveElapsed)
-                            val percent = Math.min(100, Math.round((usedMs / effectiveLimitMs) * 100).toInt())
-                            val remainingMs = Math.max(0.0, effectiveLimitMs - usedMs)
-                            val remainingMins = Math.max(0, Math.round(remainingMs / 60000.0).toInt())
-
-                            if (percent > highestPercent) {
-                                highestPercent = percent
-                                mostConstrainedApp = appName
-                                mostConstrainedRemainingMins = remainingMins
-                            }
+                        if (percent > highestPercent) {
+                            highestPercent = percent
+                            mostConstrainedApp = appName
+                            mostConstrainedRemainingMins = remainingMins
                         }
                     }
+                }
 
-                    if (isAnyLocked) {
-                        views.setTextViewText(R.id.widget_header, "Reclaim")
-                        views.setTextViewText(R.id.widget_status, "Locked")
-                        views.setTextColor(R.id.widget_status, statusAccentColor)
-                        views.setTextViewText(R.id.widget_app_name, lockedAppName)
-                        views.setTextViewText(R.id.widget_remaining, "Locked until 12:00 AM")
-                        setWidgetProgress(views, themeKey, dark, accentColor, 100)
-                    } else if (SecurityHelper.getCategoryLimits(context).any { (cat, cap) -> cap > 0L && SecurityHelper.isCategoryLimitExceeded(context, cat) }) {
-                        val lockedCat = SecurityHelper.getCategoryLimits(context).entries.firstOrNull { (cat, cap) ->
-                            cap > 0L && SecurityHelper.isCategoryLimitExceeded(context, cat)
-                        }?.key ?: "Category"
-                        val catLabel = lockedCat.lowercase().replaceFirstChar { it.uppercase() }
-                        views.setTextViewText(R.id.widget_header, "Reclaim")
-                        views.setTextViewText(R.id.widget_status, "Locked")
-                        views.setTextColor(R.id.widget_status, statusAccentColor)
-                        views.setTextViewText(R.id.widget_app_name, "$catLabel limit reached")
-                        views.setTextViewText(R.id.widget_remaining, "Locked until 12:00 AM")
-                        setWidgetProgress(views, themeKey, dark, accentColor, 100)
-                    } else if (mostConstrainedApp != null) {
-                        views.setTextViewText(R.id.widget_header, "Reclaim")
-                        views.setTextViewText(R.id.widget_status, "Active")
-                        views.setTextColor(R.id.widget_status, statusAccentColor)
-                        views.setTextViewText(R.id.widget_app_name, mostConstrainedApp)
-                        views.setTextViewText(R.id.widget_remaining, "${mostConstrainedRemainingMins}m left · $highestPercent% used")
-                        setWidgetProgress(views, themeKey, dark, accentColor, highestPercent)
-                    } else {
-                        views.setTextViewText(R.id.widget_header, "Reclaim")
-                        views.setTextViewText(R.id.widget_status, "Clear")
-                        views.setTextColor(R.id.widget_status, secondaryColor)
-                        views.setTextViewText(R.id.widget_app_name, "All clear")
-                        views.setTextViewText(R.id.widget_remaining, "Within daily limits")
-                        setWidgetProgress(views, themeKey, dark, accentColor, 0)
-                    }
+                val categoryLimits = SecurityHelper.getCategoryLimits(context)
+                val lockedCat = categoryLimits.entries.firstOrNull { (cat, cap) ->
+                    cap > 0L && SecurityHelper.isCategoryLimitExceeded(context, cat)
+                }?.key
+                val hasActiveCategoryLimits = categoryLimits.values.any { it > 0L }
+
+                if (isAnyLocked) {
+                    views.setTextViewText(R.id.widget_header, "Reclaim")
+                    views.setTextViewText(R.id.widget_status, "Locked")
+                    views.setTextColor(R.id.widget_status, statusAccentColor)
+                    views.setTextViewText(R.id.widget_app_name, lockedAppName)
+                    views.setTextViewText(R.id.widget_remaining, "Locked until 12:00 AM")
+                    setWidgetProgress(views, themeKey, dark, accentColor, 100)
+                } else if (lockedCat != null) {
+                    val catLabel = lockedCat.lowercase().replaceFirstChar { it.uppercase() }
+                    views.setTextViewText(R.id.widget_header, "Reclaim")
+                    views.setTextViewText(R.id.widget_status, "Locked")
+                    views.setTextColor(R.id.widget_status, statusAccentColor)
+                    views.setTextViewText(R.id.widget_app_name, "$catLabel limit reached")
+                    views.setTextViewText(R.id.widget_remaining, "Locked until 12:00 AM")
+                    setWidgetProgress(views, themeKey, dark, accentColor, 100)
+                } else if (mostConstrainedApp != null) {
+                    views.setTextViewText(R.id.widget_header, "Reclaim")
+                    views.setTextViewText(R.id.widget_status, "Active")
+                    views.setTextColor(R.id.widget_status, statusAccentColor)
+                    views.setTextViewText(R.id.widget_app_name, mostConstrainedApp)
+                    views.setTextViewText(R.id.widget_remaining, "${mostConstrainedRemainingMins}m left · $highestPercent% used")
+                    setWidgetProgress(views, themeKey, dark, accentColor, highestPercent)
+                } else if (jsonArray.length() > 0 || hasActiveCategoryLimits) {
+                    views.setTextViewText(R.id.widget_header, "Reclaim")
+                    views.setTextViewText(R.id.widget_status, "Clear")
+                    views.setTextColor(R.id.widget_status, secondaryColor)
+                    views.setTextViewText(R.id.widget_app_name, "All clear")
+                    views.setTextViewText(R.id.widget_remaining, "Within daily limits")
+                    setWidgetProgress(views, themeKey, dark, accentColor, 0)
                 } else {
                     views.setTextViewText(R.id.widget_header, "Reclaim")
                     views.setTextViewText(R.id.widget_status, "Ready")

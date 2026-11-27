@@ -35,6 +35,7 @@ import {
 import {
   ExportService,
   formatDuration,
+  MONTH_NAMES_SHORT,
   normalizeExportRange,
   RangeDayRecord,
 } from "../services/exportService";
@@ -49,10 +50,16 @@ interface DayAppUsage {
 }
 
 const WEEKDAY_NAMES_SHORT = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-const MONTH_NAMES_SHORT = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
+
+const isLightHex = (hex: string): boolean => {
+  const clean = hex.replace("#", "");
+  if (clean.length !== 6) return false;
+  const [r, g, b] = [0, 2, 4].map((offset) => {
+    const c = parseInt(clean.slice(offset, offset + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179;
+};
 
 const buildInitialMonthlyTemplate = (todayTotalUsageMs: number) => {
   const template = [];
@@ -81,6 +88,7 @@ export const StatsScreen: React.FC = () => {
     todayTotalUsageMs,
     weeklyUsageStats,
     refreshUsageStats,
+    permissions,
     usageError,
     isInitialized,
   } = useApp();
@@ -108,13 +116,22 @@ export const StatsScreen: React.FC = () => {
   const [monthlyError, setMonthlyError] = useState<string | null>(null);
   const [historicalError, setHistoricalError] = useState<string | null>(null);
   const [calendarError, setCalendarError] = useState<string | null>(null);
+  const prevUsagePermRef = useRef(permissions.usageStats);
   useEffect(() => {
     const timer = setInterval(() => {
       if (AppState.currentState === "active") {
         setLocalDay(getTodayDateString());
       }
     }, 30000);
-    return () => clearInterval(timer);
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        setLocalDay(getTodayDateString());
+      }
+    });
+    return () => {
+      clearInterval(timer);
+      sub.remove();
+    };
   }, []);
 
   // 1. Internal Tab State: "overview" | "month"
@@ -176,6 +193,7 @@ export const StatsScreen: React.FC = () => {
   useEffect(() => {
     let active = true;
     setMonthlyError(null);
+    setMonthlyStats(buildInitialMonthlyTemplate(todayUsageRef.current));
     NativeBridge.getMonthlyUsageStats().then((data) => {
       if (active && data.length) setMonthlyStats(data.map((item, index) =>
         index === data.length - 1 ? { ...item, totalUsageMs: todayUsageRef.current } : item));
@@ -186,12 +204,16 @@ export const StatsScreen: React.FC = () => {
   }, [localDay, dataRetry, usageError]);
 
   useEffect(() => {
-    if (!isInitialized || didMountRefreshRef.current) return;
-    didMountRefreshRef.current = true;
-    if (todayDeviceUsage.length === 0 && !usageError) {
+    if (!isInitialized) return;
+    const gainedPerm = !prevUsagePermRef.current && permissions.usageStats;
+    prevUsagePermRef.current = permissions.usageStats;
+    if (permissions.usageStats && todayDeviceUsage.length === 0 && (!didMountRefreshRef.current || gainedPerm)) {
+      didMountRefreshRef.current = true;
       refreshUsageStats();
+    } else if (!didMountRefreshRef.current) {
+      didMountRefreshRef.current = true;
     }
-  }, [isInitialized, todayDeviceUsage.length, usageError, refreshUsageStats]);
+  }, [isInitialized, permissions.usageStats, todayDeviceUsage.length, refreshUsageStats]);
 
   useEffect(() => {
     setMonthlyStats((previous) => previous.map((item, index) =>
@@ -325,7 +347,7 @@ export const StatsScreen: React.FC = () => {
   const activeWeeklyStats: WeeklyStats[] = useMemo(() => {
     if (weeklyUsageStats.length === 7) {
       return weeklyUsageStats.map((item, idx) => {
-        if (idx === 6 && todayTotalUsageMs > 0) {
+        if (idx === 6) {
           return { ...item, totalUsageMs: todayTotalUsageMs };
         }
         return item;
@@ -556,7 +578,14 @@ export const StatsScreen: React.FC = () => {
   // Execute PDF generation & Download/Share action
   const handleExportPdf = async (action: "download" | "share") => {
     if (isGeneratingPdfRef.current || isGeneratingPdf) return;
-    if (usageError) { setExportError(usageError); return; }
+    if (!permissions.usageStats) {
+      setExportError("Allow Usage access in Permissions to export activity.");
+      return;
+    }
+    if (usageError) {
+      setExportError(usageError);
+      return;
+    }
     const runId = ++exportRunIdRef.current;
     isGeneratingPdfRef.current = true;
     setExportError(null);
@@ -1394,9 +1423,9 @@ export const StatsScreen: React.FC = () => {
                       if ((cell.totalUsageMs || 0) > 0) {
                         const levelIdx = ratio < 0.25 ? 0 : ratio < 0.5 ? 1 : ratio < 0.75 ? 2 : 3;
                         cellBg = calendarHeatmapColors[levelIdx];
-                        cellText = isDark
-                          ? (levelIdx >= 2 ? tokens.onAccent : "#F5F4F0")
-                          : (levelIdx >= 3 ? "#FFFFFF" : surfaces.textPrimary);
+                        cellText = isLightHex(cellBg)
+                          ? (isDark ? tokens.onAccent : surfaces.textPrimary)
+                          : "#FFFFFF";
                       }
 
                       return (

@@ -10,7 +10,6 @@ jest.mock("../services/nativeBridge", () => ({
   NativeBridge: {
     syncLockedAppsToNative: jest.fn(),
     syncBankingExclusions: jest.fn(),
-    resumeEnforcement: jest.fn(),
     syncNotificationSettings: jest.fn(),
     syncHapticSetting: jest.fn(),
     syncTheme: jest.fn(),
@@ -24,7 +23,6 @@ jest.mock("../services/nativeBridge", () => ({
     hasNotificationPermission: jest.fn().mockResolvedValue(true),
     isBatteryOptimizationIgnored: jest.fn().mockResolvedValue(true),
     getTodayUsageStats: jest.fn().mockResolvedValue(0),
-    unlockPackage: jest.fn().mockResolvedValue(true),
   },
 }));
 
@@ -141,13 +139,12 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
     });
   });
 
-  describe("Banking Exclusions & Pause Enforcement Settings", () => {
-    it("saves and reads banking exclusions and enforcement paused in settings", async () => {
+  describe("Banking Exclusions Settings", () => {
+    it("saves and reads banking exclusions in settings", async () => {
       const mockSettings = {
         themeMode: "system",
         colorTheme: "ocean",
         bankingExclusions: ["com.chase.sig.android", "com.paypal.android.p2pmobile"],
-        enforcementPaused: true,
       };
 
       (AsyncStorage.getItem as jest.Mock).mockResolvedValueOnce(JSON.stringify(mockSettings));
@@ -157,7 +154,7 @@ describe("Audit 2026-10-08 Comprehensive Regression Suite", () => {
         "com.chase.sig.android",
         "com.paypal.android.p2pmobile",
       ]);
-      expect(loaded.enforcementPaused).toBe(false);
+      expect((loaded as any).resumeEnforcement).toBeUndefined();
     });
   });
 

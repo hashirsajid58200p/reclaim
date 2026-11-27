@@ -78,12 +78,51 @@ object SecurityHelper {
         return (todayDateFormatter.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)).format(Date())
     }
 
+    fun isDisplayInteractive(context: Context): Boolean {
+        val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+        return pm?.isInteractive ?: true
+    }
+
     fun isScreenLockedOrOff(context: Context): Boolean {
         val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
         val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
         val isInteractive = pm?.isInteractive ?: true
         val isKeyguardLocked = km?.isKeyguardLocked ?: false
         return !isInteractive || isKeyguardLocked
+    }
+
+    fun hasUsageStatsPermission(context: Context): Boolean {
+        return try {
+            val appOps = context.getSystemService(Context.APP_OPS_SERVICE) as? android.app.AppOpsManager ?: return false
+            val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                appOps.unsafeCheckOpNoThrow(
+                    android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(),
+                    context.packageName
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                appOps.checkOpNoThrow(
+                    android.app.AppOpsManager.OPSTR_GET_USAGE_STATS,
+                    android.os.Process.myUid(),
+                    context.packageName
+                )
+            }
+            mode == android.app.AppOpsManager.MODE_ALLOWED
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun isSystemCriticalOrDialer(packageName: String): Boolean {
+        val lower = packageName.lowercase(Locale.US)
+        return lower == "com.android.settings" ||
+            lower.contains("dialer") ||
+            lower.contains("telecom") ||
+            lower.contains("phone") ||
+            lower.contains("incall") ||
+            lower == "com.android.server.telecom" ||
+            lower.contains("emergency")
     }
 
     fun getAppPrefs(context: Context): SharedPreferences {
@@ -215,7 +254,14 @@ object SecurityHelper {
 
     internal fun getParsedLockedApps(context: Context): List<ParsedLockedApp> {
         val raw = getAppPrefs(context).getString(KEY_LOCKED_APPS_JSON, null)
-        if (raw.isNullOrEmpty()) return emptyList()
+        if (raw.isNullOrEmpty()) {
+            synchronized(lockedSnapshotLock) {
+                cachedLockedAppsList = emptyList()
+                cachedLockedAppsMap = emptyMap()
+                cachedLockedJsonRaw = null
+            }
+            return emptyList()
+        }
         if (raw == cachedLockedJsonRaw) return cachedLockedAppsList
         synchronized(lockedSnapshotLock) {
             if (raw == cachedLockedJsonRaw) return cachedLockedAppsList
@@ -555,7 +601,7 @@ object SecurityHelper {
                 Log.i(TAG, "Daily boundary crossed (lastResetDate=$lastResetDate, today=$todayStr). Executing resetMidnightLocks.")
                 resetMidnightLocks(context)
                 return true
-            } else if (lastResetDate == null || todayStr < lastResetDate) {
+            } else if (lastResetDate == null) {
                 appPrefs.edit().putString(KEY_LAST_RESET_DATE, todayStr).apply()
             }
         } catch (e: Exception) {
@@ -577,15 +623,30 @@ object SecurityHelper {
             val todayStr = getTodayDateString()
 
             // Native locks survive stale React snapshots, removals and restored backups.
+            val appPrefs = getAppPrefs(context)
+            val lastResetDate = appPrefs.getString(KEY_LAST_RESET_DATE, null)
+            val dateNotRolledBack = lastResetDate == null || todayStr >= lastResetDate
             val incoming = JSONArray(jsonString)
             val canonical = JSONArray()
             val retained = linkedMapOf<String, org.json.JSONObject>()
-            val previous = JSONArray(getAppPrefs(context).getString("locked_apps_json", "[]") ?: "[]")
+            val previous = JSONArray(appPrefs.getString("locked_apps_json", "[]") ?: "[]")
             for (i in 0 until incoming.length()) {
                 val item = incoming.optJSONObject(i) ?: continue
                 val pkg = item.optString("packageName")
                 if (pkg.isNotEmpty()) {
                     val existingDate = item.optString("lockDate", "")
+                    val existingExp = item.optLong("lockExpirationTimestamp", 0L)
+                    val isStaleYesterday = dateNotRolledBack && (
+                        (existingDate.isNotEmpty() && existingDate < todayStr) ||
+                            (existingExp in 1L..now)
+                        )
+                    if (isStaleYesterday) {
+                        item.put("isLocked", false)
+                        item.put("usedTodayMs", 0.0)
+                        item.put("initialUsageMs", 0.0)
+                        item.put("lockExpirationTimestamp", 0L)
+                        item.remove("lockedAtTimestamp")
+                    }
                     if (existingDate.isEmpty() || existingDate != todayStr) {
                         item.put("lockDate", todayStr)
                     }
@@ -692,8 +753,8 @@ object SecurityHelper {
             reclaimPrefs.edit().putString("locked_apps_json", canonicalJson).apply()
 
             ReclaimAccessibilityService.lockedPackages.apply {
-                clear()
                 addAll(blockedSet)
+                retainAll(blockedSet)
             }
             scheduleMidnightReset(context)
             Log.d(TAG, "Saved locked apps. Has active locks: $hasLocks, next midnight: $nextMidnight, packages: $blockedSet")
@@ -913,6 +974,34 @@ object SecurityHelper {
         }
     }
 
+    fun hasActiveLocksFast(context: Context): Boolean {
+        return try {
+            ensureDailyResetIfNeeded(context)
+            if (isFocusSessionActive(context)) return true
+            val now = System.currentTimeMillis()
+            val reclaimPrefs = getAppPrefs(context)
+            for (cat in VALID_CATEGORIES) {
+                if (reclaimPrefs.getLong("category_locked_until_$cat", 0L) > now) return true
+            }
+            val prefs = getPreferences(context)
+            val expiration = prefs.getLong(KEY_LOCK_EXPIRATION, 0L)
+            if (expiration > 0L && now < expiration && prefs.getBoolean(KEY_HAS_ACTIVE_LOCKS, false)) {
+                return true
+            }
+            for (entry in getParsedLockedApps(context)) {
+                if (entry.lockExpirationTimestamp > 0L && now >= entry.lockExpirationTimestamp) continue
+                if (!isScheduleActiveToday(entry.scheduleType)) continue
+                val effectiveLimitMs = getEffectiveDailyLimitMs(entry.dailyLimitMs, entry.weekendLimitMs)
+                if (entry.isLocked || (effectiveLimitMs > 0 && entry.usedTodayMs >= effectiveLimitMs)) {
+                    return true
+                }
+            }
+            false
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     /**
      * Checks if there are active locks that have NOT yet expired at midnight.
      */
@@ -985,7 +1074,7 @@ object SecurityHelper {
         }.timeInMillis
         val now = System.currentTimeMillis()
         val cached = cachedUsage
-        if (cached != null && cachedUsageDate == start && now >= cachedUsageAt && now - cachedUsageAt < 1000L) return cached
+        if (cached != null && cachedUsageDate == start && now >= cachedUsageAt && now - cachedUsageAt < 2500L) return cached
         return getUsageEventsMap(context, start, now).also {
             cachedUsage = it
             cachedUsageAt = now
@@ -1447,19 +1536,19 @@ object SecurityHelper {
         }
     }
 
-    fun getLatestActiveForegroundPackageIncremental(
+    fun getActiveForegroundPackagesIncremental(
         context: Context,
         seedLookbackMs: Long = 4 * 3600_000L
-    ): String? {
+    ): List<String> {
         return try {
             val pm = context.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
             val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
             val isInteractive = pm?.isInteractive ?: true
             val isKeyguardLocked = km?.isKeyguardLocked ?: false
-            if (!isInteractive || isKeyguardLocked) return null
+            if (!isInteractive || isKeyguardLocked) return emptyList()
 
             val usageStatsManager = context.getSystemService(Context.USAGE_STATS_SERVICE) as? UsageStatsManager
-                ?: return null
+                ?: return emptyList()
             val now = System.currentTimeMillis()
             val instanceMethod = getInstanceIdMethod
             val useInstanceId = instanceMethod != null
@@ -1475,20 +1564,27 @@ object SecurityHelper {
                     Math.max(0L, now - seedLookbackMs)
                 }
                 if (queryStart >= now) {
-                    return sharedForegroundCursor.activeOrder.keys.lastOrNull()
+                    return sharedForegroundCursor.activeOrder.keys.toList().asReversed()
                 }
                 val events = usageStatsManager.queryEvents(queryStart, now)
-                    ?: return sharedForegroundCursor.activeOrder.keys.lastOrNull()
+                    ?: return sharedForegroundCursor.activeOrder.keys.toList().asReversed()
                 val iterable = buildUsageEventIterable(events, instanceMethod)
-                val resolved = applyForegroundEvents(sharedForegroundCursor, iterable, imePackages, useInstanceId)
+                applyForegroundEvents(sharedForegroundCursor, iterable, imePackages, useInstanceId)
                 if (sharedForegroundCursor.lastEventTimestamp == 0L) {
                     sharedForegroundCursor.lastEventTimestamp = Math.max(0L, now - 1000L)
                 }
-                resolved
+                sharedForegroundCursor.activeOrder.keys.toList().asReversed()
             }
         } catch (_: Exception) {
-            null
+            emptyList()
         }
+    }
+
+    fun getLatestActiveForegroundPackageIncremental(
+        context: Context,
+        seedLookbackMs: Long = 4 * 3600_000L
+    ): String? {
+        return getActiveForegroundPackagesIncremental(context, seedLookbackMs).firstOrNull()
     }
 
     /**
@@ -1581,6 +1677,7 @@ object SecurityHelper {
         return newCapMs <= 0L || newCapMs > currentUsageMs
     }
 
+    @Synchronized
     fun saveCategoryLimits(context: Context, jsonString: String) {
         try {
             val prefs = getAppPrefs(context)
@@ -1666,6 +1763,17 @@ object SecurityHelper {
         return Pair(totalUsage, capMs)
     }
 
+    @Synchronized
+    fun lockCategoryUntilMidnight(context: Context, category: String) {
+        if (category.isEmpty()) return
+        val cat = category.trim().uppercase(Locale.US)
+        if (cat !in VALID_CATEGORIES) return
+        val capMs = getCategoryLimits(context)[cat] ?: return
+        if (capMs <= 0L) return
+        getAppPrefs(context).edit().putLong("category_locked_until_$cat", getNextMidnightTimestamp()).apply()
+    }
+
+    @Synchronized
     fun isCategoryLimitExceeded(context: Context, category: String): Boolean {
         if (category.isEmpty()) return false
         ensureDailyResetIfNeeded(context)
@@ -1725,6 +1833,7 @@ object SecurityHelper {
                     pkg == "com.reclaim.app" ||
                     pkg.startsWith("com.reclaim") ||
                     (bankingExclusions.contains(pkg) && !trackedOverrides.containsKey(pkg)) ||
+                    (isSystemCriticalOrDialer(pkg) && !trackedOverrides.containsKey(pkg)) ||
                     isExcludedFromUsageTotal(context, pkg, homePackages, imePackages)
             }
             computeCategoryTotalUsage(
@@ -2158,11 +2267,15 @@ object SecurityHelper {
      */
     fun isPackageExcludedFromEnforcement(context: Context, packageName: String): Boolean {
         return try {
-            // Exclusions never override a reached daily allowance or category cap.
+            // Exclusions never override a reached daily allowance or an explicitly tracked/non-banking category cap.
             if (hasDailyLockForPackage(context, packageName)) return false
+            val isExplicitlyTracked = getParsedLockedApp(context, packageName) != null
+            if (!isExplicitlyTracked && isSystemCriticalOrDialer(packageName)) return true
+            val isBankingExcluded = getBankingExclusionsSet(context).contains(packageName)
+            if (isBankingExcluded && !isExplicitlyTracked) return true
             val appCat = getPackageCategory(context, packageName)
             if (appCat.isNotEmpty() && isCategoryLimitExceeded(context, appCat)) return false
-            getBankingExclusionsSet(context).contains(packageName)
+            isBankingExcluded
         } catch (_: Exception) {
             false
         }
@@ -2172,11 +2285,8 @@ object SecurityHelper {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             when (type) {
                 "tick", "selection" -> android.os.VibrationEffect.createOneShot(30L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
-                "pulse", "toggle" -> android.os.VibrationEffect.createOneShot(40L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
-                "stamp", "heavy" -> android.os.VibrationEffect.createOneShot(55L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
-                "test" -> android.os.VibrationEffect.createWaveform(longArrayOf(0L, 45L, 60L, 55L), -1)
-                "success" -> android.os.VibrationEffect.createWaveform(longArrayOf(0L, 35L, 50L, 45L), -1)
-                "strike" -> android.os.VibrationEffect.createWaveform(longArrayOf(0L, 45L, 55L, 60L), -1)
+                "pulse" -> android.os.VibrationEffect.createOneShot(40L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
+                "stamp" -> android.os.VibrationEffect.createOneShot(55L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
                 else -> android.os.VibrationEffect.createOneShot(30L, android.os.VibrationEffect.DEFAULT_AMPLITUDE)
             }
         } else {
@@ -2210,9 +2320,8 @@ object SecurityHelper {
                 val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val predefinedId = when (type) {
                         "tick", "selection" -> android.os.VibrationEffect.EFFECT_TICK
-                        "pulse", "toggle" -> android.os.VibrationEffect.EFFECT_CLICK
-                        "stamp", "heavy" -> android.os.VibrationEffect.EFFECT_HEAVY_CLICK
-                        "success", "strike", "test" -> android.os.VibrationEffect.EFFECT_DOUBLE_CLICK
+                        "pulse" -> android.os.VibrationEffect.EFFECT_CLICK
+                        "stamp" -> android.os.VibrationEffect.EFFECT_HEAVY_CLICK
                         else -> android.os.VibrationEffect.EFFECT_TICK
                     }
                     val predefinedSupported = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -2259,11 +2368,8 @@ object SecurityHelper {
                 @Suppress("DEPRECATION")
                 val duration = when (type) {
                     "tick", "selection" -> 30L
-                    "pulse", "toggle" -> 40L
-                    "stamp", "heavy" -> 55L
-                    "test" -> 160L
-                    "success" -> 130L
-                    "strike" -> 160L
+                    "pulse" -> 40L
+                    "stamp" -> 55L
                     else -> 30L
                 }
                 @Suppress("DEPRECATION")

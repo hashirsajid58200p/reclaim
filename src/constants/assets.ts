@@ -274,11 +274,6 @@ export function getGreetingMeta(dateOrHour?: Date | number): {
   };
 }
 
-export const MONTH_NAMES_SHORT = [
-  "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-] as const;
-
 export function getDefaultAvatarId(gender?: UserGender): AvatarId {
   return gender === "female" ? "female_1" : "male_1";
 }

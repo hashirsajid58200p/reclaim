@@ -51,6 +51,7 @@ export const Switch: React.FC<SwitchProps> = ({
 
   const handlePressIn = () => {
     if (disabled || reduceMotion) return;
+    thumbScale.stopAnimation();
     Animated.spring(thumbScale, {
       toValue: 0.92,
       tension: 280,
@@ -61,6 +62,7 @@ export const Switch: React.FC<SwitchProps> = ({
 
   const handlePressOut = () => {
     if (disabled || reduceMotion) return;
+    thumbScale.stopAnimation();
     Animated.spring(thumbScale, {
       toValue: 1,
       tension: 280,

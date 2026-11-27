@@ -1,21 +1,17 @@
 import React, { useEffect, useRef } from "react";
-import { ActivityIndicator, Animated, Text, TouchableWithoutFeedback, View } from "react-native";
-import { HapticsService } from "../../services/haptics";
+import { Animated, Text, TouchableWithoutFeedback, View } from "react-native";
 import { useReducedMotion } from "../../hooks/useReducedMotion";
 import { useThemeTokens } from "../../context/AppContext";
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "ghost";
+export type ButtonVariant = "primary" | "secondary" | "danger";
 
 interface ButtonProps {
   label: string;
   onPress: () => void;
   variant?: ButtonVariant;
   disabled?: boolean;
-  loading?: boolean;
   icon?: React.ReactNode;
   fullWidth?: boolean;
-  hapticFeedback?: "light" | "heavy" | "none";
-  testID?: string;
 }
 
 export const Button: React.FC<ButtonProps> = ({
@@ -23,11 +19,8 @@ export const Button: React.FC<ButtonProps> = ({
   onPress,
   variant = "primary",
   disabled = false,
-  loading = false,
   icon,
   fullWidth = true,
-  hapticFeedback,
-  testID,
 }) => {
   const { tokens, effectiveTheme } = useThemeTokens();
   const isDark = effectiveTheme === "dark";
@@ -40,10 +33,8 @@ export const Button: React.FC<ButtonProps> = ({
     };
   }, [scaleAnim]);
 
-  const isDisabled = disabled || loading;
-
   const handlePressIn = () => {
-    if (isDisabled || reduceMotion) return;
+    if (disabled || reduceMotion) return;
     scaleAnim.stopAnimation();
     Animated.spring(scaleAnim, {
       toValue: 0.97,
@@ -54,7 +45,7 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   const handlePressOut = () => {
-    if (isDisabled || reduceMotion) return;
+    if (disabled || reduceMotion) return;
     scaleAnim.stopAnimation();
     Animated.spring(scaleAnim, {
       toValue: 1,
@@ -65,12 +56,7 @@ export const Button: React.FC<ButtonProps> = ({
   };
 
   const handlePress = () => {
-    if (isDisabled) return;
-    if (hapticFeedback === "heavy") {
-      HapticsService.stamp();
-    } else if (hapticFeedback === "light") {
-      HapticsService.tick();
-    }
+    if (disabled) return;
     onPress();
   };
 
@@ -93,35 +79,22 @@ export const Button: React.FC<ButtonProps> = ({
       break;
 
     case "danger":
-      backgroundColor = isDark ? "#D94854" : tokens.danger;
+      backgroundColor = isDark ? "#C4313E" : tokens.danger;
       borderColor = "transparent";
       borderWidth = 0;
       textColor = "#FFFFFF";
       break;
-
-    case "ghost":
-      backgroundColor = "transparent";
-      textColor = tokens.textSecondary;
-      break;
   }
-
-  const spinnerColor =
-    variant === "primary"
-      ? tokens.onAccent
-      : variant === "danger"
-      ? "#FFFFFF"
-      : tokens.textPrimary;
 
   return (
     <TouchableWithoutFeedback
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       onPress={handlePress}
-      disabled={isDisabled}
+      disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: isDisabled, busy: loading }}
-      testID={testID}
+      accessibilityState={{ disabled }}
     >
       <Animated.View
         style={[
@@ -131,19 +104,15 @@ export const Button: React.FC<ButtonProps> = ({
             backgroundColor,
             borderColor,
             borderWidth,
-            opacity: isDisabled ? 0.45 : 1,
+            opacity: disabled ? 0.45 : 1,
             transform: [{ scale: scaleAnim }],
           },
           fullWidth ? { width: "100%" } : undefined,
         ]}
         className="flex-row items-center justify-center py-2 px-4"
       >
-        {loading ? (
-          <ActivityIndicator size="small" color={spinnerColor} />
-        ) : (
-          <>
-            {icon && <View className="mr-1.5">{icon}</View>}
-            <Text
+        {icon && <View className="mr-1.5">{icon}</View>}
+        <Text
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
@@ -159,8 +128,6 @@ export const Button: React.FC<ButtonProps> = ({
             >
               {label}
             </Text>
-          </>
-        )}
       </Animated.View>
     </TouchableWithoutFeedback>
   );

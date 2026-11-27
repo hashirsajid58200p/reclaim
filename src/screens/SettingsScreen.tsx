@@ -236,7 +236,7 @@ export const SettingsScreen: React.FC = () => {
     setBankingError(null);
   };
 
-  const handleOpenBankingModal = () => {
+  const handleOpenBankingModal = (forceRefresh = false) => {
     if (isHapticEnabled) HapticsService.tick();
     const reqId = ++bankingReqIdRef.current;
     bankingInitialExcludedRef.current = new Set(bankingExclusions);
@@ -248,11 +248,11 @@ export const SettingsScreen: React.FC = () => {
         if (isMountedRef.current) setOtherAccessibilityServices(services);
       })
       .catch(() => {});
-    getInstalledAppsCached()
+    getInstalledAppsCached(forceRefresh)
       .then((res) => {
         if (!isMountedRef.current || reqId !== bankingReqIdRef.current) return;
         if (res.status !== "success") {
-          setBankingError("Could not load installed apps");
+          setBankingError(res.errorMessage || "Could not load installed apps");
         }
         setInstalledApps(res.apps);
       })
@@ -265,6 +265,8 @@ export const SettingsScreen: React.FC = () => {
         setBankingLoading(false);
       });
   };
+
+  const bankingExcludedSet = useMemo(() => new Set(bankingExclusions), [bankingExclusions]);
 
   const sortedBankingApps = useMemo(() => {
     if (!showBankingModal) return [];
@@ -699,9 +701,8 @@ export const SettingsScreen: React.FC = () => {
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.99}
               onPress={() => void handleToggleNotification("warningNotifications", !(permissions.notifications && isWarningNotifEnabled))}
-              accessibilityRole="switch"
+              accessibilityRole="button"
               accessibilityLabel="5-minute warning notifications"
-              accessibilityState={{ checked: permissions.notifications && isWarningNotifEnabled }}
               className="flex-row items-center justify-between py-3 px-3.5 gap-3"
               style={{
                 borderBottomWidth: 1,
@@ -747,9 +748,8 @@ export const SettingsScreen: React.FC = () => {
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.99}
               onPress={() => void handleToggleNotification("lockoutNotifications", !(permissions.notifications && isLockoutNotifEnabled))}
-              accessibilityRole="switch"
+              accessibilityRole="button"
               accessibilityLabel="App blocked alert notifications"
-              accessibilityState={{ checked: permissions.notifications && isLockoutNotifEnabled }}
               className="flex-row items-center justify-between py-3 px-3.5 gap-3"
               style={{
                 borderBottomWidth: 1,
@@ -795,9 +795,8 @@ export const SettingsScreen: React.FC = () => {
               haptic={isHapticEnabled ? "tick" : "none"}
               scaleTo={0.99}
               onPress={() => void handleToggleNotification("midnightResetNotifications", !(permissions.notifications && isMidnightNotifEnabled))}
-              accessibilityRole="switch"
+              accessibilityRole="button"
               accessibilityLabel="Daily reset notice notifications"
-              accessibilityState={{ checked: permissions.notifications && isMidnightNotifEnabled }}
               className="flex-row items-center justify-between py-3 px-3.5 gap-3"
               style={{
                 borderBottomWidth: 1,
@@ -913,12 +912,16 @@ export const SettingsScreen: React.FC = () => {
           </Text>
 
           <SpringPressable
-            haptic={isHapticEnabled ? "tick" : "none"}
+            haptic="none"
             scaleTo={0.99}
-            onPress={() => void updateHapticSetting(!isHapticEnabled)}
-            accessibilityRole="switch"
+            onPress={() => {
+              const next = !isHapticEnabled;
+              HapticsService.setEnabled(next);
+              if (next) HapticsService.tick();
+              void updateHapticSetting(next);
+            }}
+            accessibilityRole="button"
             accessibilityLabel="Vibration feedback"
-            accessibilityState={{ checked: isHapticEnabled }}
             style={{
               backgroundColor: surfaces.surface,
               borderColor: surfaces.border,
@@ -1039,9 +1042,12 @@ export const SettingsScreen: React.FC = () => {
                 ]}
                 value={enforcementMode}
                 onChange={(nextMode) => {
-                  void updateEnforcementMode(nextMode).then(() => {
-                    if (nextMode === "instant_accessibility" && !permissions.accessibility) {
-                      setCurrentScreen("permissions");
+                  void updateEnforcementMode(nextMode).then(async (applied) => {
+                    if (applied === "instant_accessibility") {
+                      const a11yGranted = await NativeBridge.checkAccessibilityPermission();
+                      if (!a11yGranted && isMountedRef.current) {
+                        setCurrentScreen("permissions");
+                      }
                     }
                   });
                 }}
@@ -1250,7 +1256,7 @@ export const SettingsScreen: React.FC = () => {
             <SpringPressable
               haptic="none"
               scaleTo={0.985}
-              onPress={handleOpenBankingModal}
+              onPress={() => handleOpenBankingModal(false)}
               accessibilityRole="button"
               accessibilityLabel={`Always allowed apps, ${bankingExclusions.length > 0 ? `${bankingExclusions.length} allowed` : "None"}`}
               className="flex-row items-center justify-between py-3 px-3.5"
@@ -1563,7 +1569,6 @@ export const SettingsScreen: React.FC = () => {
                       lineHeight: 16,
                       color: tokens.warning,
                       textAlign: "center",
-                      marginTop: 10,
                     }}
                   >
                     Today's usage already exceeds this cap — saving locks {editingCategory.label} until 12:00 AM.
@@ -1579,7 +1584,6 @@ export const SettingsScreen: React.FC = () => {
                   accessibilityLabel="Save limit"
                   style={{
                     backgroundColor: tokens.accent,
-                    marginTop: 14,
                     minHeight: 48,
                     paddingVertical: 12,
                     paddingHorizontal: 16,
@@ -1752,7 +1756,7 @@ export const SettingsScreen: React.FC = () => {
             </View>
 
             {bankingError && (
-              <InlineNotice message={bankingError} onRetry={handleOpenBankingModal} />
+              <InlineNotice message={bankingError} onRetry={() => handleOpenBankingModal(true)} />
             )}
 
             {/* Apps List */}
@@ -1772,6 +1776,7 @@ export const SettingsScreen: React.FC = () => {
               </View>
             ) : (
               <FlatList
+                style={{ flexShrink: 1 }}
                 data={sortedBankingApps}
                 extraData={bankingExclusions}
                 keyExtractor={(item) => item.packageName}
@@ -1797,7 +1802,7 @@ export const SettingsScreen: React.FC = () => {
                   </View>
                 }
                 renderItem={({ item, index }) => {
-                  const isExcluded = bankingExclusions.includes(item.packageName);
+                  const isExcluded = bankingExcludedSet.has(item.packageName);
                   const isLastItem = index === sortedBankingApps.length - 1;
                   return (
                     <SpringPressable

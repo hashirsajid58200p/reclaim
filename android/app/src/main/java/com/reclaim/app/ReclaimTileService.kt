@@ -23,8 +23,17 @@ class ReclaimTileService : TileService() {
             Toast.makeText(this, "Focus session active (${remainingMins}m remaining)", Toast.LENGTH_SHORT).show()
         } else {
             SecurityHelper.startFocusSession(this, 25)
-            ReclaimWidgetProvider.updateAllWidgets(this)
             Toast.makeText(this, "Focus session started: 25 minutes", Toast.LENGTH_SHORT).show()
+            val appCtx = applicationContext ?: this
+            java.util.concurrent.Executors.newSingleThreadExecutor().let { exec ->
+                exec.execute {
+                    try {
+                        ReclaimWidgetProvider.updateAllWidgets(appCtx)
+                    } finally {
+                        exec.shutdown()
+                    }
+                }
+            }
         }
         updateTileState()
     }

@@ -49,6 +49,7 @@ object ReclaimNotificationManager {
         return (dateFormatter.get() ?: SimpleDateFormat("yyyy-MM-dd", Locale.US)).format(Date())
     }
 
+    @Synchronized
     private fun ensureDeliveryDate() {
         val today = formatTodayDate()
         if (today != lastDeliveryDate) {
@@ -58,6 +59,7 @@ object ReclaimNotificationManager {
         }
     }
 
+    @Synchronized
     fun resetDailyWarnings() {
         warnedPackagesToday.clear()
         lockedPackagesToday.clear()

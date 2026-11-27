@@ -89,7 +89,8 @@
     </service>
     <activity
         android:name=".BlockOverlayActivity"
-        android:taskAffinity=".block"
+        android:taskAffinity="com.reclaim.app.block"
+        android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode"
         android:launchMode="singleInstance"
         android:excludeFromRecents="true"
         android:noHistory="true"

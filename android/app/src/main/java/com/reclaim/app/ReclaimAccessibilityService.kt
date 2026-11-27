@@ -30,9 +30,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
         val lockedPackages: MutableSet<String> = ConcurrentHashMap.newKeySet()
         @Volatile var instance: ReclaimAccessibilityService? = null
         val appNameCache: ConcurrentHashMap<String, String> = ConcurrentHashMap()
-
-        // Real-time tracking (kept for compatibility across components)
-        @Volatile var currentForegroundPackage: String? = null
         private val fontCache = ConcurrentHashMap<String, Typeface>()
 
         data class ThemeColorSet(
@@ -143,10 +140,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
     private var monitorHandler: Handler? = null
     private var overlayController: ReclaimOverlayController? = null
 
-    // Retained view references for deterministic detachment & test compatibility
-    private val blockOverlayCatImage: ImageView? get() = overlayController?.blockOverlayCatImage
-    private val blockOverlayCloseBtn: Button? get() = overlayController?.blockOverlayCloseBtn
-
     private var screenReceiverRegistered = false
     private var packageReceiverRegistered = false
 
@@ -162,6 +155,11 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
                     SecurityHelper.resetForegroundCursor()
                     scheduleSafetyNetIfEligible()
+                    monitorHandler?.postDelayed({
+                        if (instance === this@ReclaimAccessibilityService) {
+                            scheduleSafetyNetIfEligible()
+                        }
+                    }, 350L)
                 }
             }
         }
@@ -223,19 +221,26 @@ class ReclaimAccessibilityService : AccessibilityService() {
                     return
                 }
 
-                if (ctrl.isScreenLockedOrOff()) {
-                    // Display is off or keyguard is active: stop polling completely until SCREEN_ON / USER_PRESENT.
+                if (!SecurityHelper.isDisplayInteractive(this@ReclaimAccessibilityService)) {
+                    // Display is truly off: stop polling completely until SCREEN_ON.
                     ctrl.hideBlockOverlay()
                     ctrl.removeCountdownOverlay()
                     return
                 }
 
                 shouldReschedule = true
-                val latestActivePkg = SecurityHelper.getLatestActiveForegroundPackageIncremental(
+                if (ctrl.isScreenLockedOrOff()) {
+                    // Display is interactive on keyguard (or unlocking without USER_PRESENT / Screen Lock = None): keep low-power polling.
+                    ctrl.hideBlockOverlay()
+                    ctrl.removeCountdownOverlay()
+                    nextDelayMs = 1000L
+                    return
+                }
+
+                val latestActivePkgs = SecurityHelper.getActiveForegroundPackagesIncremental(
                     this@ReclaimAccessibilityService
                 )
-                ctrl.evaluatePolledForegroundPackage(latestActivePkg)
-                currentForegroundPackage = ctrl.currentForegroundPackage
+                ctrl.evaluatePolledForegroundPackages(latestActivePkgs)
 
                 val activePkg = ctrl.currentForegroundPackage
                 nextDelayMs = when {
@@ -272,7 +277,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
         val ctrl = overlayController ?: return
         val handler = monitorHandler ?: return
         handler.removeCallbacks(safetyNetRunnable)
-        if (!ctrl.isScreenLockedOrOff() &&
+        if (SecurityHelper.isDisplayInteractive(this) &&
             isInstantAccessibilityActive() &&
             SecurityHelper.hasAnyActiveEnforcement(this)
         ) {
@@ -394,16 +399,33 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        try {
-            SecurityHelper.ensureDailyResetIfNeeded(this)
-            SecurityHelper.restoreLockedApps(this)
-            SecurityHelper.scheduleMidnightReset(this)
-            SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(this)
-            AccessibilityWatchdogWorker.schedule(this)
-            AppMonitorService.ensureRunningIfNeeded(applicationContext)
-            scheduleSafetyNetIfEligible()
-        } catch (e: Exception) {
-            Log.e(TAG, "Error in onTaskRemoved", e)
+        val appCtx = applicationContext ?: this
+        val task = Runnable {
+            try {
+                SecurityHelper.ensureDailyResetIfNeeded(appCtx)
+                SecurityHelper.restoreLockedApps(appCtx)
+                SecurityHelper.scheduleMidnightReset(appCtx)
+                SecurityHelper.rescheduleActiveFocusAlarmIfNeeded(appCtx)
+                AccessibilityWatchdogWorker.schedule(appCtx)
+                AppMonitorService.ensureRunningIfNeeded(appCtx)
+                scheduleSafetyNetIfEligible()
+            } catch (e: Exception) {
+                Log.e(TAG, "Error in onTaskRemoved", e)
+            }
+        }
+        val handler = monitorHandler
+        if (handler != null) {
+            handler.post(task)
+        } else {
+            java.util.concurrent.Executors.newSingleThreadExecutor().let { exec ->
+                exec.execute {
+                    try {
+                        task.run()
+                    } finally {
+                        exec.shutdown()
+                    }
+                }
+            }
         }
     }
 
@@ -436,7 +458,7 @@ class ReclaimAccessibilityService : AccessibilityService() {
 
     fun syncMonitoredPackagesToServiceInfo() {
         val handler = monitorHandler
-        if (handler != null && Looper.myLooper() == Looper.getMainLooper()) {
+        if (handler != null && Looper.myLooper() != handler.looper) {
             handler.post { syncMonitoredPackagesInternal() }
             return
         }
@@ -446,8 +468,8 @@ class ReclaimAccessibilityService : AccessibilityService() {
     private fun syncMonitoredPackagesInternal() {
         try {
             val info = serviceInfo ?: return
-            if (!isInstantAccessibilityActive()) {
-                // In Banking-Safe Mode, scope to empty array so banking app events never dispatch here
+            if (!isInstantAccessibilityActive() || !SecurityHelper.hasAnyActiveEnforcement(this)) {
+                // Idle or Banking-Safe Mode: monitor zero packages to avoid redundant accessibility wakeups
                 info.packageNames = emptyArray()
                 setServiceInfo(info)
                 monitorHandler?.removeCallbacks(safetyNetRunnable)
@@ -519,6 +541,16 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 return
             }
 
+            if (event.eventType == AccessibilityEvent.TYPE_WINDOWS_CHANGED) {
+                monitorHandler?.post {
+                    if (instance !== this@ReclaimAccessibilityService) return@post
+                    val activePkgs = SecurityHelper.getActiveForegroundPackagesIncremental(this@ReclaimAccessibilityService)
+                    ctrl.evaluatePolledForegroundPackages(activePkgs)
+                    scheduleSafetyNetIfEligible()
+                }
+                return
+            }
+
             val eventPkg = event.packageName?.toString() ?: return
             val eventCls = event.className?.toString()
 
@@ -526,7 +558,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 ctrl.hideBlockOverlay()
                 ctrl.removeCountdownOverlay()
                 ctrl.currentForegroundPackage = eventPkg
-                currentForegroundPackage = eventPkg
                 return
             }
 
@@ -541,7 +572,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
                 ctrl.hideBlockOverlay()
                 ctrl.removeCountdownOverlay()
                 ctrl.currentForegroundPackage = eventPkg
-                currentForegroundPackage = eventPkg
                 return
             }
 
@@ -559,7 +589,6 @@ class ReclaimAccessibilityService : AccessibilityService() {
             }
 
             ctrl.currentForegroundPackage = eventPkg
-            currentForegroundPackage = eventPkg
 
             if (ctrl.isLauncherOrHome(eventPkg)) {
                 Log.i(TAG, "Arrived at launcher: $eventPkg")
@@ -597,7 +626,11 @@ class ReclaimAccessibilityService : AccessibilityService() {
                     }
 
                     val appCategory = SecurityHelper.getPackageCategory(this@ReclaimAccessibilityService, eventPkg)
-                    if (appCategory.isNotEmpty() && SecurityHelper.isCategoryLimitExceeded(this@ReclaimAccessibilityService, appCategory)) {
+                    val isExplicitlyTracked = SecurityHelper.getParsedLockedApp(this@ReclaimAccessibilityService, eventPkg) != null
+                    if (appCategory.isNotEmpty() &&
+                        (isExplicitlyTracked || !SecurityHelper.isSystemCriticalOrDialer(eventPkg)) &&
+                        SecurityHelper.isCategoryLimitExceeded(this@ReclaimAccessibilityService, appCategory)
+                    ) {
                         if (ctrl.currentForegroundPackage == eventPkg) {
                             ctrl.enforceBlock(eventPkg, ReclaimOverlayController.BlockMode.CATEGORY_LIMIT, appCategory)
                         }
