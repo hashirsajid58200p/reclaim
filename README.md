@@ -4,32 +4,71 @@
   <p><strong>An analog-inspired, offline, zero-telemetry Android digital wellbeing utility.</strong></p>
 
   <p>
-    <a href="https://github.com/hashirsajid58200p/reclaim/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/hashirsajid58200p/reclaim/ci.yml?branch=main" alt="CI Status" /></a>
-    <a href="LICENSE"><img src="https://img.shields.io/github/license/hashirsajid58200p/reclaim" alt="License: GPL-3.0-or-later" /></a>
-    <a href="https://github.com/hashirsajid58200p/reclaim/releases"><img src="https://img.shields.io/github/v/release/hashirsajid58200p/reclaim" alt="GitHub Release" /></a>
-    <img src="https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024%2B)-green.svg" alt="Platform: Android 7.0+" />
-    <img src="https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Zero%20INTERNET-informational.svg" alt="100% Offline" />
+    <a href="https://github.com/hashirsajid58200p/reclaim/actions/workflows/ci.yml?query=branch%3Amain"><img src="https://img.shields.io/github/actions/workflow/status/hashirsajid58200p/reclaim/ci.yml?branch=main&style=flat-square&label=CI" alt="CI Status" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/hashirsajid58200p/reclaim?style=flat-square" alt="License: GPL-3.0-or-later" /></a>
+    <a href="https://github.com/hashirsajid58200p/reclaim/releases"><img src="https://img.shields.io/github/v/release/hashirsajid58200p/reclaim?style=flat-square" alt="GitHub Release" /></a>
+    <img src="https://img.shields.io/badge/Platform-Android%207.0%2B%20(API%2024%2B)-2ea44f?style=flat-square&logo=android&logoColor=white" alt="Platform: Android 7.0+" />
+    <img src="https://img.shields.io/badge/Privacy-100%25%20Offline%20%7C%20Zero%20INTERNET-1f6feb?style=flat-square" alt="100% Offline" />
+  </p>
+
+  <p>
+    <img src="https://img.shields.io/badge/Expo-SDK%2054-000020?style=flat-square&logo=expo&logoColor=white" alt="Expo SDK 54" />
+    <img src="https://img.shields.io/badge/React%20Native-0.81-61dafb?style=flat-square&logo=react&logoColor=black" alt="React Native 0.81" />
+    <img src="https://img.shields.io/badge/Kotlin-Native%20Services-7f52ff?style=flat-square&logo=kotlin&logoColor=white" alt="Kotlin Native Services" />
+    <img src="https://img.shields.io/badge/TypeScript-5.3-3178c6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.3" />
   </p>
 </div>
 
 This is the official repository of **Reclaim** (*"Your attention, your choice."*), an open-source, local-only Android screen-time and app-limit utility built with React Native, Expo, TypeScript, and native Kotlin background services. There are no user accounts, no cloud sync, no analytics SDKs, and **no `INTERNET` permission in release builds**.
 
-<p align="center">
-  <img src="docs/screenshots/01-home-dashboard.png" alt="Home Dashboard" height="240" />
-  <img src="docs/screenshots/02-daily-limits.png" alt="Daily App Limits" height="240" />
-  <img src="docs/screenshots/03-add-limit.png" alt="Add App Limit" height="240" />
-  <img src="docs/screenshots/04-stats-overview.png" alt="Usage Stats Overview" height="240" />
-  <img src="docs/screenshots/05-stats-heatmap.png" alt="30-Day Usage Heatmap" height="240" />
-  <img src="docs/screenshots/06-settings-themes.png" alt="Themes and Category Limits" height="240" />
-</p>
+---
 
-<p align="center">
-  <img src="docs/screenshots/07-theme-glacier-light.png" alt="Glacier Light Theme" height="240" />
-  <img src="docs/screenshots/08-theme-coral-light.png" alt="Coral Light Theme" height="240" />
-  <img src="docs/screenshots/09-theme-ocean-light.png" alt="Ocean Light Theme" height="240" />
-  <img src="docs/screenshots/10-theme-mint-stats.png" alt="Mint Light Theme" height="240" />
-  <img src="docs/screenshots/11-theme-apricot-light.png" alt="Apricot Light Theme" height="240" />
-</p>
+## Visual Showcase (Captured on Android)
+
+| Home Dashboard | Daily App Limits | Add App Limit |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/01-home-dashboard.png" alt="Home Dashboard" height="280" /> | <img src="docs/screenshots/02-daily-limits.png" alt="Daily App Limits" height="280" /> | <img src="docs/screenshots/03-add-limit.png" alt="Add App Limit" height="280" /> |
+
+| Usage Stats Overview | 30-Day Usage Heatmap | Themes & Category Limits |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/04-stats-overview.png" alt="Usage Stats Overview" height="280" /> | <img src="docs/screenshots/05-stats-heatmap.png" alt="30-Day Usage Heatmap" height="280" /> | <img src="docs/screenshots/06-settings-themes.png" alt="Themes and Category Limits" height="280" /> |
+
+### Five-Theme Pastel System (Light & Dark)
+
+| Glacier (Default) | Coral | Ocean | Mint | Apricot |
+| :---: | :---: | :---: | :---: | :---: |
+| <img src="docs/screenshots/07-theme-glacier-light.png" alt="Glacier Light Theme" height="240" /> | <img src="docs/screenshots/08-theme-coral-light.png" alt="Coral Light Theme" height="240" /> | <img src="docs/screenshots/09-theme-ocean-light.png" alt="Ocean Light Theme" height="240" /> | <img src="docs/screenshots/10-theme-mint-stats.png" alt="Mint Light Theme" height="240" /> | <img src="docs/screenshots/11-theme-apricot-light.png" alt="Apricot Light Theme" height="240" /> |
+
+---
+
+## Architecture Overview
+
+```mermaid
+flowchart TB
+    UI["React Native + NativeWind UI<br/>(Home, Stats, AddApp, Settings, Profile)"]
+    CTX["AppContext + AsyncStorage<br/>(Limits, Schedules, Focus Mode, Themes)"]
+    BRIDGE["Typed nativeBridge<br/>(ReclaimPackage.kt / ReclaimModule.kt)"]
+
+    subgraph Kotlin["Native Kotlin Core (com.reclaim.app)"]
+        MON["AppMonitorService<br/>(specialUse Foreground Service + UsageEvents)"]
+        ACC["ReclaimAccessibilityService<br/>(Optional instant_accessibility, scoped packageNames)"]
+        OVL["ReclaimOverlayController<br/>(Countdown & Block Overlays)"]
+        SEC["SecurityHelper<br/>(EncryptedSharedPreferences AES256-GCM + Banking Exclusions)"]
+        REC["MidnightResetReceiver, ReclaimTileService & ReclaimWidgetProvider"]
+    end
+
+    UI <--> CTX
+    CTX <--> BRIDGE
+    BRIDGE <--> MON
+    BRIDGE <--> ACC
+    BRIDGE <--> SEC
+    MON --> OVL
+    ACC --> OVL
+    MON -.->|"Zero-gap fallback on unbind"| ACC
+    REC --> SEC
+```
+
+---
 
 ## Key Features
 
@@ -111,7 +150,7 @@ reclaim/
     ├── context/              # Global state & native sync (AppContext.tsx)
     ├── hooks/                # React hooks (useReducedMotion.ts)
     ├── screens/              # App screens (Home, Stats, AddApp, Settings, Profile, Permissions, Welcome, Onboarding)
-    ├── services/             # NativeBridge, storage, exportService, profileAvatar, haptics
+    ├── services/             # nativeBridge, storage, exportService, profileAvatar, haptics
     ├── shims/                # Metro reanimated shim (reanimated-mock.js)
     ├── theme/                # Design tokens & five-theme palettes (tokens.ts)
     ├── types/                # Shared TypeScript interfaces
@@ -124,6 +163,7 @@ reclaim/
 - [`docs/PERMISSIONS_AND_PRIVACY.md`](docs/PERMISSIONS_AND_PRIVACY.md) — Manifest permissions, banking-safe design, and zero-`INTERNET` verification
 - [`docs/DESIGN_SYSTEM.md`](docs/DESIGN_SYSTEM.md) — Five-theme color tokens, typography, radii, and motion
 - [`docs/BUILDING_RELEASE.md`](docs/BUILDING_RELEASE.md) — Release keystore setup, env-based signing, and ProGuard/R8 guide
+- [`CHANGELOG.md`](CHANGELOG.md) — Version release notes
 
 ## Feedback, Contributing & Security
 
